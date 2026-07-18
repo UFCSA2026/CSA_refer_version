@@ -338,8 +338,14 @@ document.querySelector(".menu-toggle").addEventListener("click", () => {
   document.querySelector(".main-nav").classList.toggle("open");
 });
 
+const savedTheme = localStorage.getItem("theme");
+if (savedTheme === "dark" || (!savedTheme && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
+  document.documentElement.classList.add("dark");
+}
+
 document.querySelector(".theme-button").addEventListener("click", () => {
-  document.body.classList.toggle("light");
+  const isDark = document.documentElement.classList.toggle("dark");
+  localStorage.setItem("theme", isDark ? "dark" : "light");
 });
 
 document.querySelector(".search-button").addEventListener("click", () => {
