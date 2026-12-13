@@ -18,7 +18,15 @@ let slide = 0,
   token = "",
   draft,
   preview = false;
-const logo = `<svg width="49" height="52" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="29" r="24" fill="#fa621e"/><path fill="#fff" d="M0 33 Q22 30 30 15 Q38 30 60 33 L60 60H0Z"/><path fill="#063788" d="M29 6h2v8Q39 24 57 22Q51 29 30 23Q9 29 3 22Q21 24 29 14ZM17 28H43V33Q48 38 60 36Q54 43 30 39Q6 43 0 36Q12 38 17 33ZM14 42H20V52H26V42H34V52H40V42H46V52H51V56H9V52H14Z"/></svg>`;
+const logo = `<img src="/csa.svg" alt="" />
+  <svg viewBox="0 0 1200 310" aria-hidden="true" fill="#175b9b">
+    <path stroke="#d9212b" stroke-width="9" d="M6 0v272"/>
+    <text x="64" y="107" textLength="830" lengthAdjust="spacingAndGlyphs" font-family="Kaiti SC, KaiTi, STKaiti, Noto Serif CJK SC, serif" font-weight="bold" font-size="99" lang="zh-Hans">佛大中国学生会</text>
+    <g transform="skewX(-8)" font-family="Arial, sans-serif">
+      <text x="100" y="214" textLength="1100" lengthAdjust="spacingAndGlyphs" font-size="78" font-weight="bold" letter-spacing="3">CHINESE STUDENT ASSOCIATION</text>
+      <text x="118" y="289" textLength="720" lengthAdjust="spacingAndGlyphs" font-size="49" letter-spacing="5">UNIVERSITY OF FLORIDA</text>
+    </g>
+  </svg>`;
 function render() {
   document.documentElement.lang = t("en", "zh-Hans");
   document.title =
@@ -35,7 +43,7 @@ function render() {
     ["contact", "Contact", "联系"],
   ];
   $("header").innerHTML =
-    `<div class="wrap bar"><a class="brand" href="${home}#top">${logo}<span>UF CSA<small>佛罗里达大学中国学生会</small></span></a>
+    `<div class="wrap bar"><a class="brand" aria-label="${t("UF Chinese Student Association home","佛大中国学生会首页")}" href="${home}#top">${logo}</a>
   <nav>${nav.map(([id, a, b]) => `<a href="${home}#${id}">${t(a, b)}</a>`).join("")}</nav>
   <button id="lang"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12H22"/></svg>${t("中文", "English")}</button>
   <a class="btn" href="${home}#join">${t("Join Us", "加入我们")} <span class="arrow" aria-hidden="true">→</span></a><button id="menu" aria-label="${t("Menu", "菜单")}">☰</button></div>`;

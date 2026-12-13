@@ -56,20 +56,14 @@ footer div,
   font-size: 15px;
 }
 .brand {
-  gap: 9px;
-  line-height: 1;
-  font-size: 29px;
-  font-weight: 900;
-  letter-spacing: -1px;
-  color: #063788;
+  width: clamp(185px, 18vw, 245px);
+  min-width: 0;
   margin-right: auto;
+  justify-content: space-between;
 }
-.brand small {
-  display: block;
-  letter-spacing: 0.5px;
-  font-size: 10px;
-  margin-top: 6px;
-}
+.brand img { width: 23.3%; }
+.brand svg { width: 72.7%; transform: translateY(6%); }
+.bar > :not(.brand) { flex-shrink: 0; }
 nav {
   gap: 2.4vw;
   margin: auto;
@@ -105,7 +99,7 @@ summary:hover {
   border-radius: 8px;
   padding: 14px 24px;
   white-space: pre;
-  transition: 0.2s;
+  transition: background-color 0.2s, color 0.2s;
 }
 .btn:hover {
   background: #c03c08;
@@ -391,7 +385,7 @@ summary {
   background: #103f92;
   z-index: 5;
 }
-@media (max-width: 1000px) {
+@media (max-width: 1150px) {
   .wrap {
     width: 90%;
   }
@@ -419,17 +413,6 @@ summary {
     height: 70px;
     gap: 14px;
     font-size: 14px;
-  }
-  .brand {
-    font-size: 21px;
-    gap: 3px;
-  }
-  .brand svg {
-    width: 34px;
-  }
-  .brand small {
-    font-size: 8px;
-    letter-spacing: 0;
   }
   .bar .btn {
     padding: 8px 11px;
@@ -514,17 +497,11 @@ summary {
   .bar .btn {
     padding: 7px;
   }
-  .brand small {
-    display: none;
-  }
 }
 .arrow {
   display: inline-block;
   transform: rotate(-45deg);
   margin-left: 5px;
-}
-.brand small {
-  color: inherit;
 }
 .intro h1 {
   max-width: min(8em, 100%);
