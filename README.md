@@ -3,7 +3,7 @@
 - 官网：https://ufcsa.org/
 - 技术栈：HTML、CSS、JavaScript
 - 网站部署：Cloudflare Pages
-
+- 账户信息： https://docs.google.com/document/d/16EgvsrBMMK-Pa9ctuJfgCSyIzGT3P9wvcO9yeYKodHU/edit?usp=sharing
 ## 1. 开发准备
 
 - 将自己的 GitHub 用户名发给 Peter，获取开发权限。
