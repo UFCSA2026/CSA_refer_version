@@ -1,0 +1,189 @@
+{
+  "hero": {
+    "title": ["Chinese Student Association", "佛罗里达大学中国学生会"],
+    "body": [
+      "A home for Chinese culture, friendship, and community at the University of Florida.",
+      "在佛罗里达大学，我们一起传承中华文化、结识朋友，在盖恩斯维尔找到家的温暖。"
+    ],
+    "image": "/campus.jpg"
+  },
+  "events": [
+    {
+      "title": ["Spring Festival Gala", "春节联欢晚会"],
+      "body": [
+        "Celebrate Lunar New Year with student performers. Bring friends to cheer on dancers, musicians and comedy acts, or ask us about joining the stage crew.",
+        "和同学们一起看歌舞、听音乐、赏小品，欢欢喜喜过大年。想加入幕后团队？欢迎联系我们。"
+      ],
+      "date": ["Lunar New Year", "农历新年"],
+      "image": "/1.jpg",
+      "link": ""
+    },
+    {
+      "title": ["Mid-Autumn Festival", "中秋晚会"],
+      "body": [
+        "Share mooncakes under the Gainesville sky. Come with a favorite festival memory or try your first lantern riddle.",
+        "在盖恩斯维尔的月光下品月饼、猜灯谜，和新朋友分享家乡的中秋故事。"
+      ],
+      "date": ["Fall", "秋季"],
+      "image": "/2.jpg",
+      "link": ""
+    },
+    {
+      "title": ["Dumpling Night", "饺子之夜"],
+      "body": [
+        "Learn to fold dumplings alongside other Gators. Beginners are welcome, and experienced cooks can share a favorite family technique.",
+        "和同学们一起学包饺子。第一次尝试也没关系，包饺子高手也欢迎来分享家传手艺。"
+      ],
+      "date": ["Community social", "社交活动"],
+      "image": "/3.jpg",
+      "link": ""
+    }
+  ],
+  "about": {
+    "title": ["About UF CSA", "关于我们"],
+    "body": [
+      "The Chinese Student Association brings Gators together around Chinese traditions and everyday life in Gainesville. We help new students settle in and give students of all backgrounds a place to explore Chinese culture.\n\nOur student volunteers plan performances, host gatherings and answer questions about campus life. You can help backstage, contribute a recipe or simply come along.",
+      "佛罗里达大学中国学生会以中华传统和校园生活为纽带，帮助新生适应盖恩斯维尔的生活，也欢迎不同文化背景的同学一起了解中华文化。\n\n学生志愿者们策划演出、组织聚会、解答校园生活中的疑问。你可以参与幕后工作、分享一道家乡菜，或是来参加活动，认识新朋友。"
+    ],
+    "image": "/campus.jpg"
+  },
+  "join": {
+    "title": ["Join our community", "加入我们"],
+    "body": [
+      "New to UF? Send us a short introduction and ask about the next gathering. Let us know if you’d like to volunteer, perform or help plan an event. Everyone is welcome, and you don’t need to speak Chinese.",
+      "刚到佛大？欢迎发邮件介绍自己，了解下次聚会的安排。想当志愿者、上台表演或参与活动策划，也请告诉我们。无论是否会说中文，我们都欢迎你。"
+    ]
+  },
+  "partners": {
+    "title": ["Partner with us", "合作与赞助"],
+    "body": [
+      "We welcome local businesses and campus groups interested in supporting student programs. Tell us about your organization and the event you’d like to support.",
+      "欢迎本地商家和校园社团支持学生活动。请来信介绍您的机构以及希望参与的活动。"
+    ]
+  },
+  "email": "ufcsainfo@gmail.com",
+  "instagram": "https://instagram.com/uf.csa",
+  "links": "https://linktr.ee/ufcsa",
+  "directory": {
+    "board": {
+      "title": ["Executive Board", "学生会干部"],
+      "body": [
+        "Contact the board about membership, student support or planning a campus event.",
+        "有关会员、新生服务或校园活动策划的问题，欢迎联系学生会干部。"
+      ],
+      "link": ""
+    },
+    "past-board": {
+      "title": ["Past Boards", "历届干部"],
+      "body": [
+        "Former officers can send their term, role and a photo for the archive.",
+        "欢迎历届干部发送任期、职务及照片，帮助我们整理档案。"
+      ],
+      "link": ""
+    },
+    "culture-night": {
+      "title": ["Culture Night", "文化之夜"],
+      "body": [
+        "Share a performance, a dish or a story from home at our spring showcase.",
+        "在春季文化之夜，用节目、美食或故事分享家乡的文化。"
+      ],
+      "link": ""
+    },
+    "conference": {
+      "title": ["Conference", "学生交流大会"],
+      "body": [
+        "Meet alumni, recruiters and campus leaders to discuss career paths and cultural identity.",
+        "与校友、招聘人员和校园组织负责人交流职业规划与文化认同。"
+      ],
+      "link": ""
+    },
+    "gator-games": {
+      "title": ["Gator Games", "鳄鱼运动会"],
+      "body": [
+        "Form a team with other Gators for friendly challenges across campus.",
+        "和同学组队，在校园里参加趣味挑战赛。"
+      ],
+      "link": ""
+    },
+    "stem-connect": {
+      "title": ["STEM Connect", "理工交流会"],
+      "body": [
+        "Bring a résumé to review or join a technical workshop with other science and engineering students.",
+        "带上简历来听建议，或和理工科同学一起参加技术工作坊。"
+      ],
+      "link": ""
+    },
+    "interns": {
+      "title": ["Interns", "学生会实习"],
+      "body": [
+        "Learn how the association works by helping a team plan its next event.",
+        "参与下一场活动的策划，了解学生会的日常工作。"
+      ],
+      "link": ""
+    },
+    "career-team": {
+      "title": ["Career Team", "职业发展组"],
+      "body": [
+        "Organize résumé sessions, employer visits and conversations with alumni.",
+        "组织简历辅导、企业交流和校友分享会。"
+      ],
+      "link": ""
+    },
+    "web-dev": {
+      "title": ["Web Development", "网站开发组"],
+      "body": [
+        "Design event pages and build digital tools for fellow students.",
+        "设计活动网页，为同学开发实用工具。"
+      ],
+      "link": ""
+    },
+    "sports": {
+      "title": ["Sports", "体育组"],
+      "body": [
+        "Tell us your favorite sport and availability to find teammates for recreational games.",
+        "告诉我们你喜欢的运动和空闲时间，寻找一起运动的伙伴。"
+      ],
+      "link": ""
+    },
+    "mentor-mentee": {
+      "title": ["Mentor & Mentee", "学长学姐计划"],
+      "body": [
+        "Pair up for a semester of academic guidance, campus tips and friendship.",
+        "与学长学姐结对，在一个学期里交流学习经验和校园生活。"
+      ],
+      "link": ""
+    },
+    "projects": {
+      "title": ["Member Projects", "会员项目"],
+      "body": [
+        "Pitch a project in culture, community service, design or technology.",
+        "欢迎提出文化、社区服务、设计或技术方面的新项目。"
+      ],
+      "link": ""
+    },
+    "resources": {
+      "title": ["Student Resources", "学生资源"],
+      "body": [
+        "Find campus organizations and involvement opportunities through UF. Email us for the member handbook, event calendar or sponsorship packet.",
+        "通过佛大网站了解学生组织和校园活动。需要会员手册、活动日历或赞助资料，请发邮件联系我们。"
+      ],
+      "link": "https://studentinvolvement.ufl.edu/"
+    },
+    "gallery": {
+      "title": ["Gallery", "活动相册"],
+      "body": [
+        "Explore community photos on our Instagram.",
+        "在 Instagram 浏览我们的活动照片。"
+      ],
+      "link": "https://instagram.com/uf.csa"
+    },
+    "blogs": {
+      "title": ["Student Stories", "学生故事"],
+      "body": [
+        "Share a story about moving to Gainesville or celebrating a tradition at UF. Send your story in English or Chinese.",
+        "用中文或英文分享初到盖恩斯维尔的经历，或讲述你在佛大庆祝传统节日的故事。"
+      ],
+      "link": ""
+    }
+  }
+}

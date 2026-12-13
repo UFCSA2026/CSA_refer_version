@@ -21,176 +21,19 @@ https://github.com/UFCSA2026/CSA_refer_version
 
 # 1. Project Structure 项目结构
 
-目前网站是一个轻量级的 Static Website，不使用 React、Vue、Next.js 等 Framework。
-
-基本结构：
-
-```text
-CSA_refer_version/
-│
-├── index.html
-├── styles.css
-├── script.js
-├── README.md
-│
-├── assets/
-│   ├── brand/
-│   │   └── ufcsa-logo.svg
-│   │
-│   ├── sponsors/
-│   │   ├── sponsor-1.svg
-│   │   └── sponsor-2.png
-│   │
-│   └── events/
-│       ├── 2026/
-│       │   ├── event-name/
-│       │   │   ├── cover.webp
-│       │   │   ├── 001.webp
-│       │   │   └── 002.webp
-│       │   │
-│       │   └── another-event/
-│       │
-│       └── 2025/
-│
-└── data/
-    ├── events.js
-    ├── sponsors.js
-    └── gallery.js
-```
-
-随着项目开发，`assets/` 和 `data/` 会逐渐增加。
-
----
+- `public/` contains the HTML shell, styles, JavaScript, seed content and images served by Cloudflare Pages.
+- `functions/api/[action].js` handles sign-in and publishing. Only the site document is public.
+- `migrations/0001_content.sql` initializes D1. The local configuration in `local.jsonc` is for testing only.
 
 # 2. How the Website Works 网站如何运行
 
-## `index.html`
+Visit `/en` or `/zh`. The language toggle also works in `/admin`. The shared key stays in page memory. Use a password manager to share it with trusted editors and rotate it when officers change.
 
-网站的入口（Entry Point）。
+在管理后台输入密钥，填写中英文内容，预览后发布。活动列表中的前两项也会出现在首页轮播中。可粘贴公开的 HTTPS 图片和报名链接。草稿仅保留在当前页面，刷新或离开前请先保存。若遇到版本冲突，请先复制修改内容再刷新。
 
-负责：
+# 3. Content 内容
 
-- Header
-- Navigation
-- Footer
-- `<main id="app">`
-- 引入 CSS
-- 引入 JavaScript
-
-例如：
-
-```html
-<link rel="stylesheet" href="styles.css">
-<script src="script.js"></script>
-```
-
----
-
-## `styles.css`
-
-负责网站所有 Visual Design：
-
-- Blue + Red Theme
-- Layout
-- Navigation
-- Cards
-- Timeline
-- Gallery
-- Mobile Responsive Design
-- Dark Mode
-- Animation
-
-修改网站外观时主要修改：
-
-```text
-styles.css
-```
-
----
-
-## `script.js`
-
-负责网站主要 JavaScript Logic，例如：
-
-- Page Rendering
-- Navigation
-- Routes
-- Events
-- Gallery
-- Timeline
-- Search
-- Dark Mode
-- Mobile Menu
-- Modal
-- Interactive Components
-
-网站目前使用 Hash Routing。
-
-例如：
-
-```text
-https://ufcsa.org/#home
-
-https://ufcsa.org/#events
-
-https://ufcsa.org/#gallery
-
-https://ufcsa.org/#sponsors
-```
-
-JavaScript 会读取：
-
-```javascript
-window.location.hash
-```
-
-然后显示对应的页面。
-
----
-
-# 3. Recommended Data Structure
-
-尽量不要把几百个 Event、Sponsor、Photo 全部直接写在 `script.js`。
-
-推荐逐渐使用：
-
-```text
-data/events.js
-data/sponsors.js
-data/gallery.js
-```
-
-例如：
-
-```javascript
-export const events = [
-  {
-    id: "2026-culture-night",
-    title: "Culture Night",
-    date: "2026-03-20",
-    category: "Culture",
-    location: "University of Florida",
-    cover: "assets/events/2026/culture-night/cover.webp",
-    instagramUrl: "",
-    facebookUrl: ""
-  }
-];
-```
-
-Sponsor：
-
-```javascript
-export const sponsors = [
-  {
-    name: "Sponsor Name",
-    tier: "Gold",
-    logo: "assets/sponsors/sponsor-name.svg",
-    website: "https://example.com"
-  }
-];
-```
-
----
+Before first publication the site uses `public/content.json`. Publishing replaces the entire bilingual document in D1. Later deployments preserve those edits. Back up `GET /api/site` before major edits. There is no revision history. Keep the client and server schema in sync when migrating stored documents. The generated images illustrate campus life. Verify program details, contacts and dates with officers before launch.
 
 # 4. Setup Local Development
 
@@ -240,55 +83,15 @@ origin  https://github.com/UFCSA2026/CSA_refer_version.git
 
 # 6. Run Website Locally
 
-因为这是 Static Website，最简单的方法是在 VS Code 使用：
+Use Node.js 22+ from the repository root. Generate a private local key once, then run the database setup and Pages server.
 
-```text
-Live Server
+```sh
+test -f .dev.vars || printf 'ADMIN_TOKEN=%s\n' "$(openssl rand -hex 32)" > .dev.vars
+npx wrangler@4 d1 execute DB --config local.jsonc --local --file=migrations/0001_content.sql
+npx wrangler@4 pages dev public --d1 DB=local-only
 ```
 
-安装 VS Code Extension：
-
-```text
-Live Server
-```
-
-然后右键：
-
-```text
-index.html
-```
-
-选择：
-
-```text
-Open with Live Server
-```
-
-通常会打开类似：
-
-```text
-http://127.0.0.1:5500
-```
-
----
-
-也可以使用 Python：
-
-```bash
-python -m http.server 8000
-```
-
-然后打开：
-
-```text
-http://localhost:8000
-```
-
-不要只 double-click `index.html` 进行所有测试。
-
-使用 Local Server 可以减少 JavaScript Module 和 Browser Security 问题。
-
----
+Open the printed local URL and append `/admin`. Enter the value from .dev.vars. Never commit secrets. Test with a separate local database before publishing to production.
 
 # 7. IMPORTANT — 不要直接修改 main
 
@@ -1027,72 +830,12 @@ main
 
 # 26. Cloudflare Build Settings
 
-这个项目目前是：
+Keep the existing Pages project and Git integration. Set root to the repository root, framework to None, build command empty and **build output directory to public**. Keep functions/ at the root. Do not publish the repository root.
 
-```text
-Static HTML / CSS / JavaScript
-```
-
-没有：
-
-```text
-npm build
-React
-Next.js
-Vue
-Astro
-```
-
-所以选择：
-
-```text
-Framework preset: None
-```
-
-Build Command 可以使用：
-
-```bash
-exit 0
-```
-
-或者在 Cloudflare UI 允许的情况下保持为空。
-
-目前网站文件就在 Repository Root，因此：
-
-```text
-Root directory:
-/
-```
-
-如果 Cloudflare 要求填写 `Build output directory`，当前项目可以使用：
-
-```text
-.
-```
-
-因为：
-
-```text
-index.html
-styles.css
-script.js
-```
-
-都直接位于 Repository Root。
-
-如果未来项目改成：
-
-```text
-dist/
-```
-
-那么 Build Output Directory 才应该改成：
-
-```text
-dist
-```
-
----
+1. Create a D1 database in Cloudflare and run the SQL from `migrations/0001_content.sql` in its console.
+2. In the Pages project settings bind that database as `DB`. Add an encrypted secret named `ADMIN_TOKEN` with a unique randomly generated 32-byte key. Use separate preview and production databases and secrets.
+3. Redeploy after setting bindings. Check `/api/site`, both language routes and the editor on a preview branch first. Limit requests to POST /api/login and PUT /api/site using Cloudflare rate limiting.
+4. Without D1 the public site falls back to the bundled document. Without the secret publishing is disabled.
 
 # 27. Production Deployment
 
