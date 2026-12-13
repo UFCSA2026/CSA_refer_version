@@ -466,17 +466,9 @@ git push
 
 如果看到：
 
-```text
-<<<<<<< HEAD
-
-your code
-
-=======
-
-other code
-
->>>>>>> main
-```
+- `<<<<<<< HEAD` 标记当前分支内容的开始。
+- `=======` 分隔当前分支和传入分支的内容。
+- `>>>>>>> main` 标记传入分支内容的结束。
 
 说明发生 `Merge Conflict`。
 
@@ -1268,4 +1260,3 @@ GitHub
 - Sponsor Platform
 - Organization Website
 - Digital History
-
