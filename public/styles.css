@@ -61,9 +61,16 @@ footer div,
   margin-right: auto;
   justify-content: space-between;
 }
-.brand img { width: 23.3%; }
-.brand svg { width: 72.7%; transform: translateY(6%); }
-.bar > :not(.brand) { flex-shrink: 0; }
+.brand img {
+  width: 23.3%;
+}
+.brand svg {
+  width: 72.7%;
+  transform: translateY(6%);
+}
+.bar > :not(.brand) {
+  flex-shrink: 0;
+}
 nav {
   gap: 2.4vw;
   margin: auto;
@@ -99,7 +106,9 @@ summary:hover {
   border-radius: 8px;
   padding: 14px 24px;
   white-space: pre;
-  transition: background-color 0.2s, color 0.2s;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
 }
 .btn:hover {
   background: #c03c08;
@@ -565,4 +574,30 @@ summary {
   .entries {
     grid-template-columns: 1fr;
   }
+}
+
+@media (max-width: 768px) {
+  .brand {
+    width: 40px;
+  }
+  .brand img {
+    width: 100%;
+  }
+  .brand svg {
+    display: none;
+  }
+}
+.edit.signin {
+  max-width: 470px;
+  padding: clamp(24px, 4vw, 48px);
+}
+.signin h2 {
+  font-size: 36px;
+}
+.signin button {
+  width: 100%;
+}
+.signin [role="alert"] {
+  color: #a12319;
+  margin-top: 12px;
 }

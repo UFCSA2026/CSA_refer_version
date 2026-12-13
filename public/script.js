@@ -8,7 +8,7 @@ let data = site?.data || model;
 let zh =
   location.pathname.startsWith("/zh") ||
   (!location.pathname.startsWith("/en") && localStorage.lang === "zh");
-const admin = location.pathname.includes("/admin");
+const admin = /^\/(?:(?:en|zh)\/)?admin\/?$/.test(location.pathname);
 const t = (en, cn) => (zh ? cn : en);
 const esc = (s) =>
   s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
@@ -43,7 +43,7 @@ function render() {
     ["contact", "Contact", "联系"],
   ];
   $("header").innerHTML =
-    `<div class="wrap bar"><a class="brand" aria-label="${t("UF Chinese Student Association home","佛大中国学生会首页")}" href="${home}#top">${logo}</a>
+    `<div class="wrap bar"><a class="brand" aria-label="${t("UF Chinese Student Association home", "佛大中国学生会首页")}" href="${home}#top">${logo}</a>
   <nav>${nav.map(([id, a, b]) => `<a href="${home}#${id}">${t(a, b)}</a>`).join("")}</nav>
   <button id="lang"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12H22"/></svg>${t("中文", "English")}</button>
   <a class="btn" href="${home}#join">${t("Join Us", "加入我们")} <span class="arrow" aria-hidden="true">→</span></a><button id="menu" aria-label="${t("Menu", "菜单")}">☰</button></div>`;
@@ -53,14 +53,14 @@ function render() {
     history.replaceState(
       null,
       "",
-      t("/en", "/zh") + (admin ? "/admin" : "") + location.hash,
+      (admin ? "/admin" : t("/en", "/zh")) + location.hash,
     );
     render();
   };
   $("#menu").onclick = () => $("nav").classList.toggle("open");
   $("nav").onclick = () => $("nav").classList.remove("open");
   $("footer").innerHTML =
-    `<div class="wrap" id="contact"><strong>UF CSA</strong><a href="mailto:${data.email}">${data.email}</a><a href="${esc(data.instagram)}">Instagram <span class="arrow" aria-hidden="true">→</span></a><a href="${esc(data.links)}">${t("All links", "更多链接")} <span class="arrow" aria-hidden="true">→</span></a><a href="${base}/admin">${t("Admin", "管理后台")}</a></div>`;
+    `<div class="wrap" id="contact"><strong>UF CSA</strong><a href="mailto:${data.email}">${data.email}</a><a href="${esc(data.instagram)}">Instagram <span class="arrow" aria-hidden="true">→</span></a><a href="${esc(data.links)}">${t("All links", "更多链接")} <span class="arrow" aria-hidden="true">→</span></a><a href="/admin">${t("Admin", "管理后台")}</a></div>`;
   if (admin && !preview) return editor();
   $("main").innerHTML = `<section id="top"></section>
   <section class="wrap block" id="events">
@@ -160,31 +160,38 @@ function hero() {
       }),
   );
 }
-async function api(login) {
+async function api(credentials) {
   try {
-    const res = await fetch(login ? "/api/login" : "/api/site", {
-      method: login ? "POST" : "PUT",
+    const res = await fetch(credentials ? "/api/login" : "/api/site", {
+      method: credentials ? "POST" : "PUT",
       headers: {
-        Authorization: "Bearer " + token,
+        ...(token ? { Authorization: "Bearer " + token } : {}),
         "Content-Type": "application/json",
       },
-      body: login
-        ? null
+      body: credentials
+        ? JSON.stringify(credentials)
         : JSON.stringify({ version: site.version, data: draft }),
     });
     if (res.ok) return await res.json();
+    if (credentials && res.status === 401) {
+      $(".signin [role=alert]").textContent = t(
+        "Incorrect username or password.",
+        "用户名或密码错误。",
+      );
+      return;
+    }
     alert(
       {
-        401: t("Invalid access key.", "密钥错误。"),
+        401: t(
+          "Session ended. Copy your edits before signing in again.",
+          "会话已结束，请复制修改内容后重新登录。",
+        ),
         409: t(
           "Someone else published changes. Copy your edits and reload.",
           "其他人已发布更新，请复制修改内容后刷新。",
         ),
         413: t("Content too large. Shorten the text.", "内容过长，请精简。"),
-        503: t(
-          "Configure ADMIN_TOKEN in Cloudflare.",
-          "请在 Cloudflare 设置 ADMIN_TOKEN。",
-        ),
+        503: t("Editor service unavailable.", "编辑服务暂不可用。"),
       }[res.status] || t("Request failed.", "请求失败。"),
     );
   } catch {
@@ -195,22 +202,30 @@ function editor() {
   $("main").innerHTML =
     `<section class="wrap block edit"><h2>${t("Site editor", "网站管理")}</h2><form></form></section>`;
   const f = $("form");
-  if (!site) {
-    f.textContent = t(
-      "Connect the Pages D1 database and apply the migration to edit.",
-      "请配置 Pages D1 数据库并执行迁移后再编辑。",
-    );
-    return;
-  }
   if (!draft) {
-    f.innerHTML = `<label>${t("Admin access key", "管理员密钥")}<input type="password" required autocomplete="current-password"></label><button class="btn">${t("Sign in", "登录")}</button>`;
+    $(".edit").classList.add("signin");
+    $(".edit h2").textContent = t("Manager sign in", "管理员登录");
+    f.innerHTML = `<label>${t("Username", "用户名")}<input name="username" required autocomplete="username" autocapitalize="none"></label>
+    <label>${t("Password", "密码")}<input name="password" type="password" required autocomplete="current-password"></label>
+    <button class="btn">${t("Sign in", "登录")}</button><div role="alert"></div>`;
     f.onsubmit = async (e) => {
       e.preventDefault();
-      token = $("input").value;
-      if (await api(true)) {
-        draft = structuredClone(site.data);
-        editor();
-      } else token = "";
+      const result = await api({
+        username: f.username.value.trim().toLowerCase(),
+        password: f.password.value,
+      });
+      if (!result?.token) return;
+      site = await fetch("/api/site")
+        .then((r) => r.json())
+        .catch(() => null);
+      if (!site?.data) {
+        alert(t("Unable to load content.", "无法加载内容。"));
+        return;
+      }
+      token = result.token;
+      data = site.data;
+      draft = structuredClone(data);
+      editor();
     };
     return;
   }
@@ -291,6 +306,19 @@ function editor() {
     box.querySelector("textarea").focus();
   };
   $("#out").onclick = () => {
+    fetch("/api/logout", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + token },
+      body: "{}",
+      keepalive: true,
+    }).catch(() =>
+      alert(
+        t(
+          "Sign in again to revoke your previous session.",
+          "请重新登录以注销之前的会话。",
+        ),
+      ),
+    );
     draft = null;
     token = "";
     editor();

@@ -13,27 +13,29 @@ https://github.com/UFCSA2026/CSA_refer_version
 - `CSS`
 - `Vanilla JavaScript`
 - `Git / GitHub`
-- `Cloudflare Pages`
+- `Cloudflare Workers`
 
-网站通过 GitHub repository 管理代码，并通过 `Cloudflare Pages` 自动部署（Deploy）。
+网站通过 GitHub repository 管理代码，并通过 `Cloudflare Workers` 自动部署（Deploy）。
 
 ---
 
 # 1. Project Structure 项目结构
 
-- `public/` contains the HTML shell, styles, JavaScript, seed content and images served by Cloudflare Pages.
-- `functions/api/[action].js` handles sign-in and publishing. Only the site document is public.
-- `migrations/0001_content.sql` initializes D1. The local configuration in `local.jsonc` is for testing only.
+- `public/` contains the HTML shell, styles, JavaScript, seed content and images served by Cloudflare Workers.
+- `worker.js` handles sign-in and publishing. Only the site document is public.
+- `wrangler.jsonc` binds the SQLite-backed SiteEditor Durable Object.
 
 # 2. How the Website Works 网站如何运行
 
-Visit `/en` or `/zh`. The language toggle also works in `/admin`. The shared key stays in page memory. Use a password manager to share it with trusted editors and rotate it when officers change.
+Visit `/en` or `/zh`. The language toggle also works in `/admin`. Each manager has a unique username and generated password. Sessions stay in page memory for up to eight hours. Reloading requires signing in again. Signing in again revokes the previous session for that username.
+
+To add or rotate an account, run `node tools/manager.mjs issue username` in a private terminal. Store the displayed credentials in a password manager. Use `node tools/manager.mjs revoke username` to remove access. Deploy the updated managers.json for either change to take effect. This file contains only usernames and SHA-256 verifiers of randomly generated 256-bit secrets. Never substitute human-chosen passwords or commit credentials. Only enter production credentials on https://ufcsa.org/admin.
 
 在管理后台输入密钥，填写中英文内容，预览后发布。活动列表中的前两项也会出现在首页轮播中。可粘贴公开的 HTTPS 图片和报名链接。草稿仅保留在当前页面，刷新或离开前请先保存。若遇到版本冲突，请先复制修改内容再刷新。
 
 # 3. Content 内容
 
-Before first publication the site uses `public/content.json`. Publishing replaces the entire bilingual document in D1. Later deployments preserve those edits. Back up `GET /api/site` before major edits. There is no revision history. Keep the client and server schema in sync when migrating stored documents. The generated images illustrate campus life. Verify program details, contacts and dates with officers before launch.
+Before first publication the site uses `public/content.json`. Publishing replaces the entire bilingual document in the Durable Object. Later deployments preserve those edits. Back up `GET /api/site` before major edits. There is no revision history. Keep the client and server schema in sync when migrating stored documents. The generated images illustrate campus life. Verify program details, contacts and dates with officers before launch.
 
 # 4. Setup Local Development
 
@@ -83,15 +85,7 @@ origin  https://github.com/UFCSA2026/CSA_refer_version.git
 
 # 6. Run Website Locally
 
-Use Node.js 22+ from the repository root. Generate a private local key once, then run the database setup and Pages server.
-
-```sh
-test -f .dev.vars || printf 'ADMIN_TOKEN=%s\n' "$(openssl rand -hex 32)" > .dev.vars
-npx wrangler@4 d1 execute DB --config local.jsonc --local --file=migrations/0001_content.sql
-npx wrangler@4 pages dev public --d1 DB=local-only
-```
-
-Open the printed local URL and append `/admin`. Enter the value from .dev.vars. Never commit secrets. Test with a separate local database before publishing to production.
+Use Node.js 22+ and `npx wrangler@4 dev --local` from the repository root. Local Durable Object storage is separate from production. Use a disposable manager for local testing and revoke it before committing.
 
 # 7. IMPORTANT — 不要直接修改 main
 
@@ -708,6 +702,15 @@ final-final-photo.png
 
 ---
 
+# 22. Cloudflare Workers deployment
+
+Use Workers Builds for the existing web2026version2 service with the repository root as working directory and `npx wrangler@4 deploy` as the deployment command. Preserve the existing ufcsa.org custom domain and DNS. Deploy the Worker and public assets together. The first deployment provisions the CMS storage through the migration in wrangler.jsonc. No D1 binding or shared admin token is needed.
+
+Verify /admin, /en, /zh and /api/site on the deployed domain. Rate limit POST /api/login at the edge. Do not use production passwords on preview builds.
+
+<details>
+<summary>Historical Cloudflare Pages instructions (superseded by Workers)</summary>
+
 # 22. Cloudflare Pages Deployment
 
 Production 网站通过：
@@ -1003,6 +1006,8 @@ https://ufcsa.org/
 ```
 
 ---
+
+</details>
 
 # 32. Before Creating a Pull Request
 

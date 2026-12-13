@@ -1,5 +1,0 @@
-CREATE TABLE IF NOT EXISTS site (
-  id INTEGER PRIMARY KEY CHECK (id = 1),
-  version INTEGER NOT NULL,
-  data TEXT NOT NULL
-);
