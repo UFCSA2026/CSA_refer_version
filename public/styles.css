@@ -844,9 +844,11 @@ summary {
   outline: 2px solid blue;
 }
 @media (min-width: 1151px) {
-  .bar,
-  .bar nav {
+  .bar {
     gap: 1.35vw;
+  }
+  .bar nav {
+    gap: calc(1.35vw + 8px);
   }
 }
 @media (max-width: 720px) {
