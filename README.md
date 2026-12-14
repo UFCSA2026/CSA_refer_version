@@ -57,7 +57,13 @@ Run `node tests/accounts.mjs` with Node 24 against local Wrangler only. Set TEST
 
 # 3. Content 内容
 
-Sign in at `/admin` and choose **Edit website** to open the visual site editor. Choose a page or section on the left, edit English and Chinese content on the right, and check the desktop or mobile preview before publishing. Use **Add event** for Signature Events or **Add section** for text and images, event cards, a gallery, or resource links. **New page** creates a bilingual page with its own address and an optional link in the public navigation.
+Sign in at `/admin` and choose **Edit website** to open the visual site editor. Choose a page or section on the left, edit English and Chinese content on the right, and check the desktop or mobile preview before publishing. Use **Add event** for Signature Events or **Add section** for text and images, event cards, a gallery, or resource links. The logo links to the homepage. Navigation is fixed to About, Events, Resources, Sponsor, Contact and Forum under both `/en` and `/zh`. Each page has its own title and extra sections. Its built-in content is shared with the homepage. Previous custom pages are excluded from navigation and the next editor draft. Archived data is unchanged.
+
+### Community forum
+
+The forum at `/en/forum` and `/zh/forum` shares four boards across languages. Trending is a topic board. Visitors can read posts and replies. Writing requires an active, unmuted user session. Admin sessions alone do not authorize posting. A random Gator alias stays consistent across sections. Authors can delete their replies or their own thread including its replies. Removing a user account does not remove previous public posts.
+
+The first forum request creates the indexed `ufcsa_forum` table in the Worker's existing D1 binding. Live messages are separate from site version history and are omitted from editor previews. Published site restores do not roll back discussions. Run `tests/accounts.mjs` on a local Wrangler instance to exercise forum permissions, privacy and deletion.
 
 Use **Upload photo** to add JPEG, PNG, WebP, or AVIF images from your computer. The editor resizes them before upload. Wait for **Draft saved to cloud** before changing devices. Each editor has one private cloud draft. Incomplete forms stay local until valid. Draft photos appear publicly only after publishing. **Publish site** updates the working website through the editor without a GitHub push or Worker redeployment.
 

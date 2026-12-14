@@ -225,8 +225,8 @@ export function profile(root, me, t) {
       .querySelectorAll("input,select,textarea")
       .forEach((field) => (field.disabled = true));
     form.querySelector("output").textContent = t(
-      "Muted · Your profile is read-only. You can still change your password.",
-      "已禁言 · 个人资料为只读，仍可修改密码。",
+      "Muted · You can read the forum and change your password. Posting and profile editing are disabled.",
+      "已禁言 · 无法发帖、回复或编辑个人资料，仍可浏览论坛和修改密码。",
     );
     form.onsubmit = (e) => e.preventDefault();
   }
@@ -813,12 +813,12 @@ export async function directory(root, me, t, mediaType) {
         "此操作将更改共用密码，并退出两个门户的会话。",
       ),
       mute: t(
-        "Profile editing and photo uploads will be blocked. Sign-in and password changes stay available.",
-        "暂停编辑个人资料及上传照片，仍可登录和修改密码。",
+        "Forum posts, replies, profile editing and photo uploads will be blocked. Sign-in and password changes stay available.",
+        "暂停发帖、回复、编辑个人资料及上传照片，仍可登录和修改密码。",
       ),
       unmute: t(
-        "Restore profile editing and photo uploads.",
-        "恢复编辑个人资料及上传照片。",
+        "Restore forum posting, replies, profile editing and photo uploads.",
+        "恢复发帖、回复、编辑个人资料及上传照片。",
       ),
     }[action];
     dialog.innerHTML = `<button type="button" aria-label="${t("Close", "关闭")}">×</button>

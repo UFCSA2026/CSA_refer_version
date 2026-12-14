@@ -28,9 +28,8 @@ const accountPage =
   requestPage ||
   /^\/(?:(?:en|zh)\/)?account\/?$/.test(location.pathname);
 let me;
-const slug = /^\/(?:(?:en|zh)\/)?page\/([a-z0-9-]+)\/?$/.exec(
-  location.pathname,
-)?.[1];
+const publicPath = location.pathname.replace(/^\/(en|zh)(?=\/|$)/, "");
+const slug = accountPage ? undefined : /^\/(?:page\/)?([a-z0-9-]+)\/?$/.exec(publicPath)?.[1];
 const t = (en, zh) => (lang === "zh" ? zh : en);
 const isPreview =
   window.parent !== window &&
@@ -38,7 +37,7 @@ const isPreview =
 
 if (isPreview) {
   document.body.classList.add("site-preview");
-  window.addEventListener("message", (event) => {
+  window.addEventListener("message", async (event) => {
     const message = event.data;
     if (
       event.origin !== location.origin ||
@@ -58,6 +57,11 @@ if (isPreview) {
       images: message.images,
       onLanguage: () => toBuilder({ type: "language" }),
     });
+    if (page?.slug === "forum") {
+      const { mountForum } = await import("./forum.js");
+      const root = main.querySelector(".forum");
+      if (root) mountForum(root, message.lang, null, null);
+    }
     if (message.focus === "top") scrollTo(0, 0);
     else if (message.focus === "footer")
       document.querySelector("footer").scrollIntoView();
@@ -131,7 +135,7 @@ async function render(data) {
         "",
         (accountPage
           ? location.pathname
-          : pageUrl(lang, page || (slug && { slug }))) + location.hash,
+          : pageUrl(lang, page || (slug && { slug }))) + location.search + location.hash,
       );
       render(data);
     },
@@ -140,11 +144,19 @@ async function render(data) {
   if (admin) {
     if (me) icon.href = "/admin/profile";
     else icon.remove();
-  } else if (!accountPage && !me) {
-    icon.onclick = (event) => {
+  } else if (!accountPage) {
+    let refresh;
+    const login = () => studentDialog(icon, refresh);
+    if (!me) icon.onclick = (event) => {
       event.preventDefault();
-      studentDialog(icon);
+      login();
     };
+    if (page?.slug === "forum") {
+      const root = main.querySelector(".forum");
+      const { mountForum } = await import("./forum.js");
+      refresh = () => mountForum(root, lang, me, login);
+      if (root.isConnected) refresh();
+    }
   }
   if (!accountPage) return;
   document.title =
@@ -213,7 +225,7 @@ async function render(data) {
   }
 }
 
-function studentDialog(icon) {
+function studentDialog(icon, onLogin) {
   const modal = document.createElement("dialog");
   modal.className = "student-login";
   modal.setAttribute("aria-labelledby", "student-heading");
@@ -233,6 +245,7 @@ function studentDialog(icon) {
       icon.onclick = null;
       modal.close();
       icon.focus({ preventScroll: true });
+      onLogin?.();
       return true;
     },
   );

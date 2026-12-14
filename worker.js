@@ -1,3 +1,4 @@
+import { forum, prepareForum } from "./forum.js";
 import { queueSync, initializeSync, runSync, syncStatus } from "./editor-sync.js";
 import { logActivity, sectionsChanged } from "./editor-activity.js";
 import { DurableObject } from "cloudflare:workers";
@@ -87,6 +88,15 @@ export class SiteEditor extends DurableObject {
     if (read && path.startsWith("/media/")) {
       const id = await resolveMedia(db, path.slice(7));
       return id ? serveMedia(db, this.env, request, id) : reply(null, 404);
+    }
+    if (path === "/api/forum") {
+      return forum(request, db, this.env.DB, () => {
+        this.forumReady ??= prepareForum(this.env.DB).catch((error) => {
+          this.forumReady = null;
+          throw error;
+        });
+        return this.forumReady;
+      });
     }
     if (path === "/api/library") {
       const credentials = await sessionCredentials(request);
@@ -219,7 +229,7 @@ export default {
     if (request.method === "POST" || request.method === "PUT") {
       const size = Number(request.headers.get("content-length") ?? -1);
       const limit =
-        pathname === "/api/me"
+        pathname === "/api/forum" ? 20000 : pathname === "/api/me"
           ? 230000
           : pathname === "/api/media"
             ? request.headers.get("content-type")?.startsWith("video/")
@@ -232,13 +242,13 @@ export default {
     }
     if (
       request.method === "POST" &&
-      (isAuthRoute(pathname) || ["/api/password", "/api/accounts", "/api/me"].includes(pathname))
+      (isAuthRoute(pathname) || ["/api/password", "/api/accounts", "/api/me", "/api/forum"].includes(pathname))
     ) {
       if (request.headers.get("content-type")?.split(";")[0].trim() !== "application/json")
         return reply(null, 415);
       const ip = request.headers.get("CF-Connecting-IP") || "local";
       const { success } = await env.AUTH_LIMIT.limit({
-        key: (isAuthRoute(pathname) ? "ip:" : "management:") + ip,
+        key: (pathname === "/api/forum" ? "forum:" : isAuthRoute(pathname) ? "ip:" : "management:") + ip,
       });
       if (!success) return reply({ error: "limit" }, 429);
     }

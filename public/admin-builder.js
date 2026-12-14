@@ -1,6 +1,6 @@
 import { optimizeImage } from "./photo-upload.js";
 import { pickPhoto, resolvePhoto } from "./media-library.js";
-import { blockId, homeSections, layoutFor, mediaId, mediaReferences, newItem, newSection, pageUrl, previewChannel, sectionTemplates, siteSizeLimit, slugify } from "./layout.js";
+import { blockId, homeSections, layoutFor, mediaId, mediaReferences, newItem, newSection, pageUrl, previewChannel, sectionTemplates, siteSizeLimit, sharedSection } from "./layout.js";
 import { valid } from "./schema.js";
 
 const node = (tag, className = "", content) => {
@@ -106,7 +106,8 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
   const templates = find(".builder-templates");
   const page = () => draft.layout.pages.find((item) => item.id === pageId);
   const blocks = () => page()?.sections || draft.layout.home;
-  const block = () => blocks().find((entry) => entry.id === selected);
+  const shared = () => draft.layout.home.find((item) => item.id === sharedSection(page()?.slug));
+  const block = () => selected === shared()?.id ? shared() : blocks().find((entry) => entry.id === selected);
   const liveImages = mediaReferences(site.data);
   const title = (pair) => pair?.[0] || pair?.[1] || "Untitled";
 
@@ -226,7 +227,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
       updatePreviewBar();
       queueFrame();
     }
-    if (message.type === "select" && blocks().some((entry) => message.id === entry.id) && selected !== message.id) {
+    if (message.type === "select" && (blocks().some((entry) => message.id === entry.id) || shared()?.id === message.id) && selected !== message.id) {
       selected = message.id;
       refresh();
     }
@@ -352,39 +353,31 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     for (const entry of draft.layout.pages) {
       pageList.append(outlineRow(title(entry.title), "▱", pageId === entry.id, () => selectPage(entry.id)));
     }
-    const addPage = button("+ New page", () => {
-      let slug = "new-page";
-      for (let ordinal = 2; draft.layout.pages.some((entry) => entry.slug === slug); ordinal++) slug = "new-page-" + ordinal;
-      const entry = { id: blockId("p"), title: ["New page", "新页面"], slug, nav: true, sections: [] };
-      draft.layout.pages.push(entry);
-      selectPage(entry.id);
-      changed();
-    }, "builder-add");
-    addPage.disabled = draft.layout.pages.length >= 24;
-
     const layerList = node("div", "builder-list");
-    for (const entry of blocks()) {
+    const entries = shared() ? [shared(), ...blocks()] : blocks();
+    for (const entry of entries) {
       const name = entry.title || (entry.type === "builtin" && (draft[entry.id]?.title || homeSections[entry.id]));
       layerList.append(outlineRow(title(name), icons[entry.type], selected === entry.id, () => {
         selected = entry.id;
         refresh("section", "inspector");
       }, entry.hidden));
     }
-    if (!pageId) layerList.append(outlineRow("Footer & links", "↗", selected === "footer", () => {
+    if (!pageId || page()?.slug === "contact") layerList.append(outlineRow("Footer & links", "↗", selected === "footer", () => {
       selected = "footer";
       refresh("footer", "inspector");
     }));
     const addSection = button("+ Add section", () => templates.showModal(), "builder-add");
     addSection.disabled = blocks().length >= (pageId ? 24 : 32);
     outline.append(
-      outlineGroup("Pages", pageList, addPage),
+      outlineGroup("Pages", pageList),
       outlineGroup(pageId ? "Page sections" : "Home sections", layerList, addSection),
     );
   }
 
   function outlineGroup(label, list, add) {
     const group = node("div", "builder-group");
-    group.append(node("h2", "", label), list, add);
+    group.append(node("h2", "", label), list);
+    if (add) group.append(add);
     return group;
   }
 
@@ -409,24 +402,10 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     inspector.replaceChildren();
     if (selected === "page") {
       const active = page();
-      const pages = draft.layout.pages;
-      const index = pages.indexOf(active);
-      heading("Page settings", "Page");
-      inspector.append(orderActions(index, pages.length, (destination) => {
-        move(pages, index, destination);
-        refresh();
-        changed();
-      }));
-      inspector.append(bilingual(active, "title", "Page title"), field("Web address", active.slug, (value) => {
-        active.slug = slugify(value);
-        updatePreviewBar();
-      }, { maxLength: 48, normalizeOnBlur: () => active.slug }), toggle("Show in site navigation", active.nav, (value) => { active.nav = value; changed(); }));
-      inspector.append(button("Delete page", () => {
-        if (!confirm("Delete this page and its sections from the draft?")) return;
-        draft.layout.pages.splice(draft.layout.pages.indexOf(active), 1);
-        selectPage("");
-        changed();
-      }, "builder-remove"));
+      heading(title(active.title), "Page");
+      inspector.append(bilingual(active, "title", "Page title"));
+      if (shared()) inspector.append(node("p", "", "The first section is shared with the homepage."));
+      if (active.slug === "forum") inspector.append(node("p", "", "Live discussions are only shown on the public site."));
       return;
     }
     if (selected === "footer") {
@@ -439,7 +418,8 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     heading(entry.type === "builtin" ? homeSections[entry.id][0] : sectionTemplates[entry.type].name[0], pageId ? "Page section" : "Home section");
     const list = blocks();
     const index = list.indexOf(entry);
-    inspector.append(orderActions(index, list.length, (destination) => {
+    if (entry === shared()) inspector.append(node("p", "", "Changes here also update the homepage."));
+    else inspector.append(orderActions(index, list.length, (destination) => {
       move(list, index, destination);
       refresh("section");
       changed();
@@ -449,7 +429,8 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
       selected = list[index]?.id || list[index - 1]?.id || "page";
       refresh(selected === "page" ? "top" : "section");
       changed();
-    }), toggle("Show this section on the website", !entry.hidden, (value) => {
+    }));
+    inspector.append(toggle("Show this section on the website", !entry.hidden, (value) => {
       entry.hidden = !value;
       drawOutline();
       changed();

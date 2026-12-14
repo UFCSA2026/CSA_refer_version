@@ -1,5 +1,5 @@
 import {avatar} from "./members.js";
-import { layoutFor, pageUrl } from "./layout.js";
+import { layoutFor, pageUrl, sitePages, sharedSection } from "./layout.js";
 
 const $ = (selector) => document.querySelector(selector);
 const esc = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
@@ -22,27 +22,15 @@ export function showSite(data, { lang, page, missing, admin, me, images = {}, se
   const home = pageUrl(lang);
   const layout = layoutFor(data);
   const visible = new Set(layout.home.filter((section) => section.type === "builtin" && !section.hidden).map((section) => section.id));
-  const nav = [
-    ["top", "Home", "首页"],
-    ["about", "About Us", "关于我们", "about"],
-    ["events", "Events", "活动", "events"],
-    ["programs", "Programs", "项目", "directory"],
-    ["resources", "Resources", "资源", "directory"],
-    ["partners", "Sponsors", "合作赞助", "partners"],
-    ["contact", "Contact", "联系"],
-  ];
-  const customLinks = layout.pages.filter((entry) => entry.nav).map((entry) =>
-    `<a href="${esc(pageUrl(lang, entry))}"${page?.id === entry.id ? ' aria-current="page"' : ""}>${tr(entry.title)}</a>`);
-  const homeHref = (id) => `${page || missing || admin ? home : ""}#${id}`;
-  const showJoin = welcomeButton();
-  const navLinks = nav.filter(([id, , , section]) => (!section || visible.has(section)) && (id !== "resources" || data.directory.resources));
+  const links = sitePages.map(([slug, en, cn]) =>
+    `<a href="${pageUrl(lang, { slug })}"${page?.slug === slug ? ' aria-current="page"' : ""}>${t(en, cn)}</a>`);
   document.documentElement.lang = t("en", "zh-Hans");
   document.title = (admin ? t("Admin", "管理后台") : page?.title?.[+zh] || data.hero.title[+zh]) + " | UF CSA";
-  $("header").innerHTML = `<div class="wrap bar${customLinks.length ? " bar-with-pages" : ""}">
-    <a class="brand" aria-label="${t("UF Chinese Student Association home", "佛大中国学生会首页")}" href="${homeHref("top")}">${logo}</a>
-    <nav>${navLinks.map(([id, en, cn]) => `<a href="${homeHref(id)}">${t(en, cn)}</a>`).join("")}${customLinks.length ? `<details class="site-pages"><summary>${t("Pages", "其他页面")}</summary><div>${customLinks.join("")}</div></details>` : ""}</nav>
+  $("header").innerHTML = `<div class="wrap bar">
+    <a class="brand" aria-label="${t("UF Chinese Student Association home", "佛大中国学生会首页")}" href="${home}">${logo}</a>
+    <nav>${links.join("")}</nav>
     <button id="lang"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12H22"/></svg>${t("中文", "English")}</button>
-    ${showJoin}<button id="menu" aria-label="${t("Menu", "菜单")}" aria-expanded="false">☰</button>
+    <button id="menu" aria-label="${t("Menu", "菜单")}" aria-expanded="false">☰</button>
     <a class="account-link" href="/account" aria-label="${me?t('My profile','我的资料'):t('Sign in','登录')}">${me?avatar(me):`<svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 22v-2a8 6 0 0 1 16 0v2"/></svg><span>${t('Login','登录')}</span>`}</a></div>`;
   $("#lang").onclick = onLanguage;
   $("#menu").onclick = () => {
@@ -65,9 +53,20 @@ export function showSite(data, { lang, page, missing, admin, me, images = {}, se
     return;
   }
   const eventLists = new Map([["events", data.events]]);
-  const blocks = (page ? page.sections : layout.home).filter((section) => !section.hidden);
-  main.innerHTML = (page ? `<div class="page-heading"><div class="wrap"><h1>${tr(page.title)}</h1></div></div>` : visible.has("hero") ? "" : '<div id="top" class="top-anchor"></div>') +
-    blocks.map((block) => block.type === "builtin" ? builtinBlock(block) : contentBlock(block)).join("");
+  const builtIn = layout.home.find((item) => item.id === sharedSection(page?.slug));
+  const blocks = page ? [builtIn, ...page.sections] : layout.home;
+  let heading = visible.has("hero") ? "" : '<div id="top" class="top-anchor"></div>';
+  if (page) heading = `<div class="page-heading"><div class="wrap"><h1>${tr(page.title)}</h1></div></div>`;
+  if (page?.slug === "contact") heading += `<section class="wrap contact-links">
+    <a href="mailto:${esc(data.email)}">${esc(data.email)} ↗</a>
+    <a href="${esc(data.instagram)}">Instagram ↗</a>
+    <a href="${esc(data.links)}">${t("All links", "更多链接")} ↗</a></section>`;
+  if (page?.slug === "forum") heading = `<div class="forum-banner"><div class="wrap">
+    <div class="label">UF CSA</div><h1>${tr(page.title)}</h1>
+    <p>${t("Share a resource, find a friend or start a conversation.", "分享实用资源，结识志同道合的朋友，聊聊校园生活。")}</p>
+    </div></div><section class="wrap forum"></section>`;
+  main.innerHTML = heading + blocks.filter((block) => block && !block.hidden)
+    .map((block) => block.type === "builtin" ? builtinBlock(block) : contentBlock(block)).join("");
 
   main.querySelectorAll("[data-event]").forEach((button) => {
     button.onclick = () => detail(eventLists.get(button.dataset.collection)[Number(button.dataset.event)]);
@@ -79,10 +78,6 @@ export function showSite(data, { lang, page, missing, admin, me, images = {}, se
     if (marked) marked.dataset.selected = "true";
   }
   updateAnchor();
-
-  function welcomeButton() {
-    return visible.has("join") ? `<a class="btn" href="${homeHref("join")}">${t("Join Us", "加入我们")} <span class="arrow" aria-hidden="true">→</span></a>` : "";
-  }
 
   function photo(item, eager = false) {
     const source = images[item.image] || item.image;
@@ -104,7 +99,7 @@ export function showSite(data, { lang, page, missing, admin, me, images = {}, se
     if (id === "directory") return directory(block, marker);
     const item = data[id];
     const joinLink = id === "about" && visible.has("join");
-    const link = joinLink ? "#join" : "mailto:" + esc(data.email) + "?subject=" + encodeURIComponent(item.title[+zh]);
+    const link = joinLink ? pageUrl(lang, { slug: "contact" }) : "mailto:" + esc(data.email) + "?subject=" + encodeURIComponent(item.title[+zh]);
     return `<section id="${id}" ${marker}><div class="wrap block split">${photo(item)}<div><h2>${tr(item.title)}</h2><p>${tr(item.body)}</p>
       <a class="btn" href="${link}">${joinLink ? t("Get involved", "参与活动") : t("Email us", "发送邮件")} <span class="arrow" aria-hidden="true">→</span></a></div></div></section>`;
   }
@@ -161,8 +156,8 @@ export function showSite(data, { lang, page, missing, admin, me, images = {}, se
     if (!root) return;
     const items = [data.hero, ...(visible.has("events") ? data.events.slice(0, 2) : [])];
     const item = items[slide];
-    const explore = visible.has("events") ? `<a class="btn" href="#events">${t("Explore Events", "浏览活动")} →</a>` : "";
-    const about = visible.has("about") ? `<a class="btn outline" href="#about">${t("About Us", "关于我们")}</a>` : "";
+    const explore = visible.has("events") ? `<a class="btn" href="${pageUrl(lang, { slug: "events" })}">${t("Explore Events", "浏览活动")} →</a>` : "";
+    const about = visible.has("about") ? `<a class="btn outline" href="${pageUrl(lang, { slug: "about" })}">${t("About Us", "关于我们")}</a>` : "";
     root.innerHTML = `${photo(item, true) || photo(data.hero, true)}<div class="wrap intro"><div class="label">${slide ? tr(item.date) : t("University of Florida", "佛罗里达大学")}</div>
       <h1>${tr(item.title)}</h1><p>${tr(item.body)}</p><div class="actions">${slide ? `<button class="btn" id="more">${t("View details", "查看详情")} →</button>` : explore + about}</div></div>
       ${items.length > 1 ? `<div class="wrap controls">${items.map((_, i) => `<button aria-label="${t("Slide", "幻灯片")} ${i + 1}" class="${i === slide ? "on" : ""}"></button>`).join("")}<button aria-label="${t("Previous", "上一张")}">←</button><button aria-label="${t("Next", "下一张")}">→</button></div>` : ""}`;

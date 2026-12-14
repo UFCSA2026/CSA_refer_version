@@ -131,6 +131,19 @@ export async function checkSession(storage, { user, hash, portal, key }, adminOn
   return isAdmin(account) && permissions(user, account);
 }
 
+// A random forum identity follows the account across password and profile changes.
+export async function forumMember(storage, credentials, writing) {
+  return storage.transaction(async (tx) => {
+    if (credentials.portal !== "student" || !(await checkSession(tx, credentials, false))) return null;
+    const { key, record } = await findAccount(tx, credentials.user);
+    if (writing && !record.muted && !record.forumId) {
+      record.forumId = crypto.randomUUID();
+      await tx.put(key, record);
+    }
+    return { id: record.forumId, muted: record.muted };
+  });
+}
+
 async function login(db, credentials) {
   const user = normalize(credentials.username);
   const portal = credentials.portal === "admin" ? "admin" : "student";

@@ -38,15 +38,30 @@ export const videoSizeLimit = 90_000_000;
 export const mediaSizeLimit = 1_500_000;
 export const siteSizeLimit = 350_000;
 
+// Keep stable IDs for drafts, previews and existing publications without a layout.
+export const sitePages = [
+  ["about", "About", "关于我们", "about"],
+  ["events", "Events", "活动", "events"],
+  ["resources", "Resources", "资源", "directory"],
+  ["sponsor", "Sponsor", "赞助", "partners"],
+  ["contact", "Contact", "联系我们", "join"],
+  ["forum", "Forum", "论坛"],
+];
+
+export const sharedSection = (slug) => sitePages.find(([key]) => key === slug)?.[3];
+
 export function layoutFor(data) {
-  return data.layout ?? {
-    home: Object.keys(homeSections).map((id) => ({ id, type: "builtin", hidden: false })),
-    pages: [],
+  return {
+    home: data.layout?.home ?? Object.keys(homeSections).map((id) => ({ id, type: "builtin", hidden: false })),
+    pages: sitePages.map(([slug, en, zh], i) => {
+      const saved = data.layout?.pages.find((page) => page.slug === slug);
+      return { id: "p-" + String(i + 1).padStart(8, "0"), slug, nav: true,
+        title: saved?.title ?? [en, zh], sections: saved?.sections ?? [] };
+    }),
   };
 }
 
 export const blockId = (prefix) => prefix + "-" + crypto.randomUUID().slice(0, 8);
-export const slugify = (text) => text.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48).replace(/-$/, "");
 
 export function newItem(type) {
   switch (type) {
@@ -63,7 +78,7 @@ export function newSection(type) {
 }
 
 export function pageUrl(lang, page) {
-  return `/${lang}${page ? "/page/" + page.slug : ""}`;
+  return `/${lang}${page ? "/" + page.slug : ""}`;
 }
 
 export const previewChannel = "ufcsa-site-preview";

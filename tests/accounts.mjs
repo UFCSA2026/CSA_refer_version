@@ -220,6 +220,34 @@ assert.equal(
   (await call("me", undefined, outsideUser.token)).access.level,
   "student",
 );
+// Forum reads are public. Only an active user session may post.
+const post = {
+  action: "post", section: "resources", title: "Study tips",
+  body: "Study together? 一起学习", author: "untrusted",
+};
+const board = "forum?section=resources";
+await call("forum", post, null, 401);
+await call("forum", post, token, 401);
+await call("forum", { ...post, section: "unknown" }, second.token, 400);
+await call("forum", { ...post, body: "  " }, second.token, 400);
+const topic = await call("forum", post, second.token, 201);
+const thread = board + "&thread=" + topic.id;
+const publicView = (await call(thread)).topic;
+assert.equal(publicView.mine, false);
+assert.match(publicView.author, /^Gator [A-F0-9]{8}$/);
+assert(!JSON.stringify(publicView).includes(email));
+assert.equal(publicView.body, post.body);
+assert.equal((await call(thread, undefined, second.token)).topic.mine, true);
+const remove = { action: "delete", id: topic.id };
+await call("forum", remove, outsideUser.token, 404);
+const replyPost = { ...post, parent: topic.id };
+await call("forum", { ...replyPost, section: "trending" }, outsideUser.token, 404);
+const answer = await call("forum", replyPost, outsideUser.token, 201);
+assert.equal((await call(board)).items.find((item) => item.id === topic.id).replies, 1);
+assert.equal((await call(thread)).items[0].id, answer.id);
+await call("forum", remove, second.token);
+await call(thread, undefined, null, 404);
+await call("forum", { ...remove, id: answer.id }, outsideUser.token, 404);
 await requests(outsideUser.token, 403);
 assert(!(await requests(token)).some((r) => r.user === outside));
 await call(
@@ -266,6 +294,7 @@ assert(students.every((row) => row.role === "student"));
 const mute = { action: "mute", email, current: pw, muted: true };
 await call("accounts", mute, webManager.token);
 assert.equal((await call("me", undefined, second.token)).muted, true);
+await call("forum", post, second.token, 403);
 await call("me", { ...account, bio: "Blocked" }, second.token, 403);
 await call("accounts", { ...mute, muted: false }, webManager.token);
 await call("me", { ...account, bio: "Allowed" }, second.token);

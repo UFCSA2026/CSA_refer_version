@@ -62,10 +62,10 @@ footer div,
   justify-content: space-between;
 }
 .brand img {
-  width: 23.3%;
+  width: 20%;
 }
 .brand svg {
-  width: 72.7%;
+  width: 76%;
   transform: translateY(6%);
 }
 .bar > :not(.brand) {
@@ -112,13 +112,6 @@ summary:hover {
 }
 .btn:hover {
   background: #c03c08;
-}
-.bar .btn {
-  padding: 11px 20px;
-  background: #073786;
-}
-.bar .btn:hover {
-  background: var(--blue);
 }
 #top {
   position: relative;
@@ -423,9 +416,6 @@ summary {
     gap: 14px;
     font-size: 14px;
   }
-  .bar .btn {
-    padding: 8px 11px;
-  }
   #lang svg {
     display: none;
   }
@@ -503,9 +493,6 @@ summary {
   .bar {
     gap: 8px;
   }
-  .bar .btn {
-    padding: 7px;
-  }
 }
 .arrow {
   display: inline-block;
@@ -567,7 +554,7 @@ summary {
 @media (max-width: 1160px) {
   .bar,
   nav {
-    gap: 1.5vw;
+    gap: clamp(14px, 1.5vw, 22px);
   }
 }
 @media (max-width: 850px) {
@@ -684,46 +671,21 @@ summary {
 .cards button:not(:has(img)) {
   min-height: 105px;
 }
-.bar-with-pages nav {
-  gap: clamp(8px, 1.3vw, 20px);
+.page-heading + .directory { padding-top: 40px; }
+.contact-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+  gap: 16px;
+  padding: 48px 0;
 }
-.site-pages {
-  position: relative;
-  margin: 0;
-  font-weight: 600;
-}
-.site-pages summary {
-  background: transparent;
-  padding: 0;
-}
-.site-pages div {
-  min-width: 185px;
-  max-height: 55vh;
-  overflow: auto;
-  position: absolute;
-  top: calc(100% + 10px);
-  right: 0;
-  border-radius: 6px;
-  padding: 6px;
+.contact-links a {
+  color: #123e83;
   background: white;
-  box-shadow: 0 4px 18px #14274033;
+  padding: 23px;
+  border-radius: 12px;
+  border: 1px solid #dbe3ed;
 }
-.site-pages a {
-  display: block;
-  padding: 6px 9px;
-}
-.site-pages a.active:after {
-  display: none;
-}
-@media (max-width: 1150px) {
-  .site-pages {
-    text-align: center;
-  }
-  .site-pages div {
-    position: static;
-    box-shadow: none;
-  }
-}
+.contact-links a:hover { border-color: var(--orange); }
 .site-preview [data-selected] {
   outline: 3px solid #f05418;
   outline-offset: -3px;
