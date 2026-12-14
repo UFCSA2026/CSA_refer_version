@@ -891,3 +891,13 @@ summary {
     display: none;
   }
 }
+
+dialog.student-login {
+  width: min(92vw, 470px);
+  max-height: 90dvh;
+  overscroll-behavior: contain;
+}
+dialog.student-login:has(.registration) { width: min(92vw, 760px); }
+.student-login .edit.signin { margin: 0; }
+.student-login h2 { padding-right: 28px; }
+body:has(.student-login[open]) { overflow: hidden; }

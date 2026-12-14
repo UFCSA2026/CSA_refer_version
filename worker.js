@@ -45,7 +45,7 @@ export class SiteEditor extends DurableObject {
     return db.transaction(async (tx) => {
       if (!(await checkSession(tx, credentials, !logout))) return reply(null, 401);
       if (logout) {
-        await tx.delete("session:" + credentials.user);
+        await tx.delete(credentials.key);
         return reply(true);
       }
       const { version, data } = payload || {};

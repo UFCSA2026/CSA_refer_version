@@ -31,7 +31,13 @@ export function fields(t, p = {}, optional = false) {
     `<label>${label}<select name="${key}" ${optional ? "" : "required"}><option value="">${t("Select", "请选择")}</option>${choices[key].map((pair) => `<option value="${pair[0]}" ${pair[0] === p[key] ? "selected" : ""}>${t(...pair)}</option>`).join("")}</select></label>`;
   return `<div class="pair">${input(t("English name", "英文名"), "english", p.english, "required maxlength=80 autocomplete=name")}${input(t("Chinese name (optional)", "中文名（选填）"), "chinese", p.chinese, "maxlength=80")}${select(t("Degree / affiliation", "学位 / 身份"), "degree")}${select(t("Class year", "毕业年份"), "year")}${input(t("Major", "专业"), "major", p.major, "maxlength=120 " + (optional ? "" : "required"))}${select(t("Gender", "性别"), "gender")}</div>`;
 }
-export const auth = () => ({ Authorization: "Bearer " + sessionStorage.csa });
+export const adminPortal = /^\/(?:(?:en|zh)\/)?admin(?:\/|$)/.test(
+  location.pathname,
+);
+export const sessionKey = adminPortal ? "ufcsa.admin" : "ufcsa.student";
+export const auth = () => ({
+  Authorization: "Bearer " + sessionStorage.getItem(sessionKey),
+});
 export async function api(route, payload) {
   const res = await fetch("/api/" + route, {
     headers: { ...auth(), "Content-Type": "application/json" },
@@ -46,8 +52,8 @@ export async function logout() {
   try {
     await api("logout", {});
   } finally {
-    sessionStorage.removeItem("csa");
-    location.replace("/account");
+    sessionStorage.removeItem(sessionKey);
+    location.replace(adminPortal ? "/admin" : "/account");
   }
 }
 export const avatar = (me) =>
@@ -131,7 +137,7 @@ export function profile(root, me, t) {
   const photo = (name, label) =>
     `<label class="pick">${label}<input type=file data-image="${name}" accept="image/jpeg,image/png,image/webp"></label><button type=button data-remove="${name}">${t("Remove", "移除")}</button>`;
   root.innerHTML = `<section class="member wrap">
- <div class="member-top"><h2>${t("My profile", "我的资料")}</h2>${me.role === "admin" ? `<a href="/admin">${t("Admin portal", "管理后台")} ↗</a>` : ""}<button id="exit">${t("Sign out", "退出")}</button></div>
+ <div class="member-top"><h2>${t("My profile", "我的资料")}</h2>${me.role === "admin" ? `<a href="/admin/dashboard">${t("Admin portal", "管理后台")} ↗</a>` : ""}<button id="exit">${t("Sign out", "退出")}</button></div>
  <form id="personal" class="sheet">
  <div class="cover"></div><div class="face"></div>
  <h3>${esc(p.english || me.user)} ${esc(p.chinese)}</h3>
@@ -188,8 +194,8 @@ export function profile(root, me, t) {
   });
   bind(root.querySelector("#password"), t, async (values) => {
     await api("password", values);
-    sessionStorage.removeItem("csa");
-    location.replace("/account");
+    sessionStorage.removeItem(sessionKey);
+    location.replace(adminPortal ? "/admin" : "/account");
   });
 }
 export async function directory(root, me, t) {

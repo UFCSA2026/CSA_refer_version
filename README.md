@@ -27,7 +27,7 @@ https://github.com/UFCSA2026/CSA_refer_version
 
 # 2. How the Website Works 网站如何运行
 
-Use **Login** at the right edge of the header or open `/account`. Students must verify an exact @ufl.edu address with an emailed code. Existing public registrations default to student access. Previously provisioned editor accounts and the protected manager retain admin rights. Sessions are saved in sessionStorage for up to eight hours. Signing in again or changing a password invalidates the previous session.
+Use **Login** at the right edge of the header to sign in without leaving the current page. Select the avatar to open `/account`. Students must verify an exact @ufl.edu address with an emailed code. Existing public registrations default to student access. Previously provisioned editor accounts and the protected manager retain admin rights. Sessions are saved in sessionStorage for up to eight hours. A UF email with admin access uses the same password for both portals. Student login never grants editing privileges. Sign in separately at `/admin` to open `/admin/dashboard` in a new tab. Signing out or signing in again affects only that portal. Password resets and access changes invalidate both sessions.
 
 The private profile supports a name, optional Chinese name, affiliation, graduation year, major, gender, short bio, profile picture and banner. The browser crops photos to JPEG before upload. Profile images stay separate from public site media. Students can update their own details and password. Email accounts can request single-use password reset links.
 

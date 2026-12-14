@@ -86,36 +86,44 @@ async function newAccount(password) {
   return { salt, hash: await passwordHash(password, salt) };
 }
 
-async function sessionFor(user, verifier) {
+const sessionKey = (user, portal) => "session:" + portal + ":" + user;
+const sessions = (user) => [sessionKey(user, "admin"), sessionKey(user, "student"), "session:" + user];
+
+async function sessionFor(user, verifier, portal = "student") {
   const secret = randomHex(32);
   return {
-    token: user + "." + secret,
+    token: portal + ":" + user + "." + secret,
     record: { hash: await digest(secret), verifier, expires: Date.now() + sessionDuration },
   };
 }
 
 export async function sessionCredentials(request) {
-  const match = /^Bearer ([^\s]{1,254})\.([a-f0-9]{64})$/.exec(request.headers.get("authorization") || "");
+  const match = /^Bearer (student|admin):([^\s]{1,254})\.([a-f0-9]{64})$/.exec(
+    request.headers.get("authorization") || "",
+  );
   if (!match) return null;
-  const [, user, secret] = match;
+  const [, portal, user, secret] = match;
   if (!legacyUsername.test(user) && !validEmail(user)) return null;
-  return { user, hash: await digest(secret) };
+  return { user, portal, key: sessionKey(user, portal), hash: await digest(secret) };
 }
 
-export async function checkSession(storage, { user, hash }, adminOnly = true) {
-  const session = await storage.get("session:" + user);
+export async function checkSession(storage, { user, hash, portal, key }, adminOnly = true) {
+  if (adminOnly && portal !== "admin") return false;
+  const session = await storage.get(key);
   if (!session || session.expires <= Date.now() || !matches(session.hash, hash)) return false;
   const account = await findAccount(storage, user);
   return Boolean(
     account?.verified &&
     !account.record.disabled &&
-    (!adminOnly || isAdmin(account)) &&
+    (portal === "admin" ? isAdmin(account) : studentEmail(user)) &&
     session.verifier === account.record.hash,
   );
 }
 
 async function login(db, credentials) {
   const user = normalize(credentials.username);
+  const portal = credentials.portal === "admin" ? "admin" : "student";
+  if (portal === "student" && !studentEmail(user)) return reply({ error: "student" }, 403);
   const { password } = credentials;
   if (!hasPassword(password)) return reply(null, 401);
 
@@ -127,17 +135,18 @@ async function login(db, credentials) {
       : await passwordHash(password, account?.record.salt ?? "ufcsa-unused-account-salt");
   if (!account?.verified || account.record.disabled || !matches(account.record.hash, actual))
     return reply(null, 401);
-  const { token, record } = await sessionFor(user, account.record.hash);
+  const { token, record } = await sessionFor(user, account.record.hash, portal);
   return db.transaction(async (tx) => {
     const current = await findAccount(tx, user);
     if (!current?.verified || current.record.disabled || current.record.hash !== account.record.hash)
       return reply(null, 401);
-    await tx.put("session:" + user, record);
-    return reply({ token, canPublish: isAdmin(current) });
+    if (portal === "admin" && !isAdmin(current)) return reply({ error: "admin" }, 403);
+    await tx.put(sessionKey(user, portal), record);
+    return reply({ token, canPublish: portal === "admin" });
   });
 }
 
-async function startChallenge(db, env, ctx, email, kind) {
+async function startChallenge(db, env, ctx, email, kind, portal) {
   if (!validEmail(email) || (kind === "verify" && !studentEmail(email)))
     return reply({ error: "email" }, 400);
   if (!env.ACCOUNT_EMAIL || !env.EDITOR_ORIGIN) return reply({ error: "unavailable" }, 503);
@@ -159,7 +168,7 @@ async function startChallenge(db, env, ctx, email, kind) {
   let subject = "Confirm your UFCSA account";
   let text = `Enter this code on the UFCSA account form: ${value.toUpperCase()}\n\nIt expires in 20 minutes. If you did not request it, ignore this message.`;
   if (kind === "reset") {
-    const url = new URL("/account", env.EDITOR_ORIGIN);
+    const url = new URL(portal === "admin" ? "/admin" : "/account", env.EDITOR_ORIGIN);
     url.hash = new URLSearchParams({ reset: value, email }).toString();
     subject = "Reset your UFCSA account password";
     text = `Open this link to choose a new password: ${url}\n\nIt expires in 20 minutes and can be used once. If you did not request it, ignore this message.`;
@@ -209,7 +218,7 @@ async function finishSignup(db, credentials) {
     if (!current || current.expires <= Date.now() || current.hash !== codeHash || current.attempts >= 5)
       return reply({ error: "code" }, 400);
     await tx.put("member:" + email, { ...account, verified: true, role: "student", profile });
-    await tx.put("session:" + email, record);
+    await tx.put(sessionKey(email, "student"), record);
     await tx.delete(key);
     return reply({ token, canPublish: false }, 201);
   });
@@ -235,7 +244,7 @@ async function finishReset(db, credentials) {
     const existing = await findAccount(tx, email);
     if (!existing) return reply({ error: "reset" }, 400);
     await tx.put(existing.key, { ...existing.record, ...account, verified: true });
-    await tx.delete("session:" + email);
+    await tx.delete(sessions(email));
     await tx.delete(key);
     return reply(true);
   });
@@ -258,7 +267,7 @@ export async function handleAuth(request, path, db, env, ctx) {
     case "/api/verify-email":
       return finishSignup(db, payload);
     case "/api/forgot-password":
-      return startChallenge(db, env, ctx, email, "reset");
+      return startChallenge(db, env, ctx, email, "reset", payload.portal);
     case "/api/reset-password":
       return finishReset(db, payload);
   }
@@ -314,6 +323,7 @@ export async function accountRequest(request, db, credentials, path) {
     const images = await db.get(["avatar:" + user, "banner:" + user]);
     return reply({
       ...me,
+      role: credentials.portal,
       avatar: images.get("avatar:" + user),
       banner: images.get("banner:" + user),
     });
@@ -364,14 +374,14 @@ export async function accountRequest(request, db, credentials, path) {
           });
         } else return fail("invalid");
       }
-      await tx.delete(["session:" + target, "reset:" + target, "verify:" + target]);
+      await tx.delete([...sessions(target), "reset:" + target, "verify:" + target]);
     } else if (path === "/api/password") {
       if (!account) return fail("denied", 403);
       await tx.put(account.key, { ...account.record, ...password });
-      await tx.delete(["session:" + user, "reset:" + user]);
+      await tx.delete([...sessions(user), "reset:" + user]);
     } else {
       if (!account) return fail("denied", 403);
-      const profile = profileData(body, !isAdmin(account));
+      const profile = profileData(body, credentials.portal === "student");
       if (!profile || !profile.english) return fail("profile");
       for (const field of ["avatar", "banner"]) {
         if (!(field in body)) continue;

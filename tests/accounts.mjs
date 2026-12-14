@@ -77,12 +77,18 @@ await call(
 );
 const login = (username, password, status) =>
   call("login", { username, password }, null, status);
+const adminLogin = (username, password, status) =>
+  call("login", { username, password, portal: "admin" }, null, status);
+await adminLogin(email, pw, 403);
 const second = await login(email, pw);
 assert.equal(
   (await call("me", undefined, second.token)).profile.bio,
   "Test profile",
 );
-const { token } = await login(process.env.TEST_MANAGER || "manager", current);
+const { token } = await adminLogin(
+  process.env.TEST_MANAGER || "manager",
+  current,
+);
 const officer = randomUUID() + "@example.org";
 const manage = (data, status) =>
   call("accounts", { email, current, ...data }, token, status);
@@ -93,7 +99,8 @@ await manage({
   password: pw,
   confirmation: pw,
 });
-assert.equal((await login(officer, pw)).canPublish, true);
+await login(officer, pw, 403);
+assert.equal((await adminLogin(officer, pw)).canPublish, true);
 await manage({
   action: "update",
   role: "admin",
@@ -101,7 +108,21 @@ await manage({
   title: "President",
 });
 await call("me", undefined, second.token, 403);
-assert.equal((await login(email, pw)).canPublish, true);
+const member = await login(email, pw);
+const admin = await adminLogin(email, pw);
+assert.equal(member.canPublish, false);
+assert.equal(admin.canPublish, true);
+await call("accounts", undefined, member.token, 403);
+await call("accounts", undefined, admin.token);
+await call(
+  "accounts",
+  undefined,
+  member.token.replace("student:", "admin:"),
+  403,
+);
+await call("logout", {}, admin.token);
+assert.equal((await call("me", undefined, member.token)).role, "student");
+await call("accounts", undefined, admin.token, 403);
 await manage({ action: "update", role: "student", disabled: true });
 await login(email, pw, 401);
 await manage({ action: "delete" });

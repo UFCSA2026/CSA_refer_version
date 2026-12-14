@@ -1,7 +1,4 @@
-import {fields as studentFields} from "./members.js";
-let mode = "login";
-let signup;
-let reset;
+import { adminPortal, fields as studentFields } from "./members.js";
 
 export function editorResetLink() {
   const fragment = new URLSearchParams(location.hash.slice(1));
@@ -10,7 +7,15 @@ export function editorResetLink() {
   return null;
 }
 
-export function showEditorAuth(form, title, t, signedIn, notice = "") {
+export function showEditorAuth(
+  form,
+  title,
+  t,
+  signedIn,
+  notice = "",
+  state = {},
+) {
+  let { mode = "login", signup, reset } = state;
   const link = editorResetLink();
   if (link) {
     reset = link;
@@ -20,19 +25,37 @@ export function showEditorAuth(form, title, t, signedIn, notice = "") {
 
   const passwordField = (label, name, attributes) =>
     `<label>${label}<input name="${name}" type="password" required ${attributes}></label>`;
-  const newPassword = passwordField(t("New password", "新密码"), "password", 'autocomplete="new-password" minlength="12" maxlength="128"') +
-    passwordField(t("Confirm password", "确认密码"), "confirmation", 'autocomplete="new-password" minlength="12" maxlength="128"');
+  const newPassword =
+    passwordField(
+      t("New password", "新密码"),
+      "password",
+      'autocomplete="new-password" minlength="12" maxlength="128"',
+    ) +
+    passwordField(
+      t("Confirm password", "确认密码"),
+      "confirmation",
+      'autocomplete="new-password" minlength="12" maxlength="128"',
+    );
   const email = `<label>${t("Email address", "邮箱地址")}<input name="email" type="email" required maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false"></label>`;
   const pages = {
     login: {
-      title: location.pathname.includes("/admin")?t("Admin sign in","管理员登录"):t("UFCSA sign in","学生会登录"),
-      fields: `<label>${t("Email or manager username", "邮箱或管理员用户名")}<input name="username" required maxlength="254" autocomplete="username" autocapitalize="none" spellcheck="false"></label>${passwordField(t("Password", "密码"), "password", 'autocomplete="current-password"')}`,
+      title: adminPortal
+        ? t("Admin sign in", "管理员登录")
+        : t("Student sign in", "学生登录"),
+      fields: `<label>${adminPortal ? t("Admin email or manager username", "管理员邮箱或主管用户名") : t("UF email", "佛大邮箱")}<input name="username" ${adminPortal ? "" : 'type="email" placeholder="name@ufl.edu"'} required maxlength="254" autocomplete="username" autocapitalize="none" spellcheck="false"></label>${passwordField(t("Password", "密码"), "password", 'autocomplete="current-password"')}`,
       button: t("Sign in", "登录"),
-      actions: `<button type="button" data-mode="signup">${t("Student sign up", "学生注册")}</button><button type="button" data-mode="forgot">${t("Forgot password?", "忘记密码？")}</button>`,
+      actions: `${adminPortal ? "" : `<button type="button" data-mode="signup">${t("Student sign up", "学生注册")}</button>`}<button type="button" data-mode="forgot">${t("Forgot password?", "忘记密码？")}</button>`,
     },
     signup: {
       title: t("Student registration", "学生注册"),
-      fields: `<p>${t("Use your @ufl.edu email and a 12–128 character password.","请使用 @ufl.edu 邮箱和 12–128 位密码。")}</p>`+email.replace('type="email"','type="email" pattern=".+@[uU][fF][lL][.][eE][dD][uU]" placeholder="name@ufl.edu"') + studentFields(t)+newPassword,
+      fields:
+        `<p>${t("Use your @ufl.edu email and a 12–128 character password.", "请使用 @ufl.edu 邮箱和 12–128 位密码。")}</p>` +
+        email.replace(
+          'type="email"',
+          'type="email" pattern=".+@[uU][fF][lL][.][eE][dD][uU]" placeholder="name@ufl.edu"',
+        ) +
+        studentFields(t) +
+        newPassword,
       button: t("Send verification code", "发送验证码"),
     },
     verify: {
@@ -53,8 +76,11 @@ export function showEditorAuth(form, title, t, signedIn, notice = "") {
     },
   };
   const page = pages[mode];
-  const back = mode === "login" ? "" : `<button type="button" data-mode="login">${t("Back to sign in", "返回登录")}</button>`;
-  form.closest("section").classList.toggle("registration",mode==="signup");
+  const back =
+    mode === "login"
+      ? ""
+      : `<button type="button" data-mode="login">${t("Back to sign in", "返回登录")}</button>`;
+  form.closest("section").classList.toggle("registration", mode === "signup");
   title.textContent = page.title;
   form.innerHTML = `${page.fields}<button class="btn">${page.button}</button>
     <div class="auth-links">${page.actions || ""}${back}</div>
@@ -65,7 +91,7 @@ export function showEditorAuth(form, title, t, signedIn, notice = "") {
     mode = next;
     if (next !== "verify") signup = undefined;
     if (next !== "reset") reset = undefined;
-    showEditorAuth(form, title, t, signedIn, message);
+    showEditorAuth(form, title, t, signedIn, message, { mode, signup, reset });
     form.querySelector("input")?.focus();
   }
 
@@ -74,18 +100,30 @@ export function showEditorAuth(form, title, t, signedIn, notice = "") {
 
   form.onsubmit = async (event) => {
     event.preventDefault();
-    const submit = event.submitter || form.querySelector('button:not([type])');
+    const submit = event.submitter || form.querySelector("button:not([type])");
     if (submit.disabled) return;
     const status = form.querySelector('[role="status"]');
     const alert = form.querySelector('[role="alert"]');
     const fields = Object.fromEntries(new FormData(form));
     const currentMode = mode;
-    if ((currentMode === "signup" || currentMode === "reset") && fields.password !== fields.confirmation) {
-      alert.textContent = t("The passwords must match.", "两次输入的密码必须相同。");
+    if (
+      (currentMode === "signup" || currentMode === "reset") &&
+      fields.password !== fields.confirmation
+    ) {
+      alert.textContent = t(
+        "The passwords must match.",
+        "两次输入的密码必须相同。",
+      );
       return;
     }
-    const route = { login: "login", signup: "signup", verify: "verify-email", forgot: "forgot-password", reset: "reset-password" };
-    const payload = { ...fields };
+    const route = {
+      login: "login",
+      signup: "signup",
+      verify: "verify-email",
+      forgot: "forgot-password",
+      reset: "reset-password",
+    };
+    const payload = { ...fields, portal: adminPortal ? "admin" : "student" };
     if (currentMode === "signup") {
       delete payload.password;
       delete payload.confirmation;
@@ -106,40 +144,101 @@ export function showEditorAuth(form, title, t, signedIn, notice = "") {
       const result = await response.json();
       if (!response.ok) {
         const errors = {
-          email: t("Check the email address. Student signups require @ufl.edu.", "请检查邮箱。学生注册仅限 @ufl.edu。"),
-          profile:t("Complete all required profile fields.","请填写必填资料。"),
-          password: t("Use 12–128 characters and confirm your password.", "请输入密码并确认。"),
-          code: t("The code is incorrect or expired. Check it or start again.", "验证码不正确或已过期。请检查或重新开始。"),
-          reset: t("This reset link is invalid or expired. Request a new one.", "重置链接无效或已过期，请重新申请。"),
-          duplicate: t("That account already exists. Sign in or reset your password.", "该账号已存在。请登录或重置密码。"),
-          limit: t("Too many attempts. Wait a minute and try again.", "尝试次数过多，请稍等一分钟再试。"),
-          unavailable: t("Account email is unavailable. Contact the site administrator.", "账号邮件服务暂不可用，请联系网站管理员。"),
+          student: t(
+            "Use your @ufl.edu email for student sign-in.",
+            "学生请使用 @ufl.edu 邮箱登录。",
+          ),
+          admin: t(
+            "This account does not have admin access.",
+            "该账号没有管理权限。",
+          ),
+          email: t(
+            "Check the email address. Student signups require @ufl.edu.",
+            "请检查邮箱。学生注册仅限 @ufl.edu。",
+          ),
+          profile: t(
+            "Complete all required profile fields.",
+            "请填写必填资料。",
+          ),
+          password: t(
+            "Use 12–128 characters and confirm your password.",
+            "请输入密码并确认。",
+          ),
+          code: t(
+            "The code is incorrect or expired. Check it or start again.",
+            "验证码不正确或已过期。请检查或重新开始。",
+          ),
+          reset: t(
+            "This reset link is invalid or expired. Request a new one.",
+            "重置链接无效或已过期，请重新申请。",
+          ),
+          duplicate: t(
+            "That account already exists. Sign in or reset your password.",
+            "该账号已存在。请登录或重置密码。",
+          ),
+          limit: t(
+            "Too many attempts. Wait a minute and try again.",
+            "尝试次数过多，请稍等一分钟再试。",
+          ),
+          unavailable: t(
+            "Account email is unavailable. Contact the site administrator.",
+            "账号邮件服务暂不可用，请联系网站管理员。",
+          ),
         };
-        alert.textContent = errors[result?.error] || (response.status === 401
-          ? t("Incorrect email, username, or password.", "邮箱、用户名或密码错误。")
-          : t("Request failed. Try again.", "请求失败，请重试。"));
+        alert.textContent =
+          errors[result?.error] ||
+          (response.status === 401
+            ? t(
+                "Incorrect email, username, or password.",
+                "邮箱、用户名或密码错误。",
+              )
+            : t("Request failed. Try again.", "请求失败，请重试。"));
         return;
       }
       if (currentMode === "signup") {
         signup = fields;
         open("verify");
       } else if (currentMode === "forgot") {
-        open("login", t("If the account exists, check your email for a reset link.", "如果该账号存在，请在邮箱中查收重置链接。"));
+        open(
+          "login",
+          t(
+            "If the account exists, check your email for a reset link.",
+            "如果该账号存在，请在邮箱中查收重置链接。",
+          ),
+        );
       } else if (currentMode === "reset") {
-        open("login", t("Password updated. Sign in with your new password.", "密码已更新，请使用新密码登录。"));
+        open(
+          "login",
+          t(
+            "Password updated. Sign in with your new password.",
+            "密码已更新，请使用新密码登录。",
+          ),
+        );
       } else if (result?.token) {
         const opened = await signedIn(result);
         if (opened) {
           mode = "login";
           signup = undefined;
         } else if (currentMode === "verify") {
-          open("login", t("Account created. Sign in again to access your account.", "账号已创建，请重新登录打开编辑器。"));
+          open(
+            "login",
+            t(
+              "Account created. Sign in again to access your account.",
+              "账号已创建，请重新登录打开编辑器。",
+            ),
+          );
         } else {
-          alert.textContent = t("Unable to load content. Try signing in again.", "无法加载内容，请重新登录。");
+          alert.textContent = t(
+            "Unable to load content. Try signing in again.",
+            "无法加载内容，请重新登录。",
+          );
         }
       }
     } catch {
-      alert.textContent = t("Cannot reach the account service.", "无法连接账号服务。");
+      alert.textContent = t(
+        "Cannot reach the account service.",
+        "无法连接账号服务。",
+      );
     } finally {
       for (const button of buttons) button.disabled = false;
     }

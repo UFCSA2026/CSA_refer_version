@@ -1,4 +1,12 @@
-import { api, profile, directory, logout } from "./members.js";
+import {
+  api,
+  profile,
+  directory,
+  logout,
+  avatar,
+  sessionKey,
+  adminPortal as admin,
+} from "./members.js";
 import { editorResetLink, showEditorAuth } from "./editor-auth.js";
 import { layoutFor, pageUrl, previewChannel } from "./layout.js";
 import { showSite, updateAnchor } from "./site-view.js";
@@ -10,7 +18,7 @@ let lang =
     ? "zh"
     : "en";
 const builder = /\/admin\/editor\/?$/.test(location.pathname);
-const admin = builder || /^\/(?:(?:en|zh)\/)?admin\/?$/.test(location.pathname);
+const adminProfile = /\/admin\/profile\/?$/.test(location.pathname);
 const accountPage =
   admin || /^\/(?:(?:en|zh)\/)?account\/?$/.test(location.pathname);
 let me;
@@ -65,11 +73,11 @@ if (isPreview) {
   window.addEventListener("pageshow", (event) => {
     if (event.persisted) location.reload();
   });
-  if (sessionStorage.csa && !editorResetLink()) {
+  if (sessionStorage.getItem(sessionKey) && !editorResetLink()) {
     try {
       me = await api("me");
     } catch {
-      sessionStorage.removeItem("csa");
+      sessionStorage.removeItem(sessionKey);
     }
   }
   const site = await loadSite();
@@ -122,6 +130,16 @@ async function render(data) {
       render(data);
     },
   });
+  const icon = document.querySelector(".account-link");
+  if (admin) {
+    if (me) icon.href = "/admin/profile";
+    else icon.remove();
+  } else if (!accountPage && !me) {
+    icon.onclick = (event) => {
+      event.preventDefault();
+      studentDialog(icon);
+    };
+  }
   if (!accountPage) return;
   document.title =
     (admin ? t("Admin", "管理后台") : t("My account", "我的账号")) +
@@ -133,17 +151,19 @@ async function render(data) {
       main.querySelector("form"),
       main.querySelector("h2"),
       t,
-      async (result) => {
-        sessionStorage.csa = result.token;
-        location.replace(
-          admin && result.canPublish ? location.pathname : "/account",
-        );
+      async ({ token }) => {
+        if (admin) {
+          openDashboard(token);
+        } else {
+          sessionStorage.setItem(sessionKey, token);
+          location.reload();
+        }
         return true;
       },
     );
     return;
   }
-  if (!admin || me.role !== "admin") {
+  if (!admin || adminProfile) {
     document.title = t("My profile", "我的资料") + " | UF CSA";
     profile(main, me, t);
   } else if (!builder) {
@@ -168,9 +188,77 @@ async function render(data) {
     document.body.classList.add("builder-active");
     mountBuilder(main, {
       site,
-      token: sessionStorage.csa,
+      token: sessionStorage.getItem(sessionKey),
       lang,
       signOut: logout,
     });
   }
+}
+
+function studentDialog(icon) {
+  const modal = document.createElement("dialog");
+  modal.className = "student-login";
+  modal.setAttribute("aria-labelledby", "student-heading");
+  modal.innerHTML = `<button aria-label="${t("Close", "关闭")}">×</button><section class="edit signin"><h2 id="student-heading"></h2><form></form></section>`;
+  document.body.append(modal);
+  modal.querySelector("button").onclick = () => modal.close();
+  modal.onclose = () => modal.remove();
+  showEditorAuth(
+    modal.querySelector("form"),
+    modal.querySelector("h2"),
+    t,
+    async ({ token }) => {
+      sessionStorage.setItem(sessionKey, token);
+      me = await api("me");
+      icon.innerHTML = avatar(me);
+      icon.setAttribute("aria-label", t("My profile", "我的资料"));
+      icon.onclick = null;
+      modal.close();
+      icon.focus({ preventScroll: true });
+      return true;
+    },
+  );
+  modal.showModal();
+}
+
+// Pass the token directly to a new same-origin tab. No credentials go in a URL.
+function openDashboard(token) {
+  const destination = builder
+    ? "/admin/editor"
+    : adminProfile
+      ? "/admin/profile"
+      : "/admin/dashboard";
+  const form = main.querySelector("form");
+  form.replaceChildren();
+  const message = document.createElement("p");
+  const retry = document.createElement("button");
+  retry.type = "button";
+  retry.className = "btn";
+  retry.textContent = t("Open admin portal ↗", "打开管理后台 ↗");
+  form.append(message, retry);
+  function launch() {
+    const tab = window.open("about:blank", "_blank");
+    if (!tab || tab.closed) {
+      message.textContent = t(
+        "Your browser blocked the new tab. Use the button below to open it.",
+        "浏览器阻止了新标签页。请点击下方按钮。",
+      );
+      return;
+    }
+    tab.opener = null;
+    tab.sessionStorage.removeItem("ufcsa.student");
+    tab.sessionStorage.setItem(sessionKey, token);
+    tab.location.replace(destination);
+    retry.remove();
+    message.textContent = t(
+      "The admin portal opened in a new tab.",
+      "管理后台已在新标签页打开。",
+    );
+    const home = document.createElement("a");
+    home.href = pageUrl(lang);
+    home.textContent = t("Return to website", "返回网站");
+    form.append(home);
+  }
+  retry.onclick = launch;
+  launch();
 }
