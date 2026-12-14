@@ -3,7 +3,7 @@ import { logActivity, sectionsChanged } from "./editor-activity.js";
 import { DurableObject } from "cloudflare:workers";
 import model from "./public/content.json";
 import { valid } from "./public/schema.js";
-import { mediaId, mediaSizeLimit, siteSizeLimit } from "./public/layout.js";
+import { mediaId, mediaSizeLimit, videoSizeLimit, siteSizeLimit } from "./public/layout.js";
 import {
   accountRequest,
   checkSession,
@@ -12,7 +12,7 @@ import {
   reply,
   sessionCredentials,
 } from "./editor-auth.js";
-import { mediaLibrary, resolveMedia, publishImages, serveImage, storeImage } from "./editor-media.js";
+import { mediaLibrary, resolveMedia, publishImages, serveMedia, storeMedia } from "./editor-media.js";
 
 import { enqueue, copyPending, backups } from "./editor-backups.js";
 
@@ -78,7 +78,7 @@ export class SiteEditor extends DurableObject {
     const read = request.method === "GET" || request.method === "HEAD";
     if (read && path.startsWith("/media/")) {
       const id = await resolveMedia(db, path.slice(7));
-      return id ? serveImage(db, request, id) : reply(null, 404);
+      return id ? serveMedia(db, this.env, request, id) : reply(null, 404);
     }
     if (path === "/api/library") {
       const credentials = await sessionCredentials(request);
@@ -148,8 +148,8 @@ export class SiteEditor extends DurableObject {
       if (!access) return reply(null, 401);
       if (upload ? !access.upload : !access.edit) return reply(null, 403);
       return upload
-        ? storeImage(db, request, credentials)
-        : serveImage(db, request, draftImage, credentials.user);
+        ? storeMedia(db, this.env, request, credentials)
+        : serveMedia(db, this.env, request, draftImage, credentials.user);
     }
     const payload = publish ? await request.json().catch(() => null) : null;
     return db.transaction(async (tx) => {
@@ -201,7 +201,9 @@ export default {
         pathname === "/api/me"
           ? 230000
           : pathname === "/api/media"
-            ? mediaSizeLimit
+            ? request.headers.get("content-type")?.startsWith("video/")
+              ? videoSizeLimit
+              : mediaSizeLimit
             : pathname === "/api/site" || pathname === "/api/draft"
               ? siteSizeLimit
               : 4096;

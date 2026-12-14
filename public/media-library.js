@@ -1,8 +1,12 @@
+import { videoSizeLimit } from "./layout.js";
 import { api, auth } from "./members.js";
 import { optimizeImage } from "./photo-upload.js";
 
-export const resolvePhoto = (name) =>
-  api("library?name=" + encodeURIComponent(name));
+export async function resolvePhoto(name) {
+  const photo = await api("library?name=" + encodeURIComponent(name));
+  if (!photo.type.startsWith("image/")) throw Error("image-required");
+  return photo;
+}
 const address = (row) => location.origin + row.url;
 
 function el(parent, tag, cls, text) {
@@ -37,9 +41,10 @@ export function pickPhoto(access, t, onSelect) {
   });
 }
 
-async function upload(blob, slug, publish) {
+async function upload(blob, slug, publish, folder) {
   const params = new URLSearchParams({
     library: "1",
+    folder,
     slug,
     publish: publish ? "1" : "0",
   });
@@ -55,19 +60,82 @@ async function upload(blob, slug, publish) {
   return res.json();
 }
 
-function editPhoto(row, access, t, onSave) {
+function folderSelect(form, folders, current, t) {
+  const label = el(form, "label", "", t("Folder", "文件夹"));
+  const select = el(label, "select");
+  el(select, "option", "", t("Unfiled", "未归档")).value = "";
+  for (const folder of folders)
+    el(select, "option", "", folder.name).value = folder.id;
+  select.value = current === "all" ? "" : current;
+  return select;
+}
+function editFolder(row, folders, t, save) {
   const dialog = modal(
-    row ? t("Edit URL", "编辑网址") : t("Upload photo", "上传图片"),
+    row ? t("Move to folder", "移动到文件夹") : t("Add folder", "添加文件夹"),
     t,
   );
   dialog.classList.add("media-edit");
   const form = el(dialog, "form");
-  const preview = el(form, "img", "media-preview");
+  const control = row
+    ? folderSelect(form, folders, row.folder, t)
+    : el(el(form, "label", "", t("Folder name", "文件夹名称")), "input");
+  if (!row) {
+    control.required = true;
+    control.maxLength = 60;
+  }
+  const status = el(form, "output");
+  const submit = el(
+    form,
+    "button",
+    "btn",
+    row ? t("Move", "移动") : t("Create folder", "创建文件夹"),
+  );
+  control.focus();
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    submit.disabled = true;
+    try {
+      const data = await api(
+        "library",
+        row
+          ? { action: "move", id: row.id, folder: control.value }
+          : { action: "add-folder", name: control.value },
+      );
+      save(data);
+      dialog.close();
+    } catch (error) {
+      status.textContent =
+        error.message === "taken"
+          ? t("Folder already exists.", "文件夹已存在。")
+          : t("Check the folder and try again.", "请检查文件夹后重试。");
+    } finally {
+      submit.disabled = false;
+    }
+  };
+}
+function editMedia(row, access, t, onSave, video, folders, current) {
+  const dialog = modal(
+    row
+      ? t("Edit URL", "编辑网址")
+      : video
+        ? t("Upload video", "上传视频")
+        : t("Upload photo", "上传图片"),
+    t,
+  );
+  dialog.classList.add("media-edit");
+  const form = el(dialog, "form");
+  const preview = el(form, video ? "video" : "img", "media-preview");
+  if (video) {
+    preview.controls = true;
+    preview.playsInline = true;
+  }
   preview.alt = "";
   preview.hidden = true;
   const file = el(form, "input");
   file.type = "file";
-  file.accept = "image/jpeg,image/png,image/webp,image/avif";
+  file.accept = video
+    ? "video/mp4,video/webm"
+    : "image/jpeg,image/png,image/webp,image/avif";
   file.hidden = !!row;
   file.required = !row;
   if (!row)
@@ -75,11 +143,14 @@ function editPhoto(row, access, t, onSave) {
       form,
       "p",
       "",
-      t(
-        "JPEG, PNG, WebP or AVIF · up to 25 MB",
-        "JPEG、PNG、WebP 或 AVIF · 最大 25 MB",
-      ),
+      video
+        ? t("MP4 or WebM · up to 90 MB", "MP4 或 WebM · 最大 90 MB")
+        : t(
+            "JPEG, PNG, WebP or AVIF · up to 25 MB",
+            "JPEG、PNG、WebP 或 AVIF · 最大 25 MB",
+          ),
     );
+  const destination = row ? null : folderSelect(form, folders, current, t);
   const label = el(form, "label", "", t("Custom URL", "自定义网址"));
   const url = el(label, "span", "media-address");
   el(url, "span", "", location.host + "/media/");
@@ -110,7 +181,7 @@ function editPhoto(row, access, t, onSave) {
         option,
         "span",
         "",
-        t("Make this URL public immediately", "立即公开此图片链接"),
+        t("Make this URL public immediately", "立即公开此链接"),
       );
     }
     el(
@@ -118,8 +189,8 @@ function editPhoto(row, access, t, onSave) {
       "p",
       "",
       t(
-        "Library photos are shared with website editors. Unpublished photos stay off the public site.",
-        "媒体库图片与网站编辑共享，未发布的图片不会对外公开。",
+        "Website editors can see library uploads. Visitors can only see published files.",
+        "网站编辑可查看媒体库中的文件，访客仅可查看已公开的文件。",
       ),
     );
   }
@@ -162,6 +233,18 @@ function editPhoto(row, access, t, onSave) {
       status.textContent = invalid;
       return;
     }
+    if (
+      video &&
+      !row &&
+      (file.files[0].size > videoSizeLimit ||
+        !["video/mp4", "video/webm"].includes(file.files[0].type))
+    ) {
+      status.textContent = t(
+        "Choose an MP4 or WebM up to 90 MB.",
+        "请选择不超过 90 MB 的 MP4 或 WebM 文件。",
+      );
+      return;
+    }
     const makePublic = !!publish?.checked;
     status.textContent = t("Saving…", "保存中…");
     dialog.inert = true;
@@ -170,7 +253,12 @@ function editPhoto(row, access, t, onSave) {
     try {
       const saved = row
         ? await api("library", { action: "rename", id: row.id, slug: name })
-        : await upload(await optimizeImage(file.files[0]), name, makePublic);
+        : await upload(
+            video ? file.files[0] : await optimizeImage(file.files[0]),
+            name,
+            makePublic,
+            destination.value,
+          );
       onSave(saved);
       dialog.close();
     } catch (error) {
@@ -191,34 +279,73 @@ function editPhoto(row, access, t, onSave) {
   };
 }
 
-export function mountLibrary(root, access, t, select) {
+export function mountLibrary(root, access, t, select, mediaType = "images") {
   if (!select) root.replaceChildren();
-  const wrap = el(root, "div", select ? "media-library" : "media-library wrap");
-  if (!select) {
-    const nav = el(wrap, "div", "media-nav");
-    el(nav, "a", "", "← " + t("Dashboard", "管理后台")).href =
-      "/admin/dashboard";
-    el(nav, "a", "", t("Edit website", "编辑网站") + " →").href =
-      "/admin/editor";
-  }
+  const wrap = el(root, "div", "media-library");
+  const video = mediaType === "videos";
+  let folders = [],
+    current = "all";
   const heading = el(wrap, "div", "media-heading");
-  if (!select) el(heading, "h1", "", t("Media library", "媒体库"));
-  if (access.upload)
-    action(
-      heading,
-      "+ " + t("Upload photo", "上传图片"),
-      () => editPhoto(null, access, t, saved),
+  if (!select)
+    el(heading, "h1", "", video ? t("Videos", "视频") : t("Images", "图片"));
+  const actions = el(heading, "div", "media-actions");
+  if (access.upload) {
+    const add = action(
+      actions,
+      "＋ " + t("Add folder", "添加文件夹"),
+      () =>
+        editFolder(null, folders, t, (folder) => {
+          folders.push(folder);
+          chooseFolder(folder.id);
+        }),
+      "outlined",
+    );
+    const uploadButton = action(
+      actions,
+      "+ " +
+        (video ? t("Upload video", "上传视频") : t("Upload photo", "上传图片")),
+      () => editMedia(null, access, t, saved, video, folders, current),
       "btn",
     );
+    add.disabled = uploadButton.disabled = true;
+  }
+  const bar = el(wrap, "div", "folder-bar");
+  function chooseFolder(id) {
+    current = id;
+    limit = 24;
+    search.value = "";
+    filter.value = "all";
+    render();
+  }
+  function drawFolders() {
+    bar.replaceChildren();
+    const counts = new Map();
+    for (const row of rows.values())
+      counts.set(row.folder, (counts.get(row.folder) || 0) + 1);
+    for (const folder of [
+      { id: "all", name: t("All files", "全部文件") },
+      { id: "", name: t("Unfiled", "未归档") },
+      ...folders,
+    ]) {
+      const tab = action(bar, folder.name, () => chooseFolder(folder.id));
+      tab.setAttribute("aria-pressed", String(current === folder.id));
+      el(
+        tab,
+        "span",
+        "",
+        String(folder.id === "all" ? rows.size : counts.get(folder.id) || 0),
+      );
+    }
+  }
   const toolbar = el(wrap, "div", "media-toolbar");
   const search = el(toolbar, "input");
   search.type = "search";
-  search.placeholder = t("Search photos by URL", "按网址搜索图片");
+  search.placeholder = t("Search by URL", "按网址搜索");
   search.setAttribute("aria-label", search.placeholder);
   const filter = el(toolbar, "select");
   filter.setAttribute("aria-label", t("Visibility", "可见范围"));
   for (const [value, label] of [
-    ["all", t("All photos", "全部图片")],
+    ["all", t("All visibility", "全部状态")],
     ["public", t("Public", "已公开")],
     ["draft", t("Unpublished", "未公开")],
   ])
@@ -259,6 +386,35 @@ export function mountLibrary(root, access, t, select) {
       img.src = row.path;
       return;
     }
+    if (video) {
+      img.hidden = true;
+      const play = action(
+        img.parentElement,
+        t("Preview video", "预览视频"),
+        () => {
+          play.disabled = true;
+          fetch("/api/media/" + row.id, { headers: auth() })
+            .then((res) => {
+              if (!res.ok) throw Error();
+              return res.blob();
+            })
+            .then((blob) => {
+              if (!img.isConnected) return;
+              img.src = URL.createObjectURL(blob);
+              previews.add(img.src);
+              play.remove();
+              img.hidden = false;
+              img.play().catch(() => {});
+            })
+            .catch(() => {
+              play.disabled = false;
+              play.textContent = t("Retry", "重试");
+            });
+        },
+        "media-preview-button",
+      );
+      return;
+    }
     try {
       const res = await fetch("/api/media/" + row.id, { headers: auth() });
       if (!res.ok) throw Error();
@@ -274,38 +430,48 @@ export function mountLibrary(root, access, t, select) {
     search.value = "";
     filter.value = "all";
     rows.set(row.id, row);
+    if (current !== "all") current = row.folder;
     render();
     status.textContent = t("Saved · ", "已保存 · ") + row.url;
   }
   function render() {
     release();
     grid.replaceChildren();
+    drawFolders();
     const q = search.value.trim().toLowerCase();
     const items = [...rows.values()]
       .filter(
         (row) =>
+          (current === "all" || row.folder === current) &&
           (filter.value === "all" ||
             filter.value === (row.published ? "public" : "draft")) &&
           (address(row).includes(q) || row.id.includes(q)),
       )
       .sort((a, b) => b.created - a.created);
-    count.textContent = t(
-      items.length === 1 ? "1 photo" : items.length + " photos",
-      items.length + " 张图片",
-    );
+    count.textContent = video
+      ? t(
+          items.length === 1 ? "1 video" : items.length + " videos",
+          items.length + " 个视频",
+        )
+      : t(
+          items.length === 1 ? "1 photo" : items.length + " photos",
+          items.length + " 张图片",
+        );
     status.textContent = items.length
       ? ""
-      : rows.size
-        ? t("No matching photos.", "未找到图片。")
-        : t(
-            "No photos yet. Upload a photo to get started.",
-            "暂无图片，请上传图片。",
-          );
+      : q || filter.value !== "all"
+        ? t("No matches.", "没有匹配项。")
+        : t("No files here yet.", "暂无文件。");
     more.hidden = items.length <= limit;
     for (const row of items.slice(0, limit)) {
       const card = el(grid, "div", "media-card");
       const thumb = el(card, "div", "media-thumb");
-      const img = el(thumb, "img");
+      const img = el(thumb, video ? "video" : "img");
+      if (video) {
+        img.controls = true;
+        img.preload = "metadata";
+        img.playsInline = true;
+      }
       img.loading = "lazy";
       img.alt = row.slug || t("Website photo", "网站图片");
       image(img, row);
@@ -338,7 +504,13 @@ export function mountLibrary(root, access, t, select) {
         "",
         [
           row.type.split("/")[1].toUpperCase(),
-          row.size && Math.ceil(row.size / 1024) + " KB",
+          row.folder
+            ? folders.find((f) => f.id === row.folder)?.name
+            : t("Unfiled", "未归档"),
+          row.size &&
+            (row.size > 1000000
+              ? (row.size / 1000000).toFixed(1) + " MB"
+              : Math.ceil(row.size / 1024) + " KB"),
           row.created && new Date(row.created).toLocaleDateString(),
         ]
           .filter(Boolean)
@@ -372,17 +544,21 @@ export function mountLibrary(root, access, t, select) {
           prompt(t("Copy this URL", "复制网址"), address(row));
         }
       });
+      if (access.upload)
+        action(tools, t("Move", "移动"), () =>
+          editFolder(row, folders, t, saved),
+        );
       if (access.upload && (!row.published || access.publish))
         action(tools, t("Edit URL", "编辑网址"), () =>
-          editPhoto(row, access, t, saved),
+          editMedia(row, access, t, saved, video, folders, current),
         );
       if (!row.published && access.publish)
         action(tools, t("Publish URL", "公开网址"), async () => {
           if (
             !confirm(
               t(
-                "Anyone with the link will be able to view this photo. Publish now?",
-                "任何人都可通过链接查看此图。确认公开？",
+                "Anyone with the link will be able to view this file. Publish now?",
+                "任何人都可通过链接查看此文件。确认公开？",
               ),
             )
           )
@@ -403,10 +579,25 @@ export function mountLibrary(root, access, t, select) {
     let after = "";
     do {
       const result = await api("library" + (after ? "?after=" + after : ""));
+      if (!after)
+        folders = result.folders.map((folder) => ({
+          ...folder,
+          name:
+            {
+              events: t("Events", "活动"),
+              board: t("Board", "理事会"),
+              sponsors: t("Sponsors", "赞助商"),
+            }[folder.id] || folder.name,
+        }));
       for (const row of result.items)
-        if (!rows.has(row.id)) rows.set(row.id, row);
+        if (
+          row.type.startsWith(video ? "video/" : "image/") &&
+          !rows.has(row.id)
+        )
+          rows.set(row.id, row);
       after = result.after;
     } while (after && wrap.isConnected);
+    for (const button of actions.children) button.disabled = false;
     if (wrap.isConnected) render();
   })().catch(() => {
     status.textContent = t(

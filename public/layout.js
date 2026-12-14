@@ -34,6 +34,7 @@ export function mediaReferences(data) {
   return found;
 }
 
+export const videoSizeLimit = 90_000_000;
 export const mediaSizeLimit = 1_500_000;
 export const siteSizeLimit = 350_000;
 

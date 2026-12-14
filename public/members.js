@@ -258,7 +258,7 @@ export function profile(root, me, t) {
     location.replace(adminPortal ? "/admin" : "/account");
   });
 }
-export async function directory(root, me, t) {
+export async function directory(root, me, t, mediaType) {
   const { access } = me;
   const sections = [
     {
@@ -277,18 +277,22 @@ export async function directory(root, me, t) {
       allowed: access.admins,
     },
   ].filter((s) => s.allowed);
-  let rows = access.students ? await api("accounts") : [];
+  let rows = access.students && !mediaType ? await api("accounts") : [];
   let active =
     sections.find((s) => "#" + s.key === location.hash) || sections[0];
   const website = `<a href="/${t("en", "zh")}" target="_blank" rel="noopener">${t("View website", "浏览网站")} →</a>`;
-  const edit = access.edit
-    ? `<a class="btn" href="/admin/editor">${t("Edit website", "编辑网站")} →</a><a href="/admin/media">${t("Media library", "媒体库")}</a>`
+  const library = access.edit
+    ? `<div class="library-tabs">
+    <a class="library-title" href="/admin/media">${t("Media library", "媒体库")}</a>
+    <a href="/admin/media" ${mediaType === "images" ? 'aria-current="page"' : ""}>${t("Images", "图片")}</a>
+    <a href="/admin/media/videos" ${mediaType === "videos" ? 'aria-current="page"' : ""}>${t("Videos", "视频")}</a>
+  </div>`
     : "";
-  root.innerHTML = `<section class="console wrap">
+  root.innerHTML = `${access.edit ? `<div class="console-top wrap"><a href="/admin/dashboard">${t("Admin dashboard", "管理后台")}</a><a class="btn" href="/admin/editor">${t("Edit website", "编辑网站")} →</a></div>` : ""}<section class="console wrap">
     <aside>
       <div class="identity">${avatar(me)}<div><strong>${role(me, t)}</strong><span>${esc(me.user)}</span></div></div>
-      ${sections.length ? `<h3>${t("Manage", "管理")}</h3><div class="switches"></div>` : ""}
-      <div class="shortcuts">${edit}${access.admins ? `<a href="/admin/editor#history">${t("Version history", "版本历史")}</a><button id="storage">${t("Storage sync", "存储同步")}</button><button id="activity">${t("Activity log", "操作日志")}</button>` : ""}${website}<a href="/admin/profile">${t("My profile", "我的资料")}</a><button id="exit">${t("Sign out", "退出登录")}</button></div>
+      ${sections.length || library ? `<h3>${t("Manage", "管理")}</h3><div class="switches"></div>` : ""}
+      ${library}<div class="shortcuts">${access.admins ? `<a href="/admin/editor#history">${t("Version history", "版本历史")}</a><button id="storage">${t("Storage sync", "存储同步")}</button><button id="activity">${t("Activity log", "操作日志")}</button>` : ""}${website}<a href="/admin/profile">${t("My profile", "我的资料")}</a><button id="exit">${t("Sign out", "退出登录")}</button></div>
     </aside>
     <div class="workspace">
       <div class="list-heading"><h2></h2></div>
@@ -345,7 +349,7 @@ export async function directory(root, me, t) {
               new Date(last).toLocaleString();
           const labels = {
             publications: t("Snapshots", "发布快照"),
-            media: t("Site photos", "网站图片"),
+            media: t("Media files", "媒体文件"),
             profiles: t("Profiles", "个人资料"),
             drafts: t("Cloud drafts", "云端草稿"),
           };
@@ -365,6 +369,17 @@ export async function directory(root, me, t) {
       };
       refresh.click();
     };
+  if (mediaType) {
+    for (const section of sections) {
+      const link = document.createElement("a");
+      link.href = "/admin/dashboard#" + section.key;
+      link.textContent = section.name;
+      $(".switches").append(link);
+    }
+    const { mountLibrary } = await import("./media-library.js");
+    mountLibrary($(".workspace"), access, t, null, mediaType);
+    return;
+  }
   const heading = $(".list-heading"),
     status = $("[role=status]");
   if (!sections.length) {

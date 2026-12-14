@@ -4,13 +4,13 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 const base = "http://localhost:" + (Number(process.env.TEST_PORT) || 8787);
 const photo = readFileSync(new URL("../public/1.jpg", import.meta.url));
-async function request(path, token, body, status = 200) {
+async function request(path, token, body, status = 200, type = "image/jpeg") {
   const response = await fetch(base + path, {
     redirect: "error",
     method: body ? "POST" : "GET",
     headers: {
       ...(token ? { Authorization: "Bearer " + token } : {}),
-      "Content-Type": Buffer.isBuffer(body) ? "image/jpeg" : "application/json",
+      "Content-Type": Buffer.isBuffer(body) ? type : "application/json",
     },
     body: !body
       ? undefined
@@ -19,7 +19,7 @@ async function request(path, token, body, status = 200) {
         : JSON.stringify(body),
   });
   assert.equal(response.status, status, path);
-  if (response.headers.get("Content-Type")?.startsWith("image"))
+  if (/^(image|video)\//.test(response.headers.get("Content-Type")))
     return Buffer.from(await response.arrayBuffer());
   return response.json();
 }
@@ -52,6 +52,21 @@ await account("create", "viewer");
 try {
   let editor = await login(email, pw);
   await request("/api/library", editor, null, 403);
+  const folderRequest = { action: "add-folder", name: "Event " + randomUUID() };
+  await request("/api/library", editor, folderRequest, 403);
+  const folder = await request("/api/library", owner, folderRequest, 201);
+  await request("/api/library", owner, folderRequest, 409);
+  await request(
+    "/api/library",
+    owner,
+    { action: "add-folder", name: "Unfiled" },
+    409,
+  );
+  assert(
+    (await request("/api/library", owner)).folders.some(
+      (f) => f.id === folder.id,
+    ),
+  );
   await account("update", "editor", true, false);
   editor = await login(email, pw);
   await request(post + "&publish=1", editor, photo, 403);
@@ -83,6 +98,79 @@ try {
   await request(post, owner, photo, 409);
   const direct = await request(post + "-direct&publish=1", owner, photo, 201);
   assert.deepEqual(await request(direct.url), photo);
+  const move = (id, folder) =>
+    request("/api/library", owner, { action: "move", id, folder });
+  assert.equal((await move(shared.id, folder.id)).folder, folder.id);
+  assert.deepEqual(await request(url), photo);
+  assert.deepEqual(await request(url + "-new"), photo);
+  await request(
+    "/api/library",
+    owner,
+    { action: "move", id: shared.id, folder: "missing" },
+    400,
+  );
+  await request(post + "-fake", owner, photo, 415, "video/mp4");
+  for (const ext of ["webm", "mp4"]) {
+    const video = process.env.MEDIA_FIXTURES
+      ? readFileSync(process.env.MEDIA_FIXTURES + "/media-video." + ext)
+      : ext === "webm"
+        ? Buffer.from("1a45dfa39f4282847765626d0000000000000000", "hex")
+        : Buffer.from(
+            "000000186674797069736f6d0000020069736f6d6d703432",
+            "hex",
+          );
+    const row = await request(
+      post + "-" + ext + "&folder=" + folder.id,
+      editor,
+      video,
+      201,
+      "video/" + ext,
+    );
+    assert.equal(row.folder, folder.id);
+    await request(row.url, null, null, 404);
+    assert.deepEqual(await request("/api/media/" + row.id, owner), video);
+    await request("/api/library", owner, { action: "publish", id: row.id });
+    assert.deepEqual(await request(row.url), video);
+    const moved = await move(row.id, "");
+    assert.equal(moved.url, row.url);
+    const renamed = await request("/api/library", owner, {
+      action: "rename",
+      id: row.id,
+      slug: name + "-clip-" + ext,
+    });
+    const part = await fetch(base + renamed.url, {
+      headers: { Range: "bytes=2-9" },
+    });
+    assert.equal(part.status, 206);
+    assert.equal(
+      part.headers.get("content-range"),
+      "bytes 2-9/" + video.length,
+    );
+    assert.deepEqual(
+      Buffer.from(await part.arrayBuffer()),
+      video.subarray(2, 10),
+    );
+    assert.deepEqual(await request(row.url), video);
+    assert.deepEqual(await request(row.path), video);
+    const suffix = await fetch(base + row.url, {
+      headers: { Range: "bytes=-10" },
+    });
+    assert.equal(suffix.status, 206);
+    assert.deepEqual(
+      Buffer.from(await suffix.arrayBuffer()),
+      video.subarray(-10),
+    );
+    const invalid = await fetch(base + row.url, {
+      headers: { Range: "bytes=" + video.length + "-" },
+    });
+    assert.equal(invalid.status, 416);
+    assert.equal(
+      (await fetch(base + row.url, { method: "HEAD" })).headers.get(
+        "content-type",
+      ),
+      "video/" + ext,
+    );
+  }
   console.log(
     "Media permissions, drafts, publication, URL collision and durable aliases passed",
   );

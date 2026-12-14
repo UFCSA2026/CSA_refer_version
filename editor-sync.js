@@ -1,3 +1,4 @@
+import { syncVideo } from "./editor-video.js";
 import { Buffer } from "node:buffer";
 import { profileData } from "./public/member-fields.js";
 
@@ -5,6 +6,7 @@ import { profileData } from "./public/member-fields.js";
 // as the edit. Only published documents are immutable snapshots. Everything
 // private is read afresh, so delayed work cannot recreate a deleted profile.
 const schema = [
+  "CREATE TABLE IF NOT EXISTS ufcsa_library (entry TEXT PRIMARY KEY, data TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS ufcsa_media_urls (slug TEXT PRIMARY KEY, media_id TEXT NOT NULL, is_current INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS ufcsa_publications (id TEXT PRIMARY KEY, version INTEGER NOT NULL, content TEXT NOT NULL, backup_key TEXT NOT NULL, captured_at INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS ufcsa_media (id TEXT PRIMARY KEY, storage TEXT NOT NULL, object_key TEXT NOT NULL, content_type TEXT NOT NULL, size_bytes INTEGER NOT NULL)",
@@ -58,14 +60,26 @@ async function syncURL(env, id, info) {
     });
 }
 
+async function mirrorLibrary(env, entry, data) {
+  const json = JSON.stringify(data);
+  await env.DB.prepare("INSERT OR REPLACE INTO ufcsa_library (entry,data) VALUES (?,?)")
+    .bind(entry, json)
+    .run();
+  await env.BACKUPS.put("library/" + entry + ".json", json, {
+    httpMetadata: { contentType: "application/json" },
+  });
+}
 async function media(db, env, id) {
   const info = await db.get("media:" + id);
   const bytes = await db.get("media-bytes:" + id);
-  if (!info || !bytes) throw Error("Media unavailable");
+  const video = info?.type.startsWith("video/");
+  if (!info || (!video && !bytes)) throw Error("Media unavailable");
+  if (info.folder) await mirrorLibrary(env, id, { folder: info.folder });
   await syncURL(env, id, info);
   const key = "media/" + id;
   const options = { httpMetadata: { contentType: info.type } };
-  if (info.published) {
+  if (video) await syncVideo(env, key, info);
+  else if (info.published) {
     await env.MEDIA.put(key, bytes, options);
     await env.BACKUPS.put(key, bytes, options);
     await env.PRIVATE_STORAGE.delete(key);
@@ -75,7 +89,7 @@ async function media(db, env, id) {
   await env.DB.prepare(
     "INSERT OR REPLACE INTO ufcsa_media (id,storage,object_key,content_type,size_bytes) VALUES (?,?,?,?,?)",
   )
-    .bind(id, info.published ? "MEDIA" : "PRIVATE_STORAGE", key, info.type, bytes.byteLength)
+    .bind(id, info.published ? "MEDIA" : "PRIVATE_STORAGE", key, info.type, info.size ?? bytes.byteLength)
     .run();
 }
 
@@ -123,6 +137,9 @@ async function profile(db, env, user) {
 }
 
 async function syncOne(db, env, { kind, value, id, at }) {
+  if (kind === "folders") return mirrorLibrary(env, "folders", await db.get("library-folders"));
+  if (kind === "placement")
+    return mirrorLibrary(env, value, { folder: (await db.get("media:" + value)).folder });
   if (kind === "scan") return scan(db, value);
   if (kind === "url") return syncURL(env, value, await db.get("media:" + value));
   if (kind === "media") return media(db, env, value);
@@ -151,10 +168,10 @@ async function syncOne(db, env, { kind, value, id, at }) {
 export async function runSync(db, env) {
   const jobs = await db.list({ prefix: "sync:", limit: 3 });
   if (!jobs.size) return;
-  if (!(await db.get("sync-schema-v2"))) {
+  if (!(await db.get("sync-schema-v3"))) {
     await env.DB.batch(schema.map((sql) => env.DB.prepare(sql)));
     await Promise.all([env.MEDIA, env.PRIVATE_STORAGE, env.BACKUPS].map((b) => b.head("ufcsa/health")));
-    await db.put("sync-schema-v2", true);
+    await db.put("sync-schema-v3", true);
   }
   for (const [key, job] of jobs) {
     if (job.retryAt > Date.now()) break;

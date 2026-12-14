@@ -1146,3 +1146,60 @@ body:has(.account-action[open]) {
     gap: 2px;
   }
 }
+
+.console-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 24px;
+  font-size: 17px;
+}
+.console-top .btn {
+  font-size: 14px;
+  padding: 12px 18px;
+}
+.console-top + .console {
+  margin-top: 18px;
+}
+.library-tabs {
+  display: grid;
+  margin-top: 6px;
+  gap: 3px;
+}
+.library-tabs a,
+.switches > a {
+  padding: 11px 10px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+.library-tabs a:not(.library-title) {
+  margin-left: 16px;
+  padding-left: 18px;
+}
+.library-tabs a:hover,
+.switches > a:hover {
+  background: #edf3fb;
+}
+.library-tabs [aria-current="page"],
+.library-tabs [aria-current="page"]:hover {
+  background: #09377a;
+  color: white;
+}
+@media (max-width: 800px) {
+  .library-tabs {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .library-tabs a:not(.library-title) {
+    margin: 0;
+    padding: 9px;
+  }
+  .console-top {
+    font-size: 15px;
+  }
+  .console-top .btn {
+    padding: 10px 12px;
+  }
+}
