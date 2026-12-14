@@ -27,9 +27,9 @@ https://github.com/UFCSA2026/CSA_refer_version
 
 # 2. How the Website Works 网站如何运行
 
-Visit `/en` or `/zh`. The language toggle also works in `/admin`. Anyone can create a member account by entering a valid email address and confirming the code sent to that inbox. Existing managers and verified accounts on the editor list can publish site updates. Sessions stay in page memory for up to eight hours. Reloading requires signing in again. Signing in again or resetting a password revokes the previous session.
+Visit `/en` or `/zh`. The language toggle also works in `/admin`. Anyone can create an editor account by entering a valid email address and confirming the code sent to that inbox. Verified accounts and existing managers can upload photos, edit pages, and publish updates. Sessions stay in page memory for up to eight hours. Reloading requires signing in again. Signing in again or resetting a password revokes the previous session.
 
-The `EDITOR_EMAILS` secret controls publishing for verified accounts. Use comma-separated or whitespace-separated addresses. Enable [Cloudflare Email Sending](https://developers.cloudflare.com/email-service/get-started/send-emails/) for `ufcsa.org` so `accounts@ufcsa.org` can send signup codes and password reset links. Public signup with arbitrary recipients requires Workers Paid. On Workers Free, each recipient must also be a verified Email Service destination. For local testing, set `EDITOR_ORIGIN` in `.dev.vars` to the local Wrangler URL. Local email is simulated.
+Enable [Cloudflare Email Sending](https://developers.cloudflare.com/email-service/get-started/send-emails/) for `ufcsa.org` so `accounts@ufcsa.org` can send signup codes and password reset links. Public signup with arbitrary recipients requires Workers Paid. On Workers Free, each recipient must also be a verified Email Service destination. For local testing, set `EDITOR_ORIGIN` in `.dev.vars` to the local Wrangler URL. Local email is simulated.
 
 Existing manager usernames also work. To issue or rotate a legacy manager password, run `node tools/manager.mjs issue username` in a private terminal and store the generated password in a password manager. Use `node tools/manager.mjs revoke username` to remove a legacy account. Changes to `managers.json` take effect on deploy. Enter production credentials only at https://ufcsa.org/admin.
 

@@ -33,10 +33,6 @@ function validEmail(email) {
     !local.includes("..") && mailDomain.test(email.slice(separator + 1));
 }
 
-function approvedEditor(email, env) {
-  return normalize(env.EDITOR_EMAILS).split(/[\s,]+/).includes(email);
-}
-
 async function findAccount(storage, email) {
   // Earlier releases recognize account: as editor enrollment. Keep public signups separate.
   const editorKey = "account:" + email;
@@ -82,17 +78,15 @@ export async function sessionCredentials(request) {
   return { user, hash: await digest(secret) };
 }
 
-export async function checkSession(storage, env, { user, hash }) {
+export async function checkSession(storage, { user, hash }) {
   const session = await storage.get("session:" + user);
-  if (!session || session.expires <= Date.now() || !matches(session.hash, hash)) return null;
-  if (Object.hasOwn(managers, user) && session.verifier === managers[user])
-    return { canPublish: true };
+  if (!session || session.expires <= Date.now() || !matches(session.hash, hash)) return false;
+  if (Object.hasOwn(managers, user) && session.verifier === managers[user]) return true;
   const account = validEmail(user) && await findAccount(storage, user);
-  if (!account?.verified || session.verifier !== account.record.hash) return null;
-  return { canPublish: approvedEditor(user, env) };
+  return Boolean(account?.verified && session.verifier === account.record.hash);
 }
 
-async function login(db, env, credentials) {
+async function login(db, credentials) {
   const user = normalize(credentials.username);
   const { password } = credentials;
   if (!hasPassword(password)) return reply(null, 401);
@@ -113,7 +107,7 @@ async function login(db, env, credentials) {
   return db.transaction(async (tx) => {
     if ((await tx.get(account.key))?.hash !== account.record.hash) return reply(null, 401);
     await tx.put("session:" + user, record);
-    return reply({ token, canPublish: approvedEditor(user, env) });
+    return reply({ token, canPublish: true });
   });
 }
 
@@ -158,7 +152,7 @@ async function startChallenge(db, env, ctx, email, kind) {
   return reply(true);
 }
 
-async function finishSignup(db, env, credentials) {
+async function finishSignup(db, credentials) {
   const email = normalize(credentials.email);
   const code = normalize(credentials.code);
   const { password, confirmation } = credentials;
@@ -187,7 +181,7 @@ async function finishSignup(db, env, credentials) {
     await tx.put("member:" + email, { ...account, verified: true });
     await tx.put("session:" + email, record);
     await tx.delete(key);
-    return reply({ token, canPublish: approvedEditor(email, env) }, 201);
+    return reply({ token, canPublish: true }, 201);
   });
 }
 
@@ -227,9 +221,9 @@ export async function handleAuth(request, path, db, env, ctx) {
     if (!success) return reply({ error: "limit" }, 429);
   }
   switch (path) {
-    case "/api/login": return login(db, env, payload);
+    case "/api/login": return login(db, payload);
     case "/api/signup": return startChallenge(db, env, ctx, email, "verify");
-    case "/api/verify-email": return finishSignup(db, env, payload);
+    case "/api/verify-email": return finishSignup(db, payload);
     case "/api/forgot-password": return startChallenge(db, env, ctx, email, "reset");
     case "/api/reset-password": return finishReset(db, payload);
   }

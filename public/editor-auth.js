@@ -30,7 +30,7 @@ export function showEditorAuth(form, title, t, signedIn, notice = "") {
       actions: `<button type="button" data-mode="signup">${t("Create account", "创建账号")}</button><button type="button" data-mode="forgot">${t("Forgot password?", "忘记密码？")}</button>`,
     },
     signup: {
-      title: t("Create member account", "创建会员账号"),
+      title: t("Create editor account", "创建编辑员账号"),
       fields: email + newPassword,
       button: t("Send verification code", "发送验证码"),
     },
