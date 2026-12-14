@@ -51,9 +51,19 @@ Run `node tests/accounts.mjs` with Node 24 against local Wrangler only. Set TEST
 
 Sign in at `/admin` and choose **Edit website** to open the visual site editor. Choose a page or section on the left, edit English and Chinese content on the right, and check the desktop or mobile preview before publishing. Use **Add event** for Signature Events or **Add section** for text and images, event cards, a gallery, or resource links. **New page** creates a bilingual page with its own address and an optional link in the public navigation.
 
-Use **Upload photo** to add JPEG, PNG, WebP, or AVIF images from your computer. The editor resizes them before upload. Draft changes stay in the current browser, and draft photos appear on the public site after publishing. **Publish site** updates the working website through the editor without a GitHub push or Worker redeployment.
+Use **Upload photo** to add JPEG, PNG, WebP, or AVIF images from your computer. The editor resizes them before upload. Wait for **Draft saved to cloud** before changing devices. Each editor has one private cloud draft. Incomplete forms stay local until valid. Draft photos appear publicly only after publishing. **Publish site** updates the working website through the editor without a GitHub push or Worker redeployment.
 
-Before first publication the site uses `public/content.json`. Publishing replaces the entire bilingual document in the Durable Object. Later deployments preserve those edits. Back up `GET /api/site` before major edits. There is no revision history. Keep the client and server schema in sync when migrating stored documents. The generated images illustrate campus life. Verify program details, contacts and dates with officers before launch.
+## Backups and activity · 备份与日志
+
+- President can open **Version history** in the dashboard or **Backups** in the editor. Search by publisher, date, section or checkpoint name. Compare adjacent publications, select **Restore draft**, review the preview and publish to make a new live version. Restoring replaces the current draft. A starting snapshot has the backup time only. Earlier publications and their authors cannot be reconstructed.
+- **Name** keeps important checkpoints visible alongside the newest 50 versions. **Activity log** shows the latest 200 actions including successful admin sessions, uploads, changed draft sections, publications and account management. Logs and revisions are retained beyond those display limits. Restrict access to the President account and monitor storage.
+- Use **Download live site** after important changes and save the JSON file in an organization-controlled location outside Cloudflare. **Open backup file** loads it as a draft and reuploads missing media. This covers bilingual public content and referenced admin uploads. Built-in assets remain in Git and external images remain links. Exports exclude accounts, private drafts, audit logs and credentials.
+- Keep the existing Worker, SiteEditor binding, migration and object names stable. The primary SQLite object `ufcsa` stores published content, uploaded media and drafts. On the first site read and each publish, a durable work item schedules a copy of the document and referenced photos to a separate SQLite object `ufcsa-published-backups-v1` in the same Cloudflare account. An alarm retries failed copies. Check for persistent pending backups and Worker errors. This protects against overwrites but both databases share account and namespace risks.
+- Local regression tests use a disposable local President and local Wrangler. Run `node tests/backups.mjs` with TEST_MANAGER_PASSWORD and TEST_PORT set. This publishes local test data, then republishes the original content.
+
+会长可在“版本历史”对比并恢复草稿，预览后再发布。请定期下载网站备份并保存在 Cloudflare 之外。操作日志仅限会长查看。
+
+Before first publication the site uses `public/content.json`. Keep the client and server schema in sync when migrating stored documents. The generated images illustrate campus life. Verify program details, contacts and dates with officers before launch.
 
 # 4. Setup Local Development
 

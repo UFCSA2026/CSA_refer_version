@@ -1,3 +1,4 @@
+import { logActivity, sectionsChanged } from "./editor-activity.js";
 import { DurableObject } from "cloudflare:workers";
 import model from "./public/content.json";
 import { valid } from "./public/schema.js";
@@ -12,7 +13,57 @@ import {
 } from "./editor-auth.js";
 import { publishImages, serveImage, storeImage } from "./editor-media.js";
 
+import { enqueue, copyPending, backups } from "./editor-backups.js";
+
 export class SiteEditor extends DurableObject {
+  // Only the Worker can call these RPCs. The archive is a separate SQLite database.
+  get archive() {
+    return this.env.CMS.getByName("ufcsa-published-backups-v1");
+  }
+  async missingPhotos(ids) {
+    if (!ids.length) return [];
+    const found = await this.ctx.storage.get(ids.map((id) => "type:" + id));
+    return ids.filter((id) => !found.has("type:" + id));
+  }
+  async storePhoto(id, type, bytes) {
+    await this.ctx.storage.put({ ["type:" + id]: type, ["photo:" + id]: bytes });
+  }
+  async photo(id) {
+    const db = this.ctx.storage;
+    return { type: await db.get("type:" + id), bytes: await db.get("photo:" + id) };
+  }
+  async storeVersion(id, version, saved, data, actor, changes) {
+    await this.ctx.storage.put({
+      ["index:" + id]: { id, version, saved, actor, changes },
+      ["content:" + id]: data,
+    });
+  }
+  async versions() {
+    const db = this.ctx.storage;
+    const recent = await db.list({ prefix: "index:", reverse: true, limit: 50 });
+    const named = await db.list({ prefix: "named:" });
+    for (const item of named.values()) recent.set("index:" + item.id, item);
+    return [...recent.values()].sort((a, b) => b.saved - a.saved);
+  }
+  async nameVersion(id, label) {
+    const db = this.ctx.storage;
+    const item = await db.get("index:" + id);
+    if (!item) return false;
+    if (label) await db.put("named:" + id, { ...item, label });
+    else await db.delete("named:" + id);
+    return true;
+  }
+  async versionData(id) {
+    return this.ctx.storage.get("content:" + id);
+  }
+  async alarm() {
+    try {
+      await copyPending(this.ctx.storage, this.archive);
+    } catch (error) {
+      console.error("Content backup failed", error.message);
+      await this.ctx.storage.setAlarm(Date.now() + 60000);
+    }
+  }
   async fetch(request) {
     const path = new URL(request.url).pathname;
     const db = this.ctx.storage;
@@ -20,7 +71,21 @@ export class SiteEditor extends DurableObject {
     const publicImage = mediaId(path);
     if (read && publicImage) return serveImage(db, request, publicImage);
     if (path === "/api/site" && request.method === "GET") {
-      return reply((await db.get("site")) ?? { version: 0, data: model });
+      const state = await db.get(["site", "archive-started", "archived-version"]);
+      const site = state.get("site") ?? { version: 0, data: model };
+      if (!state.has("archive-started")) {
+        await db.transaction(async (tx) => {
+          if (await tx.get("archive-started")) return;
+          await enqueue(tx, (await tx.get("site")) ?? { version: 0, data: model });
+          await tx.put("archive-started", true);
+        });
+      }
+      const response = reply(site);
+      response.headers.set(
+        "X-UFCSA-Backup",
+        state.get("archived-version") === site.version ? "complete" : "pending",
+      );
+      return response;
     }
     if (request.method === "POST" && isAuthRoute(path))
       return handleAuth(request, path, db, this.env, this.ctx);
@@ -31,6 +96,10 @@ export class SiteEditor extends DurableObject {
     if (["/api/me", "/api/accounts", "/api/password"].includes(path)) {
       const auth = await sessionCredentials(request);
       return auth ? accountRequest(request, db, auth, path) : reply(null, 401);
+    }
+    if (path === "/api/draft" || path === "/api/backups" || path === "/api/activity") {
+      const auth = await sessionCredentials(request);
+      return auth ? backups(request, db, this.archive, auth) : reply(null, 401);
     }
     if (!logout && !publish && !upload && !draftImage) return reply(null, 404);
     const credentials = await sessionCredentials(request);
@@ -49,15 +118,33 @@ export class SiteEditor extends DurableObject {
       if (!access) return reply(null, 401);
       if (publish && !access.publish) return reply(null, 403);
       if (logout) {
+        if (credentials.portal === "admin") await logActivity(tx, credentials.user, "Signed out");
         await tx.delete(credentials.key);
         return reply(true);
       }
       const { version, data } = payload || {};
       if (!valid(data)) return reply(null, 400);
-      if (((await tx.get("site"))?.version ?? 0) !== version) return reply(null, 409);
+      const previous = (await tx.get("site")) ?? { version: 0, data: model };
+      if (previous.version !== version) return reply(null, 409);
+      const draft = await tx.get("draft:" + credentials.user);
+      if ((draft?.revision ?? null) !== (payload.revision ?? null)) return reply(null, 409);
       if (!(await publishImages(tx, data, credentials.user)))
         return reply({ error: "image-unavailable" }, 400);
-      await tx.put("site", { version: version + 1, data });
+      if (!(await tx.get("archive-started"))) {
+        await enqueue(tx, (await tx.get("site")) ?? { version: 0, data: model });
+        await tx.put("archive-started", true);
+      }
+      const site = { version: version + 1, data };
+      await tx.put("site", site);
+      const changes = sectionsChanged(previous.data, data);
+      await enqueue(tx, { ...site, actor: credentials.user, changes });
+      await logActivity(
+        tx,
+        credentials.user,
+        "Published v" + site.version,
+        changes.join(", ") || "No changes",
+      );
+      await tx.delete("draft:" + credentials.user);
       return reply({ version: version + 1 });
     });
   }
@@ -73,7 +160,7 @@ export default {
           ? 230000
           : pathname === "/api/media"
             ? mediaSizeLimit
-            : pathname === "/api/site"
+            : pathname === "/api/site" || pathname === "/api/draft"
               ? siteSizeLimit
               : 4096;
       if (!Number.isSafeInteger(size) || size < 0 || size > limit) return reply(null, 413);

@@ -288,7 +288,7 @@ export async function directory(root, me, t) {
     <aside>
       <div class="identity">${avatar(me)}<div><strong>${role(me, t)}</strong><span>${esc(me.user)}</span></div></div>
       ${sections.length ? `<h3>${t("Manage", "管理")}</h3><div class="switches"></div>` : ""}
-      <div class="shortcuts">${edit}${website}<a href="/admin/profile">${t("My profile", "我的资料")}</a><button id="exit">${t("Sign out", "退出登录")}</button></div>
+      <div class="shortcuts">${edit}${access.admins ? `<a href="/admin/editor#history">${t("Version history", "版本历史")}</a><button id="activity">${t("Activity log", "操作日志")}</button>` : ""}${website}<a href="/admin/profile">${t("My profile", "我的资料")}</a><button id="exit">${t("Sign out", "退出登录")}</button></div>
     </aside>
     <div class="workspace">
       <div class="list-heading"><h2></h2></div>
@@ -299,6 +299,11 @@ export async function directory(root, me, t) {
   </section>`;
   const $ = (s) => root.querySelector(s);
   $("#exit").onclick = logout;
+  if (access.admins)
+    $("#activity").onclick = async () => {
+      const { activityDialog } = await import("./editor-history.js");
+      activityDialog(root, auth());
+    };
   const heading = $(".list-heading"),
     status = $("[role=status]");
   if (!sections.length) {

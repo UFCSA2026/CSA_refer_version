@@ -1,3 +1,4 @@
+import { logActivity } from "./editor-activity.js";
 import { mediaReferences, mediaSizeLimit } from "./public/layout.js";
 import { reply } from "./editor-auth.js";
 
@@ -13,12 +14,14 @@ export async function storeImage(storage, request, user) {
   const bytes = await request.arrayBuffer().catch(() => null);
   if (!bytes || bytes.byteLength > mediaSizeLimit) return reply({ error: "image-size" }, 413);
   const type = imageType(new Uint8Array(bytes));
-  if (!type || request.headers.get("content-type") !== type)
-    return reply({ error: "image-format" }, 415);
+  if (!type || request.headers.get("content-type") !== type) return reply({ error: "image-format" }, 415);
   const id = crypto.randomUUID().replaceAll("-", "");
-  await storage.put({
-    ["media:" + id]: { type, owner: user, published: false },
-    ["media-bytes:" + id]: bytes,
+  await storage.transaction(async (tx) => {
+    await logActivity(tx, user, "Uploaded photo", id);
+    await tx.put({
+      ["media:" + id]: { type, owner: user, published: false },
+      ["media-bytes:" + id]: bytes,
+    });
   });
   return reply({ path: "/media/" + id }, 201);
 }

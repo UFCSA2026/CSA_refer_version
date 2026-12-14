@@ -1,3 +1,4 @@
+import { logActivity } from "./editor-activity.js";
 import { profileData } from "./public/member-fields.js";
 import { Buffer } from "node:buffer";
 import { scrypt, timingSafeEqual } from "node:crypto";
@@ -137,6 +138,7 @@ async function login(db, credentials) {
     if (!current?.verified || current.record.disabled || current.record.hash !== account.record.hash)
       return reply(null, 401);
     if (portal === "admin" && !isAdmin(current)) return reply({ error: "admin" }, 403);
+    if (portal === "admin") await logActivity(tx, user, "Signed in");
     await tx.put(sessionKey(user, portal), record);
     return reply({ token, canPublish: portal === "admin" && permissions(user, current).publish });
   });
@@ -399,11 +401,22 @@ export async function accountRequest(request, db, credentials, path) {
           if (next.disabled) await tx.delete(sessions(target));
         }
         await tx.put(account.key, next);
+        await logActivity(
+          tx,
+          user,
+          "Updated user",
+          target +
+            " · " +
+            next.membership +
+            (next.disabled ? " · suspended" : "") +
+            (next.title ? " · " + next.title : ""),
+        );
         return reply(true);
       }
       if (!live.admins && (admin || !["mute", "delete"].includes(body.action))) return fail("denied", 403);
       if (body.action === "revoke") {
         if (!admin || !studentEmail(target)) return fail("denied", 403);
+        await logActivity(tx, user, "Removed admin access", target);
         await tx.put(account.key, {
           ...account.record,
           role: "student",
@@ -418,11 +431,13 @@ export async function accountRequest(request, db, credentials, path) {
       if (body.action === "update" && !admin) return fail("denied", 403);
       if (body.action === "mute") {
         if (!account || isAdmin(account) || typeof body.muted !== "boolean") return fail("denied", 403);
+        await logActivity(tx, user, body.muted ? "Muted" : "Unmuted", target);
         await tx.put(account.key, { ...account.record, muted: body.muted });
         return reply(true);
       }
       if (body.action === "change-password") {
         if (!live.admins || !account || !isAdmin(account)) return fail("denied", 403);
+        await logActivity(tx, user, "Changed admin password", target);
         await tx.put(account.key, { ...account.record, ...password });
         await tx.delete([...sessions(target), "reset:" + target, "verify:" + target]);
         return reply(true);
@@ -447,7 +462,7 @@ export async function accountRequest(request, db, credentials, path) {
       } else {
         if (!account) return fail("missing", 404);
         if (body.action === "delete") {
-          await tx.delete([account.key, "avatar:" + target, "banner:" + target]);
+          await tx.delete([account.key, "draft:" + target, "avatar:" + target, "banner:" + target]);
         } else if (body.action === "enroll") {
           if (admin) return fail("duplicate", 409);
           if (!account.verified || account.record.disabled) return fail("unverified");
@@ -464,6 +479,22 @@ export async function accountRequest(request, db, credentials, path) {
           });
         } else return fail("invalid");
       }
+      if (body.action === "delete") await logActivity(tx, user, "Deleted account", target);
+      else
+        await logActivity(
+          tx,
+          user,
+          body.action === "update" ? "Changed admin access" : "Added admin",
+          [
+            target,
+            grant.level,
+            grant.upload && "upload",
+            grant.publish && "publish",
+            body.action === "update" && body.disabled && "suspended",
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        );
       await tx.delete([...sessions(target), "reset:" + target, "verify:" + target]);
     } else if (path === "/api/password") {
       if (!account) return fail("denied", 403);

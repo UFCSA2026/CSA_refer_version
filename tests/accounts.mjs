@@ -144,6 +144,10 @@ await call("accounts", undefined, editor.token, 403);
 await checkSiteAccess(editor, true, false);
 const webManager = await assign("manager", false, true);
 await checkSiteAccess(webManager, false, true);
+for (const route of ["activity", "backups"]) {
+  await call(route, undefined, webManager.token, 403);
+  await call(route, undefined, second.token, 403);
+}
 const students = await call("accounts", undefined, webManager.token);
 assert(students.some((row) => row.user === email));
 assert(students.every((row) => row.role === "student"));

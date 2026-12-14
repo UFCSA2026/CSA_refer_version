@@ -22,18 +22,26 @@ function move(items, from, to) {
 const itemNames = { events: "event", gallery: "photo", resources: "resource", directory: "entry" };
 const icons = { story: "¶", events: "◇", gallery: "▧", resources: "↗", builtin: "▤" };
 
-export function mountBuilder(root, { site, token, lang, signOut, access }) {
+export async function mountBuilder(root, { site, token, lang, signOut, access }) {
   const auth = { Authorization: "Bearer " + token };
   const storageKey = "ufcsa-editor-draft:" + token.slice(0, token.lastIndexOf("."));
   let saved;
   try { saved = JSON.parse(localStorage.getItem(storageKey)); } catch {}
-  const restored = saved?.version === site.version && saved.data;
+  let cloud;
+  try {
+    const res = await fetch("/api/draft", { headers: auth });
+    if (res.ok) cloud = await res.json();
+  } catch {}
+  let revision = cloud?.revision ?? null;
+  let syncing = Promise.resolve();
+  const local = saved?.version === site.version && saved.data;
+  const restored = local || (cloud?.version === site.version && cloud.data);
   let draft = structuredClone(restored || site.data);
   draft.layout = layoutFor(draft);
   let version = site.version;
   let pageId = "";
   let selected = "hero";
-  let dirty = Boolean(restored);
+  let dirty = Boolean(local);
   let dead = false;
   let publishing = false;
   let pendingUploads = 0;
@@ -49,6 +57,7 @@ export function mountBuilder(root, { site, token, lang, signOut, access }) {
       <div class="builder-brand"><img src="/csa.svg" alt=""><div><strong>UFCSA</strong><span>Website editor</span></div></div>
       <div class="builder-actions">
         <span class="builder-status" role="status"></span>
+        <button type="button" data-history>Backups · 备份</button>
         <a href="/admin/dashboard">Accounts</a>
         <a class="builder-live" target="_blank" rel="noopener" href="/en">View live ↗</a>
         <button type="button" data-signout>Sign out</button>
@@ -98,10 +107,29 @@ export function mountBuilder(root, { site, token, lang, signOut, access }) {
   const liveImages = mediaReferences(site.data);
   const title = (pair) => pair?.[0] || pair?.[1] || "Untitled";
 
-  setStatus(restored ? "Draft restored" : saved ? "A newer version is live. Your older draft is still saved on this device." : "Live version");
+  setStatus(restored ? "Draft restored" : cloud ? "An older cloud draft is available in Backups." : saved ? "A newer version is live. Your older draft is still saved on this device." : "Live version");
   find("[data-signout]").onclick = signOut;
   if (!access.publish) publishButton.replaceWith(node("span","","Draft only"));
   publishButton.onclick = publish;
+  const historyButton = find("[data-history]");
+  historyButton.onclick = async () => {
+    if (publishing || pendingUploads) return setStatus("Wait for uploads or publishing to finish.", true);
+    const { historyDialog } = await import("./editor-history.js");
+    await syncing;
+    historyDialog(studio, auth, access.admins, (data) => {
+      draft = structuredClone(data);
+      draft.layout = layoutFor(draft);
+      pageId = "";
+      selected = "hero";
+      refresh("top","preview");
+      loadPhotos();
+      changed();
+    });
+  };
+  if (location.hash === "#history") {
+    history.replaceState(null, "", location.pathname);
+    historyButton.click();
+  }
   templates.querySelector(".builder-dialog-head button").onclick = () => templates.close();
   for (const [type, template] of Object.entries(sectionTemplates)) {
     const option = button("", () => {
@@ -134,17 +162,20 @@ export function mountBuilder(root, { site, token, lang, signOut, access }) {
   window.addEventListener("pagehide", saveDraft, { signal: observerEvents.signal });
   frame.src = pageUrl(lang) + "?builder-preview=1";
   refresh("top");
-  for (const id of mediaReferences(draft)) {
-    if (liveImages.has(id)) continue;
-    fetch("/api/media/" + id, { headers: auth }).then((response) => response.ok ? response.blob() : null).then((image) => {
-      if (!image || dead) return;
-      const path = "/media/" + id;
-      images[path] = URL.createObjectURL(image);
-      for (const preview of inspector.querySelectorAll("[data-photo]")) {
-        if (preview.dataset.photo === path) preview.src = images[path];
-      }
-      queueFrame();
-    }).catch(() => {});
+  loadPhotos();
+  function loadPhotos() {
+    for (const id of mediaReferences(draft)) {
+      if (liveImages.has(id)) continue;
+      fetch("/api/media/" + id, { headers: auth }).then((response) => response.ok ? response.blob() : null).then((image) => {
+        if (!image || dead) return;
+        const path = "/media/" + id;
+        images[path] = URL.createObjectURL(image);
+        for (const preview of inspector.querySelectorAll("[data-photo]")) {
+          if (preview.dataset.photo === path) preview.src = images[path];
+        }
+        queueFrame();
+      }).catch(() => {});
+    }
   }
 
   return () => {
@@ -214,7 +245,31 @@ export function mountBuilder(root, { site, token, lang, signOut, access }) {
     dirty = true;
     setStatus("Saving draft…");
     clearTimeout(draftTimer);
-    draftTimer = setTimeout(saveDraft, 300);
+    draftTimer = setTimeout(() => {
+      saveDraft();
+      if (!valid(draft)) return setStatus("Complete required fields for cloud backup.", true);
+      const snapshot = structuredClone(draft);
+      const base = version;
+      syncing = syncing.then(async () => {
+        if (publishing || base !== version) return;
+        try {
+          const response = await fetch("/api/draft", {
+            method: "PUT", headers: { ...auth, "Content-Type": "application/json" },
+            body: JSON.stringify({ version: base, data: snapshot, revision }),
+          });
+          if (response.status === 409) return setStatus("Cloud draft or live site changed. Check Backups before reloading.", true);
+          if (!response.ok) throw Error();
+          revision = (await response.json()).revision;
+          if (!publishing && version === base && JSON.stringify(snapshot) === JSON.stringify(draft)) {
+            setStatus("Draft saved to cloud · 草稿已备份");
+            try { localStorage.removeItem(storageKey); } catch {}
+            dirty = false;
+          }
+        } catch {
+          if (!publishing) setStatus("Cloud save failed. Keep this tab open and retry.", true);
+        }
+      });
+    }, 800);
     queueFrame();
   }
 
@@ -243,16 +298,18 @@ export function mountBuilder(root, { site, token, lang, signOut, access }) {
     find("[data-signout]").disabled = true;
     setStatus("Publishing…");
     try {
+      await syncing;
       const response = await fetch("/api/site", {
-        method: "PUT", headers: { ...auth, "Content-Type": "application/json" }, body: data,
+        method: "PUT", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify({ version, data: draft, revision }),
       });
-      if (response.status === 409) return setStatus("Someone published a newer version. Your draft is saved on this device.", true);
+      if (response.status === 409) return setStatus("Cloud draft or live site changed. Check Backups and reload before publishing.", true);
       if (response.status === 401 || response.status === 403) return setStatus("Sign in again to publish your draft.", true);
       if (!response.ok) {
         const result = await response.json().catch(() => null);
         return setStatus(result?.error === "image-unavailable" ? "A draft photo is unavailable. Upload it again or remove it." : "Couldn’t publish this update. Try again.", true);
       }
       version = (await response.json()).version;
+      revision = null;
       dirty = false;
       try { localStorage.removeItem(storageKey); } catch {}
       setStatus("Published to the website");
