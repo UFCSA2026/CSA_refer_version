@@ -12,7 +12,7 @@ import {
   reply,
   sessionCredentials,
 } from "./editor-auth.js";
-import { publishImages, serveImage, storeImage } from "./editor-media.js";
+import { mediaLibrary, resolveMedia, publishImages, serveImage, storeImage } from "./editor-media.js";
 
 import { enqueue, copyPending, backups } from "./editor-backups.js";
 
@@ -76,8 +76,14 @@ export class SiteEditor extends DurableObject {
     const path = new URL(request.url).pathname;
     const db = this.ctx.storage;
     const read = request.method === "GET" || request.method === "HEAD";
-    const publicImage = mediaId(path);
-    if (read && publicImage) return serveImage(db, request, publicImage);
+    if (read && path.startsWith("/media/")) {
+      const id = await resolveMedia(db, path.slice(7));
+      return id ? serveImage(db, request, id) : reply(null, 404);
+    }
+    if (path === "/api/library") {
+      const credentials = await sessionCredentials(request);
+      return credentials ? mediaLibrary(db, request, credentials) : reply(null, 401);
+    }
     if (path === "/api/site" && request.method === "GET") {
       const state = await db.get([
         "site",
@@ -142,7 +148,7 @@ export class SiteEditor extends DurableObject {
       if (!access) return reply(null, 401);
       if (upload ? !access.upload : !access.edit) return reply(null, 403);
       return upload
-        ? storeImage(db, request, credentials.user)
+        ? storeImage(db, request, credentials)
         : serveImage(db, request, draftImage, credentials.user);
     }
     const payload = publish ? await request.json().catch(() => null) : null;

@@ -18,6 +18,7 @@ let lang =
     ? "zh"
     : "en";
 const builder = /\/admin\/editor\/?$/.test(location.pathname);
+const mediaPage = /\/admin\/media\/?$/.test(location.pathname);
 const adminProfile = /\/admin\/profile\/?$/.test(location.pathname);
 const accountPage =
   admin || /^\/(?:(?:en|zh)\/)?account\/?$/.test(location.pathname);
@@ -166,6 +167,10 @@ async function render(data) {
   if (!admin || adminProfile) {
     document.title = t("My profile", "我的资料") + " | UF CSA";
     profile(main, me, t);
+  } else if (mediaPage && me.access.edit) {
+    const { mountLibrary } = await import("./media-library.js");
+    document.title = t("Media library", "媒体库") + " | UF CSA";
+    mountLibrary(main, me.access, t);
   } else if (!builder || !me.access.edit) {
     try {
       await directory(main, me, t);
@@ -224,11 +229,13 @@ function studentDialog(icon) {
 
 // Pass the token directly to a new same-origin tab. No credentials go in a URL.
 function openDashboard(token) {
-  const destination = builder
-    ? "/admin/editor"
-    : adminProfile
-      ? "/admin/profile"
-      : "/admin/dashboard";
+  const destination = mediaPage
+    ? "/admin/media"
+    : builder
+      ? "/admin/editor"
+      : adminProfile
+        ? "/admin/profile"
+        : "/admin/dashboard";
   const form = main.querySelector("form");
   form.replaceChildren();
   const message = document.createElement("p");

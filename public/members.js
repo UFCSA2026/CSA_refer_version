@@ -282,7 +282,7 @@ export async function directory(root, me, t) {
     sections.find((s) => "#" + s.key === location.hash) || sections[0];
   const website = `<a href="/${t("en", "zh")}" target="_blank" rel="noopener">${t("View website", "浏览网站")} →</a>`;
   const edit = access.edit
-    ? `<a class="btn" href="/admin/editor">${t("Edit website", "编辑网站")} →</a>`
+    ? `<a class="btn" href="/admin/editor">${t("Edit website", "编辑网站")} →</a><a href="/admin/media">${t("Media library", "媒体库")}</a>`
     : "";
   root.innerHTML = `<section class="console wrap">
     <aside>

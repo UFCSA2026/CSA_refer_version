@@ -53,6 +53,17 @@ Sign in at `/admin` and choose **Edit website** to open the visual site editor. 
 
 Use **Upload photo** to add JPEG, PNG, WebP, or AVIF images from your computer. The editor resizes them before upload. Wait for **Draft saved to cloud** before changing devices. Each editor has one private cloud draft. Incomplete forms stay local until valid. Draft photos appear publicly only after publishing. **Publish site** updates the working website through the editor without a GitHub push or Worker redeployment.
 
+## Media library · 媒体库
+
+Open **Media library** from the dashboard or visit `/admin/media`. Choose **Upload photo**, select a JPEG, PNG, WebP or AVIF up to 25 MB and set a unique lowercase name such as `spring-festival`. The portal optimizes the image for the web. Keep original-resolution photos separately. No direct Cloudflare access is needed.
+
+- **Copy URL** gives a link such as `https://ufcsa.org/media/spring-festival`. **Edit URL** assigns a new name. Previous names remain reserved and continue to serve that same image after publication.
+- Use **Choose from media library** or paste a link into **Image URL** in any photo field. The editor stores the stable image ID so renaming a link preserves the page, version history and media references.
+- Website editors can browse public photos and shared library uploads. Upload permission is required to add files or edit URL names. Renaming live URLs also requires publishing permission. Only publishers can make a new URL public, either explicitly or by publishing a page containing the photo. Public photos can be cached and remain accessible after removal from a page. Direct uploads in an individual editor draft remain private to that editor until published. Profile pictures and banners are excluded.
+- The Worker keeps R2 private. Shared draft files go to ufcsa-private and public ones to ufcsa-media and ufcsa-backups. The first sync after this update creates ufcsa_media_urls in D1. Public alias maps are backed up under urls/. Run `node tests/media.mjs` with the local test settings for alias and permission tests.
+
+在管理后台选择“媒体库”，点击“上传图片”，设置唯一网址。可在网站编辑器选择图片或粘贴链接。媒体库图片与网站编辑共享，公开网址或发布引用该图的页面后，访客即可查看图片。更改网址后原链接依然可用。
+
 ## Backups and activity · 备份与日志
 
 - President can open **Version history** in the dashboard or **Backups** in the editor. Search by publisher, date, section or checkpoint name. Compare adjacent publications, select **Restore draft**, review the preview and publish to make a new live version. Restoring replaces the current draft. A starting snapshot has the backup time only. Earlier publications and their authors cannot be reconstructed.

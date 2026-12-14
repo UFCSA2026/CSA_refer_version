@@ -1,4 +1,6 @@
-import { blockId, homeSections, layoutFor, mediaReferences, mediaSizeLimit, newItem, newSection, pageUrl, previewChannel, sectionTemplates, siteSizeLimit, slugify } from "./layout.js";
+import { optimizeImage } from "./photo-upload.js";
+import { pickPhoto, resolvePhoto } from "./media-library.js";
+import { blockId, homeSections, layoutFor, mediaId, mediaReferences, newItem, newSection, pageUrl, previewChannel, sectionTemplates, siteSizeLimit, slugify } from "./layout.js";
 import { valid } from "./schema.js";
 
 const node = (tag, className = "", content) => {
@@ -50,6 +52,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
   let draftTimer;
   const images = {};
   const photoControls = new WeakMap();
+  const photoNames = new Map();
   const studio = node("div", "builder");
   studio.dataset.pane = "preview";
   studio.innerHTML = `
@@ -608,14 +611,88 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     note.setAttribute("role", "status");
     const remove = button("Remove photo", () => applyPhoto(""), "builder-remove");
     label.append(upload);
-    if(!access.upload)label.replaceChildren(document.createTextNode("Uploads disabled"));
-    group.append(preview, label, remove, note, bilingual(item, "alt", "Image description (optional)"));
-    if (item.image && /^https:\/\//i.test(item.image)) {
-      group.append(field("Image URL", item.image, (value) => {
-        item.image = value.trim();
-        syncPhoto();
-      }, { type: "url" }));
+    if (!access.upload) label.replaceChildren(document.createTextNode("Uploads disabled"));
+    const t = (en, zh) => (lang === "zh" ? zh : en);
+    const choose = button(
+      t("Choose from media library", "从媒体库选择"),
+      () => {
+        pickPhoto(access, t, selectLibraryPhoto);
+      },
+      "builder-add",
+    );
+    const address = node("input");
+    address.type = "text";
+    address.placeholder = "https://ufcsa.org/media/…";
+    address.value = item.image || "";
+    const urlLabel = node("label", "builder-field", node("span", "", t("Image URL", "图片网址")));
+    urlLabel.append(address);
+    let changeId = 0;
+    const id = mediaId(item.image);
+    if (id) {
+      if (!photoNames.has(id))
+        photoNames.set(
+          id,
+          resolvePhoto(id).catch(() => null),
+        );
+      photoNames.get(id).then((photo) => {
+        if (photo && !changeId && address !== document.activeElement)
+          address.value = location.origin + photo.url;
+      });
     }
+    address.oninput = async () => {
+      const value = address.value.trim();
+      const current = ++changeId;
+      note.textContent = "";
+      const name = localPhotoName(value);
+      if (name) {
+        note.textContent = t("Checking media…", "正在检查图片…");
+        pendingUploads++;
+        publishButton.disabled = true;
+        try {
+          const photo = await resolvePhoto(name);
+          if (changeId === current) await selectLibraryPhoto(photo, current);
+        } catch {
+          if (changeId === current)
+            note.textContent = t(
+              "No matching photo. The previous image is unchanged.",
+              "未找到此图片，已保留之前的图片。",
+            );
+        } finally {
+          pendingUploads--;
+          publishButton.disabled = pendingUploads > 0;
+        }
+      } else if (!value || /^https:\/\//i.test(value) || /^\/(campus|[123])\.jpg$/.test(value)) {
+        applyPhoto(value, value);
+      } else note.textContent = t("Enter a media URL or HTTPS link.", "请输入媒体网址或 HTTPS 链接。");
+    };
+    function localPhotoName(value) {
+      try {
+        const url = new URL(value, location.origin);
+        if (url.origin === location.origin || url.origin === "https://ufcsa.org")
+          return /^\/media\/([^/]+)$/.exec(url.pathname)?.[1];
+      } catch {}
+    }
+    async function selectLibraryPhoto(photo, current = ++changeId) {
+      photoNames.set(photo.id, Promise.resolve(photo));
+      if (!photo.published && !images[photo.path]) {
+        const res = await fetch("/api/media/" + photo.id, { headers: auth });
+        if (!res.ok) throw Error(t("Photo unavailable", "图片不可用"));
+        const blob = await res.blob();
+        if (current !== changeId || dead) return;
+        images[photo.path] = URL.createObjectURL(blob);
+      }
+      applyPhoto(photo.path, location.origin + photo.url);
+      if (!photo.published) note.textContent = t("Private until published.", "发布前仅限后台查看。");
+    }
+    group.append(
+      preview,
+      choose,
+      urlLabel,
+      label,
+      remove,
+      note,
+      bilingual(item, "alt", "Image description (optional)"),
+    );
     syncPhoto();
     upload.onchange = async () => {
       const file = upload.files[0];
@@ -627,9 +704,12 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
       try {
         const converted = await optimizeImage(file);
         const response = await fetch("/api/media", {
-          method: "POST", headers: { ...auth, "Content-Type": converted.type }, body: converted,
+          method: "POST",
+          headers: { ...auth, "Content-Type": converted.type },
+          body: converted,
         });
-        if (response.status === 401 || response.status === 403) throw new Error("Sign in again to upload a photo.");
+        if (response.status === 401 || response.status === 403)
+          throw new Error("Sign in again to upload a photo.");
         if (!response.ok) throw new Error("Upload failed. Try a smaller photo.");
         const { path } = await response.json();
         if (dead) return;
@@ -650,7 +730,10 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     photoControls.set(item, syncPhoto);
     return group;
 
-    function applyPhoto(path) {
+    function applyPhoto(path, display = path) {
+      changeId++;
+      note.textContent = "";
+      address.value = display;
       item.image = path;
       syncPhoto();
       changed();
@@ -665,27 +748,4 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
       remove.hidden = !source;
     }
   }
-}
-
-async function optimizeImage(file) {
-  if (!["image/jpeg", "image/png", "image/webp", "image/avif"].includes(file.type) || file.size > 25_000_000)
-    throw new Error("Choose a JPEG, PNG, WebP or AVIF image under 25 MB.");
-  const image = await createImageBitmap(file).catch(() => null);
-  if (!image) throw new Error("This photo couldn’t be opened. Try another file.");
-  try {
-    const canvas = document.createElement("canvas");
-    const context = canvas.getContext("2d");
-    const longSide = Math.max(image.width, image.height);
-    for (const [size, quality] of [[1920, .86], [1440, .76], [1000, .70]]) {
-      const scale = Math.min(1, size / longSide);
-      canvas.width = Math.max(1, Math.round(image.width * scale));
-      canvas.height = Math.max(1, Math.round(image.height * scale));
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/webp", quality));
-      if (blob && blob.size <= mediaSizeLimit) return blob;
-    }
-  } finally {
-    image.close();
-  }
-  throw new Error("This photo is too large. Try a smaller image.");
 }
