@@ -260,39 +260,49 @@ export function profile(root, me, t) {
 }
 export async function directory(root, me, t, mediaType) {
   const { access } = me;
-  const sections = [
+  const accounts = [
     {
       key: "student",
-      name: t("User accounts", "用户账号"),
+      name: t("User account", "用户账号"),
       allowed: access.students,
     },
-    ...["board", "member"].map((key) => ({
-      key,
-      name: t(...groups[key]),
-      allowed: access.students,
-    })),
     {
       key: "admin",
-      name: t("Admin portal", "管理后台"),
+      name: t("Admin account", "管理员账号"),
       allowed: access.admins,
     },
   ].filter((s) => s.allowed);
+  const memberships = access.students
+    ? ["board", "member"].map((key) => ({ key, name: t(...groups[key]) }))
+    : [];
+  const sections = [...accounts, ...memberships];
   let rows = access.students && !mediaType ? await api("accounts") : [];
   let active =
     sections.find((s) => "#" + s.key === location.hash) || sections[0];
   const website = `<a href="/${t("en", "zh")}" target="_blank" rel="noopener">${t("View website", "浏览网站")} →</a>`;
-  const library = access.edit
-    ? `<div class="library-tabs">
-    <a class="library-title" href="/admin/media">${t("Media library", "媒体库")}</a>
-    <a href="/admin/media" ${mediaType === "images" ? 'aria-current="page"' : ""}>${t("Images", "图片")}</a>
-    <a href="/admin/media/videos" ${mediaType === "videos" ? 'aria-current="page"' : ""}>${t("Videos", "视频")}</a>
-  </div>`
-    : "";
+  const menuGroup = (label, items) =>
+    items.length
+      ? `<div class="manage-group" role="group" aria-label="${label}"><h4>${label}</h4>${items.join("")}</div>`
+      : "";
+  const menuItem = ({ key, name }) =>
+    mediaType
+      ? `<a href="/admin/dashboard#${key}">${name}</a>`
+      : `<button type="button" data-section="${key}">${name}<span></span></button>`;
+  const menu = [
+    menuGroup(t("Accounts", "账号"), accounts.map(menuItem)),
+    menuGroup(t("Role", "角色"), memberships.map(menuItem)),
+    access.edit
+      ? menuGroup(t("Media Library", "媒体库"), [
+          `<a href="/admin/media" ${mediaType === "images" ? 'aria-current="page"' : ""}>${t("Images", "图片")}</a>`,
+          `<a href="/admin/media/videos" ${mediaType === "videos" ? 'aria-current="page"' : ""}>${t("Videos", "视频")}</a>`,
+        ])
+      : "",
+  ].join("");
   root.innerHTML = `${access.edit ? `<div class="console-top wrap"><a href="/admin/dashboard">${t("Admin dashboard", "管理后台")}</a><a class="btn" href="/admin/editor">${t("Edit website", "编辑网站")} →</a></div>` : ""}<section class="console wrap">
     <aside>
       <div class="identity">${avatar(me)}<div><strong>${role(me, t)}</strong><span>${esc(me.user)}</span></div></div>
-      ${sections.length || library ? `<h3>${t("Manage", "管理")}</h3><div class="switches"></div>` : ""}
-      ${library}<div class="shortcuts">${access.admins ? `<a href="/admin/editor#history">${t("Version history", "版本历史")}</a><button id="storage">${t("Storage sync", "存储同步")}</button><button id="activity">${t("Activity log", "操作日志")}</button>` : ""}${website}<a href="/admin/profile">${t("My profile", "我的资料")}</a><button id="exit">${t("Sign out", "退出登录")}</button></div>
+      ${menu ? `<h3>${t("Manage", "管理")}</h3><div class="switches">${menu}</div>` : ""}
+      <div class="shortcuts">${access.admins ? `<a href="/admin/editor#history">${t("Version history", "版本历史")}</a><button id="storage">${t("Storage sync", "存储同步")}</button><button id="activity">${t("Activity log", "操作日志")}</button>` : ""}${website}<a href="/admin/profile">${t("My profile", "我的资料")}</a><button id="exit">${t("Sign out", "退出登录")}</button></div>
     </aside>
     <div class="workspace">
       <div class="list-heading"><h2></h2></div>
@@ -370,12 +380,6 @@ export async function directory(root, me, t, mediaType) {
       refresh.click();
     };
   if (mediaType) {
-    for (const section of sections) {
-      const link = document.createElement("a");
-      link.href = "/admin/dashboard#" + section.key;
-      link.textContent = section.name;
-      $(".switches").append(link);
-    }
     const { mountLibrary } = await import("./media-library.js");
     mountLibrary($(".workspace"), access, t, null, mediaType);
     return;
@@ -441,8 +445,7 @@ export async function directory(root, me, t, mediaType) {
       s.button.setAttribute("aria-pressed", String(active === s));
       s.button.querySelector("span").textContent = group(s).length;
     }
-    $("h2").textContent =
-      active.key === "admin" ? t("Admin accounts", "管理员账号") : active.name;
+    $("h2").textContent = active.name;
     heading.querySelectorAll("button").forEach((el) => el.remove());
     if (active.key === "admin" && access.admins)
       heading.append(
@@ -452,9 +455,8 @@ export async function directory(root, me, t, mediaType) {
     filter();
   }
   for (const s of sections) {
-    s.button = button(s.name, () => show(s));
-    s.button.append(document.createElement("span"));
-    $(".switches").append(s.button);
+    s.button = $(`[data-section="${s.key}"]`);
+    s.button.onclick = () => show(s);
   }
   function filter() {
     const q = search.value.toLowerCase().trim();

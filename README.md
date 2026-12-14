@@ -33,11 +33,11 @@ The private profile supports a name, optional Chinese name, affiliation, graduat
 
 At `/admin`, President alone grants and revokes admin access. Web Managers can manage users. Web Managers and Web Editors can work on drafts, with separate per-account permissions to upload website images and publish. Neither permission is required to save a local draft. Viewers see the live site without access to account lists or site editing. Personal profile photos are independent of website uploads.
 
-Under **Manage → User accounts**, President and Web Managers can choose **Membership** to assign Students, UFCSA Board or UFCSA Member. Membership edits only change membership and the organization title. They require an authorized session without another password prompt. **Reset password** requests a reset link to the user’s own email. **More** opens moderation actions with separate confirmation. The Board list contains board members. The Member list includes both groups. Membership and titles never grant portal access. For users without admin access, these managers can also mute profile editing, suspend sign-in or delete the account.
+Under **Manage → Accounts → User account**, President and Web Managers can choose **Membership** to assign Students, UFCSA Board or UFCSA Member. Membership edits only change membership and the organization title. They require an authorized session without another password prompt. **Reset password** requests a reset link to the user’s own email. **More** opens moderation actions with separate confirmation. Under **Manage → Role**, **UFCSA Board** lists board members. **UFCSA Member** includes both board members and other members. Membership and titles never grant portal access. For users without admin access, these managers can also mute profile editing, suspend sign-in or delete the account.
 
-Under **Manage → Admin portal**, President can use **Add admin** for a new email or **Add existing user** for a verified, active account that keeps its password. Choose the access role and permissions, then confirm with your own password. Older records without an explicit admin role require manual enrollment. UF admins also appear in User accounts with membership controls only. **Change password** is a separate button beside **Portal access**. Use **Remove admin access** to preserve the UF profile and membership. **Delete account** removes the entire account. Admin access and password changes invalidate both sessions and pending reset links.
+Under **Manage → Accounts → Admin account**, President can use **Add admin** for a new email or **Add existing user** for a verified, active account that keeps its password. Choose the access role and permissions, then confirm with your own password. Older records without an explicit admin role require manual enrollment. UF admins also appear in User accounts with membership controls only. **Change password** is a separate button beside **Portal access**. Use **Remove admin access** to preserve the UF profile and membership. **Delete account** removes the entire account. Admin access and password changes invalidate both sessions and pending reset links.
 
-会长和网站主管可在“用户账号”设置会员身份。理事会成员同时列入会员名单。只有会长可以在“管理后台”手动添加管理员或更改后台权限。
+会长和网站主管可在“管理 → 账号 → 用户账号”设置会员身份，在“角色”下查看理事会和会员名单。理事会成员同时列入会员名单。只有会长可以在“账号 → 管理员账号”手动添加管理员或更改后台权限。
 
 Enable [Cloudflare Email Sending](https://developers.cloudflare.com/email-service/get-started/send-emails/) for `ufcsa.org` so `accounts@ufcsa.org` can send signup codes and password reset links. Public signup with arbitrary recipients requires Workers Paid. On Workers Free, each recipient must also be a verified Email Service destination. For local testing, set `EDITOR_ORIGIN` in `.dev.vars` to the local Wrangler URL. Local email is simulated.
 
@@ -55,7 +55,7 @@ Use **Upload photo** to add JPEG, PNG, WebP, or AVIF images from your computer. 
 
 ## Media library · 媒体库
 
-Open **Manage → Media library** on the dashboard. **Edit website** is at the top right. You can upload files here without signing in to Cloudflare.
+Open **Manage → Media Library** on the dashboard. **Edit website** is at the top right. You can upload files here without signing in to Cloudflare.
 
 - **Images** (`/admin/media`) accepts JPEG, PNG, WebP and AVIF files up to 25 MB. The portal optimizes images for the web. Keep original-resolution photos separately.
 - **Videos** (`/admin/media/videos`) accepts MP4 and WebM files up to 90 MB. The portal serves the original video with byte-range support for seeking. Use browser-compatible codecs, as the portal does not transcode video.
