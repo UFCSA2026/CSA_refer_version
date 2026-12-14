@@ -901,3 +901,6 @@ dialog.student-login:has(.registration) { width: min(92vw, 760px); }
 .student-login .edit.signin { margin: 0; }
 .student-login h2 { padding-right: 28px; }
 body:has(.student-login[open]) { overflow: hidden; }
+
+.access-choice .pair[hidden] { display: none; }
+.access-choice p { font-size: 15px; color: #465e7c; }

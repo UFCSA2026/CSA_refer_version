@@ -166,7 +166,7 @@ async function render(data) {
   if (!admin || adminProfile) {
     document.title = t("My profile", "我的资料") + " | UF CSA";
     profile(main, me, t);
-  } else if (!builder) {
+  } else if (!builder || !me.access.edit) {
     try {
       await directory(main, me, t);
     } catch {
@@ -190,6 +190,7 @@ async function render(data) {
       site,
       token: sessionStorage.getItem(sessionKey),
       lang,
+      access: me.access,
       signOut: logout,
     });
   }

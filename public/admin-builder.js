@@ -22,7 +22,7 @@ function move(items, from, to) {
 const itemNames = { events: "event", gallery: "photo", resources: "resource", directory: "entry" };
 const icons = { story: "¶", events: "◇", gallery: "▧", resources: "↗", builtin: "▤" };
 
-export function mountBuilder(root, { site, token, lang, signOut }) {
+export function mountBuilder(root, { site, token, lang, signOut, access }) {
   const auth = { Authorization: "Bearer " + token };
   const storageKey = "ufcsa-editor-draft:" + token.slice(0, token.lastIndexOf("."));
   let saved;
@@ -100,6 +100,7 @@ export function mountBuilder(root, { site, token, lang, signOut }) {
 
   setStatus(restored ? "Draft restored" : saved ? "A newer version is live. Your older draft is still saved on this device." : "Live version");
   find("[data-signout]").onclick = signOut;
+  if (!access.publish) publishButton.replaceWith(node("span","","Draft only"));
   publishButton.onclick = publish;
   templates.querySelector(".builder-dialog-head button").onclick = () => templates.close();
   for (const [type, template] of Object.entries(sectionTemplates)) {
@@ -228,6 +229,7 @@ export function mountBuilder(root, { site, token, lang, signOut }) {
   }
 
   async function publish() {
+    if(!access.publish)return;
     clearTimeout(draftTimer);
     saveDraft();
     const error = publishError();
@@ -549,6 +551,7 @@ export function mountBuilder(root, { site, token, lang, signOut }) {
     note.setAttribute("role", "status");
     const remove = button("Remove photo", () => applyPhoto(""), "builder-remove");
     label.append(upload);
+    if(!access.upload)label.replaceChildren(document.createTextNode("Uploads disabled"));
     group.append(preview, label, remove, note, bilingual(item, "alt", "Image description (optional)"));
     if (item.image && /^https:\/\//i.test(item.image)) {
       group.append(field("Image URL", item.image, (value) => {

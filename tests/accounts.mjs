@@ -86,7 +86,7 @@ assert.equal(
   "Test profile",
 );
 const { token } = await adminLogin(
-  process.env.TEST_MANAGER || "manager",
+  process.env.TEST_MANAGER || "President",
   current,
 );
 const officer = randomUUID() + "@example.org";
@@ -94,18 +94,97 @@ const manage = (data, status) =>
   call("accounts", { email, current, ...data }, token, status);
 await manage({
   action: "create",
+  role: "admin",
+  level: "viewer",
   english: "Officer",
   email: officer,
   password: pw,
   confirmation: pw,
 });
 await login(officer, pw, 403);
-assert.equal((await adminLogin(officer, pw)).canPublish, true);
+const viewer = await adminLogin(officer, pw);
+assert.equal(viewer.canPublish, false);
+await call("accounts", undefined, viewer.token, 403);
+async function checkSiteAccess(session, upload, publish) {
+  const check = async (path, method) =>
+    (
+      await fetch(base + "/api/" + path, {
+        method,
+        headers: {
+          Authorization: "Bearer " + session.token,
+          "Content-Type": "application/json",
+        },
+        body: "{}",
+      })
+    ).status;
+  // Invalid content reaches validation only for allowed actions.
+  assert.equal(await check("media", "POST"), upload ? 415 : 403);
+  assert.equal(await check("site", "PUT"), publish ? 400 : 403);
+}
+await checkSiteAccess(viewer, false, false);
+const assign = async (level, upload, publish) => {
+  await manage({
+    action: "update",
+    email: officer,
+    role: "admin",
+    level,
+    disabled: false,
+    upload,
+    publish,
+  });
+  return adminLogin(officer, pw);
+};
+const editor = await assign("editor", true, false);
+await call("me", undefined, viewer.token, 403);
+await call("accounts", undefined, editor.token, 403);
+await checkSiteAccess(editor, true, false);
+const webManager = await assign("manager", false, true);
+await checkSiteAccess(webManager, false, true);
+const students = await call("accounts", undefined, webManager.token);
+assert(students.some((row) => row.user === email));
+assert(students.every((row) => row.role === "student"));
+const update = {
+  action: "update",
+  disabled: false,
+  role: "student",
+  email,
+  current: pw,
+};
+await call(
+  "accounts",
+  { ...update, role: "admin", level: "manager" },
+  webManager.token,
+  403,
+);
+await call("accounts", { ...update, title: "Treasurer" }, webManager.token);
+await call(
+  "accounts",
+  { ...update, email: officer, action: "create" },
+  webManager.token,
+  400,
+);
+await call(
+  "accounts",
+  {
+    ...update,
+    action: "create",
+    email: randomUUID() + "@example.org",
+    role: "admin",
+    level: "manager",
+    password: pw,
+    confirmation: pw,
+  },
+  webManager.token,
+  403,
+);
 await manage({
   action: "update",
   role: "admin",
   disabled: false,
-  title: "President",
+  level: "editor",
+  upload: true,
+  publish: true,
+  title: "Officer",
 });
 await call("me", undefined, second.token, 403);
 const member = await login(email, pw);
@@ -113,7 +192,9 @@ const admin = await adminLogin(email, pw);
 assert.equal(member.canPublish, false);
 assert.equal(admin.canPublish, true);
 await call("accounts", undefined, member.token, 403);
-await call("accounts", undefined, admin.token);
+await call("accounts", undefined, admin.token, 403);
+await checkSiteAccess(admin, true, true);
+await call("accounts", { ...update, action: "delete" }, webManager.token, 403);
 await call(
   "accounts",
   undefined,

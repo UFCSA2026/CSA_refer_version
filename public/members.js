@@ -60,12 +60,47 @@ export const avatar = (me) =>
   me?.avatar
     ? `<img class="portrait" alt="" src="${esc(me.avatar)}">`
     : `<span class="portrait">${esc((me?.profile.english || me?.user || "U")[0].toUpperCase())}</span>`;
-const role = (row, t) =>
-  row.owner
-    ? t("Manager", "主管")
-    : row.role === "admin"
-      ? t("Admin", "管理员")
-      : t("Student", "学生");
+const roles = {
+  president: ["President", "会长"],
+  manager: ["Web Manager", "网站主管"],
+  editor: ["Web Editor", "网站编辑"],
+  viewer: ["Viewer", "只读用户"],
+  student: ["Student", "学生"],
+};
+const role = (row, t) => t(...roles[row.access.level]);
+function accessFields(form, t, access, create = false) {
+  const box = form.querySelector(".access-choice");
+  const options = create
+    ? ["viewer", "editor", "manager"]
+    : ["student", "viewer", "editor", "manager"];
+  box.innerHTML = `<label>${t("Access role", "权限角色")}<select name="level">${options.map((k) => `<option value="${k}">${t(...roles[k])}</option>`).join("")}</select></label>
+ <p></p><div class="pair"><label><input type="checkbox" name="upload">${t("Upload site photos", "上传网站图片")}</label><label><input type="checkbox" name="publish">${t("Publish website changes", "发布网站变更")}</label></div>`;
+  const { level, upload, publish } = form.elements;
+  level.value = access.level;
+  function update(initial) {
+    const editable = ["manager", "editor"].includes(level.value);
+    box.querySelector(".pair").hidden = !editable;
+    upload.checked = editable && (initial ? access.upload : true);
+    publish.checked = editable && (initial ? access.publish : true);
+    box.querySelector("p").textContent = {
+      manager: t(
+        "Manage students and edit site drafts.",
+        "管理学生账号并编辑网站草稿。",
+      ),
+      editor: t(
+        "Edit site drafts without account access.",
+        "编辑网站草稿，无账号管理权限。",
+      ),
+      viewer: t("View the website only.", "仅浏览网站。"),
+      student: t(
+        "Student sign-in only. No admin access.",
+        "仅限学生登录，无管理权限。",
+      ),
+    }[level.value];
+  }
+  level.onchange = () => update(false);
+  update(true);
+}
 function bind(form, t, fn) {
   form.onsubmit = async (e) => {
     e.preventDefault();
@@ -199,7 +234,16 @@ export function profile(root, me, t) {
   });
 }
 export async function directory(root, me, t) {
-  const rows = await api("accounts");
+  const access = me.access;
+  const rows = access.students ? await api("accounts") : [];
+  const heading = access.admins
+    ? t("Accounts", "账号管理")
+    : access.students
+      ? t("Students", "学生管理")
+      : t("Admin portal", "管理后台");
+  const editor = access.edit
+    ? `<a class="btn" href="/admin/editor">${t("Edit website", "编辑网站")} →</a>`
+    : "";
   const title = (value) =>
     input(
       t("Organization title (optional)", "社团职务（选填）"),
@@ -207,30 +251,49 @@ export async function directory(root, me, t) {
       value,
       "maxlength=60",
     );
-  root.innerHTML = `<section class="member wide wrap"><div class="member-top"><h2>${t("Accounts", "账号管理")} · ${rows.length}</h2><a class="btn" href="/admin/editor">${t("Edit website", "编辑网站")} →</a><button id="exit">${t("Sign out", "退出")}</button></div>
- <details class="sheet"><summary>＋ ${t("Add administrator", "添加管理员")}</summary><form id="createAdmin">
+  root.innerHTML = `<section class="member wide wrap"><div class="member-top"><h2>${heading}${access.students ? " · " + rows.length : ""}</h2>${editor}<button id="exit">${t("Sign out", "退出")}</button></div>
+ <div class="sheet"><strong>${role(me, t)}</strong> · ${esc(me.user)}<p>${[access.admins && t("Admin management", "管理员管理"), access.students && t("Student management", "学生管理"), access.edit && t("Edit drafts", "编辑草稿"), access.upload && t("Upload photos", "上传图片"), access.publish && t("Publish", "发布")].filter(Boolean).join(" · ") || t("Read-only website access", "仅限浏览网站")}</p><a href="/${t("en", "zh")}" target="_blank" rel="noopener">${t("View website", "浏览网站")} ↗</a></div>
+ ${
+   access.admins
+     ? `<details class="sheet"><summary>＋ ${t("Add administrator", "添加管理员")}</summary><form id="createAdmin"><div class="access-choice"></div>
  <div class="pair">${input(t("Admin email", "管理员邮箱"), "email", "", "type=email required maxlength=254")}${input(t("English name", "英文名"), "english", "", "required maxlength=80")}${title("")}</div>
  <p>${t("Confirm the address with the recipient first. Share the new password privately.", "请先核实对方邮箱，通过安全渠道传递新密码。")}</p>
  <div class="pair">${passwords(t)}</div>${current(t)}
- <button class="btn">${t("Create admin", "创建管理员")}</button> <output></output></form></details>
- <input type=search aria-label="${t("Search accounts", "搜索账号")}" placeholder="${t("Search names, emails or titles", "搜索姓名、邮箱或职务")}">
- <div id="people"></div></section>`;
+ <button class="btn">${t("Create admin", "创建管理员")}</button> <output></output></form></details>`
+     : ""
+ }
+ ${
+   access.students
+     ? `<input type=search aria-label="${t("Search accounts", "搜索账号")}" placeholder="${t("Search names, emails or titles", "搜索姓名、邮箱或职务")}">
+ <div id="people"></div>`
+     : ""
+ }</section>`;
   root.querySelector("#exit").onclick = logout;
+  if (!access.students) return;
   const list = root.querySelector("#people"),
     search = root.querySelector("[type=search]");
   async function save(data) {
-    await api("accounts", data);
+    const level = data.level || "student";
+    await api("accounts", {
+      ...data,
+      level,
+      role: level === "student" ? "student" : "admin",
+      upload: !!data.upload,
+      publish: !!data.publish,
+    });
     await directory(root, me, t);
   }
-  bind(root.querySelector("#createAdmin"), t, (v) =>
-    save({ ...v, action: "create" }),
-  );
+  if (access.admins) {
+    const create = root.querySelector("#createAdmin");
+    accessFields(create, t, { level: "viewer" }, true);
+    bind(create, t, (v) => save({ ...v, action: "create" }));
+  }
   function filter() {
     list.replaceChildren();
     for (const row of rows) {
       const p = row.profile;
       if (
-        ![row.user, row.role, row.title, p.english, p.chinese]
+        ![row.user, row.role, role(row, t), row.title, p.english, p.chinese]
           .join(" ")
           .toLowerCase()
           .includes(search.value.toLowerCase().trim())
@@ -241,10 +304,10 @@ export async function directory(root, me, t) {
       el.innerHTML = `<summary>${esc(p.english || row.user)} · ${role(row, t)} ${esc(row.title)} ${row.disabled ? t("Suspended", "已停用") : ""}<small>${esc(row.user)}</small></summary><p>${[p.chinese, p.degree, p.year, p.major].filter(Boolean).map(esc).join(" · ")}</p>`;
       if (!row.owner && row.user !== me.user) {
         const f = document.createElement("form");
-        f.innerHTML = `<div class="pair"><label>${t("Access", "权限")}<select name="role"><option value="student">${t("Student", "学生")}</option><option value="admin">${t("Admin", "管理员")}</option></select></label>${title(row.title)}</div>
+        f.innerHTML = `<div class="access-choice"></div>${title(row.title)}
  <label><input type=checkbox name="disabled" ${row.disabled ? "checked" : ""}>${t("Suspend account", "停用账号")}</label>${current(t)}
  <button class="btn" value="update">${t("Save access", "保存权限")}</button> <button value="delete">${t("Delete account", "删除账号")}</button> <output></output>`;
-        f.elements.role.value = row.role;
+        if (access.admins) accessFields(f, t, row.access);
         bind(f, t, async (v, action = "update") => {
           if (
             action === "delete" &&

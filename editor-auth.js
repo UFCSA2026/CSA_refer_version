@@ -112,12 +112,9 @@ export async function checkSession(storage, { user, hash, portal, key }, adminOn
   const session = await storage.get(key);
   if (!session || session.expires <= Date.now() || !matches(session.hash, hash)) return false;
   const account = await findAccount(storage, user);
-  return Boolean(
-    account?.verified &&
-    !account.record.disabled &&
-    (portal === "admin" ? isAdmin(account) : studentEmail(user)) &&
-    session.verifier === account.record.hash,
-  );
+  if (!account?.verified || account.record.disabled || session.verifier !== account.record.hash) return false;
+  if (portal === "student") return studentEmail(user) && { level: "student" };
+  return isAdmin(account) && permissions(user, account);
 }
 
 async function login(db, credentials) {
@@ -142,7 +139,7 @@ async function login(db, credentials) {
       return reply(null, 401);
     if (portal === "admin" && !isAdmin(current)) return reply({ error: "admin" }, 403);
     await tx.put(sessionKey(user, portal), record);
-    return reply({ token, canPublish: portal === "admin" });
+    return reply({ token, canPublish: portal === "admin" && permissions(user, current).publish });
   });
 }
 
@@ -273,15 +270,39 @@ export async function handleAuth(request, path, db, env, ctx) {
   }
 }
 
-// Public registration never writes an admin record. Legacy manager credentials
-// remain a recovery path and cannot be reassigned or removed in the directory.
-const owner = (user) => Object.hasOwn(managers, user);
+// The protected primary login is outside the email account directory.
+const owner = (user) => user === "president" && Object.hasOwn(managers, user);
+const levels = ["manager", "editor", "viewer"];
+function permissions(user, account) {
+  if (owner(user))
+    return { level: "president", admins: true, students: true, edit: true, upload: true, publish: true };
+  if (!isAdmin(account)) return { level: "student" };
+  const level = account.record.level ?? "editor";
+  const edit = level === "editor" || level === "manager";
+  return {
+    level,
+    students: level === "manager",
+    edit,
+    upload: edit && account.record.upload !== false,
+    publish: edit && account.record.publish !== false,
+  };
+}
+function assignment(body) {
+  if (body.role === "student") return { level: "student", upload: false, publish: false };
+  if (!levels.includes(body.level)) return null;
+  return {
+    level: body.level,
+    upload: body.level !== "viewer" && body.upload === true,
+    publish: body.level !== "viewer" && body.publish === true,
+  };
+}
 function summary(user, account) {
   const a = account?.record;
   return {
     user,
     role: owner(user) || isAdmin(account) ? "admin" : "student",
     owner: owner(user),
+    access: permissions(user, account),
     disabled: !!a?.disabled,
     verified: owner(user) || account.verified,
     title: a?.title || "",
@@ -298,11 +319,12 @@ const fail = (error, status = 400) => reply({ error }, status);
 export async function accountRequest(request, db, credentials, path) {
   const user = credentials.user;
   const privileged = path === "/api/accounts";
-  if (!(await checkSession(db, credentials, privileged))) return fail("denied", 403);
+  const access = await checkSession(db, credentials, privileged);
+  if (!access || (privileged && !access.students)) return fail("denied", 403);
   if (request.method === "GET") {
     if (privileged) {
       const rows = [];
-      for (const name of Object.keys(managers)) rows.push(summary(name, await findAccount(db, name)));
+      if (access.admins) rows.push(summary("president", await findAccount(db, "president")));
       for (const prefix of ["account:", "member:"]) {
         const records = await db.list({ prefix });
         for (const [key, record] of records) {
@@ -312,6 +334,7 @@ export async function accountRequest(request, db, credentials, path) {
             record,
             verified: prefix === "account:" || record.verified === true,
           });
+          if (!access.admins && row.role === "admin") continue;
           row.profile = { ...row.profile };
           delete row.profile.bio;
           rows.push(row);
@@ -324,6 +347,7 @@ export async function accountRequest(request, db, credentials, path) {
     return reply({
       ...me,
       role: credentials.portal,
+      access,
       avatar: images.get("avatar:" + user),
       banner: images.get("banner:" + user),
     });
@@ -342,17 +366,31 @@ export async function accountRequest(request, db, credentials, path) {
     }
   }
   return db.transaction(async (tx) => {
-    if (!(await checkSession(tx, credentials, privileged))) return fail("denied", 403);
+    const live = await checkSession(tx, credentials, privileged);
+    if (!live) return fail("denied", 403);
     const account = await findAccount(tx, privileged ? target : user);
     if (privileged) {
+      if (
+        !live.admins &&
+        (!live.students ||
+          !account ||
+          isAdmin(account) ||
+          body.action === "create" ||
+          (body.action === "update" && body.role !== "student"))
+      )
+        return fail("denied", 403);
+      const grant = assignment(body);
+      if (body.action !== "delete" && !grant) return fail("invalid");
       const title = typeof body.title === "string" ? body.title.trim() : "";
       if (title.length > 60) return fail("invalid");
       if (body.action === "create") {
         if (account) return fail("duplicate", 409);
+        if (body.role !== "admin") return fail("invalid");
         const name = typeof body.english === "string" && body.english.trim();
         if (!name || name.length > 80) return fail("invalid");
         await tx.put("account:" + target, {
           ...password,
+          ...grant,
           verified: true,
           role: "admin",
           profile: { english: name },
@@ -368,6 +406,7 @@ export async function accountRequest(request, db, credentials, path) {
           if (body.role === "admin" && !account.verified) return fail("unverified");
           await tx.put(account.key, {
             ...account.record,
+            ...grant,
             role: body.role,
             title,
             disabled: body.disabled,

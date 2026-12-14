@@ -27,19 +27,21 @@ https://github.com/UFCSA2026/CSA_refer_version
 
 # 2. How the Website Works 网站如何运行
 
-Use **Login** at the right edge of the header to sign in without leaving the current page. Select the avatar to open `/account`. Students must verify an exact @ufl.edu address with an emailed code. Existing public registrations default to student access. Previously provisioned editor accounts and the protected manager retain admin rights. Sessions are saved in sessionStorage for up to eight hours. A UF email with admin access uses the same password for both portals. Student login never grants editing privileges. Sign in separately at `/admin` to open `/admin/dashboard` in a new tab. Signing out or signing in again affects only that portal. Password resets and access changes invalidate both sessions.
+Use **Login** at the right edge of the header to sign in without leaving the current page. Select the avatar to open `/account`. Students must verify an exact @ufl.edu address with an emailed code. Existing public registrations default to student access. Existing email administrators default to Web Editor. President is the protected primary administrator. Sessions are saved in sessionStorage for up to eight hours. A UF email with admin access uses the same password for both portals. Student login never grants editing privileges. Sign in separately at `/admin` to open `/admin/dashboard` in a new tab. Signing out or signing in again affects only that portal. Password resets and access changes invalidate both sessions.
 
 The private profile supports a name, optional Chinese name, affiliation, graduation year, major, gender, short bio, profile picture and banner. The browser crops photos to JPEG before upload. Profile images stay separate from public site media. Students can update their own details and password. Email accounts can request single-use password reset links.
 
-At `/admin`, administrators can search accounts, create password-protected admins, change access and organization titles, suspend or delete users and launch the visual editor at `/admin/editor`. Confirm the recipient’s email before issuing admin credentials and share the password privately. Access changes require your own current password, invalidate the target’s session and cancel outstanding reset links. Titles grant no permissions. You cannot change your own permissions or remove the recovery manager through this interface.
+At `/admin`, President alone creates admins, promotes or demotes students and manages other administrators. Web Managers can manage students. Web Managers and Web Editors can work on drafts, with separate per-account permissions to upload website images and publish. Neither permission is required to save a local draft. Viewers see the live site without access to account lists or site editing. Personal profile photos are independent of website uploads.
+
+Use the role selector to set access, then confirm with your own password. Access changes invalidate both sessions for the target. Titles never grant privileges. Only @ufl.edu addresses can sign in as students. Suspend a non-UF administrator to pause their access.
 
 Enable [Cloudflare Email Sending](https://developers.cloudflare.com/email-service/get-started/send-emails/) for `ufcsa.org` so `accounts@ufcsa.org` can send signup codes and password reset links. Public signup with arbitrary recipients requires Workers Paid. On Workers Free, each recipient must also be a verified Email Service destination. For local testing, set `EDITOR_ORIGIN` in `.dev.vars` to the local Wrangler URL. Local email is simulated.
 
-Existing manager usernames also work. To rotate an existing recovery manager password, run `node tools/manager.mjs issue username` in a private terminal and store the generated password in a password manager. Use `node tools/manager.mjs revoke username` to remove a legacy account. Changes to `managers.json` take effect on deploy. Enter production credentials only at https://ufcsa.org/admin.
+President can change the password at `/admin/profile`. For recovery only, run `node tools/manager.mjs issue president` in a private terminal, keep the generated password in a password manager and deploy the new verifier. Change the temporary password after signing in. The old manager username is retired.
 
 学生在 `/account` 使用佛大邮箱注册并验证。管理员在 `/admin` 管理账号、分配权限及社团职务。点击“编辑网站”，填写中英文内容，预览后发布。活动列表中的前两项也会出现在首页轮播中。可粘贴公开的 HTTPS 图片和报名链接。草稿仅保留在当前页面，刷新或离开前请先保存。若遇到版本冲突，请先复制修改内容再刷新。
 
-Run `node tests/accounts.mjs` with Node 24 against local Wrangler only. Set TEST_MANAGER_PASSWORD to a local recovery credential, TEST_MANAGER to its username (defaults to manager), and TEST_PORT if using a port other than 8787. The test reads simulated email from Wrangler’s local directory.
+Run `node tests/accounts.mjs` with Node 24 against local Wrangler only. Set TEST_MANAGER_PASSWORD to a local recovery credential, TEST_MANAGER to its username (defaults to President), and TEST_PORT if using a port other than 8787. The test reads simulated email from Wrangler’s local directory.
 
 # 3. Content 内容
 
@@ -97,7 +99,7 @@ origin  https://github.com/UFCSA2026/CSA_refer_version.git
 
 # 6. Run Website Locally
 
-Use Node.js 22+ and `npx wrangler@4 dev --local` from the repository root. Local Durable Object storage is separate from production. Use a disposable manager for local testing and revoke it before committing.
+Use Node.js 22+ and `npx wrangler@4 dev --local` from the repository root. Local Durable Object storage is separate from production. Use a disposable President credential in an isolated local checkout for testing. Never commit the test verifier.
 
 # 7. IMPORTANT — 不要直接修改 main
 

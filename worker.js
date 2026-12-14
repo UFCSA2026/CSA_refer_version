@@ -36,14 +36,18 @@ export class SiteEditor extends DurableObject {
     const credentials = await sessionCredentials(request);
     if (!credentials) return reply(null, 401);
     if (upload || draftImage) {
-      if (!(await checkSession(db, credentials))) return reply(null, 401);
+      const access = await checkSession(db, credentials);
+      if (!access) return reply(null, 401);
+      if (upload ? !access.upload : !access.edit) return reply(null, 403);
       return upload
         ? storeImage(db, request, credentials.user)
         : serveImage(db, request, draftImage, credentials.user);
     }
     const payload = publish ? await request.json().catch(() => null) : null;
     return db.transaction(async (tx) => {
-      if (!(await checkSession(tx, credentials, !logout))) return reply(null, 401);
+      const access = await checkSession(tx, credentials, !logout);
+      if (!access) return reply(null, 401);
+      if (publish && !access.publish) return reply(null, 403);
       if (logout) {
         await tx.delete(credentials.key);
         return reply(true);
