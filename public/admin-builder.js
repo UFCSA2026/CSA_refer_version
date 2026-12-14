@@ -61,7 +61,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
       <div class="builder-actions">
         <span class="builder-status" role="status"></span>
         <button type="button" data-history>Backups · 备份</button>
-        <a href="/admin/dashboard">Accounts</a>
+        <a href="/admin/dashboard">Dashboard</a>
         <a class="builder-live" target="_blank" rel="noopener" href="/en">View live ↗</a>
         <button type="button" data-signout>Sign out</button>
         <button type="button" class="builder-primary" data-publish>Publish site</button>
@@ -112,7 +112,10 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
 
   setStatus(restored ? "Draft restored" : cloud ? "An older cloud draft is available in Backups." : saved ? "A newer version is live. Your older draft is still saved on this device." : "Live version");
   find("[data-signout]").onclick = signOut;
-  if (!access.publish) publishButton.replaceWith(node("span","","Draft only"));
+  if (!access.publish) {
+    publishButton.disabled = true;
+    publishButton.title = lang === "zh" ? "无发布权限" : "Publishing permission required";
+  }
   publishButton.onclick = publish;
   const historyButton = find("[data-history]");
   historyButton.onclick = async () => {
@@ -129,10 +132,6 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
       changed();
     });
   };
-  if (location.hash === "#history") {
-    history.replaceState(null, "", location.pathname);
-    historyButton.click();
-  }
   templates.querySelector(".builder-dialog-head button").onclick = () => templates.close();
   for (const [type, template] of Object.entries(sectionTemplates)) {
     const option = button("", () => {
@@ -611,7 +610,11 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     note.setAttribute("role", "status");
     const remove = button("Remove photo", () => applyPhoto(""), "builder-remove");
     label.append(upload);
-    if (!access.upload) label.replaceChildren(document.createTextNode("Uploads disabled"));
+    if (!access.upload) {
+      upload.disabled = true;
+      label.setAttribute("aria-disabled","true");
+      label.title = lang === "zh" ? "无上传权限" : "Upload permission required";
+    }
     const t = (en, zh) => (lang === "zh" ? zh : en);
     const choose = button(
       t("Choose from media library", "从媒体库选择"),
@@ -659,7 +662,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
             );
         } finally {
           pendingUploads--;
-          publishButton.disabled = pendingUploads > 0;
+          publishButton.disabled = !access.publish || pendingUploads > 0;
         }
       } else if (!value || /^https:\/\//i.test(value) || /^\/(campus|[123])\.jpg$/.test(value)) {
         applyPhoto(value, value);
@@ -724,7 +727,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
         upload.disabled = false;
         upload.value = "";
         pendingUploads--;
-        publishButton.disabled = pendingUploads > 0;
+        publishButton.disabled = !access.publish || pendingUploads > 0;
       }
     };
     photoControls.set(item, syncPhoto);

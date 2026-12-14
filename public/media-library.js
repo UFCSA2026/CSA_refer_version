@@ -289,7 +289,7 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
   if (!select)
     el(heading, "h1", "", video ? t("Videos", "视频") : t("Images", "图片"));
   const actions = el(heading, "div", "media-actions");
-  if (access.upload) {
+  {
     const add = action(
       actions,
       "＋ " + t("Add folder", "添加文件夹"),
@@ -544,15 +544,13 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
           prompt(t("Copy this URL", "复制网址"), address(row));
         }
       });
-      if (access.upload)
-        action(tools, t("Move", "移动"), () =>
-          editFolder(row, folders, t, saved),
-        );
-      if (access.upload && (!row.published || access.publish))
-        action(tools, t("Edit URL", "编辑网址"), () =>
-          editMedia(row, access, t, saved, video, folders, current),
-        );
-      if (!row.published && access.publish)
+      action(tools, t("Move", "移动"), () =>
+        editFolder(row, folders, t, saved),
+      ).disabled = !access.upload;
+      action(tools, t("Edit URL", "编辑网址"), () =>
+        editMedia(row, access, t, saved, video, folders, current),
+      ).disabled = !access.upload || (row.published && !access.publish);
+      if (!row.published)
         action(tools, t("Publish URL", "公开网址"), async () => {
           if (
             !confirm(
@@ -568,7 +566,7 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
           } catch {
             feedback.textContent = t("Could not publish.", "发布失败。");
           }
-        });
+        }).disabled = !access.publish;
     }
   }
   search.oninput = filter.onchange = () => {
@@ -597,7 +595,7 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
           rows.set(row.id, row);
       after = result.after;
     } while (after && wrap.isConnected);
-    for (const button of actions.children) button.disabled = false;
+    for (const button of actions.children) button.disabled = !access.upload;
     if (wrap.isConnected) render();
   })().catch(() => {
     status.textContent = t(

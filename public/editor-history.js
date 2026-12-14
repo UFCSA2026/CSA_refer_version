@@ -70,7 +70,7 @@ export async function historyDialog(root, auth, admin, restore) {
   const dialog = document.createElement("dialog");
   dialog.className = "editor-history";
   dialog.innerHTML = `<form method="dialog"><button>Close</button></form>
-  <h2>Version history · 版本历史</h2><p>Load a copy into the editor to review it. The live site changes only when you publish.</p>
+  <h2>Backups · 备份</h2><p>Load a copy into the editor to review it. The live site changes only when you publish.</p>
   <p>恢复后请先预览，发布才会更新网站。</p><div></div><output role="status"></output>`;
   root.append(dialog);
   dialog.onclose = () => dialog.remove();
@@ -304,30 +304,5 @@ function compare(parent, before, after) {
         image.src = value;
       }
     }
-  }
-}
-
-export async function activityDialog(root, auth) {
-  const dialog = element(root, "dialog");
-  dialog.className = "editor-history";
-  dialog.innerHTML =
-    '<form method="dialog"><button>Close · 关闭</button></form><h2>Activity log · 操作日志</h2><p>Latest 200 actions · 最近 200 条记录</p>';
-  dialog.onclose = () => dialog.remove();
-  dialog.showModal();
-  const records = searchable(dialog);
-  records.textContent = "Loading…";
-  try {
-    const log = await (
-      await checked("/api/activity", { headers: auth })
-    ).json();
-    records.textContent = log.length ? "" : "No activity yet.";
-    for (const entry of log) {
-      const row = element(records, "article");
-      element(row, "strong", entry.action);
-      element(row, "small", entry.actor + " · " + stamp(entry.time));
-      if (entry.detail) element(row, "p", entry.detail);
-    }
-  } catch (e) {
-    records.textContent = e.message;
   }
 }

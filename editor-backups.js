@@ -4,6 +4,28 @@ import { reply, checkSession } from "./editor-auth.js";
 import { valid } from "./public/schema.js";
 import { mediaReferences } from "./public/layout.js";
 
+export const validSnapshotId = (id) => typeof id === "string" && /^\d{13}-[0-9a-f-]{36}$/.test(id);
+
+// The activity and archive keys both start with a timestamp and UUID.
+// Fetch enough from each store for a single chronological page.
+const pageSize = 80;
+export async function historyPage(db, prefix, before) {
+  const items = await db.list({
+    prefix,
+    reverse: true,
+    limit: pageSize + 1,
+    ...(before ? { end: prefix + before } : {}),
+  });
+  const labels =
+    prefix === "index:" && items.size
+      ? await db.get([...items.values()].map((item) => "named:" + item.id))
+      : null;
+  return [...items].map(([key, item]) => ({
+    ...(labels?.get("named:" + item.id) ?? item),
+    cursor: key.slice(prefix.length),
+  }));
+}
+
 // Commit the work item with the publication. A retry after a crash uses the same ID.
 export async function enqueue(tx, site) {
   const id = Date.now() + "-" + crypto.randomUUID();
@@ -92,6 +114,23 @@ export async function backups(request, db, archive, credentials) {
   if (url.pathname === "/api/activity") {
     const rows = await db.list({ prefix: "activity:", reverse: true, limit: 200 });
     return reply([...rows.values()]);
+  }
+  if (url.searchParams.has("timeline")) {
+    const before = url.searchParams.get("before");
+    if (before && !validSnapshotId(before)) return reply(null, 400);
+    const [versions, events, pending, live] = await Promise.all([
+      archive.versionPage(before),
+      historyPage(db, "activity:", before),
+      db.list({ prefix: "pending:", limit: 1 }),
+      db.get("site"),
+    ]);
+    const sorted = versions.concat(events).sort((a, b) => b.cursor.localeCompare(a.cursor));
+    return reply({
+      entries: sorted.slice(0, pageSize),
+      before: sorted.length > pageSize ? sorted[pageSize - 1].cursor : null,
+      pending: !!pending.size,
+      version: live?.version ?? 0,
+    });
   }
   const id = url.searchParams.get("id");
   if (!id)

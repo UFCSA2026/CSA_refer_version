@@ -91,22 +91,16 @@ async function newAccount(password) {
   return { salt, hash: await passwordHash(password, salt) };
 }
 
-// Legacy dual accounts keep working. The first password change separates the
-// credentials without changing the password for the other portal.
-const portalPassword = (record, portal) =>
-  portal === "admin" && record?.adminPassword ? record.adminPassword : record;
-
-function replacePassword(user, record, portal, password) {
-  if (record.role === "admin" && hasUserLogin(user, record)) {
-    if (portal === "admin") return { ...record, adminPassword: password };
-    const adminPassword = record.adminPassword || { hash: record.hash, salt: record.salt };
-    return { ...record, ...password, adminPassword };
-  }
-  return { ...record, ...password };
+// Both portals validate the same password. Remove obsolete separate credentials on rotation.
+function replacePassword(record, password) {
+  const next = { ...record, ...password };
+  delete next.adminPassword;
+  return next;
 }
 
 const resetKey = (email, portal) => (portal === "admin" ? "reset-admin:" : "reset:") + email;
 const sessionKey = (user, portal) => "session:" + portal + ":" + user;
+const invalidate = (user) => [...sessions(user), resetKey(user, "student"), resetKey(user, "admin")];
 const sessions = (user) => [sessionKey(user, "admin"), sessionKey(user, "student"), "session:" + user];
 
 async function sessionFor(user, verifier, portal = "student") {
@@ -132,12 +126,7 @@ export async function checkSession(storage, { user, hash, portal, key }, adminOn
   const session = await storage.get(key);
   if (!session || session.expires <= Date.now() || !matches(session.hash, hash)) return false;
   const account = await findAccount(storage, user);
-  if (
-    !account?.verified ||
-    account.record.disabled ||
-    session.verifier !== portalPassword(account.record, portal).hash
-  )
-    return false;
+  if (!account?.verified || account.record.disabled || session.verifier !== account.record.hash) return false;
   if (portal === "student") return hasUserLogin(user, account.record) && { level: "student" };
   return isAdmin(account) && permissions(user, account);
 }
@@ -150,21 +139,16 @@ async function login(db, credentials) {
 
   if (!validEmail(user) && !owner(user)) return reply(null, 401);
   const account = await findAccount(db, user);
-  const verifier = portalPassword(account?.record, portal);
   const actual =
-    owner(user) && !verifier.salt
+    owner(user) && !account.record.salt
       ? await digest(password)
-      : await passwordHash(password, verifier?.salt ?? "ufcsa-unused-account-salt");
-  if (!account?.verified || account.record.disabled || !matches(verifier.hash, actual))
+      : await passwordHash(password, account?.record.salt ?? "ufcsa-unused-account-salt");
+  if (!account?.verified || account.record.disabled || !matches(account.record.hash, actual))
     return reply(null, 401);
-  const { token, record } = await sessionFor(user, verifier.hash, portal);
+  const { token, record } = await sessionFor(user, account.record.hash, portal);
   return db.transaction(async (tx) => {
     const current = await findAccount(tx, user);
-    if (
-      !current?.verified ||
-      current.record.disabled ||
-      portalPassword(current.record, portal).hash !== verifier.hash
-    )
+    if (!current?.verified || current.record.disabled || current.record.hash !== account.record.hash)
       return reply(null, 401);
     if (portal === "student" && !hasUserLogin(user, current.record)) return reply({ error: "student" }, 403);
     if (portal === "admin" && !isAdmin(current)) return reply({ error: "admin" }, 403);
@@ -285,11 +269,10 @@ async function finishReset(db, credentials) {
     if (!existing || !(portal === "admin" ? isAdmin(existing) : hasUserLogin(email, existing.record)))
       return reply({ error: "reset" }, 400);
     await tx.put(existing.key, {
-      ...replacePassword(email, existing.record, portal, account),
+      ...replacePassword(existing.record, account),
       verified: true,
     });
-    await tx.delete(sessionKey(email, portal));
-    await tx.delete(key);
+    await tx.delete(invalidate(email));
     return reply(true);
   });
 }
@@ -364,12 +347,11 @@ function summary(user, account) {
     profile: a?.profile || {},
   };
 }
-async function confirm(db, user, password, portal) {
+async function confirm(db, user, password) {
   if (!hasPassword(password)) return false;
   const a = await findAccount(db, user);
   if (owner(user) && !a.record.salt) return matches(managers[user], await digest(password));
-  const verifier = portalPassword(a?.record, portal);
-  return verifier && matches(verifier.hash, await passwordHash(password, verifier.salt));
+  return a && matches(a.record.hash, await passwordHash(password, a.record.salt));
 }
 const fail = (error, status = 400) => reply({ error }, status);
 
@@ -404,11 +386,21 @@ async function manageMember(tx, actor, target, account, access, body) {
     }
   } else if (change !== "cancel") return fail("invalid");
 
-  if (change === "stage") {
-    if (isAdmin(account) || next.pendingAdmin) return fail("stale", 409);
+  if (change === "grant") {
+    if (isAdmin(account)) return fail("stale", 409);
     if (next.disabled || !account.verified) return fail("unverified");
-    next.pendingAdmin = crypto.randomUUID();
-    await logActivity(tx, actor, "Started admin setup", target);
+    delete next.pendingAdmin;
+    delete next.adminPassword;
+    Object.assign(next, {
+      role: "admin",
+      level: "viewer",
+      upload: false,
+      publish: false,
+      memberTitle: next.title || "",
+      title: "",
+    });
+    await tx.delete(invalidate(target));
+    await logActivity(tx, actor, "Added admin", target + " · viewer");
   } else if (change === "cancel") {
     if (!next.pendingAdmin || next.pendingAdmin !== body.pendingAdmin) return fail("stale", 409);
     delete next.pendingAdmin;
@@ -506,14 +498,13 @@ export async function accountRequest(request, db, credentials, path) {
     const membershipEdit =
       privileged &&
       (body.action === "membership" ||
-        (body.action === "member-access" && body.adminChange !== "revoke") ||
+        (body.action === "member-access" && [undefined, "cancel"].includes(body.adminChange)) ||
         body.action === "cancel-setup");
-    if (!membershipEdit && !(await confirm(db, user, body.current, credentials.portal)))
-      return fail("current", 403);
+    if (!membershipEdit && !(await confirm(db, user, body.current))) return fail("current", 403);
     if (privileged && (!validEmail(target) || (target === user && !membershipEdit))) return fail("target");
     if (privileged && ["create", "change-password", "enroll"].includes(body.action) && !access.admins)
       return fail("denied", 403);
-    if (!privileged || ["create", "change-password", "enroll"].includes(body.action)) {
+    if (!privileged || ["create", "change-password"].includes(body.action)) {
       if (!matchingPasswords(body.password, body.confirmation)) return fail("password");
       password = await newAccount(body.password);
     }
@@ -608,8 +599,8 @@ export async function accountRequest(request, db, credentials, path) {
       if (body.action === "change-password") {
         if (!live.admins || !account || !isAdmin(account)) return fail("denied", 403);
         await logActivity(tx, user, "Changed admin password", target);
-        await tx.put(account.key, replacePassword(target, account.record, "admin", password));
-        await tx.delete([sessionKey(target, "admin"), resetKey(target, "admin")]);
+        await tx.put(account.key, replacePassword(account.record, password));
+        await tx.delete(invalidate(target));
         return reply(true);
       }
       const grant = assignment(body);
@@ -640,10 +631,10 @@ export async function accountRequest(request, db, credentials, path) {
           if (account.record.pendingAdmin !== body.pendingAdmin) return fail("stale", 409);
           const next = { ...account.record };
           delete next.pendingAdmin;
+          delete next.adminPassword;
           await tx.put(account.key, {
             ...next,
             ...grant,
-            adminPassword: password,
             role: "admin",
             memberTitle: account.record.title || "",
             title,
@@ -678,16 +669,11 @@ export async function accountRequest(request, db, credentials, path) {
             .filter(Boolean)
             .join(" · "),
         );
-      await tx.delete([
-        ...sessions(target),
-        resetKey(target, "student"),
-        resetKey(target, "admin"),
-        "verify:" + target,
-      ]);
+      await tx.delete([...invalidate(target), "verify:" + target]);
     } else if (path === "/api/password") {
       if (!account) return fail("denied", 403);
-      await tx.put(account.key, replacePassword(user, account.record, credentials.portal, password));
-      await tx.delete([sessionKey(user, credentials.portal), resetKey(user, credentials.portal)]);
+      await tx.put(account.key, replacePassword(account.record, password));
+      await tx.delete(invalidate(user));
     } else {
       if (!account) return fail("denied", 403);
       if (account.record.muted) return fail("muted", 403);

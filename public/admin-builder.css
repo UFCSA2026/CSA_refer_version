@@ -24,8 +24,8 @@
 }
 
 .builder button:disabled {
-  opacity: .48;
-  cursor: default;
+  opacity: .62;
+  cursor: not-allowed;
 }
 
 .builder-bar {
@@ -621,4 +621,14 @@
   gap: 0 16px;
   margin-top: 14px;
   font-size: 15px;
+}
+
+
+.builder [data-publish]:disabled,
+.builder-upload[aria-disabled="true"],
+.builder-upload[aria-disabled="true"] *,
+.builder-upload input:disabled::file-selector-button {
+  background: #eef1f5;
+  color: #626f80;
+  cursor: not-allowed;
 }

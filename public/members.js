@@ -13,19 +13,15 @@ const current = (t) =>
     "",
     "required type=password autocomplete=current-password",
   );
-const passwords = (t, admin = false) =>
+const passwords = (t) =>
   input(
-    admin
-      ? t("Admin password (12–128 characters)", "管理员密码（12–128 位）")
-      : t("New password (12–128 characters)", "新密码（12–128 位）"),
+    t("New password (12–128 characters)", "新密码（12–128 位）"),
     "password",
     "",
     "required minlength=12 maxlength=128 type=password autocomplete=new-password",
   ) +
   input(
-    admin
-      ? t("Confirm admin password", "确认管理员密码")
-      : t("Confirm password", "确认密码"),
+    t("Confirm password", "确认密码"),
     "confirmation",
     "",
     "required minlength=12 maxlength=128 type=password autocomplete=new-password",
@@ -285,54 +281,52 @@ export async function directory(root, me, t, mediaType) {
       name: t("Admin account", "管理员账号"),
       allowed: access.admins,
     },
-  ].filter((s) => s.allowed);
-  const memberships = access.students
-    ? ["board", "member"].map((key) => ({ key, name: t(...groups[key]) }))
-    : [];
-  const sections = [...accounts, ...memberships];
-  let rows = access.students && !mediaType ? await api("accounts") : [];
-  let active =
-    sections.find((s) => "#" + s.key === location.hash) || sections[0];
+  ];
+  const memberships = ["board", "member"].map((key) => ({
+    key,
+    name: t(...groups[key]),
+    allowed: access.students,
+  }));
+  const sections = [...accounts, ...memberships].filter((s) => s.allowed);
+  let rows = access.students ? await api("accounts") : [];
+  const requested = location.hash.slice(1) || mediaType;
+  let active = sections.find((s) => s.key === requested) || sections[0];
+  const denied = (allowed) =>
+    allowed ? "" : `disabled title="${t("Access denied", "无访问权限")}"`;
   const website = `<a href="/${t("en", "zh")}" target="_blank" rel="noopener">${t("View website", "浏览网站")} →</a>`;
   const menuGroup = (label, items) =>
     items.length
       ? `<div class="manage-group" role="group" aria-label="${label}"><h4>${label}</h4>${items.join("")}</div>`
       : "";
-  const menuItem = ({ key, name }) =>
-    mediaType
-      ? `<a href="/admin/dashboard#${key}">${name}</a>`
-      : `<button type="button" data-section="${key}">${name}<span></span></button>`;
+  const menuItem = ({ key, name, allowed }) =>
+    `<button type="button" data-section="${key}" ${denied(allowed)}>${name}${allowed ? "<span></span>" : ""}</button>`;
+  const tool = (key, name, allowed) =>
+    `<button type="button" data-tool="${key}" ${denied(allowed)}>${name}</button>`;
   const menu = [
     menuGroup(t("Accounts", "账号"), accounts.map(menuItem)),
     menuGroup(t("Role", "角色"), memberships.map(menuItem)),
-    access.edit
-      ? menuGroup(t("Media Library", "媒体库"), [
-          `<a href="/admin/media" ${mediaType === "images" ? 'aria-current="page"' : ""}>${t("Images", "图片")}</a>`,
-          `<a href="/admin/media/videos" ${mediaType === "videos" ? 'aria-current="page"' : ""}>${t("Videos", "视频")}</a>`,
-        ])
-      : "",
+    menuGroup(t("Media Library", "媒体库"), [
+      tool("images", t("Images", "图片"), access.edit),
+      tool("videos", t("Videos", "视频"), access.edit),
+    ]),
   ].join("");
-  root.innerHTML = `${access.edit ? `<div class="console-top wrap"><a href="/admin/dashboard">${t("Admin dashboard", "管理后台")}</a><a class="btn" href="/admin/editor">${t("Edit website", "编辑网站")} →</a></div>` : ""}<section class="console wrap">
+  const editLabel = t("Edit website", "编辑网站") + " →";
+  root.innerHTML = `<div class="console-top wrap"><a href="/admin/dashboard">${t("Admin dashboard", "管理后台")}</a>${access.edit ? `<a class="btn" href="/admin/editor">${editLabel}</a>` : `<button class="btn" ${denied(false)}>${editLabel}</button>`}</div><section class="console wrap">
     <aside>
       <div class="identity">${avatar(me)}<div><strong>${role(me, t)}</strong><span>${esc(me.user)}</span></div></div>
       ${menu ? `<h3>${t("Manage", "管理")}</h3><div class="switches">${menu}</div>` : ""}
-      <div class="shortcuts">${access.admins ? `<a href="/admin/editor#history">${t("Version history", "版本历史")}</a><button id="storage">${t("Storage sync", "存储同步")}</button><button id="activity">${t("Activity log", "操作日志")}</button>` : ""}${website}<a href="/admin/profile">${t("My profile", "我的资料")}</a><button id="exit">${t("Sign out", "退出登录")}</button></div>
+      <div class="shortcuts">${tool("history", t("Version history", "版本历史"), access.admins)}<button id="storage" ${denied(access.admins)}>${t("Storage sync", "存储同步")}</button>${website}<a href="/admin/profile">${t("My profile", "我的资料")}</a><button id="exit">${t("Sign out", "退出登录")}</button></div>
     </aside>
-    <div class="workspace">
+    <div class="workspace"><div class="account-panel">
       <div class="list-heading"><h2></h2></div>
       <div role="status"></div>
-      ${access.admins && !mediaType ? '<div class="registration-requests" hidden></div>' : ""}
+      ${access.admins ? '<div class="registration-requests" hidden></div>' : ""}
       ${sections.length ? `<input type="search" aria-label="${t("Search accounts", "搜索账号")}" placeholder="${t("Search names, emails or titles", "搜索姓名、邮箱或职务")}"><div id="people"></div>` : ""}
-    </div>
+    </div><div class="tool-panel" hidden></div></div>
     <dialog class="member account-action" aria-labelledby="action-title"></dialog>
   </section>`;
   const $ = (s) => root.querySelector(s);
   $("#exit").onclick = logout;
-  if (access.admins)
-    $("#activity").onclick = async () => {
-      const { activityDialog } = await import("./editor-history.js");
-      activityDialog(root, auth());
-    };
   if (access.admins)
     $("#storage").onclick = () => {
       const panel = document.createElement("dialog");
@@ -394,14 +388,51 @@ export async function directory(root, me, t, mediaType) {
       };
       refresh.click();
     };
-  if (mediaType) {
-    const { mountLibrary } = await import("./media-library.js");
-    mountLibrary($(".workspace"), access, t, null, mediaType);
-    return;
+  const toolPanel = $(".tool-panel");
+  const tools = [...root.querySelectorAll("[data-tool]:enabled")];
+  let currentTool = null;
+  function selectPanel(tool) {
+    currentTool = tool;
+    $(".account-panel").hidden = !!tool;
+    toolPanel.hidden = !tool;
+    toolPanel.firstElementChild?.replaceChildren();
+    toolPanel.replaceChildren();
+    for (const tab of tools)
+      tab.setAttribute("aria-pressed", String(tab === tool));
+    const key = tool ? tool.dataset.tool : active.key;
+    history.replaceState(null, "", "/admin/dashboard#" + key);
+    document.title = (tool ? tool.textContent : active.name) + " | UF CSA";
   }
+  async function showTool(tab) {
+    if (tab.disabled || currentTool === tab) return;
+    selectPanel(tab);
+    for (const s of sections) s.button.setAttribute("aria-pressed", "false");
+    const type = tab.dataset.tool;
+    const panel = document.createElement("div");
+    toolPanel.append(panel);
+    panel.textContent = t("Loading…", "加载中…");
+    try {
+      if (type === "history") {
+        const { mountHistory } = await import("./dashboard-history.js");
+        if (panel.isConnected) await mountHistory(panel, t);
+      } else {
+        const { mountLibrary } = await import("./media-library.js");
+        if (panel.isConnected) mountLibrary(panel, access, t, null, type);
+      }
+    } catch {
+      panel.textContent = t(
+        "Unable to load this tab. Please try again.",
+        "无法加载此选项卡，请重试。",
+      );
+      currentTool = null;
+    }
+  }
+  for (const tab of tools) tab.onclick = () => showTool(tab);
+  const initialTool = tools.find((tab) => tab.dataset.tool === requested);
   const heading = $(".list-heading"),
     status = $("[role=status]");
   if (!sections.length) {
+    if (tools.length) return showTool(initialTool || tools[0]);
     $("h2").textContent = t("Website access", "网站权限");
     status.textContent =
       [
@@ -420,7 +451,7 @@ export async function directory(root, me, t, mediaType) {
     create: t("Add admin", "添加管理员"),
     membership: t("Membership", "会员身份"),
     "member-access": t("Manage", "管理"),
-    activate: t("Set admin password", "设置管理员密码"),
+    activate: t("Confirm admin access", "确认管理员权限"),
     "cancel-setup": t("Cancel setup", "取消设置"),
     enroll: t("Add existing user", "添加已有用户"),
     approve: t("Approve", "通过"),
@@ -538,6 +569,7 @@ export async function directory(root, me, t, mediaType) {
     const timer = setInterval(() => {
       if (!inbox.isConnected) clearInterval(timer);
       else if (
+        !currentTool &&
         !inbox.hidden &&
         !document.hidden &&
         !dialog.open &&
@@ -552,7 +584,7 @@ export async function directory(root, me, t, mediaType) {
       status.textContent = "";
     }
     active = section;
-    history.replaceState(null, "", location.pathname + "#" + active.key);
+    selectPanel(null);
     for (const s of sections) {
       s.button.setAttribute("aria-pressed", String(active === s));
       s.button.querySelector("span").textContent = group(s).length;
@@ -564,10 +596,9 @@ export async function directory(root, me, t, mediaType) {
       if (!inbox.hidden) refreshRequests();
     }
     if (active.key === "student") {
-      if (access.admins)
-        heading.append(
-          button(actions.enroll, () => open("enroll"), "outlined"),
-        );
+      const add = button(actions.enroll, () => open("enroll"), "outlined");
+      add.disabled = !access.admins;
+      heading.append(add);
       heading.append(button(share, shareLink, "btn"));
     }
     if (active.key === "admin" && access.admins)
@@ -602,7 +633,7 @@ export async function directory(root, me, t, mediaType) {
       const name = row.owner ? "President" : p.english || row.user;
       const pending = row.role === "admin" && row.pendingAdmin;
       const state = pending
-        ? t("Pending password", "待设置密码")
+        ? t("Pending approval", "待确认")
         : row.disabled
           ? t("Suspended", "已停用")
           : row.muted
@@ -650,9 +681,9 @@ export async function directory(root, me, t, mediaType) {
         : t("No accounts yet.", "暂无账号。");
   }
   function memberSwitches(row) {
-    const toggle = (name, label, checked, text) =>
+    const toggle = (name, label, checked, text, disabled = false) =>
       `<label class="member-switch"><span>${label}<small>${text}</small></span>
-      <input type="checkbox" role="switch" name="${name}" aria-label="${label}" ${checked ? "checked" : ""}></label>`;
+      <input type="checkbox" role="switch" ${denied(!disabled)} name="${name}" aria-label="${label}" ${checked ? "checked" : ""}></label>`;
     const board = toggle(
       "board",
       t("Board", "理事会"),
@@ -662,7 +693,17 @@ export async function directory(root, me, t, mediaType) {
         "同时显示在 UFCSA 理事会和 UFCSA 会员名单中。",
       ),
     );
-    if (!access.admins) return board;
+    if (!access.admins)
+      return (
+        board +
+        toggle(
+          "admin",
+          t("Admin", "管理员"),
+          row.membershipOnly,
+          t("President only", "仅限会长"),
+          true,
+        )
+      );
     const admin = toggle(
       "admin",
       t("Admin", "管理员"),
@@ -674,19 +715,19 @@ export async function directory(root, me, t, mediaType) {
           )
         : row.pendingAdmin
           ? t(
-              "Waiting for a password in Admin account. Turn off to cancel setup.",
-              "请在管理员账号中设置密码。关闭可取消设置。",
+              "Confirm this previous request under Admin account, or turn off to cancel.",
+              "请在管理员账号中确认旧申请，或关闭以取消。",
             )
           : t(
-              "Add to Admin account. Sign-in stays blocked until you set a separate admin password.",
-              "添加到管理员账号。设置独立的管理员密码后方可登录后台。",
+              "Grant Viewer access with this member’s existing login. Change the role under Admin account.",
+              "使用会员原有账号和密码授予只读权限，可在管理员账号中更改角色。",
             ),
     );
     return (
       board +
       admin +
-      (row.membershipOnly
-        ? `<div class="revoke-confirm" hidden>${current(t)}</div>`
+      (!row.pendingAdmin
+        ? `<div class="access-confirm" hidden>${current(t)}</div>`
         : "")
     );
   }
@@ -744,12 +785,12 @@ export async function directory(root, me, t, mediaType) {
       ),
       restore: t("Allow this user to sign in again?", "恢复此用户的登录权限？"),
       enroll: t(
-        "Grant a verified user admin access with a separate password for /admin.",
-        "向已验证的用户授予管理权限，并为管理后台设置独立密码。",
+        "Grant a verified user access to /admin with their existing email and password.",
+        "已验证用户可使用原邮箱和密码登录管理后台。",
       ),
       activate: t(
-        "Choose a portal role and set a separate admin password. Their user password stays the same.",
-        "请选择后台角色并设置独立的管理员密码。用户密码保持不变。",
+        "Choose a role. The member will use their existing email and password.",
+        "请选择后台角色。会员将使用原邮箱和密码登录。",
       ),
       "cancel-setup": t(
         "Cancel this pending admin setup? The user keeps their membership.",
@@ -768,8 +809,8 @@ export async function directory(root, me, t, mediaType) {
         "永久删除此账号及其个人资料？用户及管理员登录均会失效。",
       ),
       "change-password": t(
-        "This changes the admin password and signs the administrator out of the portal. Their user password stays the same.",
-        "此操作将更改管理员密码并退出管理后台。用户密码保持不变。",
+        "This changes the shared password and signs the account out of both portals.",
+        "此操作将更改共用密码，并退出两个门户的会话。",
       ),
       mute: t(
         "Profile editing and photo uploads will be blocked. Sign-in and password changes stay available.",
@@ -802,19 +843,19 @@ export async function directory(root, me, t, mediaType) {
       ${grant ? '<div class="access-choice"></div>' : ""}
       ${grant || membership || switches ? `${input(t("Organization title (optional)", "社团职务（选填）"), "title", row?.title, "maxlength=60")}` : ""}
       ${update ? `<label><input type="checkbox" name="disabled" ${row.disabled ? "checked" : ""}>${t("Suspend sign-in", "暂停登录")}</label>` : ""}
-      ${create || enroll || activate || password ? `<div class="pair">${passwords(t, true)}</div>` : ""}
+      ${create || password ? `<div class="pair">${passwords(t)}</div>` : ""}
       ${membership || reset || switches || cancelSetup ? "" : current(t)}
       <div class="row-actions"><button class="btn ${remove ? "danger" : ""}">${update || membership || switches ? t("Save changes", "保存修改") : reset ? t("Send reset link", "发送重置链接") : actions[action]}</button></div><output></output>
       </form>`;
     dialog.querySelector("button").onclick = () => dialog.close();
     const form = dialog.querySelector("form");
 
-    const revokeConfirm = form.querySelector(".revoke-confirm");
-    if (revokeConfirm) {
+    const accessConfirm = form.querySelector(".access-confirm");
+    if (accessConfirm) {
       const toggle = form.elements.admin;
       const updateConfirm = () => {
-        revokeConfirm.hidden = toggle.checked;
-        form.elements.current.disabled = toggle.checked;
+        accessConfirm.hidden = toggle.checked === !!row.membershipOnly;
+        form.elements.current.disabled = accessConfirm.hidden;
       };
       toggle.onchange = updateConfirm;
       updateConfirm();
@@ -848,7 +889,7 @@ export async function directory(root, me, t, mediaType) {
           !!v.admin !== !!(row.membershipOnly || row.pendingAdmin)
         )
           data.adminChange = v.admin
-            ? "stage"
+            ? "grant"
             : row.pendingAdmin
               ? "cancel"
               : "revoke";
@@ -878,12 +919,12 @@ export async function directory(root, me, t, mediaType) {
         rows = await api("accounts");
         if (create || enroll || activate || action === "approve")
           search.value = "";
-        if (data.adminChange === "stage") {
+        if (data.adminChange === "grant") {
           show(sections.find((s) => s.key === "admin"));
           status.textContent =
             t(
-              "Set an admin password to enable portal access for ",
-              "请设置管理员密码以开通后台权限 · ",
+              "Viewer access granted with the existing login · ",
+              "已使用原账号授予只读权限 · ",
             ) + data.email;
           return;
         }
@@ -911,5 +952,9 @@ export async function directory(root, me, t, mediaType) {
   }
   dialog.onclose = () => dialog.replaceChildren();
   search.oninput = filter;
+  if (initialTool) {
+    for (const s of sections) s.button.querySelector("span").textContent = group(s).length;
+    return showTool(initialTool);
+  }
   show(active);
 }

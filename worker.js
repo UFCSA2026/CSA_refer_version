@@ -14,7 +14,7 @@ import {
 } from "./editor-auth.js";
 import { mediaLibrary, resolveMedia, publishImages, serveMedia, storeMedia } from "./editor-media.js";
 
-import { enqueue, copyPending, backups } from "./editor-backups.js";
+import { enqueue, copyPending, backups, historyPage, validSnapshotId } from "./editor-backups.js";
 
 export class SiteEditor extends DurableObject {
   // Only the Worker can call these RPCs. The archive is a separate SQLite database.
@@ -45,6 +45,14 @@ export class SiteEditor extends DurableObject {
     const named = await db.list({ prefix: "named:" });
     for (const item of named.values()) recent.set("index:" + item.id, item);
     return [...recent.values()].sort((a, b) => b.saved - a.saved);
+  }
+  async versionPage(before) {
+    return historyPage(this.ctx.storage, "index:", before);
+  }
+  async snapshot(id) {
+    const db = this.ctx.storage;
+    const item = await db.get("index:" + id);
+    return item && { version: item.version, data: await this.versionData(id) };
   }
   async nameVersion(id, label) {
     const db = this.ctx.storage;
@@ -152,6 +160,13 @@ export class SiteEditor extends DurableObject {
         : serveMedia(db, this.env, request, draftImage, credentials.user);
     }
     const payload = publish ? await request.json().catch(() => null) : null;
+    let snapshot;
+    if (payload?.restoreId !== undefined) {
+      if (!(await checkSession(db, credentials))?.admins) return reply(null, 403);
+      if (!validSnapshotId(payload.restoreId)) return reply(null, 400);
+      snapshot = await this.archive.snapshot(payload.restoreId);
+      if (!snapshot?.data) return reply(null, 404);
+    }
     return db.transaction(async (tx) => {
       const access = await checkSession(tx, credentials, !logout);
       if (!access) return reply(null, 401);
@@ -161,12 +176,17 @@ export class SiteEditor extends DurableObject {
         await tx.delete(credentials.key);
         return reply(true);
       }
-      const { version, data } = payload || {};
+      if (snapshot && !access.admins) return reply(null, 403);
+      const version = payload?.version;
+      const data = snapshot ? snapshot.data : payload?.data;
       if (!valid(data)) return reply(null, 400);
       const previous = (await tx.get("site")) ?? { version: 0, data: model };
       if (previous.version !== version) return reply(null, 409);
-      const draft = await tx.get("draft:" + credentials.user);
-      if ((draft?.revision ?? null) !== (payload.revision ?? null)) return reply(null, 409);
+      // Restores append a publication without consuming any editor's draft.
+      if (!snapshot) {
+        const draft = await tx.get("draft:" + credentials.user);
+        if ((draft?.revision ?? null) !== (payload.revision ?? null)) return reply(null, 409);
+      }
       if (!(await publishImages(tx, data, credentials.user)))
         return reply({ error: "image-unavailable" }, 400);
       if (!(await tx.get("archive-started"))) {
@@ -176,9 +196,10 @@ export class SiteEditor extends DurableObject {
       const site = { version: version + 1, data };
       await initializeSync(tx, previous);
       await queueSync(tx, "site", site);
-      await queueSync(tx, "draft", credentials.user);
+      if (!snapshot) await queueSync(tx, "draft", credentials.user);
       await tx.put("site", site);
       const changes = sectionsChanged(previous.data, data);
+      if (snapshot) changes.unshift("Restored v" + snapshot.version);
       await enqueue(tx, { ...site, actor: credentials.user, changes });
       await logActivity(
         tx,
@@ -186,7 +207,7 @@ export class SiteEditor extends DurableObject {
         "Published v" + site.version,
         changes.join(", ") || "No changes",
       );
-      await tx.delete("draft:" + credentials.user);
+      if (!snapshot) await tx.delete("draft:" + credentials.user);
       return reply({ version: version + 1 });
     });
   }

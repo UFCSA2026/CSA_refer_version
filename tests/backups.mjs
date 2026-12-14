@@ -87,3 +87,57 @@ assert.equal(final.publications, initial.publications + 2);
 assert.equal(final.media, initial.media + 1);
 assert.equal(final.drafts, initial.drafts - (draft.revision ? 1 : 0));
 console.log("Draft, conflict, archive, photo recovery and storage sync passed");
+
+const timeline = await call("backups?timeline=1");
+assert(
+  timeline.entries.some(
+    (r) => r.id === entry.id && r.label === "Test checkpoint",
+  ),
+);
+assert(
+  timeline.entries.some(
+    (r) => r.action === "Signed in" && r.actor === "president",
+  ),
+);
+if (timeline.before) {
+  const older = await call("backups?timeline=1&before=" + timeline.before);
+  assert(
+    older.entries.length &&
+      older.entries.every((row) => row.cursor < timeline.before),
+  );
+}
+const currentSite = await call("site");
+const draftCopy = {
+  version: currentSite.version,
+  revision: null,
+  data: original.data,
+};
+await call("draft", "PUT", draftCopy);
+const restore = { version: currentSite.version, restoreId: entry.id };
+await call("site", "PUT", { ...restore, version: 0 }, 409);
+await call("site", "PUT", { ...restore, restoreId: "not-a-version" }, 400);
+const restored = await call("site", "PUT", { ...restore, data: original.data });
+assert.equal(restored.version, currentSite.version + 1);
+assert.deepEqual((await call("site")).data, edited.data);
+assert.deepEqual((await call("draft")).data, original.data);
+await call("site", "PUT", restore, 409);
+await call("site", "PUT", {
+  version: restored.version,
+  revision: (await call("draft")).revision,
+  data: original.data,
+});
+for (let i = 0; i < 40 && (await call("backups")).pending; i++) await wait(400);
+const archive = (await call("backups?timeline=1")).entries;
+assert(
+  archive.some(
+    (r) =>
+      r.version === restored.version &&
+      r.actor === "president" &&
+      r.changes.includes("Restored v" + version),
+  ),
+);
+assert(archive.some((r) => r.id === entry.id));
+assert.deepEqual((await call("site")).data, original.data);
+console.log(
+  "Timeline, version conflict protection, restore, preserved draft and audit trail passed",
+);

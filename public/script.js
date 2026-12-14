@@ -17,7 +17,7 @@ let lang =
   (!/^\/en(?:\/|$)/.test(location.pathname) && localStorage.lang === "zh")
     ? "zh"
     : "en";
-const builder = /\/admin\/editor\/?$/.test(location.pathname);
+const builder = /\/admin\/editor\/?$/.test(location.pathname) && location.hash !== "#history";
 const mediaPage = /\/admin\/media(?:\/videos)?\/?$/.test(location.pathname);
 const adminProfile = /\/admin\/profile\/?$/.test(location.pathname);
 const requestPage = /^\/(?:(?:en|zh)\/)?account\/request\/?$/.test(
@@ -247,7 +247,7 @@ function openDashboard(token) {
       ? "/admin/editor"
       : adminProfile
         ? "/admin/profile"
-        : "/admin/dashboard";
+        : "/admin/dashboard" + location.hash;
   const form = main.querySelector("form");
   form.replaceChildren();
   const message = document.createElement("p");
