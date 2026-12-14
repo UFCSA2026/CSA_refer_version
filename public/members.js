@@ -549,7 +549,7 @@ export async function directory(root, me, t, mediaType) {
     const url = new URL("/account/request", location.origin).href;
     dialog.innerHTML = `<button type="button" aria-label="${t("Close", "关闭")}">×</button>
       <div class="sheet"><h3 id="action-title">${share}</h3>
-      <p>${t("Anyone with this link can apply with a non-UF email. The President reviews each verified request before sign-in is allowed.", "持有链接者可使用非佛大邮箱申请账号。验证邮箱后，须经会长审核通过方可登录。")}</p>
+      <p>${t("Anyone with this link can apply with a non-UF email. A UFCSA administrator reviews each verified request before sign-in is allowed.", "持有链接者可使用非佛大邮箱申请账号。验证邮箱后，须经学生会管理员审核通过方可登录。")}</p>
       <input readonly aria-label="${share}" value="${esc(url)}">
       <div class="row-actions"><button type="button" class="btn">${t("Copy link", "复制链接")}</button>
       <a target="_blank" rel="noopener" href="${esc(url)}">${t("Open form", "打开表单")} ↗</a></div>
@@ -758,7 +758,7 @@ export async function directory(root, me, t, mediaType) {
           "admin",
           t("Admin", "管理员"),
           row.membershipOnly,
-          t("President only", "仅限会长"),
+          t("Requires permission to manage admins", "需要管理员管理权限"),
           true,
         )
       );

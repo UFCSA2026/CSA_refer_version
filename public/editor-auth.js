@@ -53,7 +53,7 @@ export function showEditorAuth(
         : t("User registration", "用户注册"),
       fields:
         (external
-          ? `<p>${t("Use a non-UF email and a 12–128 character password. Verify your email to send your application to the UFCSA President. You can sign in after approval.", "请使用非佛大邮箱和 12–128 位密码。验证邮箱后，申请将提交给 UFCSA 会长审核。审核通过后即可登录。")}</p><p><a href="/account">${t("Have an @ufl.edu email? Use regular sign-up.", "有 @ufl.edu 邮箱？请使用常规注册。")}</a></p>` +
+          ? `<p>${t("Use a non-UF email and a 12–128 character password. Verify your email to send your application for UFCSA review. You can sign in after approval.", "请使用非佛大邮箱和 12–128 位密码。验证邮箱后，申请将提交给学生会审核。审核通过后即可登录。")}</p><p><a href="/account">${t("Have an @ufl.edu email? Use regular sign-up.", "有 @ufl.edu 邮箱？请使用常规注册。")}</a></p>` +
             email
           : `<p>${t("Use your @ufl.edu email and a 12–128 character password.", "请使用 @ufl.edu 邮箱和 12–128 位密码。")}</p>` +
             email.replace(
@@ -66,7 +66,7 @@ export function showEditorAuth(
     },
     verify: {
       title: t("Verify your email", "验证邮箱"),
-      fields: `<p>${external ? t("Enter the code emailed to you. If you already submitted a request, wait for the President’s review.", "请输入邮箱收到的验证码。如已提交申请，请等待会长审核。") : t("Check your inbox for the UFCSA code. If you already have an account, sign in or reset your password.", "请查收 UFCSA 发来的验证码。已有账号？请登录或重置密码。")}</p><label>${t("Verification code", "验证码")}<input name="code" required maxlength="8" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false"></label>`,
+      fields: `<p>${external ? t("Enter the code emailed to you. If you already submitted a request, wait for UFCSA to review it.", "请输入邮箱收到的验证码。如已提交申请，请等待学生会审核。") : t("Check your inbox for the UFCSA code. If you already have an account, sign in or reset your password.", "请查收 UFCSA 发来的验证码。已有账号？请登录或重置密码。")}</p><label>${t("Verification code", "验证码")}<input name="code" required maxlength="8" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false"></label>`,
       button: external
         ? t("Verify and submit request", "验证并提交申请")
         : t("Verify and sign in", "验证并登录"),
@@ -220,8 +220,8 @@ export function showEditorAuth(
         open(
           "login",
           t(
-            "Email verified. Your request is with the UFCSA President. Sign in after approval.",
-            "邮箱已验证，申请已提交给 UFCSA 会长。审核通过后即可登录。",
+            "Email verified. Your request is with UFCSA. Sign in after approval.",
+            "邮箱已验证，申请已提交给 UFCSA。审核通过后即可登录。",
           ),
         );
       } else if (currentMode === "forgot") {

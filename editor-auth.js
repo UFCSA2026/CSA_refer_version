@@ -186,10 +186,11 @@ async function login(db, credentials) {
     return reply(null, 401);
   const { token, record } = await sessionFor(user, account.record.hash, portal);
   return db.transaction(async (tx) => {
-    const current = await findAccount(tx, user);
+    let current = await findAccount(tx, user);
     if (!current?.verified || current.record.disabled || current.record.hash !== account.record.hash)
       return reply(null, 401);
     if (portal === "student" && !hasUserLogin(user, current.record)) return reply({ error: "student" }, 403);
+    if (portal === "admin" && user === initialManagerEmail) current = await grantInitialManager(tx, user, current);
     if (portal === "admin" && !isAdmin(current)) return reply({ error: "admin" }, 403);
     if (portal === "admin") await logActivity(tx, user, "Signed in");
     await tx.put(sessionKey(user, portal), record);
@@ -345,10 +346,37 @@ export async function handleAuth(request, path, db, env, ctx) {
 
 // The protected primary login is outside the email account directory.
 const owner = (user) => user === "president" && Object.hasOwn(managers, user);
+const initialManagerEmail = "fengh@ufl.edu";
+const initialManagerGrant = "initial-admin-grant:" + initialManagerEmail;
 const levels = ["manager", "editor", "viewer"];
+
+async function grantInitialManager(tx, user, account) {
+  if (await tx.get(initialManagerGrant)) return account;
+  const record = {
+    ...account.record,
+    role: "admin",
+    level: "manager",
+    adminManagement: true,
+    upload: true,
+    publish: true,
+  };
+  if (!isAdmin(account)) {
+    record.memberTitle = record.title || "";
+    record.title = "";
+  }
+  delete record.pendingAdmin;
+  delete record.adminPassword;
+  await tx.put({ [account.key]: record, [initialManagerGrant]: true });
+  await queueSync(tx, "profile", user);
+  await logActivity(tx, user, "Granted delegated admin access");
+  return { ...account, record };
+}
+
 function permissions(user, account) {
-  if (owner(user))
-    return { level: "president", admins: true, students: true, edit: true, upload: true, publish: true };
+  const president = owner(user);
+  const delegated = isAdmin(account) && account.record.level === "manager" && account.record.adminManagement === true;
+  if (president || delegated)
+    return { level: president ? "president" : "manager", admins: true, students: true, edit: true, upload: true, publish: true };
   if (!isAdmin(account)) return { level: "student" };
   const level = account.record.level ?? "editor";
   const edit = level === "editor" || level === "manager";
@@ -397,6 +425,7 @@ const fail = (error, status = 400) => reply({ error }, status);
 async function removeAdmin(tx, actor, target, record) {
   await logActivity(tx, actor, "Removed admin access", target);
   delete record.adminPassword;
+  delete record.adminManagement;
   Object.assign(record, {
     role: "student",
     level: "student",
@@ -691,13 +720,15 @@ export async function accountRequest(request, db, credentials, path) {
         } else if (body.action === "update") {
           if (typeof body.disabled !== "boolean") return fail("invalid");
           if (body.role === "admin" && !account.verified) return fail("unverified");
-          await tx.put(account.key, {
+          const record = {
             ...account.record,
             ...grant,
             role: body.role,
             title,
             disabled: body.disabled,
-          });
+          };
+          if (grant.level !== "manager" || !grant.upload || !grant.publish) delete record.adminManagement;
+          await tx.put(account.key, record);
         } else return fail("invalid");
       }
       await queueSync(tx, "profile", target);
