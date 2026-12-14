@@ -15,6 +15,7 @@ export function showEditorAuth(
   notice = "",
   state = {},
 ) {
+  const external = state.external === true && !adminPortal;
   let { mode = "login", signup, reset } = state;
   const link = editorResetLink();
   if (link) {
@@ -42,26 +43,33 @@ export function showEditorAuth(
       title: adminPortal
         ? t("Admin sign in", "管理员登录")
         : t("User sign in", "用户登录"),
-      fields: `<label>${adminPortal ? t("Admin email or manager username", "管理员邮箱或主管用户名") : t("UF email", "佛大邮箱")}<input name="username" ${adminPortal ? "" : 'type="email" placeholder="name@ufl.edu"'} required maxlength="254" autocomplete="username" autocapitalize="none" spellcheck="false"></label>${passwordField(t("Password", "密码"), "password", 'autocomplete="current-password"')}`,
+      fields: `<label>${adminPortal ? t("Admin email or manager username", "管理员邮箱或主管用户名") : t("Email address", "邮箱地址")}<input name="username" ${adminPortal ? "" : 'type="email"'} required maxlength="254" autocomplete="username" autocapitalize="none" spellcheck="false"></label>${passwordField(t("Password", "密码"), "password", 'autocomplete="current-password"')}`,
       button: t("Sign in", "登录"),
-      actions: `${adminPortal ? "" : `<button type="button" data-mode="signup">${t("User sign up", "用户注册")}</button>`}<button type="button" data-mode="forgot">${t("Forgot password?", "忘记密码？")}</button>`,
+      actions: `${adminPortal ? "" : `<button type="button" data-mode="signup">${external ? t("Request a user account", "申请用户账号") : t("User sign up", "用户注册")}</button>`}<button type="button" data-mode="forgot">${t("Forgot password?", "忘记密码？")}</button>`,
     },
     signup: {
-      title: t("User registration", "用户注册"),
+      title: external
+        ? t("Request a user account", "申请用户账号")
+        : t("User registration", "用户注册"),
       fields:
-        `<p>${t("Use your @ufl.edu email and a 12–128 character password.", "请使用 @ufl.edu 邮箱和 12–128 位密码。")}</p>` +
-        email.replace(
-          'type="email"',
-          'type="email" pattern=".+@[uU][fF][lL][.][eE][dD][uU]" placeholder="name@ufl.edu"',
-        ) +
+        (external
+          ? `<p>${t("Use a non-UF email and a 12–128 character password. Verify your email to send your application to the UFCSA President. You can sign in after approval.", "请使用非佛大邮箱和 12–128 位密码。验证邮箱后，申请将提交给 UFCSA 会长审核。审核通过后即可登录。")}</p><p><a href="/account">${t("Have an @ufl.edu email? Use regular sign-up.", "有 @ufl.edu 邮箱？请使用常规注册。")}</a></p>` +
+            email
+          : `<p>${t("Use your @ufl.edu email and a 12–128 character password.", "请使用 @ufl.edu 邮箱和 12–128 位密码。")}</p>` +
+            email.replace(
+              'type="email"',
+              'type="email" pattern=".+@[uU][fF][lL][.][eE][dD][uU]" placeholder="name@ufl.edu"',
+            )) +
         studentFields(t) +
         newPassword,
       button: t("Send verification code", "发送验证码"),
     },
     verify: {
       title: t("Verify your email", "验证邮箱"),
-      fields: `<p>${t("Check your inbox for the UFCSA code. If you already have an account, sign in or reset your password.", "请查收 UFCSA 发来的验证码。已有账号？请登录或重置密码。")}</p><label>${t("Verification code", "验证码")}<input name="code" required maxlength="8" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false"></label>`,
-      button: t("Verify and sign in", "验证并登录"),
+      fields: `<p>${external ? t("Enter the code emailed to you. If you already submitted a request, wait for the President’s review.", "请输入邮箱收到的验证码。如已提交申请，请等待会长审核。") : t("Check your inbox for the UFCSA code. If you already have an account, sign in or reset your password.", "请查收 UFCSA 发来的验证码。已有账号？请登录或重置密码。")}</p><label>${t("Verification code", "验证码")}<input name="code" required maxlength="8" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false"></label>`,
+      button: external
+        ? t("Verify and submit request", "验证并提交申请")
+        : t("Verify and sign in", "验证并登录"),
       actions: `<button type="button" data-mode="signup">${t("Start again", "重新开始")}</button>`,
     },
     forgot: {
@@ -91,7 +99,12 @@ export function showEditorAuth(
     mode = next;
     if (next !== "verify") signup = undefined;
     if (next !== "reset") reset = undefined;
-    showEditorAuth(form, title, t, signedIn, message, { mode, signup, reset });
+    showEditorAuth(form, title, t, signedIn, message, {
+      mode,
+      signup,
+      reset,
+      external,
+    });
     form.querySelector("input")?.focus();
   }
 
@@ -118,8 +131,8 @@ export function showEditorAuth(
     }
     const route = {
       login: "login",
-      signup: "signup",
-      verify: "verify-email",
+      signup: external ? "request-signup" : "signup",
+      verify: external ? "verify-request" : "verify-email",
       forgot: "forgot-password",
       reset: "reset-password",
     };
@@ -145,17 +158,22 @@ export function showEditorAuth(
       if (!response.ok) {
         const errors = {
           student: t(
-            "Use your @ufl.edu email for user sign-in.",
-            "用户请使用 @ufl.edu 邮箱登录。",
+            "This email does not have user account access.",
+            "此邮箱没有用户账号登录权限。",
           ),
           admin: t(
             "This account does not have admin access.",
             "该账号没有管理权限。",
           ),
-          email: t(
-            "Check the email address. User signups require @ufl.edu.",
-            "请检查邮箱。用户注册仅限 @ufl.edu。",
-          ),
+          email: external
+            ? t(
+                "Enter a valid non-UF email address.",
+                "请使用有效的非佛大邮箱。",
+              )
+            : t(
+                "Check the email address. User signups require @ufl.edu.",
+                "请检查邮箱。用户注册仅限 @ufl.edu。",
+              ),
           profile: t(
             "Complete all required profile fields.",
             "请填写必填资料。",
@@ -198,6 +216,14 @@ export function showEditorAuth(
       if (currentMode === "signup") {
         signup = fields;
         open("verify");
+      } else if (currentMode === "verify" && result?.pending) {
+        open(
+          "login",
+          t(
+            "Email verified. Your request is with the UFCSA President. Sign in after approval.",
+            "邮箱已验证，申请已提交给 UFCSA 会长。审核通过后即可登录。",
+          ),
+        );
       } else if (currentMode === "forgot") {
         open(
           "login",

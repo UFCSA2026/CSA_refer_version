@@ -17,6 +17,8 @@ const authRoutes = new Set([
   "/api/login",
   "/api/signup",
   "/api/verify-email",
+  "/api/request-signup",
+  "/api/verify-request",
   "/api/forgot-password",
   "/api/reset-password",
 ]);
@@ -69,6 +71,8 @@ const hasPassword = (password) => typeof password === "string" && password !== "
 const matchingPasswords = (password, confirmation) =>
   hasPassword(password) && password.length >= 12 && password.length <= 128 && password === confirmation;
 const studentEmail = (email) => validEmail(email) && email.endsWith("@ufl.edu");
+// An admin-only address outside UF does not acquire a user login automatically.
+const hasUserLogin = (email, record) => studentEmail(email) || record?.approvedExternal === true;
 const isAdmin = (account) => account.record.role === "admin";
 
 function passwordHash(password, salt) {
@@ -114,14 +118,13 @@ export async function checkSession(storage, { user, hash, portal, key }, adminOn
   if (!session || session.expires <= Date.now() || !matches(session.hash, hash)) return false;
   const account = await findAccount(storage, user);
   if (!account?.verified || account.record.disabled || session.verifier !== account.record.hash) return false;
-  if (portal === "student") return studentEmail(user) && { level: "student" };
+  if (portal === "student") return hasUserLogin(user, account.record) && { level: "student" };
   return isAdmin(account) && permissions(user, account);
 }
 
 async function login(db, credentials) {
   const user = normalize(credentials.username);
   const portal = credentials.portal === "admin" ? "admin" : "student";
-  if (portal === "student" && !studentEmail(user)) return reply({ error: "student" }, 403);
   const { password } = credentials;
   if (!hasPassword(password)) return reply(null, 401);
 
@@ -138,6 +141,7 @@ async function login(db, credentials) {
     const current = await findAccount(tx, user);
     if (!current?.verified || current.record.disabled || current.record.hash !== account.record.hash)
       return reply(null, 401);
+    if (portal === "student" && !hasUserLogin(user, current.record)) return reply({ error: "student" }, 403);
     if (portal === "admin" && !isAdmin(current)) return reply({ error: "admin" }, 403);
     if (portal === "admin") await logActivity(tx, user, "Signed in");
     await tx.put(sessionKey(user, portal), record);
@@ -146,17 +150,19 @@ async function login(db, credentials) {
 }
 
 async function startChallenge(db, env, ctx, email, kind, portal) {
-  if (!validEmail(email) || (kind === "verify" && !studentEmail(email)))
+  const reset = kind === "reset";
+  if (!validEmail(email) || (!reset && studentEmail(email) !== (kind === "verify")))
     return reply({ error: "email" }, 400);
   if (!env.ACCOUNT_EMAIL || !env.EDITOR_ORIGIN) return reply({ error: "unavailable" }, 503);
 
   const key = kind + ":" + email;
-  const value = randomHex(kind === "verify" ? 4 : 32);
+  const value = randomHex(reset ? 32 : 4);
   const hash = await digest(value);
   const now = Date.now();
   const created = await db.transaction(async (tx) => {
     const account = await findAccount(tx, email);
-    if (kind === "verify" ? account : !account) return false;
+    if (reset ? !account : account) return false;
+    if (kind === "request" && (await tx.get("application:" + email))) return false;
     const previous = await tx.get(key);
     if (previous?.sentAt > now - resendDelay) return false;
     await tx.put(key, { hash, sentAt: now, expires: now + challengeDuration, attempts: 0 });
@@ -166,7 +172,7 @@ async function startChallenge(db, env, ctx, email, kind, portal) {
 
   let subject = "Confirm your UFCSA account";
   let text = `Enter this code on the UFCSA account form: ${value.toUpperCase()}\n\nIt expires in 20 minutes. If you did not request it, ignore this message.`;
-  if (kind === "reset") {
+  if (reset) {
     const url = new URL(portal === "admin" ? "/admin" : "/account", env.EDITOR_ORIGIN);
     url.hash = new URLSearchParams({ reset: value, email }).toString();
     subject = "Reset your UFCSA account password";
@@ -188,17 +194,17 @@ async function startChallenge(db, env, ctx, email, kind, portal) {
   return reply(true);
 }
 
-async function finishSignup(db, credentials) {
+async function finishSignup(db, credentials, external = false) {
   const email = normalize(credentials.email);
   const code = normalize(credentials.code);
   const { password, confirmation } = credentials;
-  if (!studentEmail(email)) return reply({ error: "email" }, 400);
+  if (!validEmail(email) || studentEmail(email) === external) return reply({ error: "email" }, 400);
   const profile = profileData(credentials);
   if (!profile) return reply({ error: "profile" }, 400);
   if (!matchingPasswords(password, confirmation)) return reply({ error: "password" }, 400);
   if (!/^[a-f0-9]{8}$/.test(code)) return reply({ error: "code" }, 400);
 
-  const key = "verify:" + email;
+  const key = (external ? "request:" : "verify:") + email;
   const codeHash = await digest(code);
   const confirmed = await db.transaction(async (tx) => {
     const challenge = await tx.get(key);
@@ -210,17 +216,24 @@ async function finishSignup(db, credentials) {
   if (!confirmed) return reply({ error: "code" }, 400);
 
   const account = await newAccount(password);
-  const { token, record } = await sessionFor(email, account.hash);
+  const session = external ? null : await sessionFor(email, account.hash);
   return db.transaction(async (tx) => {
     if (await findAccount(tx, email)) return reply({ error: "duplicate" }, 409);
     const current = await tx.get(key);
     if (!current || current.expires <= Date.now() || current.hash !== codeHash || current.attempts >= 5)
       return reply({ error: "code" }, 400);
+    await tx.delete(key);
+    if (external) {
+      // Applications are outside both login namespaces until the President approves.
+      const pending = "application:" + email;
+      if (await tx.get(pending)) return reply({ error: "duplicate" }, 409);
+      await tx.put(pending, { id: crypto.randomUUID(), submitted: Date.now(), account, profile });
+      return reply({ pending: true }, 202);
+    }
     await queueSync(tx, "profile", email);
     await tx.put("member:" + email, { ...account, verified: true, role: "student", profile });
-    await tx.put(sessionKey(email, "student"), record);
-    await tx.delete(key);
-    return reply({ token, canPublish: false }, 201);
+    await tx.put(sessionKey(email, "student"), session.record);
+    return reply({ token: session.token, canPublish: false }, 201);
   });
 }
 
@@ -266,6 +279,10 @@ export async function handleAuth(request, path, db, env, ctx) {
       return startChallenge(db, env, ctx, email, "verify");
     case "/api/verify-email":
       return finishSignup(db, payload);
+    case "/api/request-signup":
+      return startChallenge(db, env, ctx, email, "request");
+    case "/api/verify-request":
+      return finishSignup(db, payload, true);
     case "/api/forgot-password":
       return startChallenge(db, env, ctx, email, "reset", payload.portal);
     case "/api/reset-password":
@@ -306,6 +323,7 @@ function summary(user, account) {
     role: owner(user) || isAdmin(account) ? "admin" : "student",
     membership: a?.membership || "student",
     owner: owner(user),
+    userLogin: hasUserLogin(user, a),
     access: permissions(user, account),
     disabled: !!a?.disabled,
     muted: !!a?.muted,
@@ -324,6 +342,18 @@ async function confirm(db, user, password) {
 const fail = (error, status = 400) => reply({ error }, status);
 export async function accountRequest(request, db, credentials, path) {
   const user = credentials.user;
+  if (path === "/api/registration-requests") {
+    if (!(await checkSession(db, credentials))?.admins) return fail("denied", 403);
+    if (request.method !== "GET") return fail("method", 405);
+    const prefix = "application:";
+    const applications = await db.list({ prefix });
+    return reply(
+      [...applications].map(([key, { id, profile, submitted }]) => {
+        const { english, chinese, degree, year, major } = profile;
+        return { id, user: key.slice(prefix.length), submitted, english, chinese, degree, year, major };
+      }),
+    );
+  }
   const privileged = path === "/api/accounts";
   const access = await checkSession(db, credentials, privileged);
   if (!access || (privileged && !access.students)) return fail("denied", 403);
@@ -343,8 +373,8 @@ export async function accountRequest(request, db, credentials, path) {
 
           row.profile = { ...row.profile };
           delete row.profile.bio;
-          if (row.role === "admin" && studentEmail(email)) {
-            // UF admins also have a user profile. Expose membership separately from portal grants.
+          if (row.role === "admin" && row.userLogin) {
+            // Dual accounts also have a user profile. Expose membership separately from portal grants.
             rows.push({
               ...row,
               role: "student",
@@ -393,8 +423,29 @@ export async function accountRequest(request, db, credentials, path) {
     if (privileged) {
       if (!live.students) return fail("denied", 403);
       const admin = account && isAdmin(account);
+      if (body.action === "approve" || body.action === "reject") {
+        if (!live.admins || studentEmail(target)) return fail("denied", 403);
+        const key = "application:" + target;
+        const pending = await tx.get(key);
+        if (!pending || pending.id !== body.id) return fail("stale", 409);
+        const approve = body.action === "approve";
+        if (approve) {
+          if (account) return fail("duplicate", 409);
+          await tx.put("member:" + target, {
+            ...pending.account,
+            profile: pending.profile,
+            approvedExternal: true,
+            verified: true,
+            role: "student",
+          });
+          await queueSync(tx, "profile", target);
+        }
+        await tx.delete(key);
+        await logActivity(tx, user, approve ? "Approved user registration" : "Rejected user registration", target);
+        return reply(true);
+      }
       if (body.action === "membership") {
-        if (!account || !studentEmail(target)) return fail("denied", 403);
+        if (!account || !hasUserLogin(target, account.record)) return fail("denied", 403);
         if (
           !["student", "member", "board"].includes(body.membership) ||
           typeof body.title !== "string" ||
@@ -430,7 +481,7 @@ export async function accountRequest(request, db, credentials, path) {
         return reply(true);
       }
       if (body.action === "revoke") {
-        if (!admin || !studentEmail(target)) return fail("denied", 403);
+        if (!admin || !hasUserLogin(target, account.record)) return fail("denied", 403);
         await logActivity(tx, user, "Removed admin access", target);
         await queueSync(tx, "profile", target);
         await tx.put(account.key, {
@@ -466,6 +517,7 @@ export async function accountRequest(request, db, credentials, path) {
       if (title.length > 60) return fail("invalid");
       if (body.action === "create") {
         if (account) return fail("duplicate", 409);
+        if (await tx.get("application:" + target)) return fail("pending", 409);
         if (body.role !== "admin") return fail("invalid");
         const name = typeof body.english === "string" && body.english.trim();
         if (!name || name.length > 80) return fail("invalid");

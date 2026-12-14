@@ -101,6 +101,53 @@ const { token } = await adminLogin(
   process.env.TEST_MANAGER || "President",
   current,
 );
+// A verified external address can only submit an application, never sign in directly.
+const outside = randomUUID() + "@example.org";
+const application = {
+  ...account,
+  email: outside,
+  level: "manager",
+  upload: true,
+};
+const requests = (session, status) =>
+  call("registration-requests", undefined, session, status);
+await requests(null, 401);
+await requests(second.token, 403);
+await call("request-signup", { email }, null, 400);
+const externalCode = await message("request-signup", outside, /form: (\w+)/);
+await call("verify-email", { ...application, code: externalCode }, null, 400);
+await call("verify-request", { ...application, code: "invalid" }, null, 400);
+assert(!(await requests(token)).some((r) => r.user === outside));
+assert.deepEqual(
+  await call(
+    "verify-request",
+    { ...application, code: externalCode },
+    null,
+    202,
+  ),
+  { pending: true },
+);
+await call("verify-request", { ...application, code: externalCode }, null, 400);
+await login(outside, pw, 401);
+await adminLogin(outside, pw, 401);
+const pending = (await requests(token)).find((r) => r.user === outside);
+assert.equal(pending.english, account.english);
+assert.deepEqual(Object.keys(pending).sort(), [
+  "chinese",
+  "degree",
+  "english",
+  "id",
+  "major",
+  "submitted",
+  "user",
+  "year",
+]);
+assert(
+  !(await call("accounts", undefined, token)).some((r) => r.user === outside),
+);
+const decision = { action: "approve", email: outside, id: pending.id, current };
+await call("accounts", { ...decision, current: "wrong" }, token, 403);
+await call("accounts", { ...decision, id: randomUUID() }, token, 409);
 const officer = randomUUID() + "@example.org";
 const manage = (data, status) =>
   call("accounts", { email, current, ...data }, token, status);
@@ -156,6 +203,62 @@ for (const route of ["activity", "backups", "storage"]) {
   await call(route, undefined, webManager.token, 403);
   await call(route, undefined, second.token, 403);
 }
+await requests(webManager.token, 403);
+await call("accounts", { ...decision, current: pw }, webManager.token, 403);
+await call(
+  "accounts",
+  { ...decision, action: "reject", current: pw },
+  webManager.token,
+  403,
+);
+await manage({ ...decision, role: "admin", level: "manager" });
+await manage(decision, 409);
+await adminLogin(outside, pw, 403);
+const outsideUser = await login(outside, pw);
+assert.equal(
+  (await call("me", undefined, outsideUser.token)).access.level,
+  "student",
+);
+await requests(outsideUser.token, 403);
+assert(!(await requests(token)).some((r) => r.user === outside));
+await call(
+  "accounts",
+  { action: "membership", email: outside, membership: "member", title: "" },
+  webManager.token,
+);
+await manage({
+  action: "enroll",
+  email: outside,
+  role: "admin",
+  level: "viewer",
+});
+assert(
+  (await call("accounts", undefined, webManager.token)).some(
+    (r) => r.user === outside && r.membershipOnly,
+  ),
+);
+await manage({ action: "revoke", email: outside });
+assert.equal(
+  (await call("me", undefined, (await login(outside, pw)).token)).membership,
+  "member",
+);
+await manage({ action: "delete", email: outside });
+const rejected = randomUUID() + "@example.org";
+const rejectCode = await message("request-signup", rejected, /form: (\w+)/);
+await call(
+  "verify-request",
+  { ...application, email: rejected, code: rejectCode },
+  null,
+  202,
+);
+const rejectedId = (await requests(token)).find((r) => r.user === rejected).id;
+await manage({ action: "reject", email: rejected, id: rejectedId });
+await manage({ action: "approve", email: rejected, id: rejectedId }, 409);
+await login(rejected, pw, 401);
+assert(!(await requests(token)).some((r) => r.user === rejected));
+console.log(
+  "External user approval, rejection, membership and portal separation passed.",
+);
 const students = await call("accounts", undefined, webManager.token);
 assert(students.some((row) => row.user === email));
 assert(students.every((row) => row.role === "student"));

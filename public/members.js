@@ -130,6 +130,14 @@ function bind(form, t, fn) {
           "Account already exists. Use the directory to change access.",
           "该账号已存在，请在账号列表中更改权限。",
         ),
+        stale: t(
+          "This request has changed. Refresh the list.",
+          "申请已变更，请刷新列表。",
+        ),
+        pending: t(
+          "Review the pending user request first.",
+          "请先处理此用户的注册申请。",
+        ),
         missing: t(
           "No user found for that address.",
           "未找到此邮箱对应的用户。",
@@ -307,6 +315,7 @@ export async function directory(root, me, t, mediaType) {
     <div class="workspace">
       <div class="list-heading"><h2></h2></div>
       <div role="status"></div>
+      ${access.admins && !mediaType ? '<div class="registration-requests" hidden></div>' : ""}
       ${sections.length ? `<input type="search" aria-label="${t("Search accounts", "搜索账号")}" placeholder="${t("Search names, emails or titles", "搜索姓名、邮箱或职务")}"><div id="people"></div>` : ""}
     </div>
     <dialog class="member account-action" aria-labelledby="action-title"></dialog>
@@ -405,6 +414,8 @@ export async function directory(root, me, t, mediaType) {
     create: t("Add admin", "添加管理员"),
     membership: t("Membership", "会员身份"),
     enroll: t("Add existing user", "添加已有用户"),
+    approve: t("Approve", "通过"),
+    reject: t("Reject", "拒绝"),
     revoke: t("Remove admin access", "移除管理权限"),
     update: t("Portal access", "后台权限"),
     delete: t("Delete account", "删除账号"),
@@ -434,6 +445,98 @@ export async function directory(root, me, t, mediaType) {
           (section.key === "member" && row.membership === "board"))
       );
     });
+  const inbox = $(".registration-requests");
+  const share = t("Non-UF signup link", "非佛大邮箱注册链接");
+  function shareLink() {
+    const url = new URL("/account/request", location.origin).href;
+    dialog.innerHTML = `<button type="button" aria-label="${t("Close", "关闭")}">×</button>
+      <div class="sheet"><h3 id="action-title">${share}</h3>
+      <p>${t("Anyone with this link can apply with a non-UF email. The President reviews each verified request before sign-in is allowed.", "持有链接者可使用非佛大邮箱申请账号。验证邮箱后，须经会长审核通过方可登录。")}</p>
+      <input readonly aria-label="${share}" value="${esc(url)}">
+      <div class="row-actions"><button type="button" class="btn">${t("Copy link", "复制链接")}</button>
+      <a target="_blank" rel="noopener" href="${esc(url)}">${t("Open form", "打开表单")} ↗</a></div>
+      <output></output></div>`;
+    dialog.querySelector("button").onclick = () => dialog.close();
+    dialog.querySelector(".btn").onclick = async () => {
+      const result = dialog.querySelector("output");
+      try {
+        await navigator.clipboard.writeText(url);
+        result.textContent = t("Link copied", "链接已复制");
+      } catch {
+        dialog.querySelector("input")?.select();
+        result.textContent = t("Copy the selected link.", "请复制选中的链接。");
+      }
+    };
+    dialog.showModal();
+  }
+  let requestVersion = 0;
+  async function refreshRequests() {
+    const version = ++requestVersion;
+    const title = t("Pending requests", "待审核申请");
+    const count = document.createElement("strong");
+    count.textContent = title;
+    const refresh = button(t("Refresh", "刷新"), refreshRequests);
+    const top = document.createElement("div");
+    top.className = "request-bar";
+    top.append(count, refresh);
+    const results = document.createElement("div");
+    if (!inbox.childElementCount)
+      inbox.textContent = t("Checking requests…", "正在查询申请…");
+    try {
+      const pending = await api("registration-requests");
+      if (version !== requestVersion) return;
+      count.textContent = title + " · " + pending.length;
+      for (const item of pending.sort((a, b) => a.submitted - b.submitted)) {
+        const card = document.createElement("div");
+        card.className = "request-bar request-item";
+        const identity = document.createElement("div");
+        const name = document.createElement("strong");
+        name.textContent = [item.english, item.chinese]
+          .filter(Boolean)
+          .join(" · ");
+        const email = document.createElement("div");
+        email.textContent = item.user;
+        const detail = document.createElement("div");
+        const degree = choices.degree.find(([key]) => key === item.degree);
+        detail.textContent = [
+          degree && t(...degree),
+          item.year,
+          item.major,
+          new Date(item.submitted).toLocaleDateString(),
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        identity.append(name, email, detail);
+        const tools = document.createElement("div");
+        tools.className = "row-actions";
+        tools.append(
+          button(actions.approve, () => open("approve", item), "btn"),
+          button(actions.reject, () => open("reject", item), "remove"),
+        );
+        card.append(identity, tools);
+        results.append(card);
+      }
+    } catch {
+      if (version !== requestVersion) return;
+      results.textContent = t(
+        "Could not load requests. Refresh to try again.",
+        "申请加载失败，请刷新重试。",
+      );
+    }
+    inbox.replaceChildren(top, results);
+  }
+  if (inbox) {
+    const timer = setInterval(() => {
+      if (!inbox.isConnected) clearInterval(timer);
+      else if (
+        !inbox.hidden &&
+        !document.hidden &&
+        !dialog.open &&
+        !inbox.contains(document.activeElement)
+      )
+        refreshRequests();
+    }, 60000);
+  }
   function show(section) {
     if (active !== section) {
       search.value = "";
@@ -447,9 +550,19 @@ export async function directory(root, me, t, mediaType) {
     }
     $("h2").textContent = active.name;
     heading.querySelectorAll("button").forEach((el) => el.remove());
+    if (inbox) {
+      inbox.hidden = active.key !== "student";
+      if (!inbox.hidden) refreshRequests();
+    }
+    if (active.key === "student") {
+      if (access.admins)
+        heading.append(
+          button(actions.enroll, () => open("enroll"), "outlined"),
+        );
+      heading.append(button(share, shareLink, "btn"));
+    }
     if (active.key === "admin" && access.admins)
       heading.append(
-        button(actions.enroll, () => open("enroll"), "outlined"),
         button("+ " + actions.create, () => open("create"), "btn"),
       );
     filter();
@@ -542,6 +655,14 @@ export async function directory(root, me, t, mediaType) {
       return;
     }
     const note = {
+      approve: t(
+        "Create a regular user account for this verified email? Admin access requires a separate grant.",
+        "为此已验证邮箱创建普通用户账号？管理权限需另行授予。",
+      ),
+      reject: t(
+        "Discard this request? The applicant can apply again.",
+        "确定拒绝并删除此申请？申请人可以重新提交。",
+      ),
       reset: t(
         "Send a one-time reset link to this user's registered email? They will choose their own password.",
         "向此用户的注册邮箱发送一次性重置链接？用户将自行设置密码。",
@@ -552,8 +673,8 @@ export async function directory(root, me, t, mediaType) {
       ),
       restore: t("Allow this user to sign in again?", "恢复此用户的登录权限？"),
       enroll: t(
-        "Enter a verified user's email. They will use their existing password at /admin.",
-        "输入已验证的用户邮箱。该用户可使用原密码登录管理后台。",
+        "Grant admin access to a verified user. They will use their existing password at /admin.",
+        "向已验证的用户授予管理权限。该用户可使用原密码登录管理后台。",
       ),
       revoke: t(
         "Keep the user profile and membership and remove portal access?",
@@ -612,7 +733,7 @@ export async function directory(root, me, t, mediaType) {
       accessFields(form, t, row?.access || { level: "viewer" });
     if (update && access.admins) {
       const tools = form.querySelector(".row-actions");
-      if (row.user.endsWith("@ufl.edu"))
+      if (row.userLogin)
         tools.append(
           button(actions.revoke, () => open("revoke", row), "remove"),
         );
@@ -627,6 +748,7 @@ export async function directory(root, me, t, mediaType) {
         return;
       }
       const data = { ...v, action, email: row?.user || v.email };
+      if (action === "approve" || action === "reject") data.id = row.id;
       if (grant)
         Object.assign(data, {
           role: "admin",
@@ -640,10 +762,16 @@ export async function directory(root, me, t, mediaType) {
       dialog.close();
       try {
         rows = await api("accounts");
-        if (create || enroll) search.value = "";
+        if (create || enroll || action === "approve") search.value = "";
         show(active);
         status.textContent =
-          t("Saved changes for ", "已保存修改 · ") + data.email;
+          (action === "approve"
+            ? t("Approved user account · ", "已通过用户申请 · ")
+            : action === "reject"
+              ? t("Rejected request · ", "已拒绝申请 · ")
+              : enroll
+                ? t("Granted admin access · ", "已授予管理权限 · ")
+                : t("Saved changes for ", "已保存修改 · ")) + data.email;
       } catch {
         status.textContent = t(
           "Saved. Reload to refresh the list.",

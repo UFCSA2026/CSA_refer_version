@@ -20,8 +20,13 @@ let lang =
 const builder = /\/admin\/editor\/?$/.test(location.pathname);
 const mediaPage = /\/admin\/media(?:\/videos)?\/?$/.test(location.pathname);
 const adminProfile = /\/admin\/profile\/?$/.test(location.pathname);
+const requestPage = /^\/(?:(?:en|zh)\/)?account\/request\/?$/.test(
+  location.pathname,
+);
 const accountPage =
-  admin || /^\/(?:(?:en|zh)\/)?account\/?$/.test(location.pathname);
+  admin ||
+  requestPage ||
+  /^\/(?:(?:en|zh)\/)?account\/?$/.test(location.pathname);
 let me;
 const slug = /^\/(?:(?:en|zh)\/)?page\/([a-z0-9-]+)\/?$/.exec(
   location.pathname,
@@ -157,10 +162,13 @@ async function render(data) {
           openDashboard(token);
         } else {
           sessionStorage.setItem(sessionKey, token);
-          location.reload();
+          if (requestPage) location.replace("/account");
+          else location.reload();
         }
         return true;
       },
+      "",
+      requestPage ? { mode: "signup", external: true } : {},
     );
     return;
   }

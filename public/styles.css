@@ -1201,3 +1201,39 @@ body:has(.account-action[open]) {
     padding: 10px 12px;
   }
 }
+
+.registration-requests {
+  background: #f2f7ff;
+  border: 1px solid #d9e5f6;
+  border-radius: 12px;
+  margin-top: 18px;
+  padding: 12px 16px;
+  font-size: 14px;
+}
+.request-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.request-bar > button {
+  color: #155b9d;
+  padding: 5px 0;
+}
+.request-item {
+  border-top: 1px solid #d9e5f6;
+  padding-top: 12px;
+  margin-top: 10px;
+}
+.request-item > div:first-child {
+  min-width: 0;
+  flex: 1 1 240px;
+}
+.request-item > div:first-child > div:last-child {
+  color: #465e7c;
+  font-size: 13px;
+}
+.account-action input[readonly] {
+  margin-bottom: 16px;
+}

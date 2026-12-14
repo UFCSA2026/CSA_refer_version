@@ -132,7 +132,7 @@ export class SiteEditor extends DurableObject {
     const publish = path === "/api/site" && request.method === "PUT";
     const upload = path === "/api/media" && request.method === "POST";
     const draftImage = read && path.startsWith("/api/media/") && mediaId(path.slice(4));
-    if (["/api/me", "/api/accounts", "/api/password"].includes(path)) {
+    if (["/api/me", "/api/accounts", "/api/registration-requests", "/api/password"].includes(path)) {
       const auth = await sessionCredentials(request);
       return auth ? accountRequest(request, db, auth, path) : reply(null, 401);
     }
