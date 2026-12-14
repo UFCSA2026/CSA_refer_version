@@ -19,6 +19,15 @@ async function call(path, method = "GET", body, status = 200) {
     : res.json();
 }
 await call("backups", "GET", undefined, 401);
+await call("storage", "GET", undefined, 401);
+async function synced() {
+  for (let i = 0; i < 80; i++) {
+    const status = await call("storage");
+    if (status.state === "complete") return status.counts;
+    await wait(300);
+  }
+  assert.fail("Sync did not drain");
+}
 const original = await call("site");
 token = (
   await call("login", "POST", {
@@ -27,15 +36,19 @@ token = (
     portal: "admin",
   })
 ).token;
+const initial = await synced();
 const photo = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
   "base64",
 );
 const edited = structuredClone(original);
 edited.data.hero.image = (await call("media", "POST", photo, 201)).path;
+assert.equal((await synced()).media, initial.media + 1);
+assert.equal((await fetch(new URL(edited.data.hero.image, base))).status, 404);
 const draft = { ...edited, revision: (await call("draft"))?.revision ?? null };
 const { revision } = await call("draft", "PUT", draft);
 assert.deepEqual((await call("draft")).data, edited.data);
+assert((await synced()).drafts > 0);
 await call("draft", "PUT", draft, 409);
 assert.deepEqual(await call("site"), original);
 await call("site", "PUT", edited, 409);
@@ -69,4 +82,8 @@ assert.deepEqual(
   photo,
 );
 assert.deepEqual((await call("site")).data, original.data);
-console.log("Draft, conflict, archive and photo recovery passed");
+const final = await synced();
+assert.equal(final.publications, initial.publications + 2);
+assert.equal(final.media, initial.media + 1);
+assert.equal(final.drafts, initial.drafts - (draft.revision ? 1 : 0));
+console.log("Draft, conflict, archive, photo recovery and storage sync passed");

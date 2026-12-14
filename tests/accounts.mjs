@@ -58,7 +58,15 @@ const code = await message("signup", email, /form: (\w+)/);
 const student = await call("verify-email", { ...account, code }, null, 201);
 assert.equal(student.canPublish, false);
 await call("accounts", undefined, student.token, 403);
-await call("me", { ...account, bio: "Test profile" }, student.token);
+await call(
+  "me",
+  {
+    ...account,
+    bio: "Test profile",
+    avatar: "data:image/jpeg;base64,/9j/2Q==",
+  },
+  student.token,
+);
 assert.equal((await call("me", undefined, student.token)).role, "student");
 await call(
   "password",
@@ -144,7 +152,7 @@ await call("accounts", undefined, editor.token, 403);
 await checkSiteAccess(editor, true, false);
 const webManager = await assign("manager", false, true);
 await checkSiteAccess(webManager, false, true);
-for (const route of ["activity", "backups"]) {
+for (const route of ["activity", "backups", "storage"]) {
   await call(route, undefined, webManager.token, 403);
   await call(route, undefined, second.token, 403);
 }

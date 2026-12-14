@@ -1,3 +1,4 @@
+import { queueSync, initializeSync, runSync, syncStatus } from "./editor-sync.js";
 import { logActivity, sectionsChanged } from "./editor-activity.js";
 import { DurableObject } from "cloudflare:workers";
 import model from "./public/content.json";
@@ -63,6 +64,13 @@ export class SiteEditor extends DurableObject {
       console.error("Content backup failed", error.message);
       await this.ctx.storage.setAlarm(Date.now() + 60000);
     }
+    try {
+      await runSync(this.ctx.storage, this.env);
+    } catch (error) {
+      console.error("Storage sync unavailable", error.name);
+      await this.ctx.storage.put("sync-error", { kind: "storage", at: Date.now() });
+      if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now() + 60000);
+    }
   }
   async fetch(request) {
     const path = new URL(request.url).pathname;
@@ -71,7 +79,13 @@ export class SiteEditor extends DurableObject {
     const publicImage = mediaId(path);
     if (read && publicImage) return serveImage(db, request, publicImage);
     if (path === "/api/site" && request.method === "GET") {
-      const state = await db.get(["site", "archive-started", "archived-version"]);
+      const state = await db.get([
+        "site",
+        "archive-started",
+        "archived-version",
+        "sync-initialized",
+        "synced-version",
+      ]);
       const site = state.get("site") ?? { version: 0, data: model };
       if (!state.has("archive-started")) {
         await db.transaction(async (tx) => {
@@ -80,7 +94,16 @@ export class SiteEditor extends DurableObject {
           await tx.put("archive-started", true);
         });
       }
+      if (!state.has("sync-initialized")) {
+        await db.transaction(async (tx) =>
+          initializeSync(tx, (await tx.get("site")) ?? { version: 0, data: model }),
+        );
+      }
       const response = reply(site);
+      response.headers.set(
+        "X-UFCSA-Sync",
+        state.get("synced-version") === site.version ? "complete" : "pending",
+      );
       response.headers.set(
         "X-UFCSA-Backup",
         state.get("archived-version") === site.version ? "complete" : "pending",
@@ -89,6 +112,16 @@ export class SiteEditor extends DurableObject {
     }
     if (request.method === "POST" && isAuthRoute(path))
       return handleAuth(request, path, db, this.env, this.ctx);
+    if (path === "/api/storage" && request.method === "GET") {
+      const credentials = await sessionCredentials(request);
+      if (!credentials) return reply(null, 401);
+      if (!(await checkSession(db, credentials))?.admins) return reply(null, 403);
+      try {
+        return reply(await syncStatus(db, this.env));
+      } catch {
+        return reply({ state: "unavailable" });
+      }
+    }
     const logout = path === "/api/logout" && request.method === "POST";
     const publish = path === "/api/site" && request.method === "PUT";
     const upload = path === "/api/media" && request.method === "POST";
@@ -135,6 +168,9 @@ export class SiteEditor extends DurableObject {
         await tx.put("archive-started", true);
       }
       const site = { version: version + 1, data };
+      await initializeSync(tx, previous);
+      await queueSync(tx, "site", site);
+      await queueSync(tx, "draft", credentials.user);
       await tx.put("site", site);
       const changes = sectionsChanged(previous.data, data);
       await enqueue(tx, { ...site, actor: credentials.user, changes });

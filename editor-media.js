@@ -1,3 +1,4 @@
+import { queueSync } from "./editor-sync.js";
 import { logActivity } from "./editor-activity.js";
 import { mediaReferences, mediaSizeLimit } from "./public/layout.js";
 import { reply } from "./editor-auth.js";
@@ -17,6 +18,7 @@ export async function storeImage(storage, request, user) {
   if (!type || request.headers.get("content-type") !== type) return reply({ error: "image-format" }, 415);
   const id = crypto.randomUUID().replaceAll("-", "");
   await storage.transaction(async (tx) => {
+    await queueSync(tx, "media", id);
     await logActivity(tx, user, "Uploaded photo", id);
     await tx.put({
       ["media:" + id]: { type, owner: user, published: false },
@@ -49,6 +51,9 @@ export async function publishImages(tx, data, user) {
     if (!info || (!info.published && info.owner !== user)) return false;
     if (!info.published) publish.push([key, { ...info, published: true }]);
   }
-  for (const [key, info] of publish) await tx.put(key, info);
+  for (const [key, info] of publish) {
+    await tx.put(key, info);
+    await queueSync(tx, "media", key.slice(6));
+  }
   return true;
 }

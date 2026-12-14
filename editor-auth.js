@@ -1,3 +1,4 @@
+import { queueSync } from "./editor-sync.js";
 import { logActivity } from "./editor-activity.js";
 import { profileData } from "./public/member-fields.js";
 import { Buffer } from "node:buffer";
@@ -215,6 +216,7 @@ async function finishSignup(db, credentials) {
     const current = await tx.get(key);
     if (!current || current.expires <= Date.now() || current.hash !== codeHash || current.attempts >= 5)
       return reply({ error: "code" }, 400);
+    await queueSync(tx, "profile", email);
     await tx.put("member:" + email, { ...account, verified: true, role: "student", profile });
     await tx.put(sessionKey(email, "student"), record);
     await tx.delete(key);
@@ -401,6 +403,7 @@ export async function accountRequest(request, db, credentials, path) {
           if (next.disabled) await tx.delete(sessions(target));
         }
         await tx.put(account.key, next);
+        await queueSync(tx, "profile", target);
         await logActivity(
           tx,
           user,
@@ -417,6 +420,7 @@ export async function accountRequest(request, db, credentials, path) {
       if (body.action === "revoke") {
         if (!admin || !studentEmail(target)) return fail("denied", 403);
         await logActivity(tx, user, "Removed admin access", target);
+        await queueSync(tx, "profile", target);
         await tx.put(account.key, {
           ...account.record,
           role: "student",
@@ -432,6 +436,7 @@ export async function accountRequest(request, db, credentials, path) {
       if (body.action === "mute") {
         if (!account || isAdmin(account) || typeof body.muted !== "boolean") return fail("denied", 403);
         await logActivity(tx, user, body.muted ? "Muted" : "Unmuted", target);
+        await queueSync(tx, "profile", target);
         await tx.put(account.key, { ...account.record, muted: body.muted });
         return reply(true);
       }
@@ -479,6 +484,8 @@ export async function accountRequest(request, db, credentials, path) {
           });
         } else return fail("invalid");
       }
+      await queueSync(tx, "profile", target);
+      if (body.action === "delete") await queueSync(tx, "draft", target);
       if (body.action === "delete") await logActivity(tx, user, "Deleted account", target);
       else
         await logActivity(
@@ -517,6 +524,7 @@ export async function accountRequest(request, db, credentials, path) {
           await tx.put(field + ":" + user, value);
         else return fail("image");
       }
+      await queueSync(tx, "profile", user);
       await tx.put(account.key, { ...account.record, profile });
     }
     return reply(true);

@@ -1288,3 +1288,20 @@ GitHub
 - Sponsor Platform
 - Organization Website
 - Digital History
+
+## D1 and R2 synchronization
+
+The production Worker uses native bindings in `wrangler.jsonc`. No browser API keys are needed. Keep all buckets private, disable public development URLs, and restrict dashboard permissions. Local Wrangler emulates the bindings by default. Never run integration tests with remote production bindings. Keep the development database and its files on an isolated Worker with its own CMS namespace.
+
+| Destination | Contents |
+| --- | --- |
+| DB / ufcsa-production | ufcsa_publications, ufcsa_media, ufcsa_profiles, ufcsa_drafts |
+| MEDIA / ufcsa-media | Published uploads under media/ |
+| PRIVATE_STORAGE / ufcsa-private | Unpublished media/ and profiles/ with hashed user identifiers |
+| BACKUPS / ufcsa-backups | Published site/ JSON documents and referenced media/ files |
+
+The CMS remains the source of truth. On first site read the Worker creates the four tables if absent and copies the current live version, existing uploads, saved profiles and drafts. Older site versions remain in the original archive. New publications append snapshots. File uploads, profile and membership changes, draft edits and deletions queue mirror writes in the same CMS transaction. Failed sync jobs retry after a minute. Published media and snapshots are retained after removal from the live page. Authentication records, sessions, reset codes and the audit log stay in the CMS. D1 edits do not flow back to the CMS.
+
+President can open **Storage sync** on the dashboard to see the last completed sync and row counts. If the status stays pending or retrying, review Worker logs and verify the bindings and quotas. Never delete the CMS to restart synchronization. Keep downloading independent backups. The R2 JSON documents refer to separate media objects, so if rebuilding from R2, restore the matching media files too. The portal's portable JSON export embeds them.
+
+Run `tests/backups.mjs` and `tests/accounts.mjs` sequentially on local Wrangler with the test credential. Verify D1 via `SELECT version, backup_key FROM ufcsa_publications ORDER BY captured_at DESC LIMIT 5;` and match the keys against the R2 backup bucket.

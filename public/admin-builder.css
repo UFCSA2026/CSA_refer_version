@@ -615,3 +615,10 @@
 .version-diff { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
 .version-diff span { padding: 8px; white-space: pre-wrap; background: #fee9e6; }
 .version-diff span + span { background: #e0f7ef; }
+.editor-history .sync-counts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: 0 16px;
+  margin-top: 14px;
+  font-size: 15px;
+}

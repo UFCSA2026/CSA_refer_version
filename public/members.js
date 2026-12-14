@@ -288,7 +288,7 @@ export async function directory(root, me, t) {
     <aside>
       <div class="identity">${avatar(me)}<div><strong>${role(me, t)}</strong><span>${esc(me.user)}</span></div></div>
       ${sections.length ? `<h3>${t("Manage", "管理")}</h3><div class="switches"></div>` : ""}
-      <div class="shortcuts">${edit}${access.admins ? `<a href="/admin/editor#history">${t("Version history", "版本历史")}</a><button id="activity">${t("Activity log", "操作日志")}</button>` : ""}${website}<a href="/admin/profile">${t("My profile", "我的资料")}</a><button id="exit">${t("Sign out", "退出登录")}</button></div>
+      <div class="shortcuts">${edit}${access.admins ? `<a href="/admin/editor#history">${t("Version history", "版本历史")}</a><button id="storage">${t("Storage sync", "存储同步")}</button><button id="activity">${t("Activity log", "操作日志")}</button>` : ""}${website}<a href="/admin/profile">${t("My profile", "我的资料")}</a><button id="exit">${t("Sign out", "退出登录")}</button></div>
     </aside>
     <div class="workspace">
       <div class="list-heading"><h2></h2></div>
@@ -303,6 +303,67 @@ export async function directory(root, me, t) {
     $("#activity").onclick = async () => {
       const { activityDialog } = await import("./editor-history.js");
       activityDialog(root, auth());
+    };
+  if (access.admins)
+    $("#storage").onclick = () => {
+      const panel = document.createElement("dialog");
+      panel.className = "editor-history";
+      panel.innerHTML = `<form method="dialog"><button>${t("Close", "关闭")}</button></form>
+      <h2>${t("Storage sync", "存储同步")}</h2>
+      <p role="status"></p><small></small>
+      <section class="sync-counts"></section>
+      <p>${t("R2 stores published images in ufcsa-media, profile images and draft uploads in ufcsa-private, and published site snapshots and photos in ufcsa-backups.", "已发布图片保存在 ufcsa-media，个人图片及草稿图片保存在 ufcsa-private，网站快照及已发布图片备份保存在 ufcsa-backups。")}</p>
+      <section><button class="btn">${t("Refresh", "刷新")}</button></section>`;
+      root.append(panel);
+      panel.onclose = () => panel.remove();
+      panel.showModal();
+      const refresh = panel.querySelector(".btn");
+      refresh.onclick = async () => {
+        refresh.disabled = true;
+        const status = panel.querySelector("[role=status]");
+        const info = panel.querySelector(".sync-counts");
+        info.replaceChildren();
+        panel.querySelector("small").textContent = "";
+        status.textContent = t("Checking…", "正在检查…");
+        try {
+          const { state, last, counts } = await api("storage");
+          status.textContent = {
+            complete: t("All queued changes synced", "所有更改已同步"),
+            pending: t("Sync in progress", "正在同步"),
+            retrying: t(
+              "A storage write failed. Retrying automatically.",
+              "写入失败，正在自动重试。",
+            ),
+            unavailable: t(
+              "Storage unavailable. Check the Cloudflare bindings.",
+              "存储不可用，请检查 Cloudflare 绑定。",
+            ),
+          }[state];
+          if (last)
+            panel.querySelector("small").textContent =
+              t("Last completed · ", "上次完成 · ") +
+              new Date(last).toLocaleString();
+          const labels = {
+            publications: t("Snapshots", "发布快照"),
+            media: t("Site photos", "网站图片"),
+            profiles: t("Profiles", "个人资料"),
+            drafts: t("Cloud drafts", "云端草稿"),
+          };
+          for (const [key, value] of Object.entries(counts || {})) {
+            const item = document.createElement("article");
+            item.textContent = labels[key] + " · " + value;
+            info.append(item);
+          }
+        } catch {
+          status.textContent = t(
+            "Could not check sync. Sign in and try again.",
+            "无法检查同步状态，请重新登录。",
+          );
+        } finally {
+          refresh.disabled = false;
+        }
+      };
+      refresh.click();
     };
   const heading = $(".list-heading"),
     status = $("[role=status]");
