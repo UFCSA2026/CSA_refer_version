@@ -13,15 +13,19 @@ const current = (t) =>
     "",
     "required type=password autocomplete=current-password",
   );
-const passwords = (t) =>
+const passwords = (t, admin = false) =>
   input(
-    t("New password (12–128 characters)", "新密码（12–128 位）"),
+    admin
+      ? t("Admin password (12–128 characters)", "管理员密码（12–128 位）")
+      : t("New password (12–128 characters)", "新密码（12–128 位）"),
     "password",
     "",
     "required minlength=12 maxlength=128 type=password autocomplete=new-password",
   ) +
   input(
-    t("Confirm password", "确认密码"),
+    admin
+      ? t("Confirm admin password", "确认管理员密码")
+      : t("Confirm password", "确认密码"),
     "confirmation",
     "",
     "required minlength=12 maxlength=128 type=password autocomplete=new-password",
@@ -72,9 +76,11 @@ const groups = {
   member: ["UFCSA Member", "UFCSA 会员"],
 };
 const role = (row, t) =>
-  row.role === "student"
-    ? t(...(groups[row.membership] || groups.student))
-    : t(...roles[row.access.level]);
+  row.role === "admin" && row.pendingAdmin
+    ? t("Admin setup", "管理员设置")
+    : row.role === "student"
+      ? t(...(groups[row.membership] || groups.student))
+      : t(...roles[row.access.level]);
 function accessFields(form, t, access) {
   const box = form.querySelector(".access-choice");
   const options = ["viewer", "editor", "manager"];
@@ -413,6 +419,9 @@ export async function directory(root, me, t, mediaType) {
   const actions = {
     create: t("Add admin", "添加管理员"),
     membership: t("Membership", "会员身份"),
+    "member-access": t("Manage", "管理"),
+    activate: t("Set admin password", "设置管理员密码"),
+    "cancel-setup": t("Cancel setup", "取消设置"),
     enroll: t("Add existing user", "添加已有用户"),
     approve: t("Approve", "通过"),
     reject: t("Reject", "拒绝"),
@@ -574,7 +583,12 @@ export async function directory(root, me, t, mediaType) {
   function filter() {
     const q = search.value.toLowerCase().trim();
     list.replaceChildren();
-    for (const row of group(active)) {
+    const visible = group(active);
+    if (active.key === "admin")
+      visible.sort(
+        (a, b) => Number(!!b.pendingAdmin) - Number(!!a.pendingAdmin),
+      );
+    for (const row of visible) {
       const p = row.profile;
       if (
         ![row.user, role(row, t), row.title, p.english, p.chinese]
@@ -586,14 +600,17 @@ export async function directory(root, me, t, mediaType) {
       const card = document.createElement("div");
       card.className = "person";
       const name = row.owner ? "President" : p.english || row.user;
-      const state = row.disabled
-        ? t("Suspended", "已停用")
-        : row.muted
-          ? t("Muted", "已禁言")
-          : t("Active", "正常");
+      const pending = row.role === "admin" && row.pendingAdmin;
+      const state = pending
+        ? t("Pending password", "待设置密码")
+        : row.disabled
+          ? t("Suspended", "已停用")
+          : row.muted
+            ? t("Muted", "已禁言")
+            : t("Active", "正常");
       card.innerHTML = `<div class="identity">${avatar(row)}<div><strong>${esc(name)} ${esc(p.chinese)}</strong><span>${esc(row.user)}</span></div></div>
         <div class="designation">${role(row, t)}<span>${esc(row.title || [p.major, p.year].filter(Boolean).join(" · "))}</span></div>
-        <span class="state ${row.disabled || row.muted ? "limited" : ""}">${state}</span><div class="row-actions"></div>`;
+        <span class="state ${pending || row.disabled || row.muted ? "limited" : ""}">${state}</span><div class="row-actions"></div>`;
       const tools = card.querySelector(".row-actions");
       if (row.owner || (row.role === "admin" && row.user === me.user)) {
         const link = document.createElement("a");
@@ -604,10 +621,20 @@ export async function directory(root, me, t, mediaType) {
         const rowButton = (key, style = "") =>
           button(actions[key], () => open(key, row), style);
         if (row.role === "student") {
-          tools.append(rowButton("membership", "outlined"));
+          tools.append(
+            rowButton(
+              active.key === "student" ? "membership" : "member-access",
+              "outlined",
+            ),
+          );
           if (!row.membershipOnly) {
             tools.append(rowButton("reset"), rowButton("more"));
           }
+        } else if (pending && access.admins) {
+          tools.append(
+            rowButton("activate", "btn"),
+            rowButton("cancel-setup", "remove"),
+          );
         } else if (access.admins) {
           tools.append(
             rowButton("update", "outlined"),
@@ -622,13 +649,57 @@ export async function directory(root, me, t, mediaType) {
         ? t("No matching accounts.", "找不到匹配的账号。")
         : t("No accounts yet.", "暂无账号。");
   }
+  function memberSwitches(row) {
+    const toggle = (name, label, checked, text) =>
+      `<label class="member-switch"><span>${label}<small>${text}</small></span>
+      <input type="checkbox" role="switch" name="${name}" aria-label="${label}" ${checked ? "checked" : ""}></label>`;
+    const board = toggle(
+      "board",
+      t("Board", "理事会"),
+      row.membership === "board",
+      t(
+        "List this member in both UFCSA Board and UFCSA Member.",
+        "同时显示在 UFCSA 理事会和 UFCSA 会员名单中。",
+      ),
+    );
+    if (!access.admins) return board;
+    const admin = toggle(
+      "admin",
+      t("Admin", "管理员"),
+      row.membershipOnly || row.pendingAdmin,
+      row.membershipOnly
+        ? t(
+            "Turn off to remove portal access and keep the user account.",
+            "关闭后移除后台权限，保留用户账号。",
+          )
+        : row.pendingAdmin
+          ? t(
+              "Waiting for a password in Admin account. Turn off to cancel setup.",
+              "请在管理员账号中设置密码。关闭可取消设置。",
+            )
+          : t(
+              "Add to Admin account. Sign-in stays blocked until you set a separate admin password.",
+              "添加到管理员账号。设置独立的管理员密码后方可登录后台。",
+            ),
+    );
+    return (
+      board +
+      admin +
+      (row.membershipOnly
+        ? `<div class="revoke-confirm" hidden>${current(t)}</div>`
+        : "")
+    );
+  }
   function open(action, row) {
     const create = action === "create",
       enroll = action === "enroll",
       membership = action === "membership",
+      switches = action === "member-access",
+      activate = action === "activate",
+      cancelSetup = action === "cancel-setup",
       update = action === "update",
       reset = action === "reset",
-      grant = create || enroll || update,
+      grant = create || enroll || activate || update,
       remove = action === "delete",
       password = action === "change-password";
     if (action === "more") {
@@ -673,8 +744,16 @@ export async function directory(root, me, t, mediaType) {
       ),
       restore: t("Allow this user to sign in again?", "恢复此用户的登录权限？"),
       enroll: t(
-        "Grant admin access to a verified user. They will use their existing password at /admin.",
-        "向已验证的用户授予管理权限。该用户可使用原密码登录管理后台。",
+        "Grant a verified user admin access with a separate password for /admin.",
+        "向已验证的用户授予管理权限，并为管理后台设置独立密码。",
+      ),
+      activate: t(
+        "Choose a portal role and set a separate admin password. Their user password stays the same.",
+        "请选择后台角色并设置独立的管理员密码。用户密码保持不变。",
+      ),
+      "cancel-setup": t(
+        "Cancel this pending admin setup? The user keeps their membership.",
+        "取消管理员设置？用户的会员身份将保留。",
       ),
       revoke: t(
         "Keep the user profile and membership and remove portal access?",
@@ -689,8 +768,8 @@ export async function directory(root, me, t, mediaType) {
         "永久删除此账号及其个人资料？用户及管理员登录均会失效。",
       ),
       "change-password": t(
-        "This replaces the shared password and signs the user out of both portals.",
-        "此操作将更换共用密码，并退出两个门户的会话。",
+        "This changes the admin password and signs the administrator out of the portal. Their user password stays the same.",
+        "此操作将更改管理员密码并退出管理后台。用户密码保持不变。",
       ),
       mute: t(
         "Profile editing and photo uploads will be blocked. Sign-in and password changes stay available.",
@@ -705,6 +784,7 @@ export async function directory(root, me, t, mediaType) {
       <form class="sheet"><h3 id="action-title">${actions[action]}</h3>
       ${row ? `<strong>${esc(row.user)}</strong>` : ""}
       ${note ? `<p>${note}</p>` : ""}
+      ${switches ? memberSwitches(row) : ""}
       ${create ? `<div class="pair">${input(t("Admin email", "管理员邮箱"), "email", "", "type=email required maxlength=254")}${input(t("English name", "英文名"), "english", "", "required maxlength=80")}</div>` : ""}
       ${
         membership
@@ -720,17 +800,27 @@ export async function directory(root, me, t, mediaType) {
       }
       ${enroll ? input(t("User email", "用户邮箱"), "email", "", "type=email required maxlength=254") : ""}
       ${grant ? '<div class="access-choice"></div>' : ""}
-      ${grant || membership ? `${input(t("Organization title (optional)", "社团职务（选填）"), "title", row?.title, "maxlength=60")}` : ""}
+      ${grant || membership || switches ? `${input(t("Organization title (optional)", "社团职务（选填）"), "title", row?.title, "maxlength=60")}` : ""}
       ${update ? `<label><input type="checkbox" name="disabled" ${row.disabled ? "checked" : ""}>${t("Suspend sign-in", "暂停登录")}</label>` : ""}
-      ${create || password ? `<div class="pair">${passwords(t)}</div>` : ""}
-      ${membership || reset ? "" : current(t)}
-      <div class="row-actions"><button class="btn ${remove ? "danger" : ""}">${update || membership ? t("Save changes", "保存修改") : reset ? t("Send reset link", "发送重置链接") : actions[action]}</button></div><output></output>
+      ${create || enroll || activate || password ? `<div class="pair">${passwords(t, true)}</div>` : ""}
+      ${membership || reset || switches || cancelSetup ? "" : current(t)}
+      <div class="row-actions"><button class="btn ${remove ? "danger" : ""}">${update || membership || switches ? t("Save changes", "保存修改") : reset ? t("Send reset link", "发送重置链接") : actions[action]}</button></div><output></output>
       </form>`;
     dialog.querySelector("button").onclick = () => dialog.close();
     const form = dialog.querySelector("form");
 
+    const revokeConfirm = form.querySelector(".revoke-confirm");
+    if (revokeConfirm) {
+      const toggle = form.elements.admin;
+      const updateConfirm = () => {
+        revokeConfirm.hidden = toggle.checked;
+        form.elements.current.disabled = toggle.checked;
+      };
+      toggle.onchange = updateConfirm;
+      updateConfirm();
+    }
     if (access.admins && grant)
-      accessFields(form, t, row?.access || { level: "viewer" });
+      accessFields(form, t, update ? row.access : { level: "viewer" });
     if (update && access.admins) {
       const tools = form.querySelector(".row-actions");
       if (row.userLogin)
@@ -748,6 +838,30 @@ export async function directory(root, me, t, mediaType) {
         return;
       }
       const data = { ...v, action, email: row?.user || v.email };
+      if (switches) {
+        if (v.title === row.title) delete data.title;
+        data.previous = row.membership;
+        data.board = !!v.board;
+        delete data.admin;
+        if (
+          access.admins &&
+          !!v.admin !== !!(row.membershipOnly || row.pendingAdmin)
+        )
+          data.adminChange = v.admin
+            ? "stage"
+            : row.pendingAdmin
+              ? "cancel"
+              : "revoke";
+      }
+      if (cancelSetup) data.adminChange = "cancel";
+      if (data.adminChange === "cancel" || activate)
+        data.pendingAdmin = row.pendingAdmin;
+      if (activate) data.action = "enroll";
+      if (enroll)
+        data.pendingAdmin = rows.find(
+          (r) =>
+            r.user === data.email.trim().toLowerCase() && r.role === "admin",
+        )?.pendingAdmin;
       if (action === "approve" || action === "reject") data.id = row.id;
       if (grant)
         Object.assign(data, {
@@ -762,14 +876,24 @@ export async function directory(root, me, t, mediaType) {
       dialog.close();
       try {
         rows = await api("accounts");
-        if (create || enroll || action === "approve") search.value = "";
+        if (create || enroll || activate || action === "approve")
+          search.value = "";
+        if (data.adminChange === "stage") {
+          show(sections.find((s) => s.key === "admin"));
+          status.textContent =
+            t(
+              "Set an admin password to enable portal access for ",
+              "请设置管理员密码以开通后台权限 · ",
+            ) + data.email;
+          return;
+        }
         show(active);
         status.textContent =
           (action === "approve"
             ? t("Approved user account · ", "已通过用户申请 · ")
             : action === "reject"
               ? t("Rejected request · ", "已拒绝申请 · ")
-              : enroll
+              : enroll || activate
                 ? t("Granted admin access · ", "已授予管理权限 · ")
                 : t("Saved changes for ", "已保存修改 · ")) + data.email;
       } catch {

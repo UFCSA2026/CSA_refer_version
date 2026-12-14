@@ -128,6 +128,7 @@ async function profile(db, env, user) {
       JSON.stringify({
         ...profileData(account.profile || {}, false),
         memberTitle: account.memberTitle || "",
+        pendingAdmin: !!account.pendingAdmin,
       }),
       Number(!!account.disabled),
       Number(!!account.muted),

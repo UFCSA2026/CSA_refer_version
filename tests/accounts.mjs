@@ -24,9 +24,9 @@ const call = async (path, body, token, status = 200, retry = true) => {
   return res.json();
 };
 const files = () => globSync(".wrangler/tmp/email/*/email-text/*.txt");
-async function message(path, email, pattern) {
+async function message(path, email, pattern, portal = "student") {
   const before = new Set(files());
-  await call(path, { email });
+  await call(path, { email, portal });
   for (let i = 0; i < 40; i++) {
     await delay(200);
     for (const file of files()) {
@@ -42,6 +42,7 @@ assert(current, "Provide TEST_MANAGER_PASSWORD for a local manager.");
 const email = randomUUID() + "@ufl.edu";
 const pw = randomUUID();
 const replacement = randomUUID();
+const adminPw = randomUUID();
 const account = {
   email,
   english: "Test Student",
@@ -228,6 +229,8 @@ await call(
 );
 await manage({
   action: "enroll",
+  password: adminPw,
+  confirmation: adminPw,
   email: outside,
   role: "admin",
   level: "viewer",
@@ -350,9 +353,70 @@ await call(
   webManager.token,
   403,
 );
+const toggle = {
+  email,
+  action: "member-access",
+  previous: "board",
+  board: false,
+};
+await call(
+  "accounts",
+  { ...toggle, adminChange: "stage" },
+  webManager.token,
+  403,
+);
+await call("accounts", toggle, webManager.token);
+assert.equal((await call("me", undefined, second.token)).membership, "member");
+await manage(toggle, 409);
+const stage = {
+  ...toggle,
+  previous: "member",
+  board: true,
+  adminChange: "stage",
+};
+await manage(stage);
+await adminLogin(email, pw, 403);
+const pendingSetup = async () =>
+  (await call("accounts", undefined, token)).find(
+    (r) => r.user === email && r.role === "admin",
+  )?.pendingAdmin;
+const firstSetup = await pendingSetup();
+assert(firstSetup);
+assert(
+  !(await call("accounts", undefined, webManager.token)).some(
+    (r) => r.pendingAdmin,
+  ),
+);
 await manage({
+  action: "cancel-setup",
+  adminChange: "cancel",
+  pendingAdmin: firstSetup,
+});
+assert.equal(await pendingSetup(), undefined);
+await manage({ ...stage, previous: "board" });
+const pendingAdmin = await pendingSetup();
+assert(pendingAdmin && firstSetup !== pendingAdmin);
+const grant = {
   action: "enroll",
   role: "admin",
+  level: "editor",
+  pendingAdmin,
+};
+await manage(grant, 400);
+await manage({ ...grant, password: adminPw, confirmation: pw }, 400);
+await manage(
+  {
+    ...grant,
+    password: adminPw,
+    confirmation: adminPw,
+    pendingAdmin: firstSetup,
+  },
+  409,
+);
+await manage({
+  ...grant,
+  password: adminPw,
+  confirmation: adminPw,
   disabled: false,
   level: "editor",
   upload: true,
@@ -361,7 +425,9 @@ await manage({
 });
 await call("me", undefined, second.token, 403);
 const member = await login(email, pw);
-const admin = await adminLogin(email, pw);
+await adminLogin(email, pw, 401);
+await login(email, adminPw, 401);
+const admin = await adminLogin(email, adminPw);
 const dual = (await call("accounts", undefined, webManager.token)).filter(
   (r) => r.user === email,
 );
@@ -413,7 +479,44 @@ assert.equal(
   (await call("me", undefined, rotated.token)).access.level,
   "manager",
 );
-await manage({ action: "revoke" });
+const adminReset = await message(
+  "forgot-password",
+  email,
+  /reset=([0-9a-f]+)/,
+  "admin",
+);
+const resetBody = {
+  email,
+  token: adminReset,
+  password: replacement,
+  confirmation: replacement,
+};
+await call("reset-password", resetBody, null, 400);
+await call("reset-password", { ...resetBody, portal: "admin" });
+await adminLogin(email, adminPw, 401);
+const newAdmin = await adminLogin(email, replacement);
+assert.equal((await call("me", undefined, member.token)).role, "student");
+await call(
+  "password",
+  { current: pw, password: adminPw, confirmation: adminPw },
+  newAdmin.token,
+  403,
+);
+await call(
+  "password",
+  { current: replacement, password: adminPw, confirmation: adminPw },
+  newAdmin.token,
+);
+await call("me", undefined, newAdmin.token, 403);
+const newUser = await login(email, pw);
+await manage({ ...change, email });
+await adminLogin(email, adminPw, 401);
+assert.equal((await call("me", undefined, newUser.token)).role, "student");
+const beforeRevoke = await adminLogin(email, replacement);
+const revoke = { ...toggle, previous: "member", adminChange: "revoke" };
+await manage({ ...revoke, current: "incorrect" }, 403);
+await manage(revoke);
+await call("me", undefined, beforeRevoke.token, 403);
 await adminLogin(email, pw, 403);
 await manage({ action: "suspend", current: "" }, 403);
 await manage({ action: "suspend" });

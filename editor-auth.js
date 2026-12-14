@@ -91,6 +91,21 @@ async function newAccount(password) {
   return { salt, hash: await passwordHash(password, salt) };
 }
 
+// Legacy dual accounts keep working. The first password change separates the
+// credentials without changing the password for the other portal.
+const portalPassword = (record, portal) =>
+  portal === "admin" && record?.adminPassword ? record.adminPassword : record;
+
+function replacePassword(user, record, portal, password) {
+  if (record.role === "admin" && hasUserLogin(user, record)) {
+    if (portal === "admin") return { ...record, adminPassword: password };
+    const adminPassword = record.adminPassword || { hash: record.hash, salt: record.salt };
+    return { ...record, ...password, adminPassword };
+  }
+  return { ...record, ...password };
+}
+
+const resetKey = (email, portal) => (portal === "admin" ? "reset-admin:" : "reset:") + email;
 const sessionKey = (user, portal) => "session:" + portal + ":" + user;
 const sessions = (user) => [sessionKey(user, "admin"), sessionKey(user, "student"), "session:" + user];
 
@@ -117,7 +132,12 @@ export async function checkSession(storage, { user, hash, portal, key }, adminOn
   const session = await storage.get(key);
   if (!session || session.expires <= Date.now() || !matches(session.hash, hash)) return false;
   const account = await findAccount(storage, user);
-  if (!account?.verified || account.record.disabled || session.verifier !== account.record.hash) return false;
+  if (
+    !account?.verified ||
+    account.record.disabled ||
+    session.verifier !== portalPassword(account.record, portal).hash
+  )
+    return false;
   if (portal === "student") return hasUserLogin(user, account.record) && { level: "student" };
   return isAdmin(account) && permissions(user, account);
 }
@@ -130,16 +150,21 @@ async function login(db, credentials) {
 
   if (!validEmail(user) && !owner(user)) return reply(null, 401);
   const account = await findAccount(db, user);
+  const verifier = portalPassword(account?.record, portal);
   const actual =
-    owner(user) && !account.record.salt
+    owner(user) && !verifier.salt
       ? await digest(password)
-      : await passwordHash(password, account?.record.salt ?? "ufcsa-unused-account-salt");
-  if (!account?.verified || account.record.disabled || !matches(account.record.hash, actual))
+      : await passwordHash(password, verifier?.salt ?? "ufcsa-unused-account-salt");
+  if (!account?.verified || account.record.disabled || !matches(verifier.hash, actual))
     return reply(null, 401);
-  const { token, record } = await sessionFor(user, account.record.hash, portal);
+  const { token, record } = await sessionFor(user, verifier.hash, portal);
   return db.transaction(async (tx) => {
     const current = await findAccount(tx, user);
-    if (!current?.verified || current.record.disabled || current.record.hash !== account.record.hash)
+    if (
+      !current?.verified ||
+      current.record.disabled ||
+      portalPassword(current.record, portal).hash !== verifier.hash
+    )
       return reply(null, 401);
     if (portal === "student" && !hasUserLogin(user, current.record)) return reply({ error: "student" }, 403);
     if (portal === "admin" && !isAdmin(current)) return reply({ error: "admin" }, 403);
@@ -155,13 +180,14 @@ async function startChallenge(db, env, ctx, email, kind, portal) {
     return reply({ error: "email" }, 400);
   if (!env.ACCOUNT_EMAIL || !env.EDITOR_ORIGIN) return reply({ error: "unavailable" }, 503);
 
-  const key = kind + ":" + email;
+  const key = reset ? resetKey(email, portal) : kind + ":" + email;
   const value = randomHex(reset ? 32 : 4);
   const hash = await digest(value);
   const now = Date.now();
   const created = await db.transaction(async (tx) => {
     const account = await findAccount(tx, email);
     if (reset ? !account : account) return false;
+    if (reset && !(portal === "admin" ? isAdmin(account) : hasUserLogin(email, account.record))) return false;
     if (kind === "request" && (await tx.get("application:" + email))) return false;
     const previous = await tx.get(key);
     if (previous?.sentAt > now - resendDelay) return false;
@@ -244,7 +270,8 @@ async function finishReset(db, credentials) {
   if (!validEmail(email) || typeof token !== "string" || !tokenPattern.test(token))
     return reply({ error: "reset" }, 400);
 
-  const key = "reset:" + email;
+  const portal = credentials.portal === "admin" ? "admin" : "student";
+  const key = resetKey(email, portal);
   const hash = await digest(token);
   const pending = await db.get(key);
   if (!pending || pending.expires <= Date.now() || !matches(pending.hash, hash))
@@ -255,9 +282,13 @@ async function finishReset(db, credentials) {
     if (!current || current.expires <= Date.now() || current.hash !== hash)
       return reply({ error: "reset" }, 400);
     const existing = await findAccount(tx, email);
-    if (!existing) return reply({ error: "reset" }, 400);
-    await tx.put(existing.key, { ...existing.record, ...account, verified: true });
-    await tx.delete(sessions(email));
+    if (!existing || !(portal === "admin" ? isAdmin(existing) : hasUserLogin(email, existing.record)))
+      return reply({ error: "reset" }, 400);
+    await tx.put(existing.key, {
+      ...replacePassword(email, existing.record, portal, account),
+      verified: true,
+    });
+    await tx.delete(sessionKey(email, portal));
     await tx.delete(key);
     return reply(true);
   });
@@ -333,13 +364,75 @@ function summary(user, account) {
     profile: a?.profile || {},
   };
 }
-async function confirm(db, user, password) {
+async function confirm(db, user, password, portal) {
   if (!hasPassword(password)) return false;
   const a = await findAccount(db, user);
   if (owner(user) && !a.record.salt) return matches(managers[user], await digest(password));
-  return a && matches(a.record.hash, await passwordHash(password, a.record.salt));
+  const verifier = portalPassword(a?.record, portal);
+  return verifier && matches(verifier.hash, await passwordHash(password, verifier.salt));
 }
 const fail = (error, status = 400) => reply({ error }, status);
+
+async function removeAdmin(tx, actor, target, record) {
+  await logActivity(tx, actor, "Removed admin access", target);
+  delete record.adminPassword;
+  Object.assign(record, {
+    role: "student",
+    level: "student",
+    upload: false,
+    publish: false,
+    title: record.memberTitle || "",
+    memberTitle: "",
+  });
+  await tx.delete([sessionKey(target, "admin"), resetKey(target, "admin"), "session:" + target]);
+}
+
+// Both switches are saved together. Board changes never modify portal permissions.
+async function manageMember(tx, actor, target, account, access, body) {
+  if (!account || !hasUserLogin(target, account.record)) return fail("denied", 403);
+  const next = { ...account.record };
+  const change = body.adminChange;
+  if (change !== undefined && !access.admins) return fail("denied", 403);
+  if (body.action === "member-access") {
+    if (typeof body.board !== "boolean" || !["member", "board"].includes(next.membership))
+      return fail("invalid");
+    if (next.membership !== body.previous) return fail("stale", 409);
+    next.membership = body.board ? "board" : "member";
+    if (body.title !== undefined) {
+      if (typeof body.title !== "string" || body.title.length > 60) return fail("invalid");
+      next[isAdmin(account) ? "memberTitle" : "title"] = body.title.trim();
+    }
+  } else if (change !== "cancel") return fail("invalid");
+
+  if (change === "stage") {
+    if (isAdmin(account) || next.pendingAdmin) return fail("stale", 409);
+    if (next.disabled || !account.verified) return fail("unverified");
+    next.pendingAdmin = crypto.randomUUID();
+    await logActivity(tx, actor, "Started admin setup", target);
+  } else if (change === "cancel") {
+    if (!next.pendingAdmin || next.pendingAdmin !== body.pendingAdmin) return fail("stale", 409);
+    delete next.pendingAdmin;
+    await logActivity(tx, actor, "Canceled admin setup", target);
+  } else if (change === "revoke") {
+    if (!isAdmin(account)) return fail("stale", 409);
+    await removeAdmin(tx, actor, target, next);
+  } else if (change !== undefined) return fail("invalid");
+
+  if (
+    body.action === "member-access" &&
+    (next.membership !== account.record.membership || body.title !== undefined)
+  )
+    await logActivity(
+      tx,
+      actor,
+      "Updated membership",
+      target + " · " + next.membership + (body.title?.trim() ? " · " + body.title.trim() : ""),
+    );
+  await tx.put(account.key, next);
+  await queueSync(tx, "profile", target);
+  return reply(true);
+}
+
 export async function accountRequest(request, db, credentials, path) {
   const user = credentials.user;
   if (path === "/api/registration-requests") {
@@ -373,6 +466,11 @@ export async function accountRequest(request, db, credentials, path) {
 
           row.profile = { ...row.profile };
           delete row.profile.bio;
+          if (access.admins && record.pendingAdmin) {
+            // A pending row exists only in the President's directory. No admin role or login yet.
+            row.pendingAdmin = record.pendingAdmin;
+            rows.push({ ...row, role: "admin", access: {}, title: "" });
+          }
           if (row.role === "admin" && row.userLogin) {
             // Dual accounts also have a user profile. Expose membership separately from portal grants.
             rows.push({
@@ -405,13 +503,17 @@ export async function accountRequest(request, db, credentials, path) {
   const target = normalize(body.email);
   let password;
   if (privileged || path === "/api/password") {
-    const membershipEdit = privileged && body.action === "membership";
-    if (!membershipEdit && !(await confirm(db, user, body.current))) return fail("current", 403);
-    if (privileged && (!validEmail(target) || (target === user && body.action !== "membership")))
-      return fail("target");
-    if (privileged && ["create", "change-password"].includes(body.action) && !access.admins)
+    const membershipEdit =
+      privileged &&
+      (body.action === "membership" ||
+        (body.action === "member-access" && body.adminChange !== "revoke") ||
+        body.action === "cancel-setup");
+    if (!membershipEdit && !(await confirm(db, user, body.current, credentials.portal)))
+      return fail("current", 403);
+    if (privileged && (!validEmail(target) || (target === user && !membershipEdit))) return fail("target");
+    if (privileged && ["create", "change-password", "enroll"].includes(body.action) && !access.admins)
       return fail("denied", 403);
-    if (!privileged || ["create", "change-password"].includes(body.action)) {
+    if (!privileged || ["create", "change-password", "enroll"].includes(body.action)) {
       if (!matchingPasswords(body.password, body.confirmation)) return fail("password");
       password = await newAccount(body.password);
     }
@@ -441,9 +543,16 @@ export async function accountRequest(request, db, credentials, path) {
           await queueSync(tx, "profile", target);
         }
         await tx.delete(key);
-        await logActivity(tx, user, approve ? "Approved user registration" : "Rejected user registration", target);
+        await logActivity(
+          tx,
+          user,
+          approve ? "Approved user registration" : "Rejected user registration",
+          target,
+        );
         return reply(true);
       }
+      if (body.action === "member-access" || body.action === "cancel-setup")
+        return manageMember(tx, user, target, account, live, body);
       if (body.action === "membership") {
         if (!account || !hasUserLogin(target, account.record)) return fail("denied", 403);
         if (
@@ -482,18 +591,10 @@ export async function accountRequest(request, db, credentials, path) {
       }
       if (body.action === "revoke") {
         if (!admin || !hasUserLogin(target, account.record)) return fail("denied", 403);
-        await logActivity(tx, user, "Removed admin access", target);
+        const next = { ...account.record };
+        await removeAdmin(tx, user, target, next);
+        await tx.put(account.key, next);
         await queueSync(tx, "profile", target);
-        await tx.put(account.key, {
-          ...account.record,
-          role: "student",
-          level: "student",
-          upload: false,
-          publish: false,
-          title: account.record.memberTitle || "",
-          memberTitle: "",
-        });
-        await tx.delete([...sessions(target), "reset:" + target, "verify:" + target]);
         return reply(true);
       }
       if (body.action === "update" && !admin) return fail("denied", 403);
@@ -507,8 +608,8 @@ export async function accountRequest(request, db, credentials, path) {
       if (body.action === "change-password") {
         if (!live.admins || !account || !isAdmin(account)) return fail("denied", 403);
         await logActivity(tx, user, "Changed admin password", target);
-        await tx.put(account.key, { ...account.record, ...password });
-        await tx.delete([...sessions(target), "reset:" + target, "verify:" + target]);
+        await tx.put(account.key, replacePassword(target, account.record, "admin", password));
+        await tx.delete([sessionKey(target, "admin"), resetKey(target, "admin")]);
         return reply(true);
       }
       const grant = assignment(body);
@@ -536,9 +637,13 @@ export async function accountRequest(request, db, credentials, path) {
         } else if (body.action === "enroll") {
           if (admin) return fail("duplicate", 409);
           if (!account.verified || account.record.disabled) return fail("unverified");
+          if (account.record.pendingAdmin !== body.pendingAdmin) return fail("stale", 409);
+          const next = { ...account.record };
+          delete next.pendingAdmin;
           await tx.put(account.key, {
-            ...account.record,
+            ...next,
             ...grant,
+            adminPassword: password,
             role: "admin",
             memberTitle: account.record.title || "",
             title,
@@ -573,11 +678,16 @@ export async function accountRequest(request, db, credentials, path) {
             .filter(Boolean)
             .join(" · "),
         );
-      await tx.delete([...sessions(target), "reset:" + target, "verify:" + target]);
+      await tx.delete([
+        ...sessions(target),
+        resetKey(target, "student"),
+        resetKey(target, "admin"),
+        "verify:" + target,
+      ]);
     } else if (path === "/api/password") {
       if (!account) return fail("denied", 403);
-      await tx.put(account.key, { ...account.record, ...password });
-      await tx.delete([...sessions(user), "reset:" + user]);
+      await tx.put(account.key, replacePassword(user, account.record, credentials.portal, password));
+      await tx.delete([sessionKey(user, credentials.portal), resetKey(user, credentials.portal)]);
     } else {
       if (!account) return fail("denied", 403);
       if (account.record.muted) return fail("muted", 403);

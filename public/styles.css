@@ -1237,3 +1237,48 @@ body:has(.account-action[open]) {
 .account-action input[readonly] {
   margin-bottom: 16px;
 }
+
+.sheet .member-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  border-top: 1px solid #dbe4ef;
+  margin: 16px 0;
+  padding-top: 16px;
+}
+.member-switch small {
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: normal;
+}
+.sheet .member-switch input[role="switch"] {
+  appearance: none;
+  flex: 0 0 46px;
+  width: 46px;
+  height: 26px;
+  padding: 3px;
+  margin: 0;
+  border: none;
+  border-radius: 20px;
+  background: #6a7c95;
+  cursor: pointer;
+}
+.member-switch input::before {
+  content: "";
+  display: block;
+  background: white;
+  border-radius: 50%;
+  width: 20px;
+  height: 20px;
+}
+.sheet .member-switch input[role="switch"]:checked {
+  background: #09377a;
+}
+.member-switch input:checked::before {
+  transform: translateX(20px);
+}
+.member-switch input:focus-visible {
+  outline: 3px solid #ef5419;
+  outline-offset: 3px;
+}
