@@ -23,7 +23,7 @@ export function showSite(data, { lang, page, missing, admin, me, images = {}, se
   const layout = layoutFor(data);
   const visible = new Set(layout.home.filter((section) => section.type === "builtin" && !section.hidden).map((section) => section.id));
   const links = sitePages.map(([slug, en, cn]) =>
-    `<a href="${pageUrl(lang, { slug })}"${page?.slug === slug ? ' aria-current="page"' : ""}>${t(en, cn)}</a>`);
+    `<a href="${pageUrl(lang, { slug })}"${page?.slug === slug ? ' aria-current="page"' : ""}>${t(en, cn)}<span class="nav-indicator" aria-hidden="true"></span></a>`);
   document.documentElement.lang = t("en", "zh-Hans");
   document.title = (admin ? t("Admin", "管理后台") : page?.title?.[+zh] || data.hero.title[+zh]) + " | UF CSA";
   $("header").innerHTML = `<div class="wrap bar">

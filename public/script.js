@@ -8,10 +8,11 @@ import {
   adminPortal as admin,
 } from "./members.js";
 import { editorResetLink, showEditorAuth } from "./editor-auth.js";
-import { layoutFor, pageUrl, previewChannel } from "./layout.js";
+import { layoutFor, pageUrl, previewChannel, sitePages } from "./layout.js";
 import { showSite, updateAnchor } from "./site-view.js";
 
 const main = document.querySelector("main");
+const motionQuery = matchMedia("(prefers-reduced-motion: reduce)");
 let lang =
   /^\/zh(?:\/|$)/.test(location.pathname) ||
   (!/^\/en(?:\/|$)/.test(location.pathname) && localStorage.lang === "zh")
@@ -28,8 +29,11 @@ const accountPage =
   requestPage ||
   /^\/(?:(?:en|zh)\/)?account\/?$/.test(location.pathname);
 let me;
-const publicPath = location.pathname.replace(/^\/(en|zh)(?=\/|$)/, "");
-const slug = accountPage ? undefined : /^\/(?:page\/)?([a-z0-9-]+)\/?$/.exec(publicPath)?.[1];
+function publicRoute(pathname) {
+  const match = /^\/(?:(en|zh)(?:\/|$))?(?:page\/)?([a-z0-9-]+)?\/?$/.exec(pathname);
+  if (!match) return null;
+  return { language: match[1], slug: match[2] };
+}
 const t = (en, zh) => (lang === "zh" ? zh : en);
 const isPreview =
   window.parent !== window &&
@@ -91,8 +95,10 @@ if (isPreview) {
     }
   }
   const site = await loadSite();
-  if (site) render(site.data);
-  else
+  if (site) {
+    await render(site.data);
+    if (!accountPage) enableNavigation(site.data);
+  } else
     main.textContent = t(
       "The site could not load. Please try again.",
       "无法加载网站，请重试。",
@@ -119,7 +125,57 @@ async function loadSite(useSeed = true) {
     .catch(() => null);
 }
 
+function enterPage() {
+  if (motionQuery.matches) return;
+  main.animate?.(
+    [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }],
+    { duration: 240, easing: "cubic-bezier(.2,.75,.3,1)" },
+  );
+}
+
+async function transition(update) {
+  if (motionQuery.matches) return update();
+  if (!document.startViewTransition) {
+    await update();
+    enterPage();
+    return;
+  }
+  const change = document.startViewTransition(update);
+  // Fast follow-up clicks can cancel the visual effect while the render succeeds.
+  change.ready.catch(() => {});
+  await change.updateCallbackDone;
+}
+
+function enableNavigation(data) {
+  // Older browsers keep ordinary document navigation with a short entrance.
+  if (!window.navigation) {
+    if (document.referrer.startsWith(location.origin + "/")) enterPage();
+    return;
+  }
+  window.navigation.addEventListener("navigate", (event) => {
+    if (!event.canIntercept || event.hashChange || event.formData ||
+        event.downloadRequest != null || ["reload", "replace"].includes(event.navigationType)) return;
+    const url = new URL(event.destination.url);
+    const route = publicRoute(url.pathname);
+    if (url.origin !== location.origin || !route ||
+        (route.slug && !sitePages.some(([key]) => key === route.slug))) return;
+
+    // Let the browser own URLs, keyboard focus, history and scroll restoration.
+    event.intercept({
+      scroll: "manual",
+      handler: () => transition(async () => {
+        if (event.signal.aborted) return;
+        lang = route.language || (localStorage.lang === "zh" ? "zh" : "en");
+        document.querySelector("dialog[open]")?.close();
+        await render(data);
+        if (!event.signal.aborted) event.scroll();
+      }),
+    });
+  });
+}
+
 async function render(data) {
+  const slug = !accountPage && publicRoute(location.pathname)?.slug;
   const page = slug && layoutFor(data).pages.find((item) => item.slug === slug);
   showSite(data, {
     lang,
@@ -137,7 +193,11 @@ async function render(data) {
           ? location.pathname
           : pageUrl(lang, page || (slug && { slug }))) + location.search + location.hash,
       );
-      render(data);
+      if (accountPage) render(data);
+      else transition(async () => {
+        await render(data);
+        document.querySelector("#lang").focus({ preventScroll: true });
+      });
     },
   });
   const icon = document.querySelector(".account-link");
