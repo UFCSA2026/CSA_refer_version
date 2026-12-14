@@ -387,11 +387,15 @@ export async function directory(root, me, t) {
     membership: t("Membership", "会员身份"),
     enroll: t("Add existing user", "添加已有用户"),
     revoke: t("Remove admin access", "移除管理权限"),
-    update: t("Manage", "管理"),
+    update: t("Portal access", "后台权限"),
     delete: t("Delete account", "删除账号"),
     mute: t("Mute", "禁言"),
     unmute: t("Unmute", "解除禁言"),
     "change-password": t("Change password", "修改密码"),
+    reset: t("Reset password", "重置密码"),
+    suspend: t("Suspend sign-in", "暂停登录"),
+    restore: t("Restore sign-in", "恢复登录"),
+    more: t("More", "更多"),
   };
   const button = (label, fn, style = "") => {
     const el = document.createElement("button");
@@ -467,14 +471,19 @@ export async function directory(root, me, t) {
         link.textContent = t("My profile", "我的资料");
         tools.append(link);
       } else {
-        if (row.role === "student" && !row.membershipOnly) {
-          const op = row.muted ? "unmute" : "mute";
-          tools.append(button(actions[op], () => open(op, row)));
+        const rowButton = (key, style = "") =>
+          button(actions[key], () => open(key, row), style);
+        if (row.role === "student") {
+          tools.append(rowButton("membership", "outlined"));
+          if (!row.membershipOnly) {
+            tools.append(rowButton("reset"), rowButton("more"));
+          }
+        } else if (access.admins) {
+          tools.append(
+            rowButton("update", "outlined"),
+            rowButton("change-password"),
+          );
         }
-        const editAction = row.role === "student" ? "membership" : "update";
-        tools.append(
-          button(actions[editAction], () => open(editAction, row), "outlined"),
-        );
       }
       list.append(card);
     }
@@ -488,51 +497,72 @@ export async function directory(root, me, t) {
       enroll = action === "enroll",
       membership = action === "membership",
       update = action === "update",
-      moderate = update || (membership && !row.membershipOnly),
+      reset = action === "reset",
       grant = create || enroll || update,
       remove = action === "delete",
       password = action === "change-password";
-    const note = membership
-      ? t(
-          "Board members also appear in UFCSA Member. Membership never grants admin access.",
-          "理事会成员也会列入会员名单。会员身份不会授予后台权限。",
-        )
-      : enroll
-        ? t(
-            "Enter a verified user's email. They will use their existing password at /admin.",
-            "输入已验证的用户邮箱。该用户可使用原密码登录管理后台。",
-          )
-        : action === "revoke"
-          ? t(
-              "Keep the user profile and membership and remove portal access?",
-              "保留用户资料和会员身份并移除管理权限？",
-            )
-          : create
-            ? t(
-                "Confirm the address before sharing a password privately.",
-                "请先确认邮箱，再私下分享密码。",
-              )
-            : remove
-              ? t(
-                  "Permanently delete this account and its profile? This affects both sign-ins.",
-                  "永久删除此账号及其个人资料？用户及管理员登录均会失效。",
-                )
-              : password
-                ? t(
-                    "This replaces the shared password and signs the user out of both portals.",
-                    "此操作将更换共用密码，并退出两个门户的会话。",
-                  )
-                : action === "mute"
-                  ? t(
-                      "Profile editing and photo uploads will be blocked. Sign-in and password changes stay available.",
-                      "暂停编辑个人资料及上传照片，仍可登录和修改密码。",
-                    )
-                  : action === "unmute"
-                    ? t(
-                        "Restore profile editing and photo uploads.",
-                        "恢复编辑个人资料及上传照片。",
-                      )
-                    : "";
+    if (action === "more") {
+      dialog.innerHTML = `<button type="button" aria-label="${t("Close", "关闭")}">×</button>
+      <div class="sheet"><h3 id="action-title">${t("Account actions", "账号操作")}</h3>
+      <strong>${esc(row.user)}</strong><div class="row-actions"></div></div>`;
+      dialog.querySelector("button").onclick = () => dialog.close();
+      for (const key of [
+        row.muted ? "unmute" : "mute",
+        row.disabled ? "restore" : "suspend",
+        "delete",
+      ]) {
+        dialog
+          .querySelector(".row-actions")
+          .append(
+            button(
+              actions[key],
+              () => open(key, row),
+              key === "delete" ? "remove" : "outlined",
+            ),
+          );
+      }
+      dialog.showModal();
+      return;
+    }
+    const note = {
+      reset: t(
+        "Send a one-time reset link to this user's registered email? They will choose their own password.",
+        "向此用户的注册邮箱发送一次性重置链接？用户将自行设置密码。",
+      ),
+      suspend: t(
+        "Sign this user out and prevent further sign-ins?",
+        "退出此用户的会话并暂停登录？",
+      ),
+      restore: t("Allow this user to sign in again?", "恢复此用户的登录权限？"),
+      enroll: t(
+        "Enter a verified user's email. They will use their existing password at /admin.",
+        "输入已验证的用户邮箱。该用户可使用原密码登录管理后台。",
+      ),
+      revoke: t(
+        "Keep the user profile and membership and remove portal access?",
+        "保留用户资料和会员身份并移除管理权限？",
+      ),
+      create: t(
+        "Confirm the address before sharing a password privately.",
+        "请先确认邮箱，再私下分享密码。",
+      ),
+      delete: t(
+        "Permanently delete this account and its profile? This affects both sign-ins.",
+        "永久删除此账号及其个人资料？用户及管理员登录均会失效。",
+      ),
+      "change-password": t(
+        "This replaces the shared password and signs the user out of both portals.",
+        "此操作将更换共用密码，并退出两个门户的会话。",
+      ),
+      mute: t(
+        "Profile editing and photo uploads will be blocked. Sign-in and password changes stay available.",
+        "暂停编辑个人资料及上传照片，仍可登录和修改密码。",
+      ),
+      unmute: t(
+        "Restore profile editing and photo uploads.",
+        "恢复编辑个人资料及上传照片。",
+      ),
+    }[action];
     dialog.innerHTML = `<button type="button" aria-label="${t("Close", "关闭")}">×</button>
       <form class="sheet"><h3 id="action-title">${actions[action]}</h3>
       ${row ? `<strong>${esc(row.user)}</strong>` : ""}
@@ -552,32 +582,33 @@ export async function directory(root, me, t) {
       }
       ${enroll ? input(t("User email", "用户邮箱"), "email", "", "type=email required maxlength=254") : ""}
       ${grant ? '<div class="access-choice"></div>' : ""}
-      ${grant || moderate ? `${input(t("Organization title (optional)", "社团职务（选填）"), "title", row?.title, "maxlength=60")}` : ""}
-      ${moderate ? `<label><input type="checkbox" name="disabled" ${row.disabled ? "checked" : ""}>${t("Suspend sign-in", "暂停登录")}</label>` : ""}
+      ${grant || membership ? `${input(t("Organization title (optional)", "社团职务（选填）"), "title", row?.title, "maxlength=60")}` : ""}
+      ${update ? `<label><input type="checkbox" name="disabled" ${row.disabled ? "checked" : ""}>${t("Suspend sign-in", "暂停登录")}</label>` : ""}
       ${create || password ? `<div class="pair">${passwords(t)}</div>` : ""}
-      ${current(t)}
-      <div class="row-actions"><button class="btn ${remove ? "danger" : ""}">${update || membership ? t("Save changes", "保存修改") : actions[action]}</button></div><output></output>
+      ${membership || reset ? "" : current(t)}
+      <div class="row-actions"><button class="btn ${remove ? "danger" : ""}">${update || membership ? t("Save changes", "保存修改") : reset ? t("Send reset link", "发送重置链接") : actions[action]}</button></div><output></output>
       </form>`;
     dialog.querySelector("button").onclick = () => dialog.close();
     const form = dialog.querySelector("form");
 
     if (access.admins && grant)
       accessFields(form, t, row?.access || { level: "viewer" });
-    if (moderate) {
+    if (update && access.admins) {
       const tools = form.querySelector(".row-actions");
-      if (access.admins && row.role === "admin")
-        tools.append(
-          button(actions["change-password"], () =>
-            open("change-password", row),
-          ),
-        );
-      if (update && row.user.endsWith("@ufl.edu"))
+      if (row.user.endsWith("@ufl.edu"))
         tools.append(
           button(actions.revoke, () => open("revoke", row), "remove"),
         );
       tools.append(button(actions.delete, () => open("delete", row), "remove"));
     }
     bind(form, t, async (v) => {
+      if (reset) {
+        await api("forgot-password", { email: row.user, portal: "student" });
+        dialog.close();
+        status.textContent =
+          t("Password reset requested for ", "已请求重置密码 · ") + row.user;
+        return;
+      }
       const data = { ...v, action, email: row?.user || v.email };
       if (grant)
         Object.assign(data, {
@@ -585,7 +616,7 @@ export async function directory(root, me, t) {
           upload: !!v.upload,
           publish: !!v.publish,
         });
-      if (moderate) data.disabled = !!v.disabled;
+      if (update) data.disabled = !!v.disabled;
       if (action === "mute" || action === "unmute")
         Object.assign(data, { action: "mute", muted: action === "mute" });
       await api("accounts", data);

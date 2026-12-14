@@ -111,7 +111,10 @@ async function profile(db, env, user) {
       account.role || "student",
       user === "president" ? "president" : account.level || null,
       account.title || "",
-      JSON.stringify(profileData(account.profile || {}, false)),
+      JSON.stringify({
+        ...profileData(account.profile || {}, false),
+        memberTitle: account.memberTitle || "",
+      }),
       Number(!!account.disabled),
       Number(!!account.muted),
       ...paths,

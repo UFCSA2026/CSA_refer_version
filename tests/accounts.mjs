@@ -189,7 +189,7 @@ await call(
 const classify = {
   action: "membership",
   email,
-  current: pw,
+  title: "VP of Tech Department",
   membership: "board",
 };
 await call(
@@ -198,7 +198,17 @@ await call(
   webManager.token,
   400,
 );
+await call("accounts", { ...classify, disabled: true }, webManager.token, 400);
+await call("accounts", { ...classify, role: "admin" }, webManager.token, 400);
+await call(
+  "accounts",
+  { ...classify, title: "a".repeat(61) },
+  webManager.token,
+  400,
+);
+await call("accounts", classify, second.token, 403);
 await call("accounts", classify, webManager.token);
+assert.equal((await call("me", undefined, second.token)).title, classify.title);
 assert.equal((await call("me", undefined, second.token)).membership, "board");
 await adminLogin(email, pw, 403);
 await manage(
@@ -207,7 +217,13 @@ await manage(
 );
 await call(
   "accounts",
-  { ...classify, action: "enroll", role: "admin", level: "manager" },
+  {
+    ...classify,
+    current: pw,
+    action: "enroll",
+    role: "admin",
+    level: "manager",
+  },
   webManager.token,
   403,
 );
@@ -252,10 +268,18 @@ assert.equal(dual[0].membership, "board");
 assert.equal(dual[0].access.level, "student");
 await call(
   "accounts",
-  { ...classify, membership: "member", disabled: true, title: "bad" },
+  { ...classify, membership: "member", title: "Treasurer" },
   webManager.token,
 );
 assert.equal((await call("me", undefined, member.token)).membership, "member");
+assert.equal((await call("me", undefined, member.token)).title, "Treasurer");
+assert.equal((await call("me", undefined, admin.token)).title, "Officer");
+await call(
+  "accounts",
+  { email, action: "suspend", current: pw },
+  webManager.token,
+  403,
+);
 assert.equal(member.canPublish, false);
 assert.equal(admin.canPublish, true);
 await call("accounts", undefined, member.token, 403);
@@ -288,13 +312,15 @@ assert.equal(
 );
 await manage({ action: "revoke" });
 await adminLogin(email, pw, 403);
-await manage({
-  action: "membership",
-  membership: "student",
-  title: "",
-  disabled: true,
-});
+await manage({ action: "suspend", current: "" }, 403);
+await manage({ action: "suspend" });
+await call("accounts", classify, rotated.token);
 await login(email, pw, 401);
+await manage({ action: "restore" });
+assert.equal(
+  (await call("me", undefined, (await login(email, pw)).token)).title,
+  classify.title,
+);
 await call(
   "accounts",
   { action: "delete", email, current: replacement },

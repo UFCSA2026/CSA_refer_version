@@ -311,6 +311,7 @@ function summary(user, account) {
     muted: !!a?.muted,
     verified: owner(user) || account.verified,
     title: a?.title || "",
+    memberTitle: a?.memberTitle || "",
     profile: a?.profile || {},
   };
 }
@@ -348,7 +349,7 @@ export async function accountRequest(request, db, credentials, path) {
               ...row,
               role: "student",
               access: { level: "student" },
-              title: "",
+              title: record.memberTitle || "",
               membershipOnly: true,
             });
           }
@@ -362,6 +363,7 @@ export async function accountRequest(request, db, credentials, path) {
     return reply({
       ...me,
       role: credentials.portal,
+      title: credentials.portal === "student" && me.role === "admin" ? me.memberTitle : me.title,
       access,
       avatar: images.get("avatar:" + user),
       banner: images.get("banner:" + user),
@@ -373,7 +375,8 @@ export async function accountRequest(request, db, credentials, path) {
   const target = normalize(body.email);
   let password;
   if (privileged || path === "/api/password") {
-    if (!(await confirm(db, user, body.current))) return fail("current", 403);
+    const membershipEdit = privileged && body.action === "membership";
+    if (!membershipEdit && !(await confirm(db, user, body.current))) return fail("current", 403);
     if (privileged && (!validEmail(target) || (target === user && body.action !== "membership")))
       return fail("target");
     if (privileged && ["create", "change-password"].includes(body.action) && !access.admins)
@@ -391,32 +394,41 @@ export async function accountRequest(request, db, credentials, path) {
       if (!live.students) return fail("denied", 403);
       const admin = account && isAdmin(account);
       if (body.action === "membership") {
-        if (!account || !studentEmail(target) || body.role || body.level || body.upload || body.publish)
-          return fail("denied", 403);
-        if (!["student", "member", "board"].includes(body.membership)) return fail("invalid");
-        const next = { ...account.record, membership: body.membership };
-        if (!admin && body.disabled !== undefined) {
-          if (typeof body.disabled !== "boolean" || typeof body.title !== "string" || body.title.length > 60)
-            return fail("invalid");
-          next.title = body.title.trim();
-          next.disabled = body.disabled;
-          if (next.disabled) await tx.delete(sessions(target));
-        }
+        if (!account || !studentEmail(target)) return fail("denied", 403);
+        if (
+          !["student", "member", "board"].includes(body.membership) ||
+          typeof body.title !== "string" ||
+          body.title.length > 60 ||
+          Object.keys(body).some((key) => !["email", "action", "membership", "title"].includes(key))
+        )
+          return fail("invalid");
+        // A dual account's organization title is separate from its portal title.
+        const next = {
+          ...account.record,
+          membership: body.membership,
+          [admin ? "memberTitle" : "title"]: body.title.trim(),
+        };
         await tx.put(account.key, next);
         await queueSync(tx, "profile", target);
         await logActivity(
           tx,
           user,
           "Updated user",
-          target +
-            " · " +
-            next.membership +
-            (next.disabled ? " · suspended" : "") +
-            (next.title ? " · " + next.title : ""),
+          target + " · " + next.membership + (body.title.trim() ? " · " + body.title.trim() : ""),
         );
         return reply(true);
       }
-      if (!live.admins && (admin || !["mute", "delete"].includes(body.action))) return fail("denied", 403);
+      if (!live.admins && (admin || !["mute", "delete", "suspend", "restore"].includes(body.action)))
+        return fail("denied", 403);
+      if (body.action === "suspend" || body.action === "restore") {
+        if (!account || admin) return fail("denied", 403);
+        const disabled = body.action === "suspend";
+        await tx.put(account.key, { ...account.record, disabled });
+        if (disabled) await tx.delete(sessions(target));
+        await queueSync(tx, "profile", target);
+        await logActivity(tx, user, disabled ? "Suspended sign-in" : "Restored sign-in", target);
+        return reply(true);
+      }
       if (body.action === "revoke") {
         if (!admin || !studentEmail(target)) return fail("denied", 403);
         await logActivity(tx, user, "Removed admin access", target);
@@ -427,7 +439,8 @@ export async function accountRequest(request, db, credentials, path) {
           level: "student",
           upload: false,
           publish: false,
-          title: "",
+          title: account.record.memberTitle || "",
+          memberTitle: "",
         });
         await tx.delete([...sessions(target), "reset:" + target, "verify:" + target]);
         return reply(true);
@@ -471,7 +484,13 @@ export async function accountRequest(request, db, credentials, path) {
         } else if (body.action === "enroll") {
           if (admin) return fail("duplicate", 409);
           if (!account.verified || account.record.disabled) return fail("unverified");
-          await tx.put(account.key, { ...account.record, ...grant, role: "admin", title });
+          await tx.put(account.key, {
+            ...account.record,
+            ...grant,
+            role: "admin",
+            memberTitle: account.record.title || "",
+            title,
+          });
         } else if (body.action === "update") {
           if (typeof body.disabled !== "boolean") return fail("invalid");
           if (body.role === "admin" && !account.verified) return fail("unverified");

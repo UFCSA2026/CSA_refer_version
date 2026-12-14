@@ -1141,6 +1141,8 @@ body:has(.account-action[open]) {
     gap: 10px;
   }
   .person .row-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
     gap: 2px;
   }
 }
