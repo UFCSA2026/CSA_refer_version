@@ -1,4 +1,4 @@
-import { choices } from "./member-fields.js";
+import { choices, forumByline, publicName } from "./member-fields.js";
 const esc = (v) =>
   String(v ?? "")
     .replaceAll("&", "&amp;")
@@ -123,6 +123,8 @@ function bind(form, t, fn) {
           "Your profile is read-only while muted.",
           "禁言期间个人资料为只读。",
         ),
+        forumName: t("Enter a web name without an email address, or leave it blank.", "请填写不含邮箱地址的网名，或留空。"),
+        realName: t("Check your saved English and Chinese names. Email addresses can’t be used as names.", "请检查已保存的中英文姓名。不能使用邮箱地址作为姓名。"),
         current: t("Check your current password.", "请检查当前密码。"),
         password: t(
           "Use 12–128 characters and match both passwords.",
@@ -189,6 +191,60 @@ async function compress(file, banner) {
   }
   throw Error("image");
 }
+function forumSettings(form, me, t) {
+  const settings = me.forumSettings || { mode: "web", webName: "" };
+  const fallback = settings.alias || "Gator …";
+  form.innerHTML = `<h3>${t("Forum identity", "论坛身份")}</h3>
+    <p>${t("Your name and class appear on all past and future posts and replies, including Confessions. Your email stays private.", "所有新旧帖子和回复（包括告白墙）都会显示你选择的名字和年级。邮箱不会公开。")}</p>
+    <fieldset><legend>${t("Display name", "显示名称")}</legend>
+      <div class="name-modes">
+        <label><input type="radio" name="mode" value="web">${t("Web name", "网名")}</label>
+        <label><input type="radio" name="mode" value="real" ${me.muted ? "disabled" : ""}>${t("Real name", "真实姓名")}</label>
+      </div>
+    </fieldset>
+    <div class="web-choice">
+      ${input(t("Web name", "网名"), "webName", settings.webName, 'maxlength="40" autocomplete="off"')}
+      <small>${t("Leave blank to use your assigned Gator nickname.", "留空将使用系统分配的 Gator 昵称。")}</small>
+    </div>
+    <p class="real-choice">${t("Your saved English name appears in English. The Chinese site uses your Chinese name if available.", "英文版显示已保存的英文名。中文版优先显示中文名，如未填写则显示英文名。")}</p>
+    <div class="name-preview" aria-live="polite">
+      <small>${t("Public preview", "公开预览")}</small>
+      <div lang="en"><span>EN</span><b dir="auto"></b><span class="class-tag"></span></div>
+      <div lang="zh-Hans"><span>中文</span><b dir="auto"></b><span class="class-tag"></span></div>
+    </div>
+    <small>${t("Class comes from your saved degree and class year above.", "年级来自上方已保存的学位和毕业年份。")}</small>
+    <button class="btn">${t("Save forum settings", "保存论坛设置")}</button><output></output>`;
+  const { mode, webName } = form.elements;
+  mode.value = settings.mode;
+  const preview = () => {
+    const real = mode.value === "real";
+    form.querySelector(".web-choice").hidden = real;
+    form.querySelector(".real-choice").hidden = !real;
+    webName.setCustomValidity(!real && webName.value.trim() && !publicName(webName.value)
+      ? t("Choose a name without an email address.", "网名不能包含电子邮箱。") : "");
+    const lines = forumByline(me.profile, { mode: mode.value, webName: webName.value }, fallback);
+    form.querySelectorAll(".name-preview div").forEach((line, index) => {
+      line.querySelector("b").textContent = lines[index].author;
+      line.querySelector(".class-tag").textContent = lines[index].classLabel;
+    });
+  };
+  if (me.muted) {
+    // Always allow opting out of a public name, even while posting is blocked.
+    form.querySelector("fieldset").hidden = true;
+    form.querySelector(".btn").textContent = t("Use assigned Gator nickname", "改用系统分配的 Gator 昵称");
+    webName.readOnly = true;
+  }
+  form.oninput = preview;
+  preview();
+  bind(form, t, async (values) => {
+    const next = me.muted ? { mode: "web", webName: "" } : values;
+    if (next.mode === "real") next.webName = settings.webName;
+    await api("me", { action: "forum-settings", ...next });
+    location.reload();
+  });
+  if (location.hash === "#forum-settings") form.scrollIntoView();
+}
+
 export function profile(root, me, t) {
   const p = me.profile;
   const photo = (name, label) =>
@@ -205,8 +261,10 @@ export function profile(root, me, t) {
  <label>${t("About me", "个人简介")}<textarea name="bio" maxlength=600 rows=4>${esc(p.bio)}</textarea></label>
  <button class="btn">${t("Save profile", "保存资料")}</button> <output></output>
  </form>
+ ${me.role === "student" ? '<form id="forum-settings" class="sheet"></form>' : ""}
  <details class="sheet"><summary>${t("Change password", "修改密码")}</summary><form id="password">${current(t) + passwords(t)}<button class="btn">${t("Update and sign out", "更新并退出")}</button> <output></output></form></details></section>`;
   root.querySelector("#exit").onclick = logout;
+  if (me.role === "student") forumSettings(root.querySelector("#forum-settings"), me, t);
   const form = root.querySelector("#personal"),
     images = {};
   let pending = 0;

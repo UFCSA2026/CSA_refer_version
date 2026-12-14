@@ -1,6 +1,6 @@
 import { queueSync } from "./editor-sync.js";
 import { logActivity } from "./editor-activity.js";
-import { profileData } from "./public/member-fields.js";
+import { profileData, forumByline, publicName } from "./public/member-fields.js";
 import { Buffer } from "node:buffer";
 import { scrypt, timingSafeEqual } from "node:crypto";
 import managers from "./managers.json";
@@ -131,6 +131,31 @@ export async function checkSession(storage, { user, hash, portal, key }, adminOn
   return isAdmin(account) && permissions(user, account);
 }
 
+export const forumAlias = (id) => "Gator " + id.slice(0, 8).toUpperCase();
+
+// Resolve existing posts by random author ID. Never put email or the full profile
+// in the public projection. An opt-out and its byline change commit together.
+async function saveByline(tx, record) {
+  if (!record.forumId) return;
+  const lines = forumByline(record.profile, record.forumSettings, forumAlias(record.forumId));
+  await tx.put("byline:" + record.forumId, lines);
+}
+
+export async function initializeBylines(storage) {
+  if (await storage.get("bylines-v1")) return;
+  for (const prefix of ["account:", "member:"]) {
+    let after;
+    do {
+      after = await storage.transaction(async (tx) => {
+        const rows = await tx.list({ prefix, limit: 100, ...(after && { startAfter: after }) });
+        for (const record of rows.values()) await saveByline(tx, record);
+        return rows.size === 100 ? [...rows.keys()].at(-1) : null;
+      });
+    } while (after);
+  }
+  await storage.put("bylines-v1", true);
+}
+
 // A random forum identity follows the account across password and profile changes.
 export async function forumMember(storage, credentials, writing) {
   return storage.transaction(async (tx) => {
@@ -138,6 +163,7 @@ export async function forumMember(storage, credentials, writing) {
     const { key, record } = await findAccount(tx, credentials.user);
     if (writing && !record.muted && !record.forumId) {
       record.forumId = crypto.randomUUID();
+      await saveByline(tx, record);
       await tx.put(key, record);
     }
     return { id: record.forumId, muted: record.muted };
@@ -491,7 +517,16 @@ export async function accountRequest(request, db, credentials, path) {
       }
       return reply(rows);
     }
-    const me = summary(user, await findAccount(db, user));
+    const account = await findAccount(db, user);
+    const me = summary(user, account);
+    if (credentials.portal === "student") {
+      const { forumSettings, forumId } = account.record;
+      me.forumSettings = {
+        mode: forumSettings?.mode || "web",
+        webName: forumSettings?.webName || "",
+        alias: forumId ? forumAlias(forumId) : "",
+      };
+    }
     const images = await db.get(["avatar:" + user, "banner:" + user]);
     return reply({
       ...me,
@@ -637,6 +672,7 @@ export async function accountRequest(request, db, credentials, path) {
       } else {
         if (!account) return fail("missing", 404);
         if (body.action === "delete") {
+          if (account.record.forumId) await tx.delete("byline:" + account.record.forumId);
           await tx.delete([account.key, "draft:" + target, "avatar:" + target, "banner:" + target]);
         } else if (body.action === "enroll") {
           if (admin) return fail("duplicate", 409);
@@ -689,9 +725,29 @@ export async function accountRequest(request, db, credentials, path) {
       await tx.delete(invalidate(user));
     } else {
       if (!account) return fail("denied", 403);
+      if (body.action === "forum-settings") {
+        if (credentials.portal !== "student") return fail("denied", 403);
+        const { mode, webName } = body;
+        if (!["real", "web"].includes(mode) || typeof webName !== "string" || webName.length > 40 ||
+            (webName.trim() && !publicName(webName))) return fail("forumName");
+        const { profile = {}, muted } = account.record;
+        if (mode === "real" && (!publicName(profile.english) || (profile.chinese && !publicName(profile.chinese))))
+          return fail("realName");
+        // A muted member can always turn off their real name.
+        if (muted && (mode !== "web" || webName.trim())) return fail("muted", 403);
+        const record = { ...account.record, forumId: account.record.forumId || crypto.randomUUID(),
+          forumSettings: { mode, webName: webName.trim() } };
+        await saveByline(tx, record);
+        await tx.put(account.key, record);
+        await queueSync(tx, "profile", user);
+        return reply(true);
+      }
       if (account.record.muted) return fail("muted", 403);
       const profile = profileData(body, credentials.portal === "student");
       if (!profile || !profile.english) return fail("profile");
+      if (account.record.forumSettings?.mode === "real" &&
+          (!publicName(profile.english) || (profile.chinese && !publicName(profile.chinese))))
+        return fail("realName");
       for (const field of ["avatar", "banner"]) {
         if (!(field in body)) continue;
         const value = body[field];
@@ -705,7 +761,9 @@ export async function accountRequest(request, db, credentials, path) {
         else return fail("image");
       }
       await queueSync(tx, "profile", user);
-      await tx.put(account.key, { ...account.record, profile });
+      const record = { ...account.record, profile };
+      await saveByline(tx, record);
+      await tx.put(account.key, record);
     }
     return reply(true);
   });

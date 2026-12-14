@@ -45,3 +45,32 @@ export function profileData(value, required = true) {
   }
   return result;
 }
+
+// Only these display values may appear beside a public post.
+const classNames = new Map([
+  ["Undergrad", ["undergrad", "本"]],
+  ["Graduate", ["grad", "硕"]],
+  ["PhD", ["PhD", "博"]],
+  ["UF Alumni", ["alumni", "校友"]],
+  ["UF Staff", ["staff", "教职工"]],
+]);
+
+export function publicName(value) {
+  if (typeof value !== "string") return "";
+  const name = value.trim();
+  if (/[@\p{Cc}\p{Bidi_Control}]/u.test(name.normalize("NFKC")) || !/[\p{L}\p{N}]/u.test(name))
+    return "";
+  return name;
+}
+
+export function forumByline(profile = {}, settings = {}, alias) {
+  const real = settings.mode === "real";
+  const en = publicName(real ? profile.english : settings.webName) || alias;
+  const zh = real ? publicName(profile.chinese) || en : en;
+  const year = /^\d{4}$/.test(profile.year) ? profile.year.slice(-2) : "";
+  const degree = classNames.get(profile.degree);
+  return [en, zh].map((author, index) => ({
+    author,
+    classLabel: [year, degree?.[index]].filter(Boolean).join(" "),
+  }));
+}

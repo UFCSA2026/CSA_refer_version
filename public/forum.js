@@ -1,4 +1,5 @@
 import { api } from "./members.js";
+import { forumByline } from "./member-fields.js";
 import { forumSections } from "./forum-sections.js";
 
 const drawings = {
@@ -61,12 +62,13 @@ export function mountForum(root, lang, me, login) {
   function card(item, original = false) {
     const node = document.createElement("article");
     const link = !thread && !original;
-    node.innerHTML = `<div class="byline"><b></b><time></time></div>
+    node.innerHTML = `<div class="byline"><div class="forum-author"><b dir="auto"></b><span class="class-tag"></span></div><time></time></div>
       ${item.title ? `<h3>${link ? `<a href="${url(section, item.id)}"></a>` : ""}</h3>` : ""}
       <p dir="auto"></p><div class="post-actions">
       ${link ? `<a href="${url(section, item.id)}">${icon("message")}${t(item.replies === 1 ? "1 reply" : item.replies + " replies", item.replies + " 条回复")}</a>` : ""}
       ${item.mine ? `<button>${t("Delete", "删除")}</button>` : ""}</div>`;
     node.querySelector("b").textContent = item.author + (item.mine ? t(" (you)", "（我）") : "");
+    node.querySelector(".class-tag").textContent = item.classLabel || "";
     const time = node.querySelector("time");
     time.textContent = date.format(item.created);
     time.dateTime = new Date(item.created).toISOString();
@@ -97,7 +99,7 @@ export function mountForum(root, lang, me, login) {
     more.hidden = true;
     status.textContent = t("Loading…", "加载中…");
     try {
-      const result = await api("forum" + url(section, thread) + (before ? "&before=" + before : ""));
+      const result = await api("forum" + url(section, thread) + "&lang=" + lang + (before ? "&before=" + before : ""));
       if (current !== request) return;
       if (result.topic) find(".topic").replaceChildren(card(result.topic, true));
       for (const item of result.items) posts.append(card(item));
@@ -128,11 +130,16 @@ export function mountForum(root, lang, me, login) {
     editor.innerHTML = `<form>
       ${thread ? "" : `<label>${t("Title", "标题")}<input name="title" maxlength="120" required></label>`}
       <label>${t("Message", "内容")}<textarea name="body" rows="5" required maxlength="3000"></textarea></label>
-      <p>${t("Anyone can read this. Your account will appear under a consistent Gator alias. Keep personal details private.", "内容公开可见，系统会为你的账号分配固定的 Gator 昵称。请勿发布个人隐私信息。")}</p>
+      <div class="forum-author">${t("Posting as", "发帖身份")} <b dir="auto"></b><span class="class-tag"></span>
+        <a href="/account#forum-settings">${t("Change", "修改")}</a></div>
+      <p>${t("Posts and replies are public. Keep personal details private.", "帖子和回复公开可见。请勿发布个人隐私信息。")}</p>
       <div class="actions"><button class="btn">${thread ? t("Reply", "回复") : t("Publish post", "发布帖子")}</button>
       <button type="button">${t("Cancel", "取消")}</button></div><div role="alert"></div>
     </form>`;
     const form = editor.querySelector("form");
+    const line = forumByline(me.profile, me.forumSettings, me.forumSettings?.alias || "Gator …")[lang === "zh" ? 1 : 0];
+    form.querySelector(".forum-author b").textContent = line.author;
+    form.querySelector(".class-tag").textContent = line.classLabel;
     form.querySelector("input,textarea").focus();
     form.querySelector('[type="button"]').onclick = () => {
       editor.replaceChildren();

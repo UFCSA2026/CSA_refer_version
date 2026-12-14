@@ -237,6 +237,36 @@ assert.equal(publicView.mine, false);
 assert.match(publicView.author, /^Gator [A-F0-9]{8}$/);
 assert(!JSON.stringify(publicView).includes(email));
 assert.equal(publicView.body, post.body);
+assert.equal(publicView.classLabel, "27 undergrad");
+assert.equal((await call(thread + "&lang=zh")).topic.classLabel, "27 本");
+assert(!JSON.stringify(publicView).includes(account.english));
+const web = { action: "forum-settings", mode: "web", webName: "Gator小鱼" };
+const real = { ...web, mode: "real" };
+await call("me", web, token, 403);
+await call("me", { ...web, webName: email }, second.token, 400);
+await call("me", { ...web, webName: "test＠ufl.edu" }, second.token, 400);
+await call("me", { ...web, mode: "email" }, second.token, 400);
+await call("me", web, second.token);
+assert.equal((await call(thread)).topic.author, web.webName);
+assert.equal((await call("me", undefined, second.token)).forumSettings.webName, web.webName);
+await call("me", real, second.token);
+assert.equal((await call(thread)).topic.author, account.english);
+await call("me", { ...account, english: email }, second.token, 400);
+await call("me", { ...account, chinese: "小明", degree: "Graduate", year: "2029" }, second.token);
+const chineseView = (await call(thread + "&lang=zh")).topic;
+assert.equal(chineseView.author, "小明");
+assert.equal(chineseView.classLabel, "29 硕");
+assert.equal((await call(board)).items.find((i) => i.id === topic.id).classLabel, "29 grad");
+await call("me", web, second.token);
+for (const lang of ["en", "zh"]) {
+  const json = JSON.stringify(await call(thread + "&lang=" + lang));
+  assert(json.includes(web.webName));
+  for (const privateField of [email, "小明", account.english, account.major])
+    assert(!json.includes(privateField));
+}
+await call("me", { ...web, webName: "" }, second.token);
+assert.equal((await call(thread)).topic.author, publicView.author);
+await call("me", account, second.token);
 assert.equal((await call(thread, undefined, second.token)).topic.mine, true);
 const remove = { action: "delete", id: topic.id };
 await call("forum", remove, outsideUser.token, 404);
@@ -245,6 +275,9 @@ await call("forum", { ...replyPost, section: "trending" }, outsideUser.token, 40
 const answer = await call("forum", replyPost, outsideUser.token, 201);
 assert.equal((await call(board)).items.find((item) => item.id === topic.id).replies, 1);
 assert.equal((await call(thread)).items[0].id, answer.id);
+await call("me", web, outsideUser.token);
+assert.equal((await call(thread)).items[0].author, web.webName);
+assert.equal((await call(thread)).items[0].classLabel, "27 undergrad");
 await call("forum", remove, second.token);
 await call(thread, undefined, null, 404);
 await call("forum", { ...remove, id: answer.id }, outsideUser.token, 404);

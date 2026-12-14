@@ -1,5 +1,5 @@
 import { forumSections } from "./public/forum-sections.js";
-import { forumMember, reply, sessionCredentials } from "./editor-auth.js";
+import { forumAlias, forumMember, initializeBylines, reply, sessionCredentials } from "./editor-auth.js";
 
 const pageSize = 20;
 const sectionValid = (key) => forumSections.some(([id]) => id === key);
@@ -7,7 +7,8 @@ const validId = (id) => Number.isSafeInteger(id) && id > 0;
 const text = (s, max) => typeof s === "string" && s.length <= max && !s.includes("\0") && s.trim();
 
 // D1 holds live discussions independently of CMS drafts and site restores.
-export async function prepareForum(db) {
+export async function prepareForum(db, storage) {
+  await initializeBylines(storage);
   await db.batch([
     db.prepare(`CREATE TABLE IF NOT EXISTS ufcsa_forum (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -18,11 +19,6 @@ export async function prepareForum(db) {
     db.prepare("CREATE INDEX IF NOT EXISTS forum_sections ON ufcsa_forum(section, parent, id)"),
     db.prepare("CREATE INDEX IF NOT EXISTS forum_replies ON ufcsa_forum(parent, id)"),
   ]);
-}
-
-function visible(row, member) {
-  const { author, ...fields } = row;
-  return { ...fields, author: "Gator " + author.slice(0, 8).toUpperCase(), mine: member?.id === author };
 }
 
 export async function forum(request, storage, db, initialize) {
@@ -50,8 +46,19 @@ export async function forum(request, storage, db, initialize) {
       (SELECT COUNT(*) FROM ufcsa_forum r WHERE r.parent=p.id) AS replies
       FROM ufcsa_forum p WHERE section=? AND parent IS ? AND id<? ORDER BY id DESC LIMIT ?`)
       .bind(section, thread || null, before, pageSize + 1).all();
-    const items = results.slice(0, pageSize).map((row) => visible(row, member));
-    return reply({ topic: topic && visible(topic, member), items,
+    const rows = results.slice(0, pageSize);
+    const keys = new Set(rows.map((row) => "byline:" + row.author));
+    if (topic) keys.add("byline:" + topic.author);
+    const bylines = keys.size ? await storage.get([...keys]) : new Map();
+    const language = params.get("lang") === "zh" ? 1 : 0;
+    function visible({ author, id, parent, section, created, title, body, replies }) {
+      const line = bylines.get("byline:" + author)?.[language];
+      return { id, parent, section, created, title, body, replies,
+        author: line?.author || forumAlias(author), classLabel: line?.classLabel || "",
+        mine: member?.id === author };
+    }
+    const items = rows.map(visible);
+    return reply({ topic: topic && visible(topic), items,
       before: results.length > pageSize ? items.at(-1).id : null });
   }
   const body = await request.json().catch(() => null);

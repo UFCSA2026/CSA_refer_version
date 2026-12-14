@@ -79,3 +79,47 @@
 @media (max-width: 365px) {
   .forum aside svg { display: none; }
 }
+
+/* Shared by the profile preview, composer and public discussion cards. */
+.forum-author, .name-preview > div, .name-modes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.forum-author b, .name-preview b { overflow-wrap: anywhere; color: #175b9b; }
+.forum-author a { font-size: 14px; text-decoration: underline; }
+.class-tag {
+  background: #eaf1fc;
+  color: #244e87;
+  border-radius: 20px;
+  padding: 3px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.class-tag:empty { display: none; }
+#forum-settings { scroll-margin-top: 18px; }
+#forum-settings fieldset { margin: 21px 0 0; padding: 0; border: 0; min-width: 0; }
+#forum-settings legend { font-weight: bold; padding: 0; margin-bottom: 8px; }
+.name-modes label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 120px;
+  gap: 8px;
+  border: 1px solid #b7c4d8;
+  border-radius: 9px;
+  padding: 12px 10px;
+  margin: 0;
+  cursor: pointer;
+}
+.name-modes input { width: 17px; height: 17px; margin: 0; accent-color: #164e9b; }
+.name-modes label:has(:checked) { background: #eef5ff; border-color: #164e9b; color: #123e83; }
+#forum-settings .web-choice label { margin-bottom: 6px; }
+#forum-settings small { font-size: 14px; }
+.name-preview { background: #f6f8fc; padding: 16px; border-radius: 10px; margin: 20px 0 8px; }
+.name-preview > div { margin-top: 10px; }
+.name-preview div > span:first-child { font-size: 13px; width: 38px; color: #52647c; }
+#forum-settings .btn { margin-top: 20px; }

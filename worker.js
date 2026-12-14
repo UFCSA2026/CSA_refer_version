@@ -91,7 +91,7 @@ export class SiteEditor extends DurableObject {
     }
     if (path === "/api/forum") {
       return forum(request, db, this.env.DB, () => {
-        this.forumReady ??= prepareForum(this.env.DB).catch((error) => {
+        this.forumReady ??= prepareForum(this.env.DB, db).catch((error) => {
           this.forumReady = null;
           throw error;
         });
