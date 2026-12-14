@@ -304,6 +304,7 @@ function summary(user, account) {
     owner: owner(user),
     access: permissions(user, account),
     disabled: !!a?.disabled,
+    muted: !!a?.muted,
     verified: owner(user) || account.verified,
     title: a?.title || "",
     profile: a?.profile || {},
@@ -360,7 +361,9 @@ export async function accountRequest(request, db, credentials, path) {
   if (privileged || path === "/api/password") {
     if (!(await confirm(db, user, body.current))) return fail("current", 403);
     if (privileged && (!validEmail(target) || target === user)) return fail("target");
-    if (!privileged || body.action === "create") {
+    if (privileged && ["create", "change-password"].includes(body.action) && !access.admins)
+      return fail("denied", 403);
+    if (!privileged || ["create", "change-password"].includes(body.action)) {
       if (!matchingPasswords(body.password, body.confirmation)) return fail("password");
       password = await newAccount(body.password);
     }
@@ -379,6 +382,17 @@ export async function accountRequest(request, db, credentials, path) {
           (body.action === "update" && body.role !== "student"))
       )
         return fail("denied", 403);
+      if (body.action === "mute") {
+        if (!account || isAdmin(account) || typeof body.muted !== "boolean") return fail("denied", 403);
+        await tx.put(account.key, { ...account.record, muted: body.muted });
+        return reply(true);
+      }
+      if (body.action === "change-password") {
+        if (!live.admins || !account || !isAdmin(account)) return fail("denied", 403);
+        await tx.put(account.key, { ...account.record, ...password });
+        await tx.delete([...sessions(target), "reset:" + target, "verify:" + target]);
+        return reply(true);
+      }
       const grant = assignment(body);
       if (body.action !== "delete" && !grant) return fail("invalid");
       const title = typeof body.title === "string" ? body.title.trim() : "";
@@ -408,6 +422,7 @@ export async function accountRequest(request, db, credentials, path) {
             ...account.record,
             ...grant,
             role: body.role,
+            muted: body.role === "student" && !!account.record.muted,
             title,
             disabled: body.disabled,
           });
@@ -420,6 +435,7 @@ export async function accountRequest(request, db, credentials, path) {
       await tx.delete([...sessions(user), "reset:" + user]);
     } else {
       if (!account) return fail("denied", 403);
+      if (account.record.muted) return fail("muted", 403);
       const profile = profileData(body, credentials.portal === "student");
       if (!profile || !profile.english) return fail("profile");
       for (const field of ["avatar", "banner"]) {

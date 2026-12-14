@@ -70,9 +70,10 @@ const roles = {
 const role = (row, t) => t(...roles[row.access.level]);
 function accessFields(form, t, access, create = false) {
   const box = form.querySelector(".access-choice");
-  const options = create
-    ? ["viewer", "editor", "manager"]
-    : ["student", "viewer", "editor", "manager"];
+  const options =
+    create || (access.level !== "student" && form.dataset.external === "true")
+      ? ["viewer", "editor", "manager"]
+      : ["student", "viewer", "editor", "manager"];
   box.innerHTML = `<label>${t("Access role", "权限角色")}<select name="level">${options.map((k) => `<option value="${k}">${t(...roles[k])}</option>`).join("")}</select></label>
  <p></p><div class="pair"><label><input type="checkbox" name="upload">${t("Upload site photos", "上传网站图片")}</label><label><input type="checkbox" name="publish">${t("Publish website changes", "发布网站变更")}</label></div>`;
   const { level, upload, publish } = form.elements;
@@ -116,6 +117,10 @@ function bind(form, t, fn) {
       status.textContent = ok === false ? "" : t("Saved", "已保存");
     } catch (error) {
       const errors = {
+        muted: t(
+          "Your profile is read-only while muted.",
+          "禁言期间个人资料为只读。",
+        ),
         current: t("Check your current password.", "请检查当前密码。"),
         password: t(
           "Use 12–128 characters and match both passwords.",
@@ -196,6 +201,18 @@ export function profile(root, me, t) {
       : "";
   }
   paint();
+  if (me.muted) {
+    form.querySelector(".picks").remove();
+    form.querySelector(".btn").remove();
+    form
+      .querySelectorAll("input,select,textarea")
+      .forEach((field) => (field.disabled = true));
+    form.querySelector("output").textContent = t(
+      "Muted · Your profile is read-only. You can still change your password.",
+      "已禁言 · 个人资料为只读，仍可修改密码。",
+    );
+    form.onsubmit = (e) => e.preventDefault();
+  }
   for (const file of form.querySelectorAll("[data-image]")) {
     const key = file.dataset.image;
     file.onchange = async () => {
@@ -223,10 +240,11 @@ export function profile(root, me, t) {
       paint();
     };
   }
-  bind(form, t, async (values) => {
-    await api("me", { ...values, ...images });
-    location.reload();
-  });
+  if (!me.muted)
+    bind(form, t, async (values) => {
+      await api("me", { ...values, ...images });
+      location.reload();
+    });
   bind(root.querySelector("#password"), t, async (values) => {
     await api("password", values);
     sessionStorage.removeItem(sessionKey);
@@ -234,101 +252,237 @@ export function profile(root, me, t) {
   });
 }
 export async function directory(root, me, t) {
-  const access = me.access;
-  const rows = access.students ? await api("accounts") : [];
-  const heading = access.admins
-    ? t("Accounts", "账号管理")
-    : access.students
-      ? t("Students", "学生管理")
-      : t("Admin portal", "管理后台");
-  const editor = access.edit
+  const { access } = me;
+  const sections = [
+    {
+      key: "student",
+      name: t("Student accounts", "学生账号"),
+      allowed: access.students,
+    },
+    {
+      key: "admin",
+      name: t("Admin accounts", "管理员账号"),
+      allowed: access.admins,
+    },
+  ].filter((s) => s.allowed);
+  let rows = access.students ? await api("accounts") : [];
+  let active =
+    sections.find((s) => "#" + s.key === location.hash) || sections[0];
+  const website = `<a href="/${t("en", "zh")}" target="_blank" rel="noopener">${t("View website", "浏览网站")} →</a>`;
+  const edit = access.edit
     ? `<a class="btn" href="/admin/editor">${t("Edit website", "编辑网站")} →</a>`
     : "";
-  const title = (value) =>
-    input(
-      t("Organization title (optional)", "社团职务（选填）"),
-      "title",
-      value,
-      "maxlength=60",
-    );
-  root.innerHTML = `<section class="member wide wrap"><div class="member-top"><h2>${heading}${access.students ? " · " + rows.length : ""}</h2>${editor}<button id="exit">${t("Sign out", "退出")}</button></div>
- <div class="sheet"><strong>${role(me, t)}</strong> · ${esc(me.user)}<p>${[access.admins && t("Admin management", "管理员管理"), access.students && t("Student management", "学生管理"), access.edit && t("Edit drafts", "编辑草稿"), access.upload && t("Upload photos", "上传图片"), access.publish && t("Publish", "发布")].filter(Boolean).join(" · ") || t("Read-only website access", "仅限浏览网站")}</p><a href="/${t("en", "zh")}" target="_blank" rel="noopener">${t("View website", "浏览网站")} ↗</a></div>
- ${
-   access.admins
-     ? `<details class="sheet"><summary>＋ ${t("Add administrator", "添加管理员")}</summary><form id="createAdmin"><div class="access-choice"></div>
- <div class="pair">${input(t("Admin email", "管理员邮箱"), "email", "", "type=email required maxlength=254")}${input(t("English name", "英文名"), "english", "", "required maxlength=80")}${title("")}</div>
- <p>${t("Confirm the address with the recipient first. Share the new password privately.", "请先核实对方邮箱，通过安全渠道传递新密码。")}</p>
- <div class="pair">${passwords(t)}</div>${current(t)}
- <button class="btn">${t("Create admin", "创建管理员")}</button> <output></output></form></details>`
-     : ""
- }
- ${
-   access.students
-     ? `<input type=search aria-label="${t("Search accounts", "搜索账号")}" placeholder="${t("Search names, emails or titles", "搜索姓名、邮箱或职务")}">
- <div id="people"></div>`
-     : ""
- }</section>`;
-  root.querySelector("#exit").onclick = logout;
-  if (!access.students) return;
-  const list = root.querySelector("#people"),
-    search = root.querySelector("[type=search]");
-  async function save(data) {
-    const level = data.level || "student";
-    await api("accounts", {
-      ...data,
-      level,
-      role: level === "student" ? "student" : "admin",
-      upload: !!data.upload,
-      publish: !!data.publish,
-    });
-    await directory(root, me, t);
+  root.innerHTML = `<section class="console wrap">
+    <aside>
+      <div class="identity">${avatar(me)}<div><strong>${role(me, t)}</strong><span>${esc(me.user)}</span></div></div>
+      ${sections.length ? `<h3>${t("Manage", "管理")}</h3><div class="switches"></div>` : ""}
+      <div class="shortcuts">${edit}${website}<a href="/admin/profile">${t("My profile", "我的资料")}</a><button id="exit">${t("Sign out", "退出登录")}</button></div>
+    </aside>
+    <div class="workspace">
+      <div class="list-heading"><h2></h2></div>
+      <div role="status"></div>
+      ${sections.length ? `<input type="search" aria-label="${t("Search accounts", "搜索账号")}" placeholder="${t("Search names, emails or titles", "搜索姓名、邮箱或职务")}"><div id="people"></div>` : ""}
+    </div>
+    <dialog class="member account-action" aria-labelledby="action-title"></dialog>
+  </section>`;
+  const $ = (s) => root.querySelector(s);
+  $("#exit").onclick = logout;
+  const heading = $(".list-heading"),
+    status = $("[role=status]");
+  if (!sections.length) {
+    $("h2").textContent = t("Website access", "网站权限");
+    status.textContent =
+      [
+        access.edit && t("Edit drafts", "编辑草稿"),
+        access.upload && t("Upload photos", "上传图片"),
+        access.publish && t("Publish", "发布"),
+      ]
+        .filter(Boolean)
+        .join(" · ") || t("View only", "仅浏览");
+    return;
   }
-  if (access.admins) {
-    const create = root.querySelector("#createAdmin");
-    accessFields(create, t, { level: "viewer" }, true);
-    bind(create, t, (v) => save({ ...v, action: "create" }));
+  const search = $("[type=search]"),
+    list = $("#people"),
+    dialog = $(".account-action");
+  const actions = {
+    create: t("Add admin", "添加管理员"),
+    update: t("Manage", "管理"),
+    delete: t("Delete account", "删除账号"),
+    mute: t("Mute", "禁言"),
+    unmute: t("Unmute", "解除禁言"),
+    "change-password": t("Change password", "修改密码"),
+  };
+  const button = (label, fn, style = "") => {
+    const el = document.createElement("button");
+    el.type = "button";
+    el.className = style;
+    el.textContent = label;
+    el.onclick = fn;
+    return el;
+  };
+  const group = (section) => rows.filter((row) => row.role === section.key);
+  function show(section) {
+    if (active !== section) {
+      search.value = "";
+      status.textContent = "";
+    }
+    active = section;
+    history.replaceState(null, "", location.pathname + "#" + active.key);
+    for (const s of sections) {
+      s.button.setAttribute("aria-pressed", String(active === s));
+      s.button.querySelector("span").textContent = group(s).length;
+    }
+    $("h2").textContent = active.name;
+    heading.querySelector("button")?.remove();
+    if (active.key === "admin" && access.admins)
+      heading.append(
+        button("+ " + actions.create, () => open("create"), "btn"),
+      );
+    filter();
+  }
+  for (const s of sections) {
+    s.button = button(s.name, () => show(s));
+    s.button.append(document.createElement("span"));
+    $(".switches").append(s.button);
   }
   function filter() {
+    const q = search.value.toLowerCase().trim();
     list.replaceChildren();
-    for (const row of rows) {
+    for (const row of group(active)) {
       const p = row.profile;
       if (
-        ![row.user, row.role, role(row, t), row.title, p.english, p.chinese]
+        ![row.user, role(row, t), row.title, p.english, p.chinese]
           .join(" ")
           .toLowerCase()
-          .includes(search.value.toLowerCase().trim())
+          .includes(q)
       )
         continue;
-      const el = document.createElement("details");
-      el.className = "sheet";
-      el.innerHTML = `<summary>${esc(p.english || row.user)} · ${role(row, t)} ${esc(row.title)} ${row.disabled ? t("Suspended", "已停用") : ""}<small>${esc(row.user)}</small></summary><p>${[p.chinese, p.degree, p.year, p.major].filter(Boolean).map(esc).join(" · ")}</p>`;
-      if (!row.owner && row.user !== me.user) {
-        const f = document.createElement("form");
-        f.innerHTML = `<div class="access-choice"></div>${title(row.title)}
- <label><input type=checkbox name="disabled" ${row.disabled ? "checked" : ""}>${t("Suspend account", "停用账号")}</label>${current(t)}
- <button class="btn" value="update">${t("Save access", "保存权限")}</button> <button value="delete">${t("Delete account", "删除账号")}</button> <output></output>`;
-        if (access.admins) accessFields(f, t, row.access);
-        bind(f, t, async (v, action = "update") => {
-          if (
-            action === "delete" &&
-            !confirm(t("Permanently delete ", "确定永久删除 ") + row.user + "?")
-          )
-            return false;
-          await save({ ...v, action, email: row.user, disabled: !!v.disabled });
-        });
-        el.append(f);
-      } else
-        el.append(
-          t(
-            "Protected account. Edit your own details under My profile.",
-            "受保护的账号。请在我的资料中修改个人信息。",
-          ),
+      const card = document.createElement("div");
+      card.className = "person";
+      const name = row.owner ? "President" : p.english || row.user;
+      const state = row.disabled
+        ? t("Suspended", "已停用")
+        : row.muted
+          ? t("Muted", "已禁言")
+          : t("Active", "正常");
+      card.innerHTML = `<div class="identity">${avatar(row)}<div><strong>${esc(name)} ${esc(p.chinese)}</strong><span>${esc(row.user)}</span></div></div>
+        <div class="designation">${role(row, t)}<span>${esc(row.title || [p.major, p.year].filter(Boolean).join(" · "))}</span></div>
+        <span class="state ${row.disabled || row.muted ? "limited" : ""}">${state}</span><div class="row-actions"></div>`;
+      const tools = card.querySelector(".row-actions");
+      if (row.owner || row.user === me.user) {
+        const link = document.createElement("a");
+        link.href = "/admin/profile";
+        link.textContent = t("My profile", "我的资料");
+        tools.append(link);
+      } else {
+        if (row.role === "student") {
+          const op = row.muted ? "unmute" : "mute";
+          tools.append(button(actions[op], () => open(op, row)));
+        }
+        tools.append(
+          button(actions.update, () => open("update", row), "outlined"),
         );
-      list.append(el);
+      }
+      list.append(card);
     }
     if (!list.childElementCount)
-      list.textContent = t("No matching accounts.", "找不到匹配的账号。");
+      list.textContent = q
+        ? t("No matching accounts.", "找不到匹配的账号。")
+        : t("No accounts yet.", "暂无账号。");
   }
+  function open(action, row) {
+    const create = action === "create",
+      update = action === "update",
+      remove = action === "delete",
+      password = action === "change-password";
+    const note = create
+      ? t(
+          "Confirm the address before sharing a password privately.",
+          "请先确认邮箱，再私下分享密码。",
+        )
+      : remove
+        ? t(
+            "Permanently delete this account and its profile? This affects both sign-ins.",
+            "永久删除此账号及其个人资料？学生及管理员登录均会失效。",
+          )
+        : password
+          ? t(
+              "This replaces the shared password and signs the user out of both portals.",
+              "此操作将更换共用密码，并退出两个门户的会话。",
+            )
+          : action === "mute"
+            ? t(
+                "Profile editing and photo uploads will be blocked. Sign-in and password changes stay available.",
+                "暂停编辑个人资料及上传照片，仍可登录和修改密码。",
+              )
+            : action === "unmute"
+              ? t(
+                  "Restore profile editing and photo uploads.",
+                  "恢复编辑个人资料及上传照片。",
+                )
+              : "";
+    dialog.innerHTML = `<button type="button" aria-label="${t("Close", "关闭")}">×</button>
+      <form class="sheet"><h3 id="action-title">${actions[action]}</h3>
+      ${row ? `<strong>${esc(row.user)}</strong>` : ""}
+      ${note ? `<p>${note}</p>` : ""}
+      ${create ? `<div class="pair">${input(t("Admin email", "管理员邮箱"), "email", "", "type=email required maxlength=254")}${input(t("English name", "英文名"), "english", "", "required maxlength=80")}</div>` : ""}
+      ${create || update ? `<div class="access-choice"></div>${input(t("Organization title (optional)", "社团职务（选填）"), "title", row?.title, "maxlength=60")}` : ""}
+      ${update ? `<label><input type="checkbox" name="disabled" ${row.disabled ? "checked" : ""}>${t("Suspend sign-in", "暂停登录")}</label>` : ""}
+      ${create || password ? `<div class="pair">${passwords(t)}</div>` : ""}
+      ${current(t)}
+      <div class="row-actions"><button class="btn ${remove ? "danger" : ""}">${update ? t("Save changes", "保存修改") : actions[action]}</button></div><output></output>
+      </form>`;
+    dialog.querySelector("button").onclick = () => dialog.close();
+    const form = dialog.querySelector("form");
+    if (row && !row.user.endsWith("@ufl.edu")) form.dataset.external = "true";
+    if (access.admins && (update || create))
+      accessFields(form, t, row?.access || { level: "viewer" }, create);
+    if (update) {
+      const tools = form.querySelector(".row-actions");
+      if (access.admins && row.role === "admin")
+        tools.append(
+          button(actions["change-password"], () =>
+            open("change-password", row),
+          ),
+        );
+      tools.append(button(actions.delete, () => open("delete", row), "remove"));
+    }
+    bind(form, t, async (v) => {
+      const data = { ...v, action, email: row?.user || v.email };
+      if (create || update) {
+        const level = v.level || "student";
+        Object.assign(data, {
+          level,
+          role: level === "student" ? "student" : "admin",
+          upload: !!v.upload,
+          publish: !!v.publish,
+          disabled: !!v.disabled,
+        });
+      }
+      if (action === "mute" || action === "unmute")
+        Object.assign(data, { action: "mute", muted: action === "mute" });
+      await api("accounts", data);
+      dialog.close();
+      try {
+        rows = await api("accounts");
+        if (create) search.value = "";
+        show(active);
+        status.textContent =
+          t("Saved changes for ", "已保存修改 · ") + data.email;
+      } catch {
+        status.textContent = t(
+          "Saved. Reload to refresh the list.",
+          "已保存，请刷新列表。",
+        );
+      }
+    });
+    if (!dialog.open) dialog.showModal();
+    dialog.scrollTop = 0;
+    form
+      .querySelector("input:not([type=checkbox]),select")
+      ?.focus({ preventScroll: true });
+  }
+  dialog.onclose = () => dialog.replaceChildren();
   search.oninput = filter;
-  filter();
+  show(active);
 }

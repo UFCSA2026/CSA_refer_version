@@ -6,7 +6,7 @@ import { globSync, readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 
 const base = "http://localhost:" + (Number(process.env.TEST_PORT) || 8787);
-const call = async (path, body, token, status = 200) => {
+const call = async (path, body, token, status = 200, retry = true) => {
   const res = await fetch(base + "/api/" + path, {
     method: body === undefined ? "GET" : "POST",
     redirect: "error",
@@ -16,6 +16,10 @@ const call = async (path, body, token, status = 200) => {
     },
     body: JSON.stringify(body),
   });
+  if (res.status === 429 && retry) {
+    await delay(61000);
+    return call(path, body, token, status, false);
+  }
   assert.equal(res.status, status, path);
   return res.json();
 };
@@ -143,6 +147,20 @@ await checkSiteAccess(webManager, false, true);
 const students = await call("accounts", undefined, webManager.token);
 assert(students.some((row) => row.user === email));
 assert(students.every((row) => row.role === "student"));
+const mute = { action: "mute", email, current: pw, muted: true };
+await call("accounts", mute, webManager.token);
+assert.equal((await call("me", undefined, second.token)).muted, true);
+await call("me", { ...account, bio: "Blocked" }, second.token, 403);
+await call("accounts", { ...mute, muted: false }, webManager.token);
+await call("me", { ...account, bio: "Allowed" }, second.token);
+const change = {
+  action: "change-password",
+  email: officer,
+  password: replacement,
+  confirmation: replacement,
+};
+await manage({ ...change, email }, 403);
+await manage({ action: "mute", email: officer, muted: true }, 403);
 const update = {
   action: "update",
   disabled: false,
@@ -204,8 +222,27 @@ await call(
 await call("logout", {}, admin.token);
 assert.equal((await call("me", undefined, member.token)).role, "student");
 await call("accounts", undefined, admin.token, 403);
+await call(
+  "accounts",
+  { ...change, current: pw, email },
+  webManager.token,
+  403,
+);
+await manage({ ...change, current: "incorrect" }, 403);
+await manage(change);
+await call("accounts", undefined, webManager.token, 403);
+await adminLogin(officer, pw, 401);
+const rotated = await adminLogin(officer, replacement);
+assert.equal(
+  (await call("me", undefined, rotated.token)).access.level,
+  "manager",
+);
 await manage({ action: "update", role: "student", disabled: true });
 await login(email, pw, 401);
-await manage({ action: "delete" });
+await call(
+  "accounts",
+  { action: "delete", email, current: replacement },
+  rotated.token,
+);
 await manage({ action: "delete", email: officer });
 console.log("Local account lifecycle passed.");
