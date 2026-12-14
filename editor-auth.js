@@ -1,3 +1,4 @@
+import { profileData } from "./public/member-fields.js";
 import { Buffer } from "node:buffer";
 import { scrypt, timingSafeEqual } from "node:crypto";
 import managers from "./managers.json";
@@ -11,8 +12,11 @@ const mailbox = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+$/;
 const mailDomain = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
 const tokenPattern = /^[a-f0-9]{64}$/;
 const authRoutes = new Set([
-  "/api/login", "/api/signup", "/api/verify-email",
-  "/api/forgot-password", "/api/reset-password",
+  "/api/login",
+  "/api/signup",
+  "/api/verify-email",
+  "/api/forgot-password",
+  "/api/reset-password",
 ]);
 const sender = "accounts@ufcsa.org";
 
@@ -20,20 +24,36 @@ export const reply = (value, status = 200) =>
   Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
 export const isAuthRoute = (path) => authRoutes.has(path);
 
-const normalize = (value) => typeof value === "string" ? value.trim().toLowerCase() : "";
+const normalize = (value) => (typeof value === "string" ? value.trim().toLowerCase() : "");
 const randomHex = (length) => Buffer.from(crypto.getRandomValues(new Uint8Array(length))).toString("hex");
-const digest = async (value) => Buffer.from(await crypto.subtle.digest("SHA-256", encoder.encode(value))).toString("hex");
-const matches = (left, right) => left.length === right.length && timingSafeEqual(encoder.encode(left), encoder.encode(right));
+const digest = async (value) =>
+  Buffer.from(await crypto.subtle.digest("SHA-256", encoder.encode(value))).toString("hex");
+const matches = (left, right) =>
+  left.length === right.length && timingSafeEqual(encoder.encode(left), encoder.encode(right));
 
 function validEmail(email) {
   const separator = email.indexOf("@");
   if (email.length > 254 || separator < 1 || separator > 64) return false;
   const local = email.slice(0, separator);
-  return mailbox.test(local) && !local.startsWith(".") && !local.endsWith(".") &&
-    !local.includes("..") && mailDomain.test(email.slice(separator + 1));
+  return (
+    mailbox.test(local) &&
+    !local.startsWith(".") &&
+    !local.endsWith(".") &&
+    !local.includes("..") &&
+    mailDomain.test(email.slice(separator + 1))
+  );
 }
 
 async function findAccount(storage, email) {
+  if (owner(email)) {
+    const key = "owner:" + email;
+    const saved = await storage.get(key);
+    const record =
+      saved?.bootstrap === managers[email]
+        ? saved
+        : { bootstrap: managers[email], hash: managers[email], role: "admin" };
+    return { key, record, verified: true };
+  }
   // Earlier releases recognize account: as editor enrollment. Keep public signups separate.
   const editorKey = "account:" + email;
   const editor = await storage.get(editorKey);
@@ -44,7 +64,11 @@ async function findAccount(storage, email) {
 }
 
 const hasPassword = (password) => typeof password === "string" && password !== "";
-const matchingPasswords = (password, confirmation) => hasPassword(password) && password === confirmation;
+const matchingPasswords = (password, confirmation) =>
+  hasPassword(password) && password.length >= 12 && password.length <= 128 && password === confirmation;
+const studentEmail = (email) => validEmail(email) && email.endsWith("@ufl.edu");
+const isAdmin = (account) =>
+  account.record.role ? account.record.role === "admin" : account.key.startsWith("account:");
 
 function passwordHash(password, salt) {
   // OWASP's 32 MiB scrypt setting, using Workers' native Node crypto.
@@ -78,12 +102,16 @@ export async function sessionCredentials(request) {
   return { user, hash: await digest(secret) };
 }
 
-export async function checkSession(storage, { user, hash }) {
+export async function checkSession(storage, { user, hash }, adminOnly = true) {
   const session = await storage.get("session:" + user);
   if (!session || session.expires <= Date.now() || !matches(session.hash, hash)) return false;
-  if (Object.hasOwn(managers, user) && session.verifier === managers[user]) return true;
-  const account = validEmail(user) && await findAccount(storage, user);
-  return Boolean(account?.verified && session.verifier === account.record.hash);
+  const account = await findAccount(storage, user);
+  return Boolean(
+    account?.verified &&
+    !account.record.disabled &&
+    (!adminOnly || isAdmin(account)) &&
+    session.verifier === account.record.hash,
+  );
 }
 
 async function login(db, credentials) {
@@ -91,30 +119,28 @@ async function login(db, credentials) {
   const { password } = credentials;
   if (!hasPassword(password)) return reply(null, 401);
 
-  if (legacyUsername.test(user) && Object.hasOwn(managers, user)) {
-    const verifier = managers[user];
-    if (!matches(verifier, await digest(password))) return reply(null, 401);
-    const { token, record } = await sessionFor(user, verifier);
-    await db.put("session:" + user, record);
-    return reply({ token, canPublish: true });
-  }
-
-  if (!validEmail(user)) return reply(null, 401);
+  if (!validEmail(user) && !owner(user)) return reply(null, 401);
   const account = await findAccount(db, user);
-  const actual = await passwordHash(password, account?.record.salt ?? "ufcsa-unused-account-salt");
-  if (!account?.verified || !matches(account.record.hash, actual)) return reply(null, 401);
+  const actual =
+    owner(user) && !account.record.salt
+      ? await digest(password)
+      : await passwordHash(password, account?.record.salt ?? "ufcsa-unused-account-salt");
+  if (!account?.verified || account.record.disabled || !matches(account.record.hash, actual))
+    return reply(null, 401);
   const { token, record } = await sessionFor(user, account.record.hash);
   return db.transaction(async (tx) => {
-    if ((await tx.get(account.key))?.hash !== account.record.hash) return reply(null, 401);
+    const current = await findAccount(tx, user);
+    if (!current?.verified || current.record.disabled || current.record.hash !== account.record.hash)
+      return reply(null, 401);
     await tx.put("session:" + user, record);
-    return reply({ token, canPublish: true });
+    return reply({ token, canPublish: isAdmin(current) });
   });
 }
 
 async function startChallenge(db, env, ctx, email, kind) {
-  if (!validEmail(email)) return reply({ error: "email" }, 400);
-  if (!env.ACCOUNT_EMAIL || !env.EDITOR_ORIGIN)
-    return reply({ error: "unavailable" }, 503);
+  if (!validEmail(email) || (kind === "verify" && !studentEmail(email)))
+    return reply({ error: "email" }, 400);
+  if (!env.ACCOUNT_EMAIL || !env.EDITOR_ORIGIN) return reply({ error: "unavailable" }, 503);
 
   const key = kind + ":" + email;
   const value = randomHex(kind === "verify" ? 4 : 32);
@@ -122,7 +148,7 @@ async function startChallenge(db, env, ctx, email, kind) {
   const now = Date.now();
   const created = await db.transaction(async (tx) => {
     const account = await findAccount(tx, email);
-    if (kind === "verify" ? account?.verified : !account) return false;
+    if (kind === "verify" ? account : !account) return false;
     const previous = await tx.get(key);
     if (previous?.sentAt > now - resendDelay) return false;
     await tx.put(key, { hash, sentAt: now, expires: now + challengeDuration, attempts: 0 });
@@ -133,22 +159,24 @@ async function startChallenge(db, env, ctx, email, kind) {
   let subject = "Confirm your UFCSA account";
   let text = `Enter this code on the UFCSA account form: ${value.toUpperCase()}\n\nIt expires in 20 minutes. If you did not request it, ignore this message.`;
   if (kind === "reset") {
-    const url = new URL("/admin", env.EDITOR_ORIGIN);
+    const url = new URL("/account", env.EDITOR_ORIGIN);
     url.hash = new URLSearchParams({ reset: value, email }).toString();
     subject = "Reset your UFCSA account password";
     text = `Open this link to choose a new password: ${url}\n\nIt expires in 20 minutes and can be used once. If you did not request it, ignore this message.`;
   }
-  ctx.waitUntil((async () => {
-    try {
-      await env.ACCOUNT_EMAIL.send({ from: sender, to: email, subject, text });
-    } catch {
-      // Keep the same public response for every address and allow a retry.
-      console.error("UFCSA account email delivery failed.");
-      await db.transaction(async (tx) => {
-        if ((await tx.get(key))?.hash === hash) await tx.delete(key);
-      });
-    }
-  })());
+  ctx.waitUntil(
+    (async () => {
+      try {
+        await env.ACCOUNT_EMAIL.send({ from: sender, to: email, subject, text });
+      } catch {
+        // Keep the same public response for every address and allow a retry.
+        console.error("UFCSA account email delivery failed.");
+        await db.transaction(async (tx) => {
+          if ((await tx.get(key))?.hash === hash) await tx.delete(key);
+        });
+      }
+    })(),
+  );
   return reply(true);
 }
 
@@ -156,7 +184,9 @@ async function finishSignup(db, credentials) {
   const email = normalize(credentials.email);
   const code = normalize(credentials.code);
   const { password, confirmation } = credentials;
-  if (!validEmail(email)) return reply({ error: "email" }, 400);
+  if (!studentEmail(email)) return reply({ error: "email" }, 400);
+  const profile = profileData(credentials);
+  if (!profile) return reply({ error: "profile" }, 400);
   if (!matchingPasswords(password, confirmation)) return reply({ error: "password" }, 400);
   if (!/^[a-f0-9]{8}$/.test(code)) return reply({ error: "code" }, 400);
 
@@ -174,14 +204,14 @@ async function finishSignup(db, credentials) {
   const account = await newAccount(password);
   const { token, record } = await sessionFor(email, account.hash);
   return db.transaction(async (tx) => {
-    if ((await findAccount(tx, email))?.verified) return reply({ error: "duplicate" }, 409);
+    if (await findAccount(tx, email)) return reply({ error: "duplicate" }, 409);
     const current = await tx.get(key);
     if (!current || current.expires <= Date.now() || current.hash !== codeHash || current.attempts >= 5)
       return reply({ error: "code" }, 400);
-    await tx.put("member:" + email, { ...account, verified: true });
+    await tx.put("member:" + email, { ...account, verified: true, role: "student", profile });
     await tx.put("session:" + email, record);
     await tx.delete(key);
-    return reply({ token, canPublish: true }, 201);
+    return reply({ token, canPublish: false }, 201);
   });
 }
 
@@ -204,7 +234,7 @@ async function finishReset(db, credentials) {
       return reply({ error: "reset" }, 400);
     const existing = await findAccount(tx, email);
     if (!existing) return reply({ error: "reset" }, 400);
-    await tx.put(existing.key, { ...account, verified: true });
+    await tx.put(existing.key, { ...existing.record, ...account, verified: true });
     await tx.delete("session:" + email);
     await tx.delete(key);
     return reply(true);
@@ -221,10 +251,142 @@ export async function handleAuth(request, path, db, env, ctx) {
     if (!success) return reply({ error: "limit" }, 429);
   }
   switch (path) {
-    case "/api/login": return login(db, payload);
-    case "/api/signup": return startChallenge(db, env, ctx, email, "verify");
-    case "/api/verify-email": return finishSignup(db, payload);
-    case "/api/forgot-password": return startChallenge(db, env, ctx, email, "reset");
-    case "/api/reset-password": return finishReset(db, payload);
+    case "/api/login":
+      return login(db, payload);
+    case "/api/signup":
+      return startChallenge(db, env, ctx, email, "verify");
+    case "/api/verify-email":
+      return finishSignup(db, payload);
+    case "/api/forgot-password":
+      return startChallenge(db, env, ctx, email, "reset");
+    case "/api/reset-password":
+      return finishReset(db, payload);
   }
+}
+
+// Public registration never writes an admin record. Legacy manager credentials
+// remain a recovery path and cannot be reassigned or removed in the directory.
+const owner = (user) => Object.hasOwn(managers, user);
+function summary(user, account) {
+  const a = account?.record;
+  return {
+    user,
+    role: owner(user) || isAdmin(account) ? "admin" : "student",
+    owner: owner(user),
+    disabled: !!a?.disabled,
+    verified: owner(user) || account.verified,
+    title: a?.title || "",
+    profile: a?.profile || {},
+  };
+}
+async function confirm(db, user, password) {
+  if (!hasPassword(password)) return false;
+  const a = await findAccount(db, user);
+  if (owner(user) && !a.record.salt) return matches(managers[user], await digest(password));
+  return a && matches(a.record.hash, await passwordHash(password, a.record.salt));
+}
+const fail = (error, status = 400) => reply({ error }, status);
+export async function accountRequest(request, db, credentials, path) {
+  const user = credentials.user;
+  const privileged = path === "/api/accounts";
+  if (!(await checkSession(db, credentials, privileged))) return fail("denied", 403);
+  if (request.method === "GET") {
+    if (privileged) {
+      const rows = [];
+      for (const name of Object.keys(managers)) rows.push(summary(name, await findAccount(db, name)));
+      for (const prefix of ["account:", "member:"]) {
+        const records = await db.list({ prefix });
+        for (const [key, record] of records) {
+          const email = key.slice(prefix.length);
+          const row = summary(email, {
+            key,
+            record,
+            verified: prefix === "account:" || record.verified === true,
+          });
+          row.profile = { ...row.profile };
+          delete row.profile.bio;
+          rows.push(row);
+        }
+      }
+      return reply(rows);
+    }
+    const me = summary(user, await findAccount(db, user));
+    const images = await db.get(["avatar:" + user, "banner:" + user]);
+    return reply({
+      ...me,
+      avatar: images.get("avatar:" + user),
+      banner: images.get("banner:" + user),
+    });
+  }
+  if (request.method !== "POST") return fail("method", 405);
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== "object") return fail("invalid");
+  const target = normalize(body.email);
+  let password;
+  if (privileged || path === "/api/password") {
+    if (!(await confirm(db, user, body.current))) return fail("current", 403);
+    if (privileged && (!validEmail(target) || target === user)) return fail("target");
+    if (!privileged || body.action === "create") {
+      if (!matchingPasswords(body.password, body.confirmation)) return fail("password");
+      password = await newAccount(body.password);
+    }
+  }
+  return db.transaction(async (tx) => {
+    if (!(await checkSession(tx, credentials, privileged))) return fail("denied", 403);
+    const account = await findAccount(tx, privileged ? target : user);
+    if (privileged) {
+      const title = typeof body.title === "string" ? body.title.trim() : "";
+      if (title.length > 60) return fail("invalid");
+      if (body.action === "create") {
+        if (account) return fail("duplicate", 409);
+        const name = typeof body.english === "string" && body.english.trim();
+        if (!name || name.length > 80) return fail("invalid");
+        await tx.put("account:" + target, {
+          ...password,
+          verified: true,
+          role: "admin",
+          profile: { english: name },
+          title,
+        });
+      } else {
+        if (!account) return fail("missing", 404);
+        if (body.action === "delete") {
+          await tx.delete([account.key, "avatar:" + target, "banner:" + target]);
+        } else if (body.action === "update") {
+          if (!["admin", "student"].includes(body.role) || typeof body.disabled !== "boolean")
+            return fail("invalid");
+          if (body.role === "admin" && !account.verified) return fail("unverified");
+          await tx.put(account.key, {
+            ...account.record,
+            role: body.role,
+            title,
+            disabled: body.disabled,
+          });
+        } else return fail("invalid");
+      }
+      await tx.delete(["session:" + target, "reset:" + target, "verify:" + target]);
+    } else if (path === "/api/password") {
+      if (!account) return fail("denied", 403);
+      await tx.put(account.key, { ...account.record, ...password });
+      await tx.delete(["session:" + user, "reset:" + user]);
+    } else {
+      if (!account) return fail("denied", 403);
+      const profile = profileData(body, !isAdmin(account));
+      if (!profile || !profile.english) return fail("profile");
+      for (const field of ["avatar", "banner"]) {
+        if (!(field in body)) continue;
+        const value = body[field];
+        if (value === "") await tx.delete(field + ":" + user);
+        else if (
+          typeof value === "string" &&
+          value.length <= 110000 &&
+          /^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/]+=*$/.test(value)
+        )
+          await tx.put(field + ":" + user, value);
+        else return fail("image");
+      }
+      await tx.put(account.key, { ...account.record, profile });
+    }
+    return reply(true);
+  });
 }

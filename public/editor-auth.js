@@ -1,3 +1,4 @@
+import {fields as studentFields} from "./members.js";
 let mode = "login";
 let signup;
 let reset;
@@ -19,19 +20,19 @@ export function showEditorAuth(form, title, t, signedIn, notice = "") {
 
   const passwordField = (label, name, attributes) =>
     `<label>${label}<input name="${name}" type="password" required ${attributes}></label>`;
-  const newPassword = passwordField(t("New password", "新密码"), "password", 'autocomplete="new-password"') +
-    passwordField(t("Confirm password", "确认密码"), "confirmation", 'autocomplete="new-password"');
+  const newPassword = passwordField(t("New password", "新密码"), "password", 'autocomplete="new-password" minlength="12" maxlength="128"') +
+    passwordField(t("Confirm password", "确认密码"), "confirmation", 'autocomplete="new-password" minlength="12" maxlength="128"');
   const email = `<label>${t("Email address", "邮箱地址")}<input name="email" type="email" required maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false"></label>`;
   const pages = {
     login: {
-      title: t("Editor sign in", "编辑员登录"),
+      title: location.pathname.includes("/admin")?t("Admin sign in","管理员登录"):t("UFCSA sign in","学生会登录"),
       fields: `<label>${t("Email or manager username", "邮箱或管理员用户名")}<input name="username" required maxlength="254" autocomplete="username" autocapitalize="none" spellcheck="false"></label>${passwordField(t("Password", "密码"), "password", 'autocomplete="current-password"')}`,
       button: t("Sign in", "登录"),
-      actions: `<button type="button" data-mode="signup">${t("Create account", "创建账号")}</button><button type="button" data-mode="forgot">${t("Forgot password?", "忘记密码？")}</button>`,
+      actions: `<button type="button" data-mode="signup">${t("Student sign up", "学生注册")}</button><button type="button" data-mode="forgot">${t("Forgot password?", "忘记密码？")}</button>`,
     },
     signup: {
-      title: t("Create editor account", "创建编辑员账号"),
-      fields: email + newPassword,
+      title: t("Student registration", "学生注册"),
+      fields: `<p>${t("Use your @ufl.edu email and a 12–128 character password.","请使用 @ufl.edu 邮箱和 12–128 位密码。")}</p>`+email.replace('type="email"','type="email" pattern=".+@[uU][fF][lL][.][eE][dD][uU]" placeholder="name@ufl.edu"') + studentFields(t)+newPassword,
       button: t("Send verification code", "发送验证码"),
     },
     verify: {
@@ -53,6 +54,7 @@ export function showEditorAuth(form, title, t, signedIn, notice = "") {
   };
   const page = pages[mode];
   const back = mode === "login" ? "" : `<button type="button" data-mode="login">${t("Back to sign in", "返回登录")}</button>`;
+  form.closest("section").classList.toggle("registration",mode==="signup");
   title.textContent = page.title;
   form.innerHTML = `${page.fields}<button class="btn">${page.button}</button>
     <div class="auth-links">${page.actions || ""}${back}</div>
@@ -104,8 +106,9 @@ export function showEditorAuth(form, title, t, signedIn, notice = "") {
       const result = await response.json();
       if (!response.ok) {
         const errors = {
-          email: t("Enter a valid email address.", "请输入有效的邮箱地址。"),
-          password: t("Enter a password and confirm it.", "请输入密码并确认。"),
+          email: t("Check the email address. Student signups require @ufl.edu.", "请检查邮箱。学生注册仅限 @ufl.edu。"),
+          profile:t("Complete all required profile fields.","请填写必填资料。"),
+          password: t("Use 12–128 characters and confirm your password.", "请输入密码并确认。"),
           code: t("The code is incorrect or expired. Check it or start again.", "验证码不正确或已过期。请检查或重新开始。"),
           reset: t("This reset link is invalid or expired. Request a new one.", "重置链接无效或已过期，请重新申请。"),
           duplicate: t("That account already exists. Sign in or reset your password.", "该账号已存在。请登录或重置密码。"),
@@ -130,13 +133,13 @@ export function showEditorAuth(form, title, t, signedIn, notice = "") {
           mode = "login";
           signup = undefined;
         } else if (currentMode === "verify") {
-          open("login", t("Account created. Sign in again to open the editor.", "账号已创建，请重新登录打开编辑器。"));
+          open("login", t("Account created. Sign in again to access your account.", "账号已创建，请重新登录打开编辑器。"));
         } else {
           alert.textContent = t("Unable to load content. Try signing in again.", "无法加载内容，请重新登录。");
         }
       }
     } catch {
-      alert.textContent = t("Cannot reach the editor service.", "无法连接编辑服务。");
+      alert.textContent = t("Cannot reach the account service.", "无法连接账号服务。");
     } finally {
       for (const button of buttons) button.disabled = false;
     }

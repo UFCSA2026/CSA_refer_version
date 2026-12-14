@@ -10,6 +10,7 @@ if (
 )
   throw Error("Usage: node tools/manager.mjs issue|revoke username");
 if (action === "issue") {
+  if (!Object.hasOwn(accounts, user)) throw Error("Create new administrators through /admin. This tool only rotates existing recovery credentials.");
   const secret = randomBytes(32).toString("base64url");
   accounts[user] = createHash("sha256").update(secret).digest("hex");
   console.log(

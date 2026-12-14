@@ -1,3 +1,4 @@
+import {avatar} from "./members.js";
 import { layoutFor, pageUrl } from "./layout.js";
 
 const $ = (selector) => document.querySelector(selector);
@@ -14,7 +15,7 @@ const logo = `<img src="/csa.svg" alt="" />
 
 const validHttps = (value) => typeof value === "string" && /^https:\/\//i.test(value);
 
-export function showSite(data, { lang, page, missing, admin, images = {}, selected, onLanguage }) {
+export function showSite(data, { lang, page, missing, admin, me, images = {}, selected, onLanguage }) {
   const zh = lang === "zh";
   const t = (en, cn) => zh ? cn : en;
   const tr = (pair) => esc(pair?.[+zh]);
@@ -41,7 +42,8 @@ export function showSite(data, { lang, page, missing, admin, images = {}, select
     <a class="brand" aria-label="${t("UF Chinese Student Association home", "佛大中国学生会首页")}" href="${homeHref("top")}">${logo}</a>
     <nav>${navLinks.map(([id, en, cn]) => `<a href="${homeHref(id)}">${t(en, cn)}</a>`).join("")}${customLinks.length ? `<details class="site-pages"><summary>${t("Pages", "其他页面")}</summary><div>${customLinks.join("")}</div></details>` : ""}</nav>
     <button id="lang"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12H22"/></svg>${t("中文", "English")}</button>
-    ${showJoin}<button id="menu" aria-label="${t("Menu", "菜单")}" aria-expanded="false">☰</button></div>`;
+    ${showJoin}<button id="menu" aria-label="${t("Menu", "菜单")}" aria-expanded="false">☰</button>
+    <a class="account-link" href="/account" aria-label="${me?t('My profile','我的资料'):t('Sign in','登录')}">${me?avatar(me):`<svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 22v-2a8 6 0 0 1 16 0v2"/></svg><span>${t('Login','登录')}</span>`}</a></div>`;
   $("#lang").onclick = onLanguage;
   $("#menu").onclick = () => {
     const open = $("nav").classList.toggle("open");

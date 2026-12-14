@@ -27,17 +27,23 @@ https://github.com/UFCSA2026/CSA_refer_version
 
 # 2. How the Website Works 网站如何运行
 
-Visit `/en` or `/zh`. The language toggle also works in `/admin`. Anyone can create an editor account by entering a valid email address and confirming the code sent to that inbox. Verified accounts and existing managers can upload photos, edit pages, and publish updates. Sessions stay in page memory for up to eight hours. Reloading requires signing in again. Signing in again or resetting a password revokes the previous session.
+Use **Login** at the right edge of the header or open `/account`. Students must verify an exact @ufl.edu address with an emailed code. Existing public registrations default to student access. Previously provisioned editor accounts and the protected manager retain admin rights. Sessions are saved in sessionStorage for up to eight hours. Signing in again or changing a password invalidates the previous session.
+
+The private profile supports a name, optional Chinese name, affiliation, graduation year, major, gender, short bio, profile picture and banner. The browser crops photos to JPEG before upload. Profile images stay separate from public site media. Students can update their own details and password. Email accounts can request single-use password reset links.
+
+At `/admin`, administrators can search accounts, create password-protected admins, change access and organization titles, suspend or delete users and launch the visual editor at `/admin/editor`. Confirm the recipient’s email before issuing admin credentials and share the password privately. Access changes require your own current password, invalidate the target’s session and cancel outstanding reset links. Titles grant no permissions. You cannot change your own permissions or remove the recovery manager through this interface.
 
 Enable [Cloudflare Email Sending](https://developers.cloudflare.com/email-service/get-started/send-emails/) for `ufcsa.org` so `accounts@ufcsa.org` can send signup codes and password reset links. Public signup with arbitrary recipients requires Workers Paid. On Workers Free, each recipient must also be a verified Email Service destination. For local testing, set `EDITOR_ORIGIN` in `.dev.vars` to the local Wrangler URL. Local email is simulated.
 
-Existing manager usernames also work. To issue or rotate a legacy manager password, run `node tools/manager.mjs issue username` in a private terminal and store the generated password in a password manager. Use `node tools/manager.mjs revoke username` to remove a legacy account. Changes to `managers.json` take effect on deploy. Enter production credentials only at https://ufcsa.org/admin.
+Existing manager usernames also work. To rotate an existing recovery manager password, run `node tools/manager.mjs issue username` in a private terminal and store the generated password in a password manager. Use `node tools/manager.mjs revoke username` to remove a legacy account. Changes to `managers.json` take effect on deploy. Enter production credentials only at https://ufcsa.org/admin.
 
-在管理后台输入密钥，填写中英文内容，预览后发布。活动列表中的前两项也会出现在首页轮播中。可粘贴公开的 HTTPS 图片和报名链接。草稿仅保留在当前页面，刷新或离开前请先保存。若遇到版本冲突，请先复制修改内容再刷新。
+学生在 `/account` 使用佛大邮箱注册并验证。管理员在 `/admin` 管理账号、分配权限及社团职务。点击“编辑网站”，填写中英文内容，预览后发布。活动列表中的前两项也会出现在首页轮播中。可粘贴公开的 HTTPS 图片和报名链接。草稿仅保留在当前页面，刷新或离开前请先保存。若遇到版本冲突，请先复制修改内容再刷新。
+
+Run `node tests/accounts.mjs` with Node 24 against local Wrangler only. Set TEST_MANAGER_PASSWORD to a local recovery credential, TEST_MANAGER to its username (defaults to manager), and TEST_PORT if using a port other than 8787. The test reads simulated email from Wrangler’s local directory.
 
 # 3. Content 内容
 
-Sign in at `/admin` with an editor account to open the visual site editor. Choose a page or section on the left, edit English and Chinese content on the right, and check the desktop or mobile preview before publishing. Use **Add event** for Signature Events or **Add section** for text and images, event cards, a gallery, or resource links. **New page** creates a bilingual page with its own address and an optional link in the public navigation.
+Sign in at `/admin` and choose **Edit website** to open the visual site editor. Choose a page or section on the left, edit English and Chinese content on the right, and check the desktop or mobile preview before publishing. Use **Add event** for Signature Events or **Add section** for text and images, event cards, a gallery, or resource links. **New page** creates a bilingual page with its own address and an optional link in the public navigation.
 
 Use **Upload photo** to add JPEG, PNG, WebP, or AVIF images from your computer. The editor resizes them before upload. Draft changes stay in the current browser, and draft photos appear on the public site after publishing. **Publish site** updates the working website through the editor without a GitHub push or Worker redeployment.
 

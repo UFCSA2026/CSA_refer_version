@@ -49,6 +49,7 @@ export function mountBuilder(root, { site, token, lang, signOut }) {
       <div class="builder-brand"><img src="/csa.svg" alt=""><div><strong>UFCSA</strong><span>Website editor</span></div></div>
       <div class="builder-actions">
         <span class="builder-status" role="status"></span>
+        <a href="/admin">Accounts</a>
         <a class="builder-live" target="_blank" rel="noopener" href="/en">View live ↗</a>
         <button type="button" data-signout>Sign out</button>
         <button type="button" class="builder-primary" data-publish>Publish site</button>
