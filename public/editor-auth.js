@@ -41,13 +41,13 @@ export function showEditorAuth(
     login: {
       title: adminPortal
         ? t("Admin sign in", "管理员登录")
-        : t("Student sign in", "学生登录"),
+        : t("User sign in", "用户登录"),
       fields: `<label>${adminPortal ? t("Admin email or manager username", "管理员邮箱或主管用户名") : t("UF email", "佛大邮箱")}<input name="username" ${adminPortal ? "" : 'type="email" placeholder="name@ufl.edu"'} required maxlength="254" autocomplete="username" autocapitalize="none" spellcheck="false"></label>${passwordField(t("Password", "密码"), "password", 'autocomplete="current-password"')}`,
       button: t("Sign in", "登录"),
-      actions: `${adminPortal ? "" : `<button type="button" data-mode="signup">${t("Student sign up", "学生注册")}</button>`}<button type="button" data-mode="forgot">${t("Forgot password?", "忘记密码？")}</button>`,
+      actions: `${adminPortal ? "" : `<button type="button" data-mode="signup">${t("User sign up", "用户注册")}</button>`}<button type="button" data-mode="forgot">${t("Forgot password?", "忘记密码？")}</button>`,
     },
     signup: {
-      title: t("Student registration", "学生注册"),
+      title: t("User registration", "用户注册"),
       fields:
         `<p>${t("Use your @ufl.edu email and a 12–128 character password.", "请使用 @ufl.edu 邮箱和 12–128 位密码。")}</p>` +
         email.replace(
@@ -145,16 +145,16 @@ export function showEditorAuth(
       if (!response.ok) {
         const errors = {
           student: t(
-            "Use your @ufl.edu email for student sign-in.",
-            "学生请使用 @ufl.edu 邮箱登录。",
+            "Use your @ufl.edu email for user sign-in.",
+            "用户请使用 @ufl.edu 邮箱登录。",
           ),
           admin: t(
             "This account does not have admin access.",
             "该账号没有管理权限。",
           ),
           email: t(
-            "Check the email address. Student signups require @ufl.edu.",
-            "请检查邮箱。学生注册仅限 @ufl.edu。",
+            "Check the email address. User signups require @ufl.edu.",
+            "请检查邮箱。用户注册仅限 @ufl.edu。",
           ),
           profile: t(
             "Complete all required profile fields.",

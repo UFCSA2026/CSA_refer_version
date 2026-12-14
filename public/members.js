@@ -65,15 +65,19 @@ const roles = {
   manager: ["Web Manager", "网站主管"],
   editor: ["Web Editor", "网站编辑"],
   viewer: ["Viewer", "只读用户"],
-  student: ["Student", "学生"],
 };
-const role = (row, t) => t(...roles[row.access.level]);
-function accessFields(form, t, access, create = false) {
+const groups = {
+  student: ["Students", "学生"],
+  board: ["UFCSA Board", "UFCSA 理事会"],
+  member: ["UFCSA Member", "UFCSA 会员"],
+};
+const role = (row, t) =>
+  row.role === "student"
+    ? t(...(groups[row.membership] || groups.student))
+    : t(...roles[row.access.level]);
+function accessFields(form, t, access) {
   const box = form.querySelector(".access-choice");
-  const options =
-    create || (access.level !== "student" && form.dataset.external === "true")
-      ? ["viewer", "editor", "manager"]
-      : ["student", "viewer", "editor", "manager"];
+  const options = ["viewer", "editor", "manager"];
   box.innerHTML = `<label>${t("Access role", "权限角色")}<select name="level">${options.map((k) => `<option value="${k}">${t(...roles[k])}</option>`).join("")}</select></label>
  <p></p><div class="pair"><label><input type="checkbox" name="upload">${t("Upload site photos", "上传网站图片")}</label><label><input type="checkbox" name="publish">${t("Publish website changes", "发布网站变更")}</label></div>`;
   const { level, upload, publish } = form.elements;
@@ -85,18 +89,14 @@ function accessFields(form, t, access, create = false) {
     publish.checked = editable && (initial ? access.publish : true);
     box.querySelector("p").textContent = {
       manager: t(
-        "Manage students and edit site drafts.",
-        "管理学生账号并编辑网站草稿。",
+        "Manage users and edit site drafts.",
+        "管理用户账号并编辑网站草稿。",
       ),
       editor: t(
         "Edit site drafts without account access.",
         "编辑网站草稿，无账号管理权限。",
       ),
       viewer: t("View the website only.", "仅浏览网站。"),
-      student: t(
-        "Student sign-in only. No admin access.",
-        "仅限学生登录，无管理权限。",
-      ),
     }[level.value];
   }
   level.onchange = () => update(false);
@@ -130,13 +130,20 @@ function bind(form, t, fn) {
           "Account already exists. Use the directory to change access.",
           "该账号已存在，请在账号列表中更改权限。",
         ),
+        missing: t(
+          "No user found for that address.",
+          "未找到此邮箱对应的用户。",
+        ),
         denied: t("Sign in again to continue.", "请重新登录。"),
         limit: t("Wait a minute before trying again.", "请稍等一分钟。"),
         image: t(
           "Choose a smaller JPG, PNG or WebP.",
           "请选择较小的 JPG、PNG 或 WebP 图片。",
         ),
-        unverified: t("Verify this email before promoting.", "请先验证邮箱。"),
+        unverified: t(
+          "Choose a verified, active user.",
+          "请选择已验证且未停用的用户。",
+        ),
       };
       status.textContent =
         errors[error.message] ||
@@ -256,12 +263,17 @@ export async function directory(root, me, t) {
   const sections = [
     {
       key: "student",
-      name: t("Student accounts", "学生账号"),
+      name: t("User accounts", "用户账号"),
       allowed: access.students,
     },
+    ...["board", "member"].map((key) => ({
+      key,
+      name: t(...groups[key]),
+      allowed: access.students,
+    })),
     {
       key: "admin",
-      name: t("Admin accounts", "管理员账号"),
+      name: t("Admin portal", "管理后台"),
       allowed: access.admins,
     },
   ].filter((s) => s.allowed);
@@ -306,6 +318,9 @@ export async function directory(root, me, t) {
     dialog = $(".account-action");
   const actions = {
     create: t("Add admin", "添加管理员"),
+    membership: t("Membership", "会员身份"),
+    enroll: t("Add existing user", "添加已有用户"),
+    revoke: t("Remove admin access", "移除管理权限"),
     update: t("Manage", "管理"),
     delete: t("Delete account", "删除账号"),
     mute: t("Mute", "禁言"),
@@ -320,7 +335,16 @@ export async function directory(root, me, t) {
     el.onclick = fn;
     return el;
   };
-  const group = (section) => rows.filter((row) => row.role === section.key);
+  const group = (section) =>
+    rows.filter((row) => {
+      if (section.key === "admin") return row.role === "admin";
+      return (
+        row.role === "student" &&
+        (section.key === "student" ||
+          row.membership === section.key ||
+          (section.key === "member" && row.membership === "board"))
+      );
+    });
   function show(section) {
     if (active !== section) {
       search.value = "";
@@ -332,10 +356,12 @@ export async function directory(root, me, t) {
       s.button.setAttribute("aria-pressed", String(active === s));
       s.button.querySelector("span").textContent = group(s).length;
     }
-    $("h2").textContent = active.name;
-    heading.querySelector("button")?.remove();
+    $("h2").textContent =
+      active.key === "admin" ? t("Admin accounts", "管理员账号") : active.name;
+    heading.querySelectorAll("button").forEach((el) => el.remove());
     if (active.key === "admin" && access.admins)
       heading.append(
+        button(actions.enroll, () => open("enroll"), "outlined"),
         button("+ " + actions.create, () => open("create"), "btn"),
       );
     filter();
@@ -369,18 +395,19 @@ export async function directory(root, me, t) {
         <div class="designation">${role(row, t)}<span>${esc(row.title || [p.major, p.year].filter(Boolean).join(" · "))}</span></div>
         <span class="state ${row.disabled || row.muted ? "limited" : ""}">${state}</span><div class="row-actions"></div>`;
       const tools = card.querySelector(".row-actions");
-      if (row.owner || row.user === me.user) {
+      if (row.owner || (row.role === "admin" && row.user === me.user)) {
         const link = document.createElement("a");
         link.href = "/admin/profile";
         link.textContent = t("My profile", "我的资料");
         tools.append(link);
       } else {
-        if (row.role === "student") {
+        if (row.role === "student" && !row.membershipOnly) {
           const op = row.muted ? "unmute" : "mute";
           tools.append(button(actions[op], () => open(op, row)));
         }
+        const editAction = row.role === "student" ? "membership" : "update";
         tools.append(
-          button(actions.update, () => open("update", row), "outlined"),
+          button(actions[editAction], () => open(editAction, row), "outlined"),
         );
       }
       list.append(card);
@@ -392,52 +419,85 @@ export async function directory(root, me, t) {
   }
   function open(action, row) {
     const create = action === "create",
+      enroll = action === "enroll",
+      membership = action === "membership",
       update = action === "update",
+      moderate = update || (membership && !row.membershipOnly),
+      grant = create || enroll || update,
       remove = action === "delete",
       password = action === "change-password";
-    const note = create
+    const note = membership
       ? t(
-          "Confirm the address before sharing a password privately.",
-          "请先确认邮箱，再私下分享密码。",
+          "Board members also appear in UFCSA Member. Membership never grants admin access.",
+          "理事会成员也会列入会员名单。会员身份不会授予后台权限。",
         )
-      : remove
+      : enroll
         ? t(
-            "Permanently delete this account and its profile? This affects both sign-ins.",
-            "永久删除此账号及其个人资料？学生及管理员登录均会失效。",
+            "Enter a verified user's email. They will use their existing password at /admin.",
+            "输入已验证的用户邮箱。该用户可使用原密码登录管理后台。",
           )
-        : password
+        : action === "revoke"
           ? t(
-              "This replaces the shared password and signs the user out of both portals.",
-              "此操作将更换共用密码，并退出两个门户的会话。",
+              "Keep the user profile and membership and remove portal access?",
+              "保留用户资料和会员身份并移除管理权限？",
             )
-          : action === "mute"
+          : create
             ? t(
-                "Profile editing and photo uploads will be blocked. Sign-in and password changes stay available.",
-                "暂停编辑个人资料及上传照片，仍可登录和修改密码。",
+                "Confirm the address before sharing a password privately.",
+                "请先确认邮箱，再私下分享密码。",
               )
-            : action === "unmute"
+            : remove
               ? t(
-                  "Restore profile editing and photo uploads.",
-                  "恢复编辑个人资料及上传照片。",
+                  "Permanently delete this account and its profile? This affects both sign-ins.",
+                  "永久删除此账号及其个人资料？用户及管理员登录均会失效。",
                 )
-              : "";
+              : password
+                ? t(
+                    "This replaces the shared password and signs the user out of both portals.",
+                    "此操作将更换共用密码，并退出两个门户的会话。",
+                  )
+                : action === "mute"
+                  ? t(
+                      "Profile editing and photo uploads will be blocked. Sign-in and password changes stay available.",
+                      "暂停编辑个人资料及上传照片，仍可登录和修改密码。",
+                    )
+                  : action === "unmute"
+                    ? t(
+                        "Restore profile editing and photo uploads.",
+                        "恢复编辑个人资料及上传照片。",
+                      )
+                    : "";
     dialog.innerHTML = `<button type="button" aria-label="${t("Close", "关闭")}">×</button>
       <form class="sheet"><h3 id="action-title">${actions[action]}</h3>
       ${row ? `<strong>${esc(row.user)}</strong>` : ""}
       ${note ? `<p>${note}</p>` : ""}
       ${create ? `<div class="pair">${input(t("Admin email", "管理员邮箱"), "email", "", "type=email required maxlength=254")}${input(t("English name", "英文名"), "english", "", "required maxlength=80")}</div>` : ""}
-      ${create || update ? `<div class="access-choice"></div>${input(t("Organization title (optional)", "社团职务（选填）"), "title", row?.title, "maxlength=60")}` : ""}
-      ${update ? `<label><input type="checkbox" name="disabled" ${row.disabled ? "checked" : ""}>${t("Suspend sign-in", "暂停登录")}</label>` : ""}
+      ${
+        membership
+          ? `<label>${actions.membership}<select name="membership">${Object.keys(
+              groups,
+            )
+              .map(
+                (k) =>
+                  `<option value="${k}" ${k === row.membership ? "selected" : ""}>${t(...groups[k])}</option>`,
+              )
+              .join("")}</select></label>`
+          : ""
+      }
+      ${enroll ? input(t("User email", "用户邮箱"), "email", "", "type=email required maxlength=254") : ""}
+      ${grant ? '<div class="access-choice"></div>' : ""}
+      ${grant || moderate ? `${input(t("Organization title (optional)", "社团职务（选填）"), "title", row?.title, "maxlength=60")}` : ""}
+      ${moderate ? `<label><input type="checkbox" name="disabled" ${row.disabled ? "checked" : ""}>${t("Suspend sign-in", "暂停登录")}</label>` : ""}
       ${create || password ? `<div class="pair">${passwords(t)}</div>` : ""}
       ${current(t)}
-      <div class="row-actions"><button class="btn ${remove ? "danger" : ""}">${update ? t("Save changes", "保存修改") : actions[action]}</button></div><output></output>
+      <div class="row-actions"><button class="btn ${remove ? "danger" : ""}">${update || membership ? t("Save changes", "保存修改") : actions[action]}</button></div><output></output>
       </form>`;
     dialog.querySelector("button").onclick = () => dialog.close();
     const form = dialog.querySelector("form");
-    if (row && !row.user.endsWith("@ufl.edu")) form.dataset.external = "true";
-    if (access.admins && (update || create))
-      accessFields(form, t, row?.access || { level: "viewer" }, create);
-    if (update) {
+
+    if (access.admins && grant)
+      accessFields(form, t, row?.access || { level: "viewer" });
+    if (moderate) {
       const tools = form.querySelector(".row-actions");
       if (access.admins && row.role === "admin")
         tools.append(
@@ -445,27 +505,28 @@ export async function directory(root, me, t) {
             open("change-password", row),
           ),
         );
+      if (update && row.user.endsWith("@ufl.edu"))
+        tools.append(
+          button(actions.revoke, () => open("revoke", row), "remove"),
+        );
       tools.append(button(actions.delete, () => open("delete", row), "remove"));
     }
     bind(form, t, async (v) => {
       const data = { ...v, action, email: row?.user || v.email };
-      if (create || update) {
-        const level = v.level || "student";
+      if (grant)
         Object.assign(data, {
-          level,
-          role: level === "student" ? "student" : "admin",
+          role: "admin",
           upload: !!v.upload,
           publish: !!v.publish,
-          disabled: !!v.disabled,
         });
-      }
+      if (moderate) data.disabled = !!v.disabled;
       if (action === "mute" || action === "unmute")
         Object.assign(data, { action: "mute", muted: action === "mute" });
       await api("accounts", data);
       dialog.close();
       try {
         rows = await api("accounts");
-        if (create) search.value = "";
+        if (create || enroll) search.value = "";
         show(active);
         status.textContent =
           t("Saved changes for ", "已保存修改 · ") + data.email;

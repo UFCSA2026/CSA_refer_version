@@ -174,7 +174,31 @@ await call(
   webManager.token,
   403,
 );
-await call("accounts", { ...update, title: "Treasurer" }, webManager.token);
+const classify = {
+  action: "membership",
+  email,
+  current: pw,
+  membership: "board",
+};
+await call(
+  "accounts",
+  { ...classify, membership: "admin" },
+  webManager.token,
+  400,
+);
+await call("accounts", classify, webManager.token);
+assert.equal((await call("me", undefined, second.token)).membership, "board");
+await adminLogin(email, pw, 403);
+await manage(
+  { action: "update", role: "admin", level: "manager", disabled: false },
+  403,
+);
+await call(
+  "accounts",
+  { ...classify, action: "enroll", role: "admin", level: "manager" },
+  webManager.token,
+  403,
+);
 await call(
   "accounts",
   { ...update, email: officer, action: "create" },
@@ -196,7 +220,7 @@ await call(
   403,
 );
 await manage({
-  action: "update",
+  action: "enroll",
   role: "admin",
   disabled: false,
   level: "editor",
@@ -207,6 +231,19 @@ await manage({
 await call("me", undefined, second.token, 403);
 const member = await login(email, pw);
 const admin = await adminLogin(email, pw);
+const dual = (await call("accounts", undefined, webManager.token)).filter(
+  (r) => r.user === email,
+);
+assert.equal(dual.length, 1);
+assert.equal(dual[0].membershipOnly, true);
+assert.equal(dual[0].membership, "board");
+assert.equal(dual[0].access.level, "student");
+await call(
+  "accounts",
+  { ...classify, membership: "member", disabled: true, title: "bad" },
+  webManager.token,
+);
+assert.equal((await call("me", undefined, member.token)).membership, "member");
 assert.equal(member.canPublish, false);
 assert.equal(admin.canPublish, true);
 await call("accounts", undefined, member.token, 403);
@@ -237,7 +274,14 @@ assert.equal(
   (await call("me", undefined, rotated.token)).access.level,
   "manager",
 );
-await manage({ action: "update", role: "student", disabled: true });
+await manage({ action: "revoke" });
+await adminLogin(email, pw, 403);
+await manage({
+  action: "membership",
+  membership: "student",
+  title: "",
+  disabled: true,
+});
 await login(email, pw, 401);
 await call(
   "accounts",

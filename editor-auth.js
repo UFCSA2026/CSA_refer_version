@@ -67,8 +67,7 @@ const hasPassword = (password) => typeof password === "string" && password !== "
 const matchingPasswords = (password, confirmation) =>
   hasPassword(password) && password.length >= 12 && password.length <= 128 && password === confirmation;
 const studentEmail = (email) => validEmail(email) && email.endsWith("@ufl.edu");
-const isAdmin = (account) =>
-  account.record.role ? account.record.role === "admin" : account.key.startsWith("account:");
+const isAdmin = (account) => account.record.role === "admin";
 
 function passwordHash(password, salt) {
   // OWASP's 32 MiB scrypt setting, using Workers' native Node crypto.
@@ -288,7 +287,7 @@ function permissions(user, account) {
   };
 }
 function assignment(body) {
-  if (body.role === "student") return { level: "student", upload: false, publish: false };
+  if (body.role !== "admin") return null;
   if (!levels.includes(body.level)) return null;
   return {
     level: body.level,
@@ -301,6 +300,7 @@ function summary(user, account) {
   return {
     user,
     role: owner(user) || isAdmin(account) ? "admin" : "student",
+    membership: a?.membership || "student",
     owner: owner(user),
     access: permissions(user, account),
     disabled: !!a?.disabled,
@@ -335,10 +335,20 @@ export async function accountRequest(request, db, credentials, path) {
             record,
             verified: prefix === "account:" || record.verified === true,
           });
-          if (!access.admins && row.role === "admin") continue;
+
           row.profile = { ...row.profile };
           delete row.profile.bio;
-          rows.push(row);
+          if (row.role === "admin" && studentEmail(email)) {
+            // UF admins also have a user profile. Expose membership separately from portal grants.
+            rows.push({
+              ...row,
+              role: "student",
+              access: { level: "student" },
+              title: "",
+              membershipOnly: true,
+            });
+          }
+          if (access.admins || row.role !== "admin") rows.push(row);
         }
       }
       return reply(rows);
@@ -360,7 +370,8 @@ export async function accountRequest(request, db, credentials, path) {
   let password;
   if (privileged || path === "/api/password") {
     if (!(await confirm(db, user, body.current))) return fail("current", 403);
-    if (privileged && (!validEmail(target) || target === user)) return fail("target");
+    if (privileged && (!validEmail(target) || (target === user && body.action !== "membership")))
+      return fail("target");
     if (privileged && ["create", "change-password"].includes(body.action) && !access.admins)
       return fail("denied", 403);
     if (!privileged || ["create", "change-password"].includes(body.action)) {
@@ -373,15 +384,38 @@ export async function accountRequest(request, db, credentials, path) {
     if (!live) return fail("denied", 403);
     const account = await findAccount(tx, privileged ? target : user);
     if (privileged) {
-      if (
-        !live.admins &&
-        (!live.students ||
-          !account ||
-          isAdmin(account) ||
-          body.action === "create" ||
-          (body.action === "update" && body.role !== "student"))
-      )
-        return fail("denied", 403);
+      if (!live.students) return fail("denied", 403);
+      const admin = account && isAdmin(account);
+      if (body.action === "membership") {
+        if (!account || !studentEmail(target) || body.role || body.level || body.upload || body.publish)
+          return fail("denied", 403);
+        if (!["student", "member", "board"].includes(body.membership)) return fail("invalid");
+        const next = { ...account.record, membership: body.membership };
+        if (!admin && body.disabled !== undefined) {
+          if (typeof body.disabled !== "boolean" || typeof body.title !== "string" || body.title.length > 60)
+            return fail("invalid");
+          next.title = body.title.trim();
+          next.disabled = body.disabled;
+          if (next.disabled) await tx.delete(sessions(target));
+        }
+        await tx.put(account.key, next);
+        return reply(true);
+      }
+      if (!live.admins && (admin || !["mute", "delete"].includes(body.action))) return fail("denied", 403);
+      if (body.action === "revoke") {
+        if (!admin || !studentEmail(target)) return fail("denied", 403);
+        await tx.put(account.key, {
+          ...account.record,
+          role: "student",
+          level: "student",
+          upload: false,
+          publish: false,
+          title: "",
+        });
+        await tx.delete([...sessions(target), "reset:" + target, "verify:" + target]);
+        return reply(true);
+      }
+      if (body.action === "update" && !admin) return fail("denied", 403);
       if (body.action === "mute") {
         if (!account || isAdmin(account) || typeof body.muted !== "boolean") return fail("denied", 403);
         await tx.put(account.key, { ...account.record, muted: body.muted });
@@ -414,15 +448,17 @@ export async function accountRequest(request, db, credentials, path) {
         if (!account) return fail("missing", 404);
         if (body.action === "delete") {
           await tx.delete([account.key, "avatar:" + target, "banner:" + target]);
+        } else if (body.action === "enroll") {
+          if (admin) return fail("duplicate", 409);
+          if (!account.verified || account.record.disabled) return fail("unverified");
+          await tx.put(account.key, { ...account.record, ...grant, role: "admin", title });
         } else if (body.action === "update") {
-          if (!["admin", "student"].includes(body.role) || typeof body.disabled !== "boolean")
-            return fail("invalid");
+          if (typeof body.disabled !== "boolean") return fail("invalid");
           if (body.role === "admin" && !account.verified) return fail("unverified");
           await tx.put(account.key, {
             ...account.record,
             ...grant,
             role: body.role,
-            muted: body.role === "student" && !!account.record.muted,
             title,
             disabled: body.disabled,
           });
