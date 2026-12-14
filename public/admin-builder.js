@@ -1,0 +1,630 @@
+import { blockId, homeSections, layoutFor, mediaReferences, mediaSizeLimit, newItem, newSection, pageUrl, previewChannel, sectionTemplates, siteSizeLimit, slugify } from "./layout.js";
+import { valid } from "./schema.js";
+
+const node = (tag, className = "", content) => {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (content !== undefined) element.append(content);
+  return element;
+};
+
+function button(label, action, className = "") {
+  const element = node("button", className, label);
+  element.type = "button";
+  element.onclick = action;
+  return element;
+}
+
+function move(items, from, to) {
+  items.splice(to, 0, items.splice(from, 1)[0]);
+}
+
+const itemNames = { events: "event", gallery: "photo", resources: "resource", directory: "entry" };
+const icons = { story: "¶", events: "◇", gallery: "▧", resources: "↗", builtin: "▤" };
+
+export function mountBuilder(root, { site, token, lang, signOut }) {
+  const auth = { Authorization: "Bearer " + token };
+  const storageKey = "ufcsa-editor-draft:" + token.slice(0, token.lastIndexOf("."));
+  let saved;
+  try { saved = JSON.parse(localStorage.getItem(storageKey)); } catch {}
+  const restored = saved?.version === site.version && saved.data;
+  let draft = structuredClone(restored || site.data);
+  draft.layout = layoutFor(draft);
+  let version = site.version;
+  let pageId = "";
+  let selected = "hero";
+  let dirty = Boolean(restored);
+  let dead = false;
+  let publishing = false;
+  let pendingUploads = 0;
+  let frameRequest;
+  let frameFocus = "top";
+  let draftTimer;
+  const images = {};
+  const photoControls = new WeakMap();
+  const studio = node("div", "builder");
+  studio.dataset.pane = "preview";
+  studio.innerHTML = `
+    <div class="builder-bar">
+      <div class="builder-brand"><img src="/csa.svg" alt=""><div><strong>UFCSA</strong><span>Website editor</span></div></div>
+      <div class="builder-actions">
+        <span class="builder-status" role="status"></span>
+        <a class="builder-live" target="_blank" rel="noopener" href="/en">View live ↗</a>
+        <button type="button" data-signout>Sign out</button>
+        <button type="button" class="builder-primary" data-publish>Publish site</button>
+      </div>
+    </div>
+    <div class="builder-panels" aria-label="Editor panels">
+      <button type="button" data-panel="structure">Pages</button>
+      <button type="button" data-panel="preview">Preview</button>
+      <button type="button" data-panel="inspector">Edit</button>
+    </div>
+    <div class="builder-workspace">
+      <aside class="builder-outline" aria-label="Pages and sections"></aside>
+      <section class="builder-canvas" aria-label="Site preview">
+        <div class="builder-preview-bar">
+          <div class="builder-location"><strong>Preview</strong><span></span></div>
+          <div class="builder-preview-controls">
+            <div class="builder-toggle" role="group" aria-label="Preview language">
+              <button type="button" data-lang="en">EN</button><button type="button" data-lang="zh" lang="zh-Hans">中文</button>
+            </div>
+            <div class="builder-toggle" role="group" aria-label="Preview device">
+              <button type="button" data-device="desktop">Desktop</button><button type="button" data-device="mobile">Mobile</button>
+            </div>
+          </div>
+        </div>
+        <div class="builder-stage" data-device="desktop"><iframe title="Site preview"></iframe></div>
+      </section>
+      <aside class="builder-inspector" aria-label="Content settings"></aside>
+    </div>
+    <dialog class="builder-templates" aria-labelledby="builder-template-title">
+      <div class="builder-dialog-head"><h2 id="builder-template-title">Add a section</h2><button type="button" aria-label="Close section templates">×</button></div>
+      <div class="builder-template-list"></div>
+    </dialog>`;
+  root.replaceChildren(studio);
+
+  const find = (selector) => studio.querySelector(selector);
+  const outline = find(".builder-outline");
+  const inspector = find(".builder-inspector");
+  const frame = find("iframe");
+  const stage = find(".builder-stage");
+  const status = find(".builder-status");
+  const publishButton = find("[data-publish]");
+  const templates = find(".builder-templates");
+  const page = () => draft.layout.pages.find((item) => item.id === pageId);
+  const blocks = () => page()?.sections || draft.layout.home;
+  const block = () => blocks().find((entry) => entry.id === selected);
+  const liveImages = mediaReferences(site.data);
+  const title = (pair) => pair?.[0] || pair?.[1] || "Untitled";
+
+  setStatus(restored ? "Draft restored" : saved ? "A newer version is live. Your older draft is still saved on this device." : "Live version");
+  find("[data-signout]").onclick = signOut;
+  publishButton.onclick = publish;
+  templates.querySelector(".builder-dialog-head button").onclick = () => templates.close();
+  for (const [type, template] of Object.entries(sectionTemplates)) {
+    const option = button("", () => {
+      const entry = newSection(type);
+      blocks().push(entry);
+      selected = entry.id;
+      templates.close();
+      refresh("section", "inspector");
+      changed();
+    }, "builder-template");
+    const icon = node("span", "builder-icon", icons[type]);
+    icon.setAttribute("aria-hidden", "true");
+    const info = node("span");
+    info.append(node("strong", "", template.name[0]), node("small", "", template.hint[0]));
+    option.append(icon, info);
+    find(".builder-template-list").append(option);
+  }
+
+  for (const control of studio.querySelectorAll("[data-panel]"))
+    control.onclick = () => choosePane(control.dataset.panel);
+  for (const control of studio.querySelectorAll("[data-lang]"))
+    control.onclick = () => { lang = control.dataset.lang; updatePreviewBar(); queueFrame(); };
+  for (const control of studio.querySelectorAll("button[data-device]"))
+    control.onclick = () => { stage.dataset.device = control.dataset.device; resizePreview(); updatePreviewBar(); };
+
+  const stageSize = new ResizeObserver(resizePreview);
+  stageSize.observe(stage);
+  const observerEvents = new AbortController();
+  window.addEventListener("message", receiveFrame, { signal: observerEvents.signal });
+  window.addEventListener("pagehide", saveDraft, { signal: observerEvents.signal });
+  frame.src = pageUrl(lang) + "?builder-preview=1";
+  refresh("top");
+  for (const id of mediaReferences(draft)) {
+    if (liveImages.has(id)) continue;
+    fetch("/api/media/" + id, { headers: auth }).then((response) => response.ok ? response.blob() : null).then((image) => {
+      if (!image || dead) return;
+      const path = "/media/" + id;
+      images[path] = URL.createObjectURL(image);
+      for (const preview of inspector.querySelectorAll("[data-photo]")) {
+        if (preview.dataset.photo === path) preview.src = images[path];
+      }
+      queueFrame();
+    }).catch(() => {});
+  }
+
+  return () => {
+    saveDraft();
+    dead = true;
+    clearTimeout(draftTimer);
+    cancelAnimationFrame(frameRequest);
+    stageSize.disconnect();
+    observerEvents.abort();
+    for (const image of Object.values(images)) URL.revokeObjectURL(image);
+  };
+
+  function setStatus(message, error = false) {
+    status.textContent = message;
+    status.dataset.error = String(error);
+  }
+
+  function choosePane(pane) {
+    studio.dataset.pane = pane;
+    for (const choice of studio.querySelectorAll("[data-panel]")) choice.setAttribute("aria-pressed", choice.dataset.panel === pane);
+  }
+
+  function updatePreviewBar() {
+    find(".builder-location span").textContent = pageUrl(lang, page());
+    for (const choice of studio.querySelectorAll("[data-lang]")) choice.setAttribute("aria-pressed", choice.dataset.lang === lang);
+    for (const choice of studio.querySelectorAll("button[data-device]")) choice.setAttribute("aria-pressed", choice.dataset.device === stage.dataset.device);
+  }
+
+  function resizePreview() {
+    const width = stage.clientWidth - 24;
+    const height = stage.clientHeight - 24;
+    if (width < 1 || height < 1) return;
+    const desired = stage.dataset.device === "mobile" ? 390 : Math.max(width, 1240);
+    const scale = Math.min(1, width / desired);
+    frame.style.width = desired + "px";
+    frame.style.height = height / scale + "px";
+    frame.style.zoom = scale;
+  }
+
+  function receiveFrame(event) {
+    const message = event.data;
+    if (event.origin !== location.origin || event.source !== frame.contentWindow || message?.channel !== previewChannel) return;
+    if (message.type === "ready") queueFrame("top");
+    if (message.type === "language") {
+      lang = lang === "en" ? "zh" : "en";
+      updatePreviewBar();
+      queueFrame();
+    }
+    if (message.type === "select" && blocks().some((entry) => message.id === entry.id) && selected !== message.id) {
+      selected = message.id;
+      refresh();
+    }
+  }
+
+  function queueFrame(focus) {
+    if (focus) frameFocus = focus;
+    cancelAnimationFrame(frameRequest);
+    frameRequest = requestAnimationFrame(() => {
+      frame.contentWindow?.postMessage({
+        channel: previewChannel, type: "render", data: draft, pageId, lang, images, selected, focus: frameFocus,
+      }, location.origin);
+      frameFocus = undefined;
+    });
+  }
+
+  function changed() {
+    dirty = true;
+    setStatus("Saving draft…");
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(saveDraft, 300);
+    queueFrame();
+  }
+
+  function saveDraft() {
+    if (!dirty) return;
+    try {
+      localStorage.setItem(storageKey, JSON.stringify({ version, data: draft }));
+      if (!publishing) setStatus("Draft saved on this device");
+    } catch {
+      if (!publishing) setStatus("Couldn’t save draft on this device.", true);
+    }
+  }
+
+  async function publish() {
+    clearTimeout(draftTimer);
+    saveDraft();
+    const error = publishError();
+    if (error) return setStatus(error, true);
+    const data = JSON.stringify({ version, data: draft });
+    if (new Blob([data]).size > siteSizeLimit) return setStatus("This update is too large. Shorten some text and try again.", true);
+    publishing = true;
+    publishButton.disabled = true;
+    inspector.inert = true;
+    outline.inert = true;
+    find("[data-signout]").disabled = true;
+    setStatus("Publishing…");
+    try {
+      const response = await fetch("/api/site", {
+        method: "PUT", headers: { ...auth, "Content-Type": "application/json" }, body: data,
+      });
+      if (response.status === 409) return setStatus("Someone published a newer version. Your draft is saved on this device.", true);
+      if (response.status === 401 || response.status === 403) return setStatus("Sign in again to publish your draft.", true);
+      if (!response.ok) {
+        const result = await response.json().catch(() => null);
+        return setStatus(result?.error === "image-unavailable" ? "A draft photo is unavailable. Upload it again or remove it." : "Couldn’t publish this update. Try again.", true);
+      }
+      version = (await response.json()).version;
+      dirty = false;
+      try { localStorage.removeItem(storageKey); } catch {}
+      setStatus("Published to the website");
+    } catch {
+      setStatus("Couldn’t reach the website. Your draft is saved on this device.", true);
+    } finally {
+      publishing = false;
+      publishButton.disabled = false;
+      find("[data-signout]").disabled = false;
+      inspector.inert = false;
+      outline.inert = false;
+    }
+  }
+
+  function publishError() {
+    const pages = draft.layout.pages;
+    if (pages.some((item) => !item.slug) || new Set(pages.map((item) => item.slug)).size !== pages.length)
+      return "Give each page a unique web address.";
+    if ([...draft.layout.home, ...pages.flatMap((item) => item.sections)].some((entry) =>
+      entry.type === "gallery" && entry.items.some((item) => !item.image)))
+      return "Add an image to each gallery photo or remove the empty photo.";
+    if (!valid(draft)) return "Check that every title has both languages, required fields are filled, and website links start with https://.";
+    return "";
+  }
+
+  function refresh(focus, pane = studio.dataset.pane) {
+    drawOutline();
+    drawInspector();
+    choosePane(pane);
+    updatePreviewBar();
+    queueFrame(focus);
+  }
+
+  function drawOutline() {
+    outline.replaceChildren();
+    const pageList = node("div", "builder-list");
+    pageList.append(outlineRow("Home", "⌂", !pageId, () => selectPage("")));
+    for (const entry of draft.layout.pages) {
+      pageList.append(outlineRow(title(entry.title), "▱", pageId === entry.id, () => selectPage(entry.id)));
+    }
+    const addPage = button("+ New page", () => {
+      let slug = "new-page";
+      for (let ordinal = 2; draft.layout.pages.some((entry) => entry.slug === slug); ordinal++) slug = "new-page-" + ordinal;
+      const entry = { id: blockId("p"), title: ["New page", "新页面"], slug, nav: true, sections: [] };
+      draft.layout.pages.push(entry);
+      selectPage(entry.id);
+      changed();
+    }, "builder-add");
+    addPage.disabled = draft.layout.pages.length >= 24;
+
+    const layerList = node("div", "builder-list");
+    for (const entry of blocks()) {
+      const name = entry.title || (entry.type === "builtin" && (draft[entry.id]?.title || homeSections[entry.id]));
+      layerList.append(outlineRow(title(name), icons[entry.type], selected === entry.id, () => {
+        selected = entry.id;
+        refresh("section", "inspector");
+      }, entry.hidden));
+    }
+    if (!pageId) layerList.append(outlineRow("Footer & links", "↗", selected === "footer", () => {
+      selected = "footer";
+      refresh("footer", "inspector");
+    }));
+    const addSection = button("+ Add section", () => templates.showModal(), "builder-add");
+    addSection.disabled = blocks().length >= (pageId ? 24 : 32);
+    outline.append(
+      outlineGroup("Pages", pageList, addPage),
+      outlineGroup(pageId ? "Page sections" : "Home sections", layerList, addSection),
+    );
+  }
+
+  function outlineGroup(label, list, add) {
+    const group = node("div", "builder-group");
+    group.append(node("h2", "", label), list, add);
+    return group;
+  }
+
+  function outlineRow(label, glyph, current, action, hidden) {
+    const row = button("", action, "builder-row");
+    row.setAttribute("aria-pressed", String(current));
+    const icon = node("span", "builder-icon", glyph);
+    icon.setAttribute("aria-hidden", "true");
+    row.append(icon, node("span", "builder-row-title", label));
+    if (hidden) row.append(node("small", "", "Hidden"));
+    return row;
+  }
+
+  function selectPage(id) {
+    pageId = id;
+    selected = id ? "page" : "hero";
+    refresh("top", "inspector");
+  }
+
+  function drawInspector() {
+    const entry = block();
+    inspector.replaceChildren();
+    if (selected === "page") {
+      const active = page();
+      const pages = draft.layout.pages;
+      const index = pages.indexOf(active);
+      heading("Page settings", "Page");
+      inspector.append(orderActions(index, pages.length, (destination) => {
+        move(pages, index, destination);
+        refresh();
+        changed();
+      }));
+      inspector.append(bilingual(active, "title", "Page title"), field("Web address", active.slug, (value) => {
+        active.slug = slugify(value);
+        updatePreviewBar();
+      }, { maxLength: 48, normalizeOnBlur: () => active.slug }), toggle("Show in site navigation", active.nav, (value) => { active.nav = value; changed(); }));
+      inspector.append(button("Delete page", () => {
+        if (!confirm("Delete this page and its sections from the draft?")) return;
+        draft.layout.pages.splice(draft.layout.pages.indexOf(active), 1);
+        selectPage("");
+        changed();
+      }, "builder-remove"));
+      return;
+    }
+    if (selected === "footer") {
+      heading("Footer & links", "Site settings");
+      inspector.append(...["email", "instagram", "links"].map((key, index) =>
+        field(["Contact email", "Instagram URL", "All links URL"][index], draft[key], (value) => { draft[key] = value; }, { type: index ? "url" : "email" })));
+      return;
+    }
+    if (!entry) return;
+    heading(entry.type === "builtin" ? homeSections[entry.id][0] : sectionTemplates[entry.type].name[0], pageId ? "Page section" : "Home section");
+    const list = blocks();
+    const index = list.indexOf(entry);
+    inspector.append(orderActions(index, list.length, (destination) => {
+      move(list, index, destination);
+      refresh("section");
+      changed();
+    }, entry.type === "builtin" ? undefined : () => {
+      if (!confirm("Delete this section from the draft?")) return;
+      list.splice(index, 1);
+      selected = list[index]?.id || list[index - 1]?.id || "page";
+      refresh(selected === "page" ? "top" : "section");
+      changed();
+    }), toggle("Show this section on the website", !entry.hidden, (value) => {
+      entry.hidden = !value;
+      drawOutline();
+      changed();
+    }));
+    const content = node("div", "builder-fields");
+    inspector.append(content);
+    if (entry.type === "builtin") {
+      if (entry.id === "events" || entry.id === "directory") {
+        const defaults = entry.id === "events" ? homeSections.events : ["Explore UF CSA", "探索学生会"];
+        content.append(bilingual(entry, "title", "Section title", false, defaults));
+        content.append(entry.id === "events" ? collection(draft.events, "events", 60) : collection(draft.directory, "directory", 80));
+      } else {
+        const feature = draft[entry.id];
+        content.append(bilingual(feature, "title", "Title"), bilingual(feature, "body", "Description", true), photoField(feature));
+      }
+      return;
+    }
+    content.append(bilingual(entry, "title", "Section title"), bilingual(entry, "body", "Introduction", true));
+    if (entry.type === "story") {
+      content.append(photoField(entry), bilingual(entry, "linkLabel", "Button label"), urlField(entry));
+    } else {
+      content.append(collection(entry.items, entry.type, entry.type === "gallery" ? 40 : 60));
+    }
+  }
+
+  function heading(label, context) {
+    const head = node("div", "builder-inspector-head");
+    head.append(node("p", "", context), node("h2", "", label));
+    inspector.append(head);
+  }
+
+  function field(label, value, update, { multiline, type = "text", maxLength = 4000, normalizeOnBlur } = {}) {
+    const wrapper = node("label", "builder-field", node("span", "", label));
+    const input = node(multiline ? "textarea" : "input");
+    if (!multiline) input.type = type;
+    input.maxLength = maxLength;
+    input.value = value ?? "";
+    input.oninput = () => {
+      update(input.value);
+      changed();
+      input.toggleAttribute("aria-invalid", input.type === "url" && input.value !== "" && !/^https:\/\//i.test(input.value));
+    };
+    if (normalizeOnBlur) input.onblur = () => { input.value = normalizeOnBlur(); };
+    wrapper.append(input);
+    return wrapper;
+  }
+
+  function bilingual(item, key, label, multiline = false, defaults = ["", ""], updated) {
+    const group = node("fieldset", "builder-language");
+    group.append(node("legend", "", label));
+    for (const [index, language] of ["English", "中文"].entries()) {
+      const control = field(language, (item[key] || defaults)[index], (value) => {
+        item[key] ??= [...defaults];
+        item[key][index] = value;
+        if (key === "title") drawOutline();
+        updated?.();
+      }, { multiline });
+      if (index) control.lang = "zh-Hans";
+      group.append(control);
+    }
+    return group;
+  }
+
+  function toggle(label, checked, update) {
+    const wrapper = node("label", "builder-check");
+    const input = node("input");
+    input.type = "checkbox";
+    input.checked = checked;
+    input.onchange = () => update(input.checked);
+    wrapper.append(input, node("span", "", label));
+    return wrapper;
+  }
+
+  function orderActions(index, total, onMove, remove) {
+    const actions = node("div", "builder-order");
+    const up = button("↑ Move up", () => onMove(index - 1));
+    const down = button("↓ Move down", () => onMove(index + 1));
+    up.disabled = index === 0;
+    down.disabled = index === total - 1;
+    actions.append(up, down);
+    if (remove) actions.append(button("Remove", remove, "builder-remove"));
+    return actions;
+  }
+
+  function collection(items, type, max) {
+    const group = node("div", "builder-collection");
+    const name = itemNames[type];
+    const list = node("div", "builder-items");
+    const directory = type === "directory";
+    const add = button("+ Add " + name, () => {
+      if (directory) items[blockId("entry")] = { title: ["New entry", "新项目"], body: ["", ""], link: "" };
+      else items.push(newItem(type));
+      draw(Object.keys(items).length - 1);
+      list.querySelector("details[open] input")?.focus();
+      changed();
+    }, "builder-add");
+    group.append(node("h3", "", { events: "Event cards", gallery: "Photos", resources: "Resource links", directory: "Directory entries" }[type]), list, add);
+    draw();
+    return group;
+
+    function draw(open = -1) {
+      list.replaceChildren();
+      const entries = Object.entries(items);
+      add.disabled = entries.length >= max;
+      for (const [index, [key, entry]] of entries.entries()) {
+        const details = node("details", "builder-item");
+        details.open = index === open;
+        const summary = node("summary", "", itemTitle());
+        const contents = node("div", "builder-item-fields");
+        contents.append(orderActions(index, entries.length, (destination) => {
+          if (directory) {
+            move(entries, index, destination);
+            for (const id of Object.keys(items)) delete items[id];
+            for (const [id, value] of entries) items[id] = value;
+          } else {
+            move(items, index, destination);
+          }
+          draw(destination);
+          changed();
+        }, () => {
+          if (directory) delete items[key];
+          else items.splice(index, 1);
+          draw();
+          changed();
+        }));
+        if (type === "gallery") {
+          contents.append(photoField(entry), bilingual(entry, "caption", "Caption", true, undefined, rename));
+        } else {
+          contents.append(bilingual(entry, "title", "Title", false, undefined, rename), bilingual(entry, "body", "Description", true));
+          if (type === "events") contents.append(bilingual(entry, "date", "When & where"));
+          if (type !== "resources") contents.append(photoField(entry));
+          contents.append(urlField(entry));
+        }
+        details.append(summary, contents);
+        list.append(details);
+
+        function itemTitle() {
+          return type === "gallery" && !entry.caption?.some(Boolean) ? "Photo " + (index + 1) : title(entry.title || entry.caption);
+        }
+        function rename() { summary.textContent = itemTitle(); }
+      }
+    }
+  }
+
+  function urlField(item) {
+    return field("Link URL (optional)", item.link, (value) => { item.link = value.trim(); }, { type: "url" });
+  }
+
+  function photoField(item) {
+    const group = node("div", "builder-photo");
+    const preview = node("img", "builder-photo-preview");
+    preview.alt = "";
+    const upload = node("input");
+    upload.type = "file";
+    upload.accept = "image/jpeg,image/png,image/webp,image/avif";
+    const label = node("label", "builder-upload", node("span", "", "Upload photo"));
+    const note = node("span", "builder-upload-note");
+    note.setAttribute("role", "status");
+    const remove = button("Remove photo", () => applyPhoto(""), "builder-remove");
+    label.append(upload);
+    group.append(preview, label, remove, note, bilingual(item, "alt", "Image description (optional)"));
+    if (item.image && /^https:\/\//i.test(item.image)) {
+      group.append(field("Image URL", item.image, (value) => {
+        item.image = value.trim();
+        syncPhoto();
+      }, { type: "url" }));
+    }
+    syncPhoto();
+    upload.onchange = async () => {
+      const file = upload.files[0];
+      if (!file) return;
+      upload.disabled = true;
+      pendingUploads++;
+      publishButton.disabled = true;
+      note.textContent = "Uploading…";
+      try {
+        const converted = await optimizeImage(file);
+        const response = await fetch("/api/media", {
+          method: "POST", headers: { ...auth, "Content-Type": converted.type }, body: converted,
+        });
+        if (response.status === 401 || response.status === 403) throw new Error("Sign in again to upload a photo.");
+        if (!response.ok) throw new Error("Upload failed. Try a smaller photo.");
+        const { path } = await response.json();
+        if (dead) return;
+        images[path] = URL.createObjectURL(converted);
+        applyPhoto(path);
+        photoControls.get(item)?.();
+        note.textContent = "Photo added to draft.";
+      } catch (error) {
+        note.textContent = error.message;
+        if (!group.isConnected && !dead) setStatus(error.message, true);
+      } finally {
+        upload.disabled = false;
+        upload.value = "";
+        pendingUploads--;
+        publishButton.disabled = pendingUploads > 0;
+      }
+    };
+    photoControls.set(item, syncPhoto);
+    return group;
+
+    function applyPhoto(path) {
+      item.image = path;
+      syncPhoto();
+      changed();
+    }
+    function syncPhoto() {
+      const path = item.image;
+      const source = images[path] || (/^(?:https:\/\/|\/(?!\/))/i.test(path || "") ? path : "");
+      preview.dataset.photo = path || "";
+      preview.hidden = !source;
+      if (source) preview.src = source;
+      else preview.removeAttribute("src");
+      remove.hidden = !source;
+    }
+  }
+}
+
+async function optimizeImage(file) {
+  if (!["image/jpeg", "image/png", "image/webp", "image/avif"].includes(file.type) || file.size > 25_000_000)
+    throw new Error("Choose a JPEG, PNG, WebP or AVIF image under 25 MB.");
+  const image = await createImageBitmap(file).catch(() => null);
+  if (!image) throw new Error("This photo couldn’t be opened. Try another file.");
+  try {
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d");
+    const longSide = Math.max(image.width, image.height);
+    for (const [size, quality] of [[1920, .86], [1440, .76], [1000, .70]]) {
+      const scale = Math.min(1, size / longSide);
+      canvas.width = Math.max(1, Math.round(image.width * scale));
+      canvas.height = Math.max(1, Math.round(image.height * scale));
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/webp", quality));
+      if (blob && blob.size <= mediaSizeLimit) return blob;
+    }
+  } finally {
+    image.close();
+  }
+  throw new Error("This photo is too large. Try a smaller image.");
+}

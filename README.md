@@ -27,13 +27,19 @@ https://github.com/UFCSA2026/CSA_refer_version
 
 # 2. How the Website Works 网站如何运行
 
-Visit `/en` or `/zh`. The language toggle also works in `/admin`. Each manager has a unique username and generated password. Sessions stay in page memory for up to eight hours. Reloading requires signing in again. Signing in again revokes the previous session for that username.
+Visit `/en` or `/zh`. The language toggle also works in `/admin`. Anyone can create a member account by entering a valid email address and confirming the code sent to that inbox. Existing managers and verified accounts on the editor list can publish site updates. Sessions stay in page memory for up to eight hours. Reloading requires signing in again. Signing in again or resetting a password revokes the previous session.
 
-To add or rotate an account, run `node tools/manager.mjs issue username` in a private terminal. Store the displayed credentials in a password manager. Use `node tools/manager.mjs revoke username` to remove access. Deploy the updated managers.json for either change to take effect. This file contains only usernames and SHA-256 verifiers of randomly generated 256-bit secrets. Never substitute human-chosen passwords or commit credentials. Only enter production credentials on https://ufcsa.org/admin.
+The `EDITOR_EMAILS` secret controls publishing for verified accounts. Use comma-separated or whitespace-separated addresses. Enable [Cloudflare Email Sending](https://developers.cloudflare.com/email-service/get-started/send-emails/) for `ufcsa.org` so `accounts@ufcsa.org` can send signup codes and password reset links. Public signup with arbitrary recipients requires Workers Paid. On Workers Free, each recipient must also be a verified Email Service destination. For local testing, set `EDITOR_ORIGIN` in `.dev.vars` to the local Wrangler URL. Local email is simulated.
+
+Existing manager usernames also work. To issue or rotate a legacy manager password, run `node tools/manager.mjs issue username` in a private terminal and store the generated password in a password manager. Use `node tools/manager.mjs revoke username` to remove a legacy account. Changes to `managers.json` take effect on deploy. Enter production credentials only at https://ufcsa.org/admin.
 
 在管理后台输入密钥，填写中英文内容，预览后发布。活动列表中的前两项也会出现在首页轮播中。可粘贴公开的 HTTPS 图片和报名链接。草稿仅保留在当前页面，刷新或离开前请先保存。若遇到版本冲突，请先复制修改内容再刷新。
 
 # 3. Content 内容
+
+Sign in at `/admin` with an editor account to open the visual site editor. Choose a page or section on the left, edit English and Chinese content on the right, and check the desktop or mobile preview before publishing. Use **Add event** for Signature Events or **Add section** for text and images, event cards, a gallery, or resource links. **New page** creates a bilingual page with its own address and an optional link in the public navigation.
+
+Use **Upload photo** to add JPEG, PNG, WebP, or AVIF images from your computer. The editor resizes them before upload. Draft changes stay in the current browser, and draft photos appear on the public site after publishing. **Publish site** updates the working website through the editor without a GitHub push or Worker redeployment.
 
 Before first publication the site uses `public/content.json`. Publishing replaces the entire bilingual document in the Durable Object. Later deployments preserve those edits. Back up `GET /api/site` before major edits. There is no revision history. Keep the client and server schema in sync when migrating stored documents. The generated images illustrate campus life. Verify program details, contacts and dates with officers before launch.
 

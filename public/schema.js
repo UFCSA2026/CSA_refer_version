@@ -1,34 +1,101 @@
-export function valid(data, model) {
-  function check(value, template, key) {
-    if (Array.isArray(template)) {
-      if (!Array.isArray(value)) return false;
-      if (key === "events")
-        return (
-          value.length <= 60 && value.every((item) => check(item, template[0]))
-        );
-      return value.length === 2 && value.every((s) => check(s, ""));
-    }
-    if (typeof template === "object") {
-      return (
-        value &&
-        typeof value === "object" &&
-        !Array.isArray(value) &&
-        Object.keys(value).length === Object.keys(template).length &&
-        Object.keys(template).every((k) => check(value[k], template[k], k))
-      );
-    }
-    if (typeof value !== "string" || value.length > 4000) return false;
-    if (key === "email") return /^[\w.+-]+@[\w.-]+\.[a-z]+$/i.test(value);
-    if (key === "image" && /^\/(campus|[123])\.jpg$/.test(value)) return true;
-    if (key === "link" && !value) return true;
-    if (["image", "link", "instagram", "links"].includes(key)) {
-      try {
-        return new URL(value).protocol === "https:";
-      } catch {
-        return false;
-      }
-    }
-    return !!value.trim();
+import { homeSections, mediaId, sectionTemplates } from "./layout.js";
+
+const isRecord = (value) => value && typeof value === "object" && !Array.isArray(value);
+const text = (value) => typeof value === "string" && value.length <= 4000;
+const pair = (value, required = true) => Array.isArray(value) && value.length === 2 &&
+  value.every((part) => text(part) && (!required || part.trim()));
+const slug = (value) => typeof value === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) && value.length <= 48;
+const bool = (value) => typeof value === "boolean";
+
+function https(value, optional = false) {
+  if (optional && value === "") return true;
+  if (!text(value)) return false;
+  try {
+    return new URL(value).protocol === "https:";
+  } catch {
+    return false;
   }
-  return check(data, model);
+}
+
+function image(value, optional = true) {
+  return Boolean(mediaId(value)) || (typeof value === "string" && /^\/(campus|[123])\.jpg$/.test(value)) || https(value, optional);
+}
+
+function fields(value, shape, optional = {}) {
+  if (!isRecord(value) || !Object.keys(value).every((key) => Object.hasOwn(shape, key) || Object.hasOwn(optional, key))) return false;
+  return Object.entries(shape).every(([key, check]) => Object.hasOwn(value, key) && check(value[key])) &&
+    Object.entries(optional).every(([key, check]) => !Object.hasOwn(value, key) || check(value[key]));
+}
+
+const optionalPair = (value) => pair(value, false);
+const optionalLink = (value) => https(value, true);
+const noBlank = (value) => text(value) && value.trim() !== "";
+const arrayOf = (value, max, check) => Array.isArray(value) && value.length <= max && value.every(check);
+const photo = { image, alt: optionalPair };
+const feature = (value) => fields(value, { title: pair, body: pair }, photo);
+const directoryItem = (value) => fields(value, { title: pair, body: optionalPair, link: optionalLink }, photo);
+const eventFields = { title: pair, body: optionalPair, date: optionalPair, image, link: optionalLink };
+const event = (value) => fields(value, eventFields, { alt: optionalPair });
+const resource = (value) => fields(value, { title: pair, body: optionalPair, link: optionalLink });
+const galleryPhoto = (value) => fields(value, { image: (source) => image(source, false), alt: optionalPair, caption: optionalPair });
+
+function section(value, home) {
+  if (!isRecord(value)) return false;
+  if (value.type === "builtin") {
+    const customTitle = ["events", "directory"].includes(value.id) ? { title: pair } : {};
+    return home && fields(value, {
+      id: (id) => Object.hasOwn(homeSections, id),
+      type: (type) => type === "builtin",
+      hidden: bool,
+    }, customTitle);
+  }
+
+  const base = {
+    id: (id) => typeof id === "string" && /^s-[a-f0-9]{8}$/.test(id),
+    type: (type) => Object.hasOwn(sectionTemplates, type),
+    hidden: bool,
+    title: pair,
+    body: optionalPair,
+  };
+  switch (value.type) {
+    case "story": return fields(value, { ...base, ...photo, link: optionalLink, linkLabel: optionalPair });
+    case "events": return fields(value, { ...base, items: (items) => arrayOf(items, 60, event) });
+    case "gallery": return fields(value, { ...base, items: (items) => arrayOf(items, 40, galleryPhoto) });
+    case "resources": return fields(value, { ...base, items: (items) => arrayOf(items, 60, resource) });
+    default: return false;
+  }
+}
+
+function unique(values, key) {
+  return new Set(values.map((value) => value[key])).size === values.length;
+}
+
+function layout(value) {
+  const page = (item) => fields(item, {
+    id: (id) => typeof id === "string" && /^p-[a-f0-9]{8}$/.test(id),
+    slug,
+    title: pair,
+    nav: bool,
+    sections: (sections) => arrayOf(sections, 24, (block) => section(block, false)) && unique(sections, "id"),
+  });
+  return fields(value, {
+    home: (blocks) => arrayOf(blocks, 32, (block) => section(block, true)) && unique(blocks, "id") &&
+      Object.keys(homeSections).every((id) => blocks.some((block) => block.id === id && block.type === "builtin")),
+    pages: (pages) => arrayOf(pages, 24, page) && unique(pages, "id") && unique(pages, "slug"),
+  });
+}
+
+export function valid(data) {
+  return fields(data, {
+    hero: feature,
+    events: (entries) => arrayOf(entries, 60, event),
+    about: feature,
+    join: feature,
+    partners: feature,
+    email: (value) => noBlank(value) && /^[\w.+-]+@[\w.-]+\.[a-z]+$/i.test(value),
+    instagram: https,
+    links: https,
+    directory: (value) => isRecord(value) && Object.keys(value).length <= 80 &&
+      Object.entries(value).every(([id, entry]) => slug(id) && directoryItem(entry)),
+  }, { layout });
 }
