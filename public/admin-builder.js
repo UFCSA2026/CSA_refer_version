@@ -1,4 +1,6 @@
-import { blockId, homeSections, layoutFor, mediaReferences, mediaSizeLimit, newItem, newSection, pageUrl, previewChannel, sectionTemplates, siteSizeLimit, slugify } from "./layout.js";
+import { optimizeImage } from "./photo-upload.js";
+import { pickPhoto, resolvePhoto } from "./media-library.js";
+import { blockId, homeSections, layoutFor, mediaId, mediaReferences, newItem, newSection, pageUrl, previewChannel, sectionTemplates, siteSizeLimit, sharedSection } from "./layout.js";
 import { valid } from "./schema.js";
 
 const node = (tag, className = "", content) => {
@@ -22,18 +24,26 @@ function move(items, from, to) {
 const itemNames = { events: "event", gallery: "photo", resources: "resource", directory: "entry" };
 const icons = { story: "¶", events: "◇", gallery: "▧", resources: "↗", builtin: "▤" };
 
-export function mountBuilder(root, { site, token, lang, signOut }) {
+export async function mountBuilder(root, { site, token, lang, signOut, access }) {
   const auth = { Authorization: "Bearer " + token };
   const storageKey = "ufcsa-editor-draft:" + token.slice(0, token.lastIndexOf("."));
   let saved;
   try { saved = JSON.parse(localStorage.getItem(storageKey)); } catch {}
-  const restored = saved?.version === site.version && saved.data;
+  let cloud;
+  try {
+    const res = await fetch("/api/draft", { headers: auth });
+    if (res.ok) cloud = await res.json();
+  } catch {}
+  let revision = cloud?.revision ?? null;
+  let syncing = Promise.resolve();
+  const local = saved?.version === site.version && saved.data;
+  const restored = local || (cloud?.version === site.version && cloud.data);
   let draft = structuredClone(restored || site.data);
   draft.layout = layoutFor(draft);
   let version = site.version;
   let pageId = "";
   let selected = "hero";
-  let dirty = Boolean(restored);
+  let dirty = Boolean(local);
   let dead = false;
   let publishing = false;
   let pendingUploads = 0;
@@ -42,6 +52,7 @@ export function mountBuilder(root, { site, token, lang, signOut }) {
   let draftTimer;
   const images = {};
   const photoControls = new WeakMap();
+  const photoNames = new Map();
   const studio = node("div", "builder");
   studio.dataset.pane = "preview";
   studio.innerHTML = `
@@ -49,6 +60,8 @@ export function mountBuilder(root, { site, token, lang, signOut }) {
       <div class="builder-brand"><img src="/csa.svg" alt=""><div><strong>UFCSA</strong><span>Website editor</span></div></div>
       <div class="builder-actions">
         <span class="builder-status" role="status"></span>
+        <button type="button" data-history>Backups · 备份</button>
+        <a href="/admin/dashboard">Dashboard</a>
         <a class="builder-live" target="_blank" rel="noopener" href="/en">View live ↗</a>
         <button type="button" data-signout>Sign out</button>
         <button type="button" class="builder-primary" data-publish>Publish site</button>
@@ -93,13 +106,33 @@ export function mountBuilder(root, { site, token, lang, signOut }) {
   const templates = find(".builder-templates");
   const page = () => draft.layout.pages.find((item) => item.id === pageId);
   const blocks = () => page()?.sections || draft.layout.home;
-  const block = () => blocks().find((entry) => entry.id === selected);
+  const shared = () => draft.layout.home.find((item) => item.id === sharedSection(page()?.slug));
+  const block = () => selected === shared()?.id ? shared() : blocks().find((entry) => entry.id === selected);
   const liveImages = mediaReferences(site.data);
   const title = (pair) => pair?.[0] || pair?.[1] || "Untitled";
 
-  setStatus(restored ? "Draft restored" : saved ? "A newer version is live. Your older draft is still saved on this device." : "Live version");
+  setStatus(restored ? "Draft restored" : cloud ? "An older cloud draft is available in Backups." : saved ? "A newer version is live. Your older draft is still saved on this device." : "Live version");
   find("[data-signout]").onclick = signOut;
+  if (!access.publish) {
+    publishButton.disabled = true;
+    publishButton.title = lang === "zh" ? "无发布权限" : "Publishing permission required";
+  }
   publishButton.onclick = publish;
+  const historyButton = find("[data-history]");
+  historyButton.onclick = async () => {
+    if (publishing || pendingUploads) return setStatus("Wait for uploads or publishing to finish.", true);
+    const { historyDialog } = await import("./editor-history.js");
+    await syncing;
+    historyDialog(studio, auth, access.admins, (data) => {
+      draft = structuredClone(data);
+      draft.layout = layoutFor(draft);
+      pageId = "";
+      selected = "hero";
+      refresh("top","preview");
+      loadPhotos();
+      changed();
+    });
+  };
   templates.querySelector(".builder-dialog-head button").onclick = () => templates.close();
   for (const [type, template] of Object.entries(sectionTemplates)) {
     const option = button("", () => {
@@ -132,17 +165,20 @@ export function mountBuilder(root, { site, token, lang, signOut }) {
   window.addEventListener("pagehide", saveDraft, { signal: observerEvents.signal });
   frame.src = pageUrl(lang) + "?builder-preview=1";
   refresh("top");
-  for (const id of mediaReferences(draft)) {
-    if (liveImages.has(id)) continue;
-    fetch("/api/media/" + id, { headers: auth }).then((response) => response.ok ? response.blob() : null).then((image) => {
-      if (!image || dead) return;
-      const path = "/media/" + id;
-      images[path] = URL.createObjectURL(image);
-      for (const preview of inspector.querySelectorAll("[data-photo]")) {
-        if (preview.dataset.photo === path) preview.src = images[path];
-      }
-      queueFrame();
-    }).catch(() => {});
+  loadPhotos();
+  function loadPhotos() {
+    for (const id of mediaReferences(draft)) {
+      if (liveImages.has(id)) continue;
+      fetch("/api/media/" + id, { headers: auth }).then((response) => response.ok ? response.blob() : null).then((image) => {
+        if (!image || dead) return;
+        const path = "/media/" + id;
+        images[path] = URL.createObjectURL(image);
+        for (const preview of inspector.querySelectorAll("[data-photo]")) {
+          if (preview.dataset.photo === path) preview.src = images[path];
+        }
+        queueFrame();
+      }).catch(() => {});
+    }
   }
 
   return () => {
@@ -191,7 +227,7 @@ export function mountBuilder(root, { site, token, lang, signOut }) {
       updatePreviewBar();
       queueFrame();
     }
-    if (message.type === "select" && blocks().some((entry) => message.id === entry.id) && selected !== message.id) {
+    if (message.type === "select" && (blocks().some((entry) => message.id === entry.id) || shared()?.id === message.id) && selected !== message.id) {
       selected = message.id;
       refresh();
     }
@@ -212,7 +248,31 @@ export function mountBuilder(root, { site, token, lang, signOut }) {
     dirty = true;
     setStatus("Saving draft…");
     clearTimeout(draftTimer);
-    draftTimer = setTimeout(saveDraft, 300);
+    draftTimer = setTimeout(() => {
+      saveDraft();
+      if (!valid(draft)) return setStatus("Complete required fields for cloud backup.", true);
+      const snapshot = structuredClone(draft);
+      const base = version;
+      syncing = syncing.then(async () => {
+        if (publishing || base !== version) return;
+        try {
+          const response = await fetch("/api/draft", {
+            method: "PUT", headers: { ...auth, "Content-Type": "application/json" },
+            body: JSON.stringify({ version: base, data: snapshot, revision }),
+          });
+          if (response.status === 409) return setStatus("Cloud draft or live site changed. Check Backups before reloading.", true);
+          if (!response.ok) throw Error();
+          revision = (await response.json()).revision;
+          if (!publishing && version === base && JSON.stringify(snapshot) === JSON.stringify(draft)) {
+            setStatus("Draft saved to cloud · 草稿已备份");
+            try { localStorage.removeItem(storageKey); } catch {}
+            dirty = false;
+          }
+        } catch {
+          if (!publishing) setStatus("Cloud save failed. Keep this tab open and retry.", true);
+        }
+      });
+    }, 800);
     queueFrame();
   }
 
@@ -227,6 +287,7 @@ export function mountBuilder(root, { site, token, lang, signOut }) {
   }
 
   async function publish() {
+    if(!access.publish)return;
     clearTimeout(draftTimer);
     saveDraft();
     const error = publishError();
@@ -240,16 +301,18 @@ export function mountBuilder(root, { site, token, lang, signOut }) {
     find("[data-signout]").disabled = true;
     setStatus("Publishing…");
     try {
+      await syncing;
       const response = await fetch("/api/site", {
-        method: "PUT", headers: { ...auth, "Content-Type": "application/json" }, body: data,
+        method: "PUT", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify({ version, data: draft, revision }),
       });
-      if (response.status === 409) return setStatus("Someone published a newer version. Your draft is saved on this device.", true);
+      if (response.status === 409) return setStatus("Cloud draft or live site changed. Check Backups and reload before publishing.", true);
       if (response.status === 401 || response.status === 403) return setStatus("Sign in again to publish your draft.", true);
       if (!response.ok) {
         const result = await response.json().catch(() => null);
         return setStatus(result?.error === "image-unavailable" ? "A draft photo is unavailable. Upload it again or remove it." : "Couldn’t publish this update. Try again.", true);
       }
       version = (await response.json()).version;
+      revision = null;
       dirty = false;
       try { localStorage.removeItem(storageKey); } catch {}
       setStatus("Published to the website");
@@ -290,39 +353,31 @@ export function mountBuilder(root, { site, token, lang, signOut }) {
     for (const entry of draft.layout.pages) {
       pageList.append(outlineRow(title(entry.title), "▱", pageId === entry.id, () => selectPage(entry.id)));
     }
-    const addPage = button("+ New page", () => {
-      let slug = "new-page";
-      for (let ordinal = 2; draft.layout.pages.some((entry) => entry.slug === slug); ordinal++) slug = "new-page-" + ordinal;
-      const entry = { id: blockId("p"), title: ["New page", "新页面"], slug, nav: true, sections: [] };
-      draft.layout.pages.push(entry);
-      selectPage(entry.id);
-      changed();
-    }, "builder-add");
-    addPage.disabled = draft.layout.pages.length >= 24;
-
     const layerList = node("div", "builder-list");
-    for (const entry of blocks()) {
+    const entries = shared() ? [shared(), ...blocks()] : blocks();
+    for (const entry of entries) {
       const name = entry.title || (entry.type === "builtin" && (draft[entry.id]?.title || homeSections[entry.id]));
       layerList.append(outlineRow(title(name), icons[entry.type], selected === entry.id, () => {
         selected = entry.id;
         refresh("section", "inspector");
       }, entry.hidden));
     }
-    if (!pageId) layerList.append(outlineRow("Footer & links", "↗", selected === "footer", () => {
+    if (!pageId || page()?.slug === "contact") layerList.append(outlineRow("Footer & links", "↗", selected === "footer", () => {
       selected = "footer";
       refresh("footer", "inspector");
     }));
     const addSection = button("+ Add section", () => templates.showModal(), "builder-add");
     addSection.disabled = blocks().length >= (pageId ? 24 : 32);
     outline.append(
-      outlineGroup("Pages", pageList, addPage),
+      outlineGroup("Pages", pageList),
       outlineGroup(pageId ? "Page sections" : "Home sections", layerList, addSection),
     );
   }
 
   function outlineGroup(label, list, add) {
     const group = node("div", "builder-group");
-    group.append(node("h2", "", label), list, add);
+    group.append(node("h2", "", label), list);
+    if (add) group.append(add);
     return group;
   }
 
@@ -347,24 +402,10 @@ export function mountBuilder(root, { site, token, lang, signOut }) {
     inspector.replaceChildren();
     if (selected === "page") {
       const active = page();
-      const pages = draft.layout.pages;
-      const index = pages.indexOf(active);
-      heading("Page settings", "Page");
-      inspector.append(orderActions(index, pages.length, (destination) => {
-        move(pages, index, destination);
-        refresh();
-        changed();
-      }));
-      inspector.append(bilingual(active, "title", "Page title"), field("Web address", active.slug, (value) => {
-        active.slug = slugify(value);
-        updatePreviewBar();
-      }, { maxLength: 48, normalizeOnBlur: () => active.slug }), toggle("Show in site navigation", active.nav, (value) => { active.nav = value; changed(); }));
-      inspector.append(button("Delete page", () => {
-        if (!confirm("Delete this page and its sections from the draft?")) return;
-        draft.layout.pages.splice(draft.layout.pages.indexOf(active), 1);
-        selectPage("");
-        changed();
-      }, "builder-remove"));
+      heading(title(active.title), "Page");
+      inspector.append(bilingual(active, "title", "Page title"));
+      if (shared()) inspector.append(node("p", "", "The first section is shared with the homepage."));
+      if (active.slug === "forum") inspector.append(node("p", "", "Live discussions are only shown on the public site."));
       return;
     }
     if (selected === "footer") {
@@ -377,7 +418,8 @@ export function mountBuilder(root, { site, token, lang, signOut }) {
     heading(entry.type === "builtin" ? homeSections[entry.id][0] : sectionTemplates[entry.type].name[0], pageId ? "Page section" : "Home section");
     const list = blocks();
     const index = list.indexOf(entry);
-    inspector.append(orderActions(index, list.length, (destination) => {
+    if (entry === shared()) inspector.append(node("p", "", "Changes here also update the homepage."));
+    else inspector.append(orderActions(index, list.length, (destination) => {
       move(list, index, destination);
       refresh("section");
       changed();
@@ -387,7 +429,8 @@ export function mountBuilder(root, { site, token, lang, signOut }) {
       selected = list[index]?.id || list[index - 1]?.id || "page";
       refresh(selected === "page" ? "top" : "section");
       changed();
-    }), toggle("Show this section on the website", !entry.hidden, (value) => {
+    }));
+    inspector.append(toggle("Show this section on the website", !entry.hidden, (value) => {
       entry.hidden = !value;
       drawOutline();
       changed();
@@ -548,13 +591,92 @@ export function mountBuilder(root, { site, token, lang, signOut }) {
     note.setAttribute("role", "status");
     const remove = button("Remove photo", () => applyPhoto(""), "builder-remove");
     label.append(upload);
-    group.append(preview, label, remove, note, bilingual(item, "alt", "Image description (optional)"));
-    if (item.image && /^https:\/\//i.test(item.image)) {
-      group.append(field("Image URL", item.image, (value) => {
-        item.image = value.trim();
-        syncPhoto();
-      }, { type: "url" }));
+    if (!access.upload) {
+      upload.disabled = true;
+      label.setAttribute("aria-disabled","true");
+      label.title = lang === "zh" ? "无上传权限" : "Upload permission required";
     }
+    const t = (en, zh) => (lang === "zh" ? zh : en);
+    const choose = button(
+      t("Choose from media library", "从媒体库选择"),
+      () => {
+        pickPhoto(access, t, selectLibraryPhoto);
+      },
+      "builder-add",
+    );
+    const address = node("input");
+    address.type = "text";
+    address.placeholder = "https://ufcsa.org/media/…";
+    address.value = item.image || "";
+    const urlLabel = node("label", "builder-field", node("span", "", t("Image URL", "图片网址")));
+    urlLabel.append(address);
+    let changeId = 0;
+    const id = mediaId(item.image);
+    if (id) {
+      if (!photoNames.has(id))
+        photoNames.set(
+          id,
+          resolvePhoto(id).catch(() => null),
+        );
+      photoNames.get(id).then((photo) => {
+        if (photo && !changeId && address !== document.activeElement)
+          address.value = location.origin + photo.url;
+      });
+    }
+    address.oninput = async () => {
+      const value = address.value.trim();
+      const current = ++changeId;
+      note.textContent = "";
+      const name = localPhotoName(value);
+      if (name) {
+        note.textContent = t("Checking media…", "正在检查图片…");
+        pendingUploads++;
+        publishButton.disabled = true;
+        try {
+          const photo = await resolvePhoto(name);
+          if (changeId === current) await selectLibraryPhoto(photo, current);
+        } catch {
+          if (changeId === current)
+            note.textContent = t(
+              "No matching photo. The previous image is unchanged.",
+              "未找到此图片，已保留之前的图片。",
+            );
+        } finally {
+          pendingUploads--;
+          publishButton.disabled = !access.publish || pendingUploads > 0;
+        }
+      } else if (!value || /^https:\/\//i.test(value) || /^\/(campus|[123])\.jpg$/.test(value)) {
+        applyPhoto(value, value);
+      } else note.textContent = t("Enter a media URL or HTTPS link.", "请输入媒体网址或 HTTPS 链接。");
+    };
+    function localPhotoName(value) {
+      try {
+        const url = new URL(value, location.origin);
+        if (url.origin === location.origin || url.origin === "https://ufcsa.org")
+          return /^\/media\/([^/]+)$/.exec(url.pathname)?.[1];
+      } catch {}
+    }
+    async function selectLibraryPhoto(photo, current = ++changeId) {
+      photoNames.set(photo.id, Promise.resolve(photo));
+      if (!photo.published && !images[photo.path]) {
+        const res = await fetch("/api/media/" + photo.id, { headers: auth });
+        if (!res.ok) throw Error(t("Photo unavailable", "图片不可用"));
+        const blob = await res.blob();
+        if (current !== changeId || dead) return;
+        images[photo.path] = URL.createObjectURL(blob);
+      }
+      applyPhoto(photo.path, location.origin + photo.url);
+      if (!photo.published) note.textContent = t("Private until published.", "发布前仅限后台查看。");
+    }
+    group.append(
+      preview,
+      choose,
+      urlLabel,
+      label,
+      remove,
+      note,
+      bilingual(item, "alt", "Image description (optional)"),
+    );
     syncPhoto();
     upload.onchange = async () => {
       const file = upload.files[0];
@@ -566,9 +688,12 @@ export function mountBuilder(root, { site, token, lang, signOut }) {
       try {
         const converted = await optimizeImage(file);
         const response = await fetch("/api/media", {
-          method: "POST", headers: { ...auth, "Content-Type": converted.type }, body: converted,
+          method: "POST",
+          headers: { ...auth, "Content-Type": converted.type },
+          body: converted,
         });
-        if (response.status === 401 || response.status === 403) throw new Error("Sign in again to upload a photo.");
+        if (response.status === 401 || response.status === 403)
+          throw new Error("Sign in again to upload a photo.");
         if (!response.ok) throw new Error("Upload failed. Try a smaller photo.");
         const { path } = await response.json();
         if (dead) return;
@@ -583,13 +708,16 @@ export function mountBuilder(root, { site, token, lang, signOut }) {
         upload.disabled = false;
         upload.value = "";
         pendingUploads--;
-        publishButton.disabled = pendingUploads > 0;
+        publishButton.disabled = !access.publish || pendingUploads > 0;
       }
     };
     photoControls.set(item, syncPhoto);
     return group;
 
-    function applyPhoto(path) {
+    function applyPhoto(path, display = path) {
+      changeId++;
+      note.textContent = "";
+      address.value = display;
       item.image = path;
       syncPhoto();
       changed();
@@ -604,27 +732,4 @@ export function mountBuilder(root, { site, token, lang, signOut }) {
       remove.hidden = !source;
     }
   }
-}
-
-async function optimizeImage(file) {
-  if (!["image/jpeg", "image/png", "image/webp", "image/avif"].includes(file.type) || file.size > 25_000_000)
-    throw new Error("Choose a JPEG, PNG, WebP or AVIF image under 25 MB.");
-  const image = await createImageBitmap(file).catch(() => null);
-  if (!image) throw new Error("This photo couldn’t be opened. Try another file.");
-  try {
-    const canvas = document.createElement("canvas");
-    const context = canvas.getContext("2d");
-    const longSide = Math.max(image.width, image.height);
-    for (const [size, quality] of [[1920, .86], [1440, .76], [1000, .70]]) {
-      const scale = Math.min(1, size / longSide);
-      canvas.width = Math.max(1, Math.round(image.width * scale));
-      canvas.height = Math.max(1, Math.round(image.height * scale));
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/webp", quality));
-      if (blob && blob.size <= mediaSizeLimit) return blob;
-    }
-  } finally {
-    image.close();
-  }
-  throw new Error("This photo is too large. Try a smaller image.");
 }

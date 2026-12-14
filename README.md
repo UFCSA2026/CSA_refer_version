@@ -27,21 +27,72 @@ https://github.com/UFCSA2026/CSA_refer_version
 
 # 2. How the Website Works 网站如何运行
 
-Visit `/en` or `/zh`. The language toggle also works in `/admin`. Anyone can create an editor account by entering a valid email address and confirming the code sent to that inbox. Verified accounts and existing managers can upload photos, edit pages, and publish updates. Sessions stay in page memory for up to eight hours. Reloading requires signing in again. Signing in again or resetting a password revokes the previous session.
+Use **Login** at the right edge of the header to sign in without leaving the current page. Select the avatar to open `/account`. Regular signup requires a verified @ufl.edu address. User accounts default to Students. Only explicit admin records can sign in at /admin. President is the protected primary administrator. Sessions are saved in sessionStorage for up to eight hours. Members with portal access use their existing user email and password for both sign-ins. Previous separate admin passwords no longer work. User login never grants editing privileges. Sign in separately at `/admin` to open `/admin/dashboard` in a new tab. Signing out or signing in again affects only that portal. A reset link opens the portal where it was requested. Changing or resetting a password updates the shared credential and signs out both sessions.
+
+The private profile supports a name, optional Chinese name, affiliation, graduation year, major, gender, short bio, profile picture and banner. The browser crops photos to JPEG before upload. Profile images stay separate from public site media. Students can update their own details and password. Email accounts can request single-use password reset links.
+
+At `/admin`, President alone grants and revokes admin access. Web Managers can manage users. Web Managers and Web Editors can work on drafts, with separate per-account permissions to upload website images and publish. Neither permission is required to save a local draft. Viewers see the live site without access to account lists or site editing. Personal profile photos are independent of website uploads.
+
+Under **Manage → Accounts → User account**, President and Web Managers can choose **Membership** to assign Students, UFCSA Board or UFCSA Member. Membership edits only change membership and the organization title. They require an authorized session without another password prompt. **Reset password** requests a reset link to the user’s own email. **More** opens moderation actions with separate confirmation. Under **Manage → Role**, **UFCSA Board** lists board members. **UFCSA Member** includes both board members and other members. Membership and titles never grant portal access. For users without admin access, these managers can also mute profile editing, suspend sign-in or delete the account.
+
+In **Role → UFCSA Member** or **UFCSA Board**, select **Manage**. President and Web Managers can edit the organization title and switch **Board** on or off. Turning it off keeps the person in UFCSA Member.
+
+Only the President can switch **Admin** on. Confirm with the President password and select **Save changes** to give the member Viewer access immediately. Under **Admin account → Portal access**, choose a different role or permissions. Previously pending requests still require **Confirm admin access** or **Cancel setup**. Turning off Admin preserves membership and user sign-in. Unavailable dashboard tabs are disabled. The Worker checks permissions on each request.
+
+In **User account**, the President and Web Managers can select **Non-UF signup link** to copy or open `https://ufcsa.org/account/request`. This reusable link lets anyone with a non-UF address apply. Applicants must verify their email. The President reviews **Pending requests** in the User account tab, selects **Approve** or **Reject**, and confirms with the President password. This list refreshes every minute while visible or on **Refresh**. The activity log records each decision. The portal does not send a decision email.
+
+Pending applications are kept separately in the CMS. Approval creates a regular user, syncs the profile to D1 and enables sign-in with the chosen password. Rejection removes the application and allows a new request. Neither action grants administrative privileges.
+
+To grant portal access, the President can select **Add existing user** under **User account** for a verified, active account with its existing password. For a new admin email use **Admin account → Add admin**. Choose the access role and permissions, then confirm with your own password. Older records without an explicit admin role require manual enrollment. Admins who also have a user login appear under User account with membership controls only. **Change password** is a separate button beside **Portal access**. Use **Remove admin access** to preserve the user profile and membership. **Delete account** removes the entire account. Granting or editing portal permissions requires a fresh sign-in. Removing portal access ends the admin session.
+
+会长和网站主管可在“管理 → 账号 → 用户账号”设置会员身份，在“角色”下查看理事会和会员名单。在“UFCSA 会员 → 管理”打开“理事会”后，成员同时出现在两个名单中。只有会长可以开启“管理员”。输入会长密码确认保存后，会员即可使用原邮箱和密码登录管理后台，默认权限为只读。会长可在“管理员账号”中调整角色与权限。关闭管理员权限会保留用户账号和会员身份。会长和网站主管可在“用户账号”点击“非佛大邮箱注册链接”复制申请链接。申请人验证邮箱后，只有会长可在“待审核申请”中通过或拒绝申请。审核通过后，申请人可使用原密码登录普通用户账号。授予后台权限需由会长在“用户账号”点击“添加已有用户”，或在“管理员账号”添加新管理员。
 
 Enable [Cloudflare Email Sending](https://developers.cloudflare.com/email-service/get-started/send-emails/) for `ufcsa.org` so `accounts@ufcsa.org` can send signup codes and password reset links. Public signup with arbitrary recipients requires Workers Paid. On Workers Free, each recipient must also be a verified Email Service destination. For local testing, set `EDITOR_ORIGIN` in `.dev.vars` to the local Wrangler URL. Local email is simulated.
 
-Existing manager usernames also work. To issue or rotate a legacy manager password, run `node tools/manager.mjs issue username` in a private terminal and store the generated password in a password manager. Use `node tools/manager.mjs revoke username` to remove a legacy account. Changes to `managers.json` take effect on deploy. Enter production credentials only at https://ufcsa.org/admin.
+President can change the password at `/admin/profile`. For recovery only, run `node tools/manager.mjs issue president` in a private terminal, keep the generated password in a password manager and deploy the new verifier. Change the temporary password after signing in. The old manager username is retired.
 
-在管理后台输入密钥，填写中英文内容，预览后发布。活动列表中的前两项也会出现在首页轮播中。可粘贴公开的 HTTPS 图片和报名链接。草稿仅保留在当前页面，刷新或离开前请先保存。若遇到版本冲突，请先复制修改内容再刷新。
+学生在 `/account` 使用佛大邮箱注册并验证。管理员在 `/admin` 管理账号、分配权限及社团职务。点击“编辑网站”，填写中英文内容，预览后发布。活动列表中的前两项也会出现在首页轮播中。可粘贴公开的 HTTPS 图片和报名链接。草稿仅保留在当前页面，刷新或离开前请先保存。若遇到版本冲突，请先复制修改内容再刷新。
+
+Run `node tests/accounts.mjs` with Node 24 against local Wrangler only. Set TEST_MANAGER_PASSWORD to a local recovery credential, TEST_MANAGER to its username (defaults to President), and TEST_PORT if using a port other than 8787. The test reads simulated email from Wrangler’s local directory.
 
 # 3. Content 内容
 
-Sign in at `/admin` with an editor account to open the visual site editor. Choose a page or section on the left, edit English and Chinese content on the right, and check the desktop or mobile preview before publishing. Use **Add event** for Signature Events or **Add section** for text and images, event cards, a gallery, or resource links. **New page** creates a bilingual page with its own address and an optional link in the public navigation.
+Sign in at `/admin` and choose **Edit website** to open the visual site editor. Choose a page or section on the left, edit English and Chinese content on the right, and check the desktop or mobile preview before publishing. Use **Add event** for Signature Events or **Add section** for text and images, event cards, a gallery, or resource links. The logo links to the homepage. Navigation is fixed to About, Events, Resources, Sponsor, Contact and Forum under both `/en` and `/zh`. Each page has its own title and extra sections. Its built-in content is shared with the homepage. Previous custom pages are excluded from navigation and the next editor draft. Archived data is unchanged.
 
-Use **Upload photo** to add JPEG, PNG, WebP, or AVIF images from your computer. The editor resizes them before upload. Draft changes stay in the current browser, and draft photos appear on the public site after publishing. **Publish site** updates the working website through the editor without a GitHub push or Worker redeployment.
+### Community forum
 
-Before first publication the site uses `public/content.json`. Publishing replaces the entire bilingual document in the Durable Object. Later deployments preserve those edits. Back up `GET /api/site` before major edits. There is no revision history. Keep the client and server schema in sync when migrating stored documents. The generated images illustrate campus life. Verify program details, contacts and dates with officers before launch.
+The forum at `/en/forum` and `/zh/forum` shares four boards across languages. Trending is a topic board. Visitors can read posts and replies. Writing requires an active, unmuted user session. Admin sessions alone do not authorize posting. Users can choose **Web name** (default) or **Real name** at `/account#forum-settings`. A blank web name uses a random Gator nickname. Real names follow the site language, falling back to the English name when no Chinese name is available. Both modes show the saved two-digit class year and degree. N/A years are omitted. The preview covers both languages. Changes affect all old and new posts and replies, including Confessions. Email addresses are excluded from public author data. People can still share private information in their own messages. Authors can delete their replies or their own thread including its replies. Deleting an account leaves its posts under the generated nickname and removes the class label.
+
+The first forum request creates the indexed `ufcsa_forum` table in the Worker's existing D1 binding. Live messages are separate from site version history and are omitted from editor previews. Published site restores do not roll back discussions. Run `tests/accounts.mjs` on a local Wrangler instance to exercise forum permissions, privacy and deletion.
+
+Use **Upload photo** to add JPEG, PNG, WebP, or AVIF images from your computer. The editor resizes them before upload. Wait for **Draft saved to cloud** before changing devices. Each editor has one private cloud draft. Incomplete forms stay local until valid. Draft photos appear publicly only after publishing. **Publish site** updates the working website through the editor without a GitHub push or Worker redeployment.
+
+## Media library · 媒体库
+
+Open **Manage → Media Library** on the dashboard. **Edit website** is at the top right. You can upload files here without signing in to Cloudflare.
+
+- **Images** (`/admin/media`) accepts JPEG, PNG, WebP and AVIF files up to 25 MB. The portal optimizes images for the web. Keep original-resolution photos separately.
+- **Videos** (`/admin/media/videos`) accepts MP4 and WebM files up to 90 MB. The portal serves the original video with byte-range support for seeking. Use browser-compatible codecs, as the portal does not transcode video.
+- Both tabs share **Events**, **Board**, **Sponsors** and any folders created with **Add folder**. Existing files start in **Unfiled**. Choose a folder before uploading or use **Move** on a file. Counts reflect the current media type. Moving a file preserves its URL and visibility.
+- Set a unique URL name such as `spring-festival`. **Copy URL** gives a link such as `https://ufcsa.org/media/spring-festival`. **Edit URL** assigns a new name. Previous names remain reserved and continue serving the same published file.
+- Use **Choose from media library** or paste an image link into **Image URL**. The editor stores the stable image ID. Use a public video link in a link field.
+- Website editors can browse public files and shared library uploads. Upload permission is required to create folders, move files, upload and edit URL names. Renaming live URLs also requires publishing permission. Publishers can use **Publish URL** or publish a page containing a photo to make it public. Public files can be cached and remain accessible after removal from a page. Direct uploads in an individual editor draft remain private to that editor until published. Profile pictures and banners are excluded.
+- R2 buckets stay private. Shared drafts go to ufcsa-private and published files to ufcsa-media and ufcsa-backups. The Worker mirrors folders and placements to D1 and backs them up under `library/` in ufcsa-backups. Public URL aliases are backed up under `urls/`. Run `node tests/media.mjs` with the local test settings for permission, folder, URL and playback range tests.
+
+在管理后台选择“管理 → 媒体库”，进入“图片”或“视频”。两个分类共用文件夹。点击“添加文件夹”创建分类，上传时选择文件夹，或用“移动”整理已上传的文件。移动文件不改变网址或公开状态。点击“公开网址”后，访客即可通过链接查看文件。更改网址后原链接依然可用。点击右上角的“编辑网站”即可返回编辑器。
+
+## Backups and activity · 备份与日志
+
+- **Version history** in the President dashboard combines retained activity and publications. Filter or search loaded records by admin, date, section, or checkpoint. **Load older records** fetches the next page. A starting snapshot may have no known author. Non-publication events are log entries only.
+- Select a published version to preview the saved pages in English or Chinese. Confirm **Revert to this version** to publish it as a new version, preserving history and drafts. Refresh if the live version changed. Restores affect site content only. Accounts, roles, and media library settings are unaffected.
+- **Backups** in the editor retains comparison, checkpoint naming, import, export, and draft recovery. Loading a backup as a draft replaces the editor draft and requires separate publication.
+- Use **Download live site** after important changes and save the JSON file in an organization-controlled location outside Cloudflare. **Open backup file** loads it as a draft and reuploads missing media. This covers bilingual public content and referenced photos. Back up video files and library folders separately. Built-in assets remain in Git and external images remain links. Exports exclude accounts, private drafts, audit logs and credentials.
+- Keep the existing Worker, SiteEditor binding, migration and object names stable. The primary SQLite object `ufcsa` stores published content, uploaded photos, media metadata and drafts. Video bytes live in R2. On the first site read and each publish, a durable work item schedules a copy of the document and referenced photos to a separate SQLite object `ufcsa-published-backups-v1` in the same Cloudflare account. An alarm retries failed copies. Check for persistent pending backups and Worker errors. This protects against overwrites but both databases share account and namespace risks.
+- Local regression tests use a disposable local President and local Wrangler. Run `node tests/backups.mjs` with TEST_MANAGER_PASSWORD and TEST_PORT set. This publishes local test data, then republishes the original content.
+
+会长可在“版本历史”查看操作日志与发布者，点击已发布的版本进行预览。确认“恢复到此版本”后会发布新版本，并保留原有历史和草稿。请定期下载网站备份并保存在 Cloudflare 之外。操作日志仅限会长查看。
+
+Before first publication the site uses `public/content.json`. Keep the client and server schema in sync when migrating stored documents. The generated images illustrate campus life. Verify program details, contacts and dates with officers before launch.
 
 # 4. Setup Local Development
 
@@ -91,7 +142,7 @@ origin  https://github.com/UFCSA2026/CSA_refer_version.git
 
 # 6. Run Website Locally
 
-Use Node.js 22+ and `npx wrangler@4 dev --local` from the repository root. Local Durable Object storage is separate from production. Use a disposable manager for local testing and revoke it before committing.
+Use Node.js 22+ and `npx wrangler@4 dev --local` from the repository root. Local Durable Object storage is separate from production. Use a disposable President credential in an isolated local checkout for testing. Never commit the test verifier.
 
 # 7. IMPORTANT — 不要直接修改 main
 
@@ -1266,3 +1317,20 @@ GitHub
 - Sponsor Platform
 - Organization Website
 - Digital History
+
+## D1 and R2 synchronization
+
+The production Worker uses native bindings in `wrangler.jsonc`. No browser API keys are needed. Keep all buckets private, disable public development URLs, and restrict dashboard permissions. Local Wrangler emulates the bindings by default. Never run integration tests with remote production bindings. Keep the development database and its files on an isolated Worker with its own CMS namespace.
+
+| Destination | Contents |
+| --- | --- |
+| DB / ufcsa-production | ufcsa_publications, ufcsa_media, ufcsa_media_urls, ufcsa_library, ufcsa_profiles, ufcsa_drafts |
+| MEDIA / ufcsa-media | Published uploads under media/ |
+| PRIVATE_STORAGE / ufcsa-private | Unpublished media/ and profiles/ with hashed user identifiers |
+| BACKUPS / ufcsa-backups | Published site/ documents, media/ files, urls/ aliases and library/ folders and placements |
+
+The CMS remains the source of truth. On first sync the Worker creates missing tables and copies the current live version, existing uploads, saved profiles and drafts. Older site versions remain in the original archive. New publications append snapshots. File uploads, profile and membership changes, draft edits and deletions queue mirror writes in the same CMS transaction. Failed sync jobs retry after a minute. Published media and snapshots are retained after removal from the live page. Authentication records, sessions, reset codes and the audit log stay in the CMS. D1 edits do not flow back to the CMS.
+
+President can open **Storage sync** on the dashboard to see the last completed sync and row counts. If the status stays pending or retrying, review Worker logs and verify the bindings and quotas. Never delete the CMS to restart synchronization. Keep downloading independent backups. The R2 JSON documents refer to separate media objects, so if rebuilding from R2, restore the matching media files too. The portal's portable JSON export embeds referenced photos only.
+
+Run `tests/backups.mjs` and `tests/accounts.mjs` sequentially on local Wrangler with the test credential. Verify D1 via `SELECT version, backup_key FROM ufcsa_publications ORDER BY captured_at DESC LIMIT 5;` and match the keys against the R2 backup bucket.

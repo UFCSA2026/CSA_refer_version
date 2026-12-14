@@ -1,3 +1,6 @@
+import { queueSync } from "./editor-sync.js";
+import { logActivity } from "./editor-activity.js";
+import { profileData, forumByline, publicName } from "./public/member-fields.js";
 import { Buffer } from "node:buffer";
 import { scrypt, timingSafeEqual } from "node:crypto";
 import managers from "./managers.json";
@@ -11,8 +14,13 @@ const mailbox = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+$/;
 const mailDomain = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
 const tokenPattern = /^[a-f0-9]{64}$/;
 const authRoutes = new Set([
-  "/api/login", "/api/signup", "/api/verify-email",
-  "/api/forgot-password", "/api/reset-password",
+  "/api/login",
+  "/api/signup",
+  "/api/verify-email",
+  "/api/request-signup",
+  "/api/verify-request",
+  "/api/forgot-password",
+  "/api/reset-password",
 ]);
 const sender = "accounts@ufcsa.org";
 
@@ -20,20 +28,36 @@ export const reply = (value, status = 200) =>
   Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
 export const isAuthRoute = (path) => authRoutes.has(path);
 
-const normalize = (value) => typeof value === "string" ? value.trim().toLowerCase() : "";
+const normalize = (value) => (typeof value === "string" ? value.trim().toLowerCase() : "");
 const randomHex = (length) => Buffer.from(crypto.getRandomValues(new Uint8Array(length))).toString("hex");
-const digest = async (value) => Buffer.from(await crypto.subtle.digest("SHA-256", encoder.encode(value))).toString("hex");
-const matches = (left, right) => left.length === right.length && timingSafeEqual(encoder.encode(left), encoder.encode(right));
+const digest = async (value) =>
+  Buffer.from(await crypto.subtle.digest("SHA-256", encoder.encode(value))).toString("hex");
+const matches = (left, right) =>
+  left.length === right.length && timingSafeEqual(encoder.encode(left), encoder.encode(right));
 
 function validEmail(email) {
   const separator = email.indexOf("@");
   if (email.length > 254 || separator < 1 || separator > 64) return false;
   const local = email.slice(0, separator);
-  return mailbox.test(local) && !local.startsWith(".") && !local.endsWith(".") &&
-    !local.includes("..") && mailDomain.test(email.slice(separator + 1));
+  return (
+    mailbox.test(local) &&
+    !local.startsWith(".") &&
+    !local.endsWith(".") &&
+    !local.includes("..") &&
+    mailDomain.test(email.slice(separator + 1))
+  );
 }
 
 async function findAccount(storage, email) {
+  if (owner(email)) {
+    const key = "owner:" + email;
+    const saved = await storage.get(key);
+    const record =
+      saved?.bootstrap === managers[email]
+        ? saved
+        : { bootstrap: managers[email], hash: managers[email], role: "admin" };
+    return { key, record, verified: true };
+  }
   // Earlier releases recognize account: as editor enrollment. Keep public signups separate.
   const editorKey = "account:" + email;
   const editor = await storage.get(editorKey);
@@ -44,7 +68,12 @@ async function findAccount(storage, email) {
 }
 
 const hasPassword = (password) => typeof password === "string" && password !== "";
-const matchingPasswords = (password, confirmation) => hasPassword(password) && password === confirmation;
+const matchingPasswords = (password, confirmation) =>
+  hasPassword(password) && password.length >= 12 && password.length <= 128 && password === confirmation;
+const studentEmail = (email) => validEmail(email) && email.endsWith("@ufl.edu");
+// An admin-only address outside UF does not acquire a user login automatically.
+const hasUserLogin = (email, record) => studentEmail(email) || record?.approvedExternal === true;
+const isAdmin = (account) => account.record.role === "admin";
 
 function passwordHash(password, salt) {
   // OWASP's 32 MiB scrypt setting, using Workers' native Node crypto.
@@ -62,67 +91,127 @@ async function newAccount(password) {
   return { salt, hash: await passwordHash(password, salt) };
 }
 
-async function sessionFor(user, verifier) {
+// Both portals validate the same password. Remove obsolete separate credentials on rotation.
+function replacePassword(record, password) {
+  const next = { ...record, ...password };
+  delete next.adminPassword;
+  return next;
+}
+
+const resetKey = (email, portal) => (portal === "admin" ? "reset-admin:" : "reset:") + email;
+const sessionKey = (user, portal) => "session:" + portal + ":" + user;
+const invalidate = (user) => [...sessions(user), resetKey(user, "student"), resetKey(user, "admin")];
+const sessions = (user) => [sessionKey(user, "admin"), sessionKey(user, "student"), "session:" + user];
+
+async function sessionFor(user, verifier, portal = "student") {
   const secret = randomHex(32);
   return {
-    token: user + "." + secret,
+    token: portal + ":" + user + "." + secret,
     record: { hash: await digest(secret), verifier, expires: Date.now() + sessionDuration },
   };
 }
 
 export async function sessionCredentials(request) {
-  const match = /^Bearer ([^\s]{1,254})\.([a-f0-9]{64})$/.exec(request.headers.get("authorization") || "");
+  const match = /^Bearer (student|admin):([^\s]{1,254})\.([a-f0-9]{64})$/.exec(
+    request.headers.get("authorization") || "",
+  );
   if (!match) return null;
-  const [, user, secret] = match;
+  const [, portal, user, secret] = match;
   if (!legacyUsername.test(user) && !validEmail(user)) return null;
-  return { user, hash: await digest(secret) };
+  return { user, portal, key: sessionKey(user, portal), hash: await digest(secret) };
 }
 
-export async function checkSession(storage, { user, hash }) {
-  const session = await storage.get("session:" + user);
+export async function checkSession(storage, { user, hash, portal, key }, adminOnly = true) {
+  if (adminOnly && portal !== "admin") return false;
+  const session = await storage.get(key);
   if (!session || session.expires <= Date.now() || !matches(session.hash, hash)) return false;
-  if (Object.hasOwn(managers, user) && session.verifier === managers[user]) return true;
-  const account = validEmail(user) && await findAccount(storage, user);
-  return Boolean(account?.verified && session.verifier === account.record.hash);
+  const account = await findAccount(storage, user);
+  if (!account?.verified || account.record.disabled || session.verifier !== account.record.hash) return false;
+  if (portal === "student") return hasUserLogin(user, account.record) && { level: "student" };
+  return isAdmin(account) && permissions(user, account);
+}
+
+export const forumAlias = (id) => "Gator " + id.slice(0, 8).toUpperCase();
+
+// Resolve existing posts by random author ID. Never put email or the full profile
+// in the public projection. An opt-out and its byline change commit together.
+async function saveByline(tx, record) {
+  if (!record.forumId) return;
+  const lines = forumByline(record.profile, record.forumSettings, forumAlias(record.forumId));
+  await tx.put("byline:" + record.forumId, lines);
+}
+
+export async function initializeBylines(storage) {
+  if (await storage.get("bylines-v1")) return;
+  for (const prefix of ["account:", "member:"]) {
+    let after;
+    do {
+      after = await storage.transaction(async (tx) => {
+        const rows = await tx.list({ prefix, limit: 100, ...(after && { startAfter: after }) });
+        for (const record of rows.values()) await saveByline(tx, record);
+        return rows.size === 100 ? [...rows.keys()].at(-1) : null;
+      });
+    } while (after);
+  }
+  await storage.put("bylines-v1", true);
+}
+
+// A random forum identity follows the account across password and profile changes.
+export async function forumMember(storage, credentials, writing) {
+  return storage.transaction(async (tx) => {
+    if (credentials.portal !== "student" || !(await checkSession(tx, credentials, false))) return null;
+    const { key, record } = await findAccount(tx, credentials.user);
+    if (writing && !record.muted && !record.forumId) {
+      record.forumId = crypto.randomUUID();
+      await saveByline(tx, record);
+      await tx.put(key, record);
+    }
+    return { id: record.forumId, muted: record.muted };
+  });
 }
 
 async function login(db, credentials) {
   const user = normalize(credentials.username);
+  const portal = credentials.portal === "admin" ? "admin" : "student";
   const { password } = credentials;
   if (!hasPassword(password)) return reply(null, 401);
 
-  if (legacyUsername.test(user) && Object.hasOwn(managers, user)) {
-    const verifier = managers[user];
-    if (!matches(verifier, await digest(password))) return reply(null, 401);
-    const { token, record } = await sessionFor(user, verifier);
-    await db.put("session:" + user, record);
-    return reply({ token, canPublish: true });
-  }
-
-  if (!validEmail(user)) return reply(null, 401);
+  if (!validEmail(user) && !owner(user)) return reply(null, 401);
   const account = await findAccount(db, user);
-  const actual = await passwordHash(password, account?.record.salt ?? "ufcsa-unused-account-salt");
-  if (!account?.verified || !matches(account.record.hash, actual)) return reply(null, 401);
-  const { token, record } = await sessionFor(user, account.record.hash);
+  const actual =
+    owner(user) && !account.record.salt
+      ? await digest(password)
+      : await passwordHash(password, account?.record.salt ?? "ufcsa-unused-account-salt");
+  if (!account?.verified || account.record.disabled || !matches(account.record.hash, actual))
+    return reply(null, 401);
+  const { token, record } = await sessionFor(user, account.record.hash, portal);
   return db.transaction(async (tx) => {
-    if ((await tx.get(account.key))?.hash !== account.record.hash) return reply(null, 401);
-    await tx.put("session:" + user, record);
-    return reply({ token, canPublish: true });
+    const current = await findAccount(tx, user);
+    if (!current?.verified || current.record.disabled || current.record.hash !== account.record.hash)
+      return reply(null, 401);
+    if (portal === "student" && !hasUserLogin(user, current.record)) return reply({ error: "student" }, 403);
+    if (portal === "admin" && !isAdmin(current)) return reply({ error: "admin" }, 403);
+    if (portal === "admin") await logActivity(tx, user, "Signed in");
+    await tx.put(sessionKey(user, portal), record);
+    return reply({ token, canPublish: portal === "admin" && permissions(user, current).publish });
   });
 }
 
-async function startChallenge(db, env, ctx, email, kind) {
-  if (!validEmail(email)) return reply({ error: "email" }, 400);
-  if (!env.ACCOUNT_EMAIL || !env.EDITOR_ORIGIN)
-    return reply({ error: "unavailable" }, 503);
+async function startChallenge(db, env, ctx, email, kind, portal) {
+  const reset = kind === "reset";
+  if (!validEmail(email) || (!reset && studentEmail(email) !== (kind === "verify")))
+    return reply({ error: "email" }, 400);
+  if (!env.ACCOUNT_EMAIL || !env.EDITOR_ORIGIN) return reply({ error: "unavailable" }, 503);
 
-  const key = kind + ":" + email;
-  const value = randomHex(kind === "verify" ? 4 : 32);
+  const key = reset ? resetKey(email, portal) : kind + ":" + email;
+  const value = randomHex(reset ? 32 : 4);
   const hash = await digest(value);
   const now = Date.now();
   const created = await db.transaction(async (tx) => {
     const account = await findAccount(tx, email);
-    if (kind === "verify" ? account?.verified : !account) return false;
+    if (reset ? !account : account) return false;
+    if (reset && !(portal === "admin" ? isAdmin(account) : hasUserLogin(email, account.record))) return false;
+    if (kind === "request" && (await tx.get("application:" + email))) return false;
     const previous = await tx.get(key);
     if (previous?.sentAt > now - resendDelay) return false;
     await tx.put(key, { hash, sentAt: now, expires: now + challengeDuration, attempts: 0 });
@@ -132,35 +221,39 @@ async function startChallenge(db, env, ctx, email, kind) {
 
   let subject = "Confirm your UFCSA account";
   let text = `Enter this code on the UFCSA account form: ${value.toUpperCase()}\n\nIt expires in 20 minutes. If you did not request it, ignore this message.`;
-  if (kind === "reset") {
-    const url = new URL("/admin", env.EDITOR_ORIGIN);
+  if (reset) {
+    const url = new URL(portal === "admin" ? "/admin" : "/account", env.EDITOR_ORIGIN);
     url.hash = new URLSearchParams({ reset: value, email }).toString();
     subject = "Reset your UFCSA account password";
     text = `Open this link to choose a new password: ${url}\n\nIt expires in 20 minutes and can be used once. If you did not request it, ignore this message.`;
   }
-  ctx.waitUntil((async () => {
-    try {
-      await env.ACCOUNT_EMAIL.send({ from: sender, to: email, subject, text });
-    } catch {
-      // Keep the same public response for every address and allow a retry.
-      console.error("UFCSA account email delivery failed.");
-      await db.transaction(async (tx) => {
-        if ((await tx.get(key))?.hash === hash) await tx.delete(key);
-      });
-    }
-  })());
+  ctx.waitUntil(
+    (async () => {
+      try {
+        await env.ACCOUNT_EMAIL.send({ from: sender, to: email, subject, text });
+      } catch {
+        // Keep the same public response for every address and allow a retry.
+        console.error("UFCSA account email delivery failed.");
+        await db.transaction(async (tx) => {
+          if ((await tx.get(key))?.hash === hash) await tx.delete(key);
+        });
+      }
+    })(),
+  );
   return reply(true);
 }
 
-async function finishSignup(db, credentials) {
+async function finishSignup(db, credentials, external = false) {
   const email = normalize(credentials.email);
   const code = normalize(credentials.code);
   const { password, confirmation } = credentials;
-  if (!validEmail(email)) return reply({ error: "email" }, 400);
+  if (!validEmail(email) || studentEmail(email) === external) return reply({ error: "email" }, 400);
+  const profile = profileData(credentials);
+  if (!profile) return reply({ error: "profile" }, 400);
   if (!matchingPasswords(password, confirmation)) return reply({ error: "password" }, 400);
   if (!/^[a-f0-9]{8}$/.test(code)) return reply({ error: "code" }, 400);
 
-  const key = "verify:" + email;
+  const key = (external ? "request:" : "verify:") + email;
   const codeHash = await digest(code);
   const confirmed = await db.transaction(async (tx) => {
     const challenge = await tx.get(key);
@@ -172,16 +265,24 @@ async function finishSignup(db, credentials) {
   if (!confirmed) return reply({ error: "code" }, 400);
 
   const account = await newAccount(password);
-  const { token, record } = await sessionFor(email, account.hash);
+  const session = external ? null : await sessionFor(email, account.hash);
   return db.transaction(async (tx) => {
-    if ((await findAccount(tx, email))?.verified) return reply({ error: "duplicate" }, 409);
+    if (await findAccount(tx, email)) return reply({ error: "duplicate" }, 409);
     const current = await tx.get(key);
     if (!current || current.expires <= Date.now() || current.hash !== codeHash || current.attempts >= 5)
       return reply({ error: "code" }, 400);
-    await tx.put("member:" + email, { ...account, verified: true });
-    await tx.put("session:" + email, record);
     await tx.delete(key);
-    return reply({ token, canPublish: true }, 201);
+    if (external) {
+      // Applications are outside both login namespaces until the President approves.
+      const pending = "application:" + email;
+      if (await tx.get(pending)) return reply({ error: "duplicate" }, 409);
+      await tx.put(pending, { id: crypto.randomUUID(), submitted: Date.now(), account, profile });
+      return reply({ pending: true }, 202);
+    }
+    await queueSync(tx, "profile", email);
+    await tx.put("member:" + email, { ...account, verified: true, role: "student", profile });
+    await tx.put(sessionKey(email, "student"), session.record);
+    return reply({ token: session.token, canPublish: false }, 201);
   });
 }
 
@@ -192,7 +293,8 @@ async function finishReset(db, credentials) {
   if (!validEmail(email) || typeof token !== "string" || !tokenPattern.test(token))
     return reply({ error: "reset" }, 400);
 
-  const key = "reset:" + email;
+  const portal = credentials.portal === "admin" ? "admin" : "student";
+  const key = resetKey(email, portal);
   const hash = await digest(token);
   const pending = await db.get(key);
   if (!pending || pending.expires <= Date.now() || !matches(pending.hash, hash))
@@ -203,10 +305,13 @@ async function finishReset(db, credentials) {
     if (!current || current.expires <= Date.now() || current.hash !== hash)
       return reply({ error: "reset" }, 400);
     const existing = await findAccount(tx, email);
-    if (!existing) return reply({ error: "reset" }, 400);
-    await tx.put(existing.key, { ...account, verified: true });
-    await tx.delete("session:" + email);
-    await tx.delete(key);
+    if (!existing || !(portal === "admin" ? isAdmin(existing) : hasUserLogin(email, existing.record)))
+      return reply({ error: "reset" }, 400);
+    await tx.put(existing.key, {
+      ...replacePassword(existing.record, account),
+      verified: true,
+    });
+    await tx.delete(invalidate(email));
     return reply(true);
   });
 }
@@ -221,10 +326,445 @@ export async function handleAuth(request, path, db, env, ctx) {
     if (!success) return reply({ error: "limit" }, 429);
   }
   switch (path) {
-    case "/api/login": return login(db, payload);
-    case "/api/signup": return startChallenge(db, env, ctx, email, "verify");
-    case "/api/verify-email": return finishSignup(db, payload);
-    case "/api/forgot-password": return startChallenge(db, env, ctx, email, "reset");
-    case "/api/reset-password": return finishReset(db, payload);
+    case "/api/login":
+      return login(db, payload);
+    case "/api/signup":
+      return startChallenge(db, env, ctx, email, "verify");
+    case "/api/verify-email":
+      return finishSignup(db, payload);
+    case "/api/request-signup":
+      return startChallenge(db, env, ctx, email, "request");
+    case "/api/verify-request":
+      return finishSignup(db, payload, true);
+    case "/api/forgot-password":
+      return startChallenge(db, env, ctx, email, "reset", payload.portal);
+    case "/api/reset-password":
+      return finishReset(db, payload);
   }
+}
+
+// The protected primary login is outside the email account directory.
+const owner = (user) => user === "president" && Object.hasOwn(managers, user);
+const levels = ["manager", "editor", "viewer"];
+function permissions(user, account) {
+  if (owner(user))
+    return { level: "president", admins: true, students: true, edit: true, upload: true, publish: true };
+  if (!isAdmin(account)) return { level: "student" };
+  const level = account.record.level ?? "editor";
+  const edit = level === "editor" || level === "manager";
+  return {
+    level,
+    students: level === "manager",
+    edit,
+    upload: edit && account.record.upload !== false,
+    publish: edit && account.record.publish !== false,
+  };
+}
+function assignment(body) {
+  if (body.role !== "admin") return null;
+  if (!levels.includes(body.level)) return null;
+  return {
+    level: body.level,
+    upload: body.level !== "viewer" && body.upload === true,
+    publish: body.level !== "viewer" && body.publish === true,
+  };
+}
+function summary(user, account) {
+  const a = account?.record;
+  return {
+    user,
+    role: owner(user) || isAdmin(account) ? "admin" : "student",
+    membership: a?.membership || "student",
+    owner: owner(user),
+    userLogin: hasUserLogin(user, a),
+    access: permissions(user, account),
+    disabled: !!a?.disabled,
+    muted: !!a?.muted,
+    verified: owner(user) || account.verified,
+    title: a?.title || "",
+    memberTitle: a?.memberTitle || "",
+    profile: a?.profile || {},
+  };
+}
+async function confirm(db, user, password) {
+  if (!hasPassword(password)) return false;
+  const a = await findAccount(db, user);
+  if (owner(user) && !a.record.salt) return matches(managers[user], await digest(password));
+  return a && matches(a.record.hash, await passwordHash(password, a.record.salt));
+}
+const fail = (error, status = 400) => reply({ error }, status);
+
+async function removeAdmin(tx, actor, target, record) {
+  await logActivity(tx, actor, "Removed admin access", target);
+  delete record.adminPassword;
+  Object.assign(record, {
+    role: "student",
+    level: "student",
+    upload: false,
+    publish: false,
+    title: record.memberTitle || "",
+    memberTitle: "",
+  });
+  await tx.delete([sessionKey(target, "admin"), resetKey(target, "admin"), "session:" + target]);
+}
+
+// Both switches are saved together. Board changes never modify portal permissions.
+async function manageMember(tx, actor, target, account, access, body) {
+  if (!account || !hasUserLogin(target, account.record)) return fail("denied", 403);
+  const next = { ...account.record };
+  const change = body.adminChange;
+  if (change !== undefined && !access.admins) return fail("denied", 403);
+  if (body.action === "member-access") {
+    if (typeof body.board !== "boolean" || !["member", "board"].includes(next.membership))
+      return fail("invalid");
+    if (next.membership !== body.previous) return fail("stale", 409);
+    next.membership = body.board ? "board" : "member";
+    if (body.title !== undefined) {
+      if (typeof body.title !== "string" || body.title.length > 60) return fail("invalid");
+      next[isAdmin(account) ? "memberTitle" : "title"] = body.title.trim();
+    }
+  } else if (change !== "cancel") return fail("invalid");
+
+  if (change === "grant") {
+    if (isAdmin(account)) return fail("stale", 409);
+    if (next.disabled || !account.verified) return fail("unverified");
+    delete next.pendingAdmin;
+    delete next.adminPassword;
+    Object.assign(next, {
+      role: "admin",
+      level: "viewer",
+      upload: false,
+      publish: false,
+      memberTitle: next.title || "",
+      title: "",
+    });
+    await tx.delete(invalidate(target));
+    await logActivity(tx, actor, "Added admin", target + " · viewer");
+  } else if (change === "cancel") {
+    if (!next.pendingAdmin || next.pendingAdmin !== body.pendingAdmin) return fail("stale", 409);
+    delete next.pendingAdmin;
+    await logActivity(tx, actor, "Canceled admin setup", target);
+  } else if (change === "revoke") {
+    if (!isAdmin(account)) return fail("stale", 409);
+    await removeAdmin(tx, actor, target, next);
+  } else if (change !== undefined) return fail("invalid");
+
+  if (
+    body.action === "member-access" &&
+    (next.membership !== account.record.membership || body.title !== undefined)
+  )
+    await logActivity(
+      tx,
+      actor,
+      "Updated membership",
+      target + " · " + next.membership + (body.title?.trim() ? " · " + body.title.trim() : ""),
+    );
+  await tx.put(account.key, next);
+  await queueSync(tx, "profile", target);
+  return reply(true);
+}
+
+export async function accountRequest(request, db, credentials, path) {
+  const user = credentials.user;
+  if (path === "/api/registration-requests") {
+    if (!(await checkSession(db, credentials))?.admins) return fail("denied", 403);
+    if (request.method !== "GET") return fail("method", 405);
+    const prefix = "application:";
+    const applications = await db.list({ prefix });
+    return reply(
+      [...applications].map(([key, { id, profile, submitted }]) => {
+        const { english, chinese, degree, year, major } = profile;
+        return { id, user: key.slice(prefix.length), submitted, english, chinese, degree, year, major };
+      }),
+    );
+  }
+  const privileged = path === "/api/accounts";
+  const access = await checkSession(db, credentials, privileged);
+  if (!access || (privileged && !access.students)) return fail("denied", 403);
+  if (request.method === "GET") {
+    if (privileged) {
+      const rows = [];
+      if (access.admins) rows.push(summary("president", await findAccount(db, "president")));
+      for (const prefix of ["account:", "member:"]) {
+        const records = await db.list({ prefix });
+        for (const [key, record] of records) {
+          const email = key.slice(prefix.length);
+          const row = summary(email, {
+            key,
+            record,
+            verified: prefix === "account:" || record.verified === true,
+          });
+
+          row.profile = { ...row.profile };
+          delete row.profile.bio;
+          if (access.admins && record.pendingAdmin) {
+            // A pending row exists only in the President's directory. No admin role or login yet.
+            row.pendingAdmin = record.pendingAdmin;
+            rows.push({ ...row, role: "admin", access: {}, title: "" });
+          }
+          if (row.role === "admin" && row.userLogin) {
+            // Dual accounts also have a user profile. Expose membership separately from portal grants.
+            rows.push({
+              ...row,
+              role: "student",
+              access: { level: "student" },
+              title: record.memberTitle || "",
+              membershipOnly: true,
+            });
+          }
+          if (access.admins || row.role !== "admin") rows.push(row);
+        }
+      }
+      return reply(rows);
+    }
+    const account = await findAccount(db, user);
+    const me = summary(user, account);
+    if (credentials.portal === "student") {
+      const { forumSettings, forumId } = account.record;
+      me.forumSettings = {
+        mode: forumSettings?.mode || "web",
+        webName: forumSettings?.webName || "",
+        alias: forumId ? forumAlias(forumId) : "",
+      };
+    }
+    const images = await db.get(["avatar:" + user, "banner:" + user]);
+    return reply({
+      ...me,
+      role: credentials.portal,
+      title: credentials.portal === "student" && me.role === "admin" ? me.memberTitle : me.title,
+      access,
+      avatar: images.get("avatar:" + user),
+      banner: images.get("banner:" + user),
+    });
+  }
+  if (request.method !== "POST") return fail("method", 405);
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== "object") return fail("invalid");
+  const target = normalize(body.email);
+  let password;
+  if (privileged || path === "/api/password") {
+    const membershipEdit =
+      privileged &&
+      (body.action === "membership" ||
+        (body.action === "member-access" && [undefined, "cancel"].includes(body.adminChange)) ||
+        body.action === "cancel-setup");
+    if (!membershipEdit && !(await confirm(db, user, body.current))) return fail("current", 403);
+    if (privileged && (!validEmail(target) || (target === user && !membershipEdit))) return fail("target");
+    if (privileged && ["create", "change-password", "enroll"].includes(body.action) && !access.admins)
+      return fail("denied", 403);
+    if (!privileged || ["create", "change-password"].includes(body.action)) {
+      if (!matchingPasswords(body.password, body.confirmation)) return fail("password");
+      password = await newAccount(body.password);
+    }
+  }
+  return db.transaction(async (tx) => {
+    const live = await checkSession(tx, credentials, privileged);
+    if (!live) return fail("denied", 403);
+    const account = await findAccount(tx, privileged ? target : user);
+    if (privileged) {
+      if (!live.students) return fail("denied", 403);
+      const admin = account && isAdmin(account);
+      if (body.action === "approve" || body.action === "reject") {
+        if (!live.admins || studentEmail(target)) return fail("denied", 403);
+        const key = "application:" + target;
+        const pending = await tx.get(key);
+        if (!pending || pending.id !== body.id) return fail("stale", 409);
+        const approve = body.action === "approve";
+        if (approve) {
+          if (account) return fail("duplicate", 409);
+          await tx.put("member:" + target, {
+            ...pending.account,
+            profile: pending.profile,
+            approvedExternal: true,
+            verified: true,
+            role: "student",
+          });
+          await queueSync(tx, "profile", target);
+        }
+        await tx.delete(key);
+        await logActivity(
+          tx,
+          user,
+          approve ? "Approved user registration" : "Rejected user registration",
+          target,
+        );
+        return reply(true);
+      }
+      if (body.action === "member-access" || body.action === "cancel-setup")
+        return manageMember(tx, user, target, account, live, body);
+      if (body.action === "membership") {
+        if (!account || !hasUserLogin(target, account.record)) return fail("denied", 403);
+        if (
+          !["student", "member", "board"].includes(body.membership) ||
+          typeof body.title !== "string" ||
+          body.title.length > 60 ||
+          Object.keys(body).some((key) => !["email", "action", "membership", "title"].includes(key))
+        )
+          return fail("invalid");
+        // A dual account's organization title is separate from its portal title.
+        const next = {
+          ...account.record,
+          membership: body.membership,
+          [admin ? "memberTitle" : "title"]: body.title.trim(),
+        };
+        await tx.put(account.key, next);
+        await queueSync(tx, "profile", target);
+        await logActivity(
+          tx,
+          user,
+          "Updated user",
+          target + " · " + next.membership + (body.title.trim() ? " · " + body.title.trim() : ""),
+        );
+        return reply(true);
+      }
+      if (!live.admins && (admin || !["mute", "delete", "suspend", "restore"].includes(body.action)))
+        return fail("denied", 403);
+      if (body.action === "suspend" || body.action === "restore") {
+        if (!account || admin) return fail("denied", 403);
+        const disabled = body.action === "suspend";
+        await tx.put(account.key, { ...account.record, disabled });
+        if (disabled) await tx.delete(sessions(target));
+        await queueSync(tx, "profile", target);
+        await logActivity(tx, user, disabled ? "Suspended sign-in" : "Restored sign-in", target);
+        return reply(true);
+      }
+      if (body.action === "revoke") {
+        if (!admin || !hasUserLogin(target, account.record)) return fail("denied", 403);
+        const next = { ...account.record };
+        await removeAdmin(tx, user, target, next);
+        await tx.put(account.key, next);
+        await queueSync(tx, "profile", target);
+        return reply(true);
+      }
+      if (body.action === "update" && !admin) return fail("denied", 403);
+      if (body.action === "mute") {
+        if (!account || isAdmin(account) || typeof body.muted !== "boolean") return fail("denied", 403);
+        await logActivity(tx, user, body.muted ? "Muted" : "Unmuted", target);
+        await queueSync(tx, "profile", target);
+        await tx.put(account.key, { ...account.record, muted: body.muted });
+        return reply(true);
+      }
+      if (body.action === "change-password") {
+        if (!live.admins || !account || !isAdmin(account)) return fail("denied", 403);
+        await logActivity(tx, user, "Changed admin password", target);
+        await tx.put(account.key, replacePassword(account.record, password));
+        await tx.delete(invalidate(target));
+        return reply(true);
+      }
+      const grant = assignment(body);
+      if (body.action !== "delete" && !grant) return fail("invalid");
+      const title = typeof body.title === "string" ? body.title.trim() : "";
+      if (title.length > 60) return fail("invalid");
+      if (body.action === "create") {
+        if (account) return fail("duplicate", 409);
+        if (await tx.get("application:" + target)) return fail("pending", 409);
+        if (body.role !== "admin") return fail("invalid");
+        const name = typeof body.english === "string" && body.english.trim();
+        if (!name || name.length > 80) return fail("invalid");
+        await tx.put("account:" + target, {
+          ...password,
+          ...grant,
+          verified: true,
+          role: "admin",
+          profile: { english: name },
+          title,
+        });
+      } else {
+        if (!account) return fail("missing", 404);
+        if (body.action === "delete") {
+          if (account.record.forumId) await tx.delete("byline:" + account.record.forumId);
+          await tx.delete([account.key, "draft:" + target, "avatar:" + target, "banner:" + target]);
+        } else if (body.action === "enroll") {
+          if (admin) return fail("duplicate", 409);
+          if (!account.verified || account.record.disabled) return fail("unverified");
+          if (account.record.pendingAdmin !== body.pendingAdmin) return fail("stale", 409);
+          const next = { ...account.record };
+          delete next.pendingAdmin;
+          delete next.adminPassword;
+          await tx.put(account.key, {
+            ...next,
+            ...grant,
+            role: "admin",
+            memberTitle: account.record.title || "",
+            title,
+          });
+        } else if (body.action === "update") {
+          if (typeof body.disabled !== "boolean") return fail("invalid");
+          if (body.role === "admin" && !account.verified) return fail("unverified");
+          await tx.put(account.key, {
+            ...account.record,
+            ...grant,
+            role: body.role,
+            title,
+            disabled: body.disabled,
+          });
+        } else return fail("invalid");
+      }
+      await queueSync(tx, "profile", target);
+      if (body.action === "delete") await queueSync(tx, "draft", target);
+      if (body.action === "delete") await logActivity(tx, user, "Deleted account", target);
+      else
+        await logActivity(
+          tx,
+          user,
+          body.action === "update" ? "Changed admin access" : "Added admin",
+          [
+            target,
+            grant.level,
+            grant.upload && "upload",
+            grant.publish && "publish",
+            body.action === "update" && body.disabled && "suspended",
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        );
+      await tx.delete([...invalidate(target), "verify:" + target]);
+    } else if (path === "/api/password") {
+      if (!account) return fail("denied", 403);
+      await tx.put(account.key, replacePassword(account.record, password));
+      await tx.delete(invalidate(user));
+    } else {
+      if (!account) return fail("denied", 403);
+      if (body.action === "forum-settings") {
+        if (credentials.portal !== "student") return fail("denied", 403);
+        const { mode, webName } = body;
+        if (!["real", "web"].includes(mode) || typeof webName !== "string" || webName.length > 40 ||
+            (webName.trim() && !publicName(webName))) return fail("forumName");
+        const { profile = {}, muted } = account.record;
+        if (mode === "real" && (!publicName(profile.english) || (profile.chinese && !publicName(profile.chinese))))
+          return fail("realName");
+        // A muted member can always turn off their real name.
+        if (muted && (mode !== "web" || webName.trim())) return fail("muted", 403);
+        const record = { ...account.record, forumId: account.record.forumId || crypto.randomUUID(),
+          forumSettings: { mode, webName: webName.trim() } };
+        await saveByline(tx, record);
+        await tx.put(account.key, record);
+        await queueSync(tx, "profile", user);
+        return reply(true);
+      }
+      if (account.record.muted) return fail("muted", 403);
+      const profile = profileData(body, credentials.portal === "student");
+      if (!profile || !profile.english) return fail("profile");
+      if (account.record.forumSettings?.mode === "real" &&
+          (!publicName(profile.english) || (profile.chinese && !publicName(profile.chinese))))
+        return fail("realName");
+      for (const field of ["avatar", "banner"]) {
+        if (!(field in body)) continue;
+        const value = body[field];
+        if (value === "") await tx.delete(field + ":" + user);
+        else if (
+          typeof value === "string" &&
+          value.length <= 110000 &&
+          /^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/]+=*$/.test(value)
+        )
+          await tx.put(field + ":" + user, value);
+        else return fail("image");
+      }
+      await queueSync(tx, "profile", user);
+      const record = { ...account.record, profile };
+      await saveByline(tx, record);
+      await tx.put(account.key, record);
+    }
+    return reply(true);
+  });
 }
