@@ -1,5 +1,7 @@
 import {avatar} from "./members.js";
-import { layoutFor, pageUrl, sitePages, sharedSection } from "./layout.js";
+import { layoutFor, pageUrl, sharedSection } from "./layout.js";
+import { groupedResources } from "./resource-groups.js";
+import { searchSettings, siteName } from "./search-settings.js";
 
 const $ = (selector) => document.querySelector(selector);
 const esc = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
@@ -22,10 +24,12 @@ export function showSite(data, { lang, page, missing, admin, me, images = {}, se
   const home = pageUrl(lang);
   const layout = layoutFor(data);
   const visible = new Set(layout.home.filter((section) => section.type === "builtin" && !section.hidden).map((section) => section.id));
-  const links = sitePages.map(([slug, en, cn]) =>
-    `<a href="${pageUrl(lang, { slug })}"${page?.slug === slug ? ' aria-current="page"' : ""}>${t(en, cn)}<span class="nav-indicator" aria-hidden="true"></span></a>`);
+  const links = layout.pages.map((entry) =>
+    `<a href="${pageUrl(lang, entry)}"${page?.slug === entry.slug ? ' aria-current="page"' : ""}>${tr(entry.title)}<span class="nav-indicator" aria-hidden="true"></span></a>`);
   document.documentElement.lang = t("en", "zh-Hans");
-  document.title = (admin ? t("Admin", "管理后台") : page?.title?.[+zh] || data.hero.title[+zh]) + " | UF CSA";
+  document.title = admin ? siteName + " | " + t("Admin", "管理后台")
+    : missing ? siteName + " | " + t("Page not found", "页面不存在")
+    : searchSettings(data, page, lang).browserTitle;
   $("header").innerHTML = `<div class="wrap bar">
     <a class="brand" aria-label="${t("UF Chinese Student Association home", "佛大中国学生会首页")}" href="${home}">${logo}</a>
     <nav>${links.join("")}</nav>
@@ -71,6 +75,9 @@ export function showSite(data, { lang, page, missing, admin, me, images = {}, se
   main.querySelectorAll("[data-event]").forEach((button) => {
     button.onclick = () => detail(eventLists.get(button.dataset.collection)[Number(button.dataset.event)]);
   });
+  for (const link of main.querySelectorAll('.resource-action[href^="#"]')) {
+    link.onclick = () => { document.getElementById(link.hash.slice(1)).open = true; };
+  }
   $("#search")?.addEventListener("input", filterDirectory);
   renderHero();
   if (selected) {
@@ -105,13 +112,25 @@ export function showSite(data, { lang, page, missing, admin, me, images = {}, se
   }
 
   function directory(block, marker) {
+    const entry = ([id, item]) => `<details id="${esc(id)}"><summary>${tr(item.title)}</summary>${photo(item)}<p>${tr(item.body)}</p>
+      <a href="${validHttps(item.link) ? esc(item.link) : "mailto:" + esc(data.email) + "?subject=" + encodeURIComponent(item.title[+zh])}">${validHttps(item.link) ? t("Visit website", "访问网站") : t("Email us", "联系我们")} →</a></details>`;
+    const grouped = page?.slug === "resources";
+    const entries = grouped ? `<div class="resource-groups">${groupedResources(data.directory).map((group) => {
+      const featured = group.entries.find(([id]) => id === group.featured);
+      const [target, item] = featured || group.entries[0];
+      const href = validHttps(item.link) ? esc(item.link) : "#" + esc(target);
+      return `<section class="resource-group" aria-labelledby="resource-group-${group.id}">
+        <h3 id="resource-group-${group.id}">${tr(group.title)}</h3><p>${tr(group.description)}</p>
+        <a class="resource-action" href="${href}">${featured ? tr(group.action) : tr(item.title)} <span aria-hidden="true">→</span></a>
+        <div class="entries">${group.entries.map(entry).join("")}</div>
+      </section>`;
+    }).join("")}</div>` : `<div class="entries">${Object.entries(data.directory).map(entry).join("")}</div>`;
+    const heading = grouped ? t("Find what you need", "查找所需资源") : t("Explore UF CSA", "探索学生会");
     return `<section class="wrap directory" id="programs" ${marker}>
-      <div class="row"><h2>${block.title ? tr(block.title) : t("Explore UF CSA", "探索学生会")}</h2>
+      <div class="row"><h2>${block.title ? tr(block.title) : heading}</h2>
       <input type="search" id="search" aria-label="${t("Search directory", "搜索目录")}" placeholder="${t("Search programs and resources", "搜索项目和资源")}"></div>
-      <p hidden id="empty">${t("No matching entries", "暂无匹配结果")}</p>
-      <div class="entries">${Object.entries(data.directory).map(([id, item]) =>
-        `<details id="${esc(id)}"><summary>${tr(item.title)}</summary>${photo(item)}<p>${tr(item.body)}</p>
-        <a href="${validHttps(item.link) ? esc(item.link) : "mailto:" + esc(data.email) + "?subject=" + encodeURIComponent(item.title[+zh])}">${validHttps(item.link) ? t("Visit website", "访问网站") : t("Email us", "联系我们")} →</a></details>`).join("")}</div></section>`;
+      <p ${Object.keys(data.directory).length ? "hidden" : ""} id="empty">${t("No matching entries", "暂无匹配结果")}</p>
+      ${entries}</section>`;
   }
 
   function contentBlock(block) {
@@ -175,7 +194,11 @@ export function showSite(data, { lang, page, missing, admin, me, images = {}, se
 function filterDirectory() {
   const query = $("#search").value.trim().toLowerCase();
   for (const item of document.querySelectorAll(".entries details")) {
-    item.hidden = !item.textContent.toLowerCase().includes(query);
+    const groupName = item.closest(".resource-group")?.querySelector("h3").textContent || "";
+    item.hidden = !`${groupName} ${item.textContent}`.toLowerCase().includes(query);
+  }
+  for (const group of document.querySelectorAll(".resource-group")) {
+    group.hidden = !group.querySelector(".entries details:not([hidden])");
   }
   $("#empty").hidden = !!$(".entries details:not([hidden])");
 }

@@ -2,6 +2,8 @@ import { optimizeImage } from "./photo-upload.js";
 import { pickPhoto, resolvePhoto } from "./media-library.js";
 import { blockId, homeSections, layoutFor, mediaId, mediaReferences, newItem, newSection, pageUrl, previewChannel, sectionTemplates, siteSizeLimit, sharedSection } from "./layout.js";
 import { valid } from "./schema.js";
+import { homeName, searchDescriptionLimit, searchSettings, searchTitleLimit } from "./search-settings.js";
+import { resourceGroup, resourceGroups } from "./resource-groups.js";
 
 const node = (tag, className = "", content) => {
   const element = document.createElement(tag);
@@ -203,6 +205,14 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
 
   function updatePreviewBar() {
     find(".builder-location span").textContent = pageUrl(lang, page());
+    find(".builder-live").href = pageUrl(lang, page());
+    const preview = inspector.querySelector(".search-preview");
+    if (preview) {
+      const meta = searchSettings(draft, page(), lang);
+      preview.querySelector("small").textContent = meta.websiteName + " · " + pageUrl(lang, page());
+      preview.querySelector("strong").textContent = meta.title;
+      preview.querySelector("p").textContent = meta.description;
+    }
     for (const choice of studio.querySelectorAll("[data-lang]")) choice.setAttribute("aria-pressed", choice.dataset.lang === lang);
     for (const choice of studio.querySelectorAll("button[data-device]")) choice.setAttribute("aria-pressed", choice.dataset.device === stage.dataset.device);
   }
@@ -349,7 +359,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
   function drawOutline() {
     outline.replaceChildren();
     const pageList = node("div", "builder-list");
-    pageList.append(outlineRow("Home", "⌂", !pageId, () => selectPage("")));
+    pageList.append(outlineRow(title(draft.homePage?.title || homeName), "⌂", !pageId, () => selectPage("")));
     for (const entry of draft.layout.pages) {
       pageList.append(outlineRow(title(entry.title), "▱", pageId === entry.id, () => selectPage(entry.id)));
     }
@@ -393,7 +403,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
 
   function selectPage(id) {
     pageId = id;
-    selected = id ? "page" : "hero";
+    selected = "page";
     refresh("top", "inspector");
   }
 
@@ -401,11 +411,27 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     const entry = block();
     inspector.replaceChildren();
     if (selected === "page") {
-      const active = page();
+      const active = page() || (draft.homePage ??= { title: [...homeName] });
       heading(title(active.title), "Page");
-      inspector.append(bilingual(active, "title", "Page title"));
-      if (shared()) inspector.append(node("p", "", "The first section is shared with the homepage."));
-      if (active.slug === "forum") inspector.append(node("p", "", "Live discussions are only shown on the public site."));
+      inspector.append(bilingual(active, "title", "Page name", false, undefined, () => {
+        inspector.querySelector("h2").textContent = title(active.title);
+        updatePreviewBar();
+      }));
+      const search = node("section", "builder-search");
+      search.append(node("h3", "", "Search appearance"));
+      active.search ??= {};
+      if (!pageId) search.append(field("Site name in search", active.siteName, (value) => {
+        active.siteName = value;
+        updatePreviewBar();
+      }, { maxLength: 70, placeholder: "UFCSA" }));
+      search.append(
+        bilingual(active.search, "title", "Search title", false, undefined, updatePreviewBar, searchTitleLimit),
+        bilingual(active.search, "description", "Search description", true, undefined, updatePreviewBar, searchDescriptionLimit),
+      );
+      const preview = node("div", "search-preview");
+      preview.append(node("small"), node("strong"), node("p"));
+      search.append(node("p", "search-help", "Blank fields use the suggested defaults. Search engines may show a different title or description."), preview);
+      inspector.append(search);
       return;
     }
     if (selected === "footer") {
@@ -462,11 +488,12 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     inspector.append(head);
   }
 
-  function field(label, value, update, { multiline, type = "text", maxLength = 4000, normalizeOnBlur } = {}) {
+  function field(label, value, update, { multiline, type = "text", maxLength = 4000, normalizeOnBlur, placeholder } = {}) {
     const wrapper = node("label", "builder-field", node("span", "", label));
     const input = node(multiline ? "textarea" : "input");
     if (!multiline) input.type = type;
     input.maxLength = maxLength;
+    if (placeholder) input.placeholder = placeholder;
     input.value = value ?? "";
     input.oninput = () => {
       update(input.value);
@@ -478,7 +505,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     return wrapper;
   }
 
-  function bilingual(item, key, label, multiline = false, defaults = ["", ""], updated) {
+  function bilingual(item, key, label, multiline = false, defaults = ["", ""], updated, maxLength) {
     const group = node("fieldset", "builder-language");
     group.append(node("legend", "", label));
     for (const [index, language] of ["English", "中文"].entries()) {
@@ -487,7 +514,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
         item[key][index] = value;
         if (key === "title") drawOutline();
         updated?.();
-      }, { multiline });
+      }, { multiline, maxLength });
       if (index) control.lang = "zh-Hans";
       group.append(control);
     }
@@ -560,6 +587,18 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
           contents.append(photoField(entry), bilingual(entry, "caption", "Caption", true, undefined, rename));
         } else {
           contents.append(bilingual(entry, "title", "Title", false, undefined, rename), bilingual(entry, "body", "Description", true));
+          if (directory) {
+            const label = node("label", "builder-field", node("span", "", "Resource group"));
+            const select = node("select");
+            for (const [key, group] of Object.entries(resourceGroups)) select.add(new Option(group.title[0], key));
+            select.value = resourceGroup(key, entry);
+            select.onchange = () => {
+              entry.group = select.value;
+              changed();
+            };
+            label.append(select);
+            contents.append(label);
+          }
           if (type === "events") contents.append(bilingual(entry, "date", "When & where"));
           if (type !== "resources") contents.append(photoField(entry));
           contents.append(urlField(entry));

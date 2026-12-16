@@ -632,3 +632,35 @@
   color: #626f80;
   cursor: not-allowed;
 }
+.builder-search {
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  padding-top: 12px;
+}
+
+.builder-search h3 {
+  margin: 0 0 10px;
+  font-size: 15px;
+}
+
+.search-help,
+.search-preview p {
+  font-size: 12px;
+}
+
+.search-preview {
+  padding: 12px;
+  border-radius: 6px;
+  background: #f0f5fb;
+  overflow-wrap: anywhere;
+}
+
+.search-preview strong {
+  display: block;
+  margin-top: 4px;
+  color: #174c8b;
+}
+
+.search-preview p {
+  margin: 5px 0 0;
+}

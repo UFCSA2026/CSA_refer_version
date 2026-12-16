@@ -539,6 +539,42 @@ summary {
 .directory {
   padding-bottom: 60px;
 }
+.resource-groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+.resource-group {
+  padding: clamp(16px, 3vw, 26px);
+  border: 1px solid #175b9b33;
+  border-radius: 12px;
+  background: rgba(23, 91, 155, 0.04);
+}
+.resource-group h3 {
+  font-size: 1.3rem;
+  margin: 0 0 6px;
+}
+.resource-group > p {
+  margin: 0 0 12px;
+}
+.resource-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  font-weight: 700;
+  text-decoration: underline;
+}
+.resource-group .entries {
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 12px;
+}
+@media (max-width: 690px) {
+  .resource-groups {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .entries {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

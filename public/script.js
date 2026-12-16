@@ -9,15 +9,11 @@ import {
 } from "./members.js";
 import { editorResetLink, showEditorAuth } from "./editor-auth.js";
 import { layoutFor, pageUrl, previewChannel, sitePages } from "./layout.js";
+import { canonicalPath, findPage, publicRoute, searchSettings } from "./search-settings.js";
 import { showSite, updateAnchor } from "./site-view.js";
 
 const main = document.querySelector("main");
 const motionQuery = matchMedia("(prefers-reduced-motion: reduce)");
-let lang =
-  /^\/zh(?:\/|$)/.test(location.pathname) ||
-  (!/^\/en(?:\/|$)/.test(location.pathname) && localStorage.lang === "zh")
-    ? "zh"
-    : "en";
 const builder = /\/admin\/editor\/?$/.test(location.pathname) && location.hash !== "#history";
 const mediaPage = /\/admin\/media(?:\/videos)?\/?$/.test(location.pathname);
 const adminProfile = /\/admin\/profile\/?$/.test(location.pathname);
@@ -28,12 +24,10 @@ const accountPage =
   admin ||
   requestPage ||
   /^\/(?:(?:en|zh)\/)?account\/?$/.test(location.pathname);
+let lang = /^\/zh(?:\/|$)/.test(location.pathname) ||
+  (accountPage && !/^\/en(?:\/|$)/.test(location.pathname) && localStorage.lang === "zh")
+  ? "zh" : "en";
 let me;
-function publicRoute(pathname) {
-  const match = /^\/(?:(en|zh)(?:\/|$))?(?:page\/)?([a-z0-9-]+)?\/?$/.exec(pathname);
-  if (!match) return null;
-  return { language: match[1], slug: match[2] };
-}
 const t = (en, zh) => (lang === "zh" ? zh : en);
 const isPreview =
   window.parent !== window &&
@@ -94,10 +88,12 @@ if (isPreview) {
       sessionStorage.removeItem(sessionKey);
     }
   }
-  const site = await loadSite();
+  const initialSite = document.getElementById("site-state");
+  const site = initialSite ? JSON.parse(initialSite.textContent) : await loadSite();
   if (site) {
     await render(site.data);
-    if (!accountPage) enableNavigation(site.data);
+    const route = publicRoute(location.pathname);
+    if (!accountPage && route && (!route.slug || findPage(site.data, route.slug))) enableNavigation(site.data);
   } else
     main.textContent = t(
       "The site could not load. Please try again.",
@@ -165,7 +161,7 @@ function enableNavigation(data) {
       scroll: "manual",
       handler: () => transition(async () => {
         if (event.signal.aborted) return;
-        lang = route.language || (localStorage.lang === "zh" ? "zh" : "en");
+        lang = route.language;
         document.querySelector("dialog[open]")?.close();
         await render(data);
         if (!event.signal.aborted) event.scroll();
@@ -175,12 +171,14 @@ function enableNavigation(data) {
 }
 
 async function render(data) {
-  const slug = !accountPage && publicRoute(location.pathname)?.slug;
-  const page = slug && layoutFor(data).pages.find((item) => item.slug === slug);
+  const route = publicRoute(location.pathname);
+  const slug = route?.slug;
+  const page = accountPage ? undefined : findPage(data, slug);
+  const missing = !accountPage && (!route || Boolean(slug && !page));
   showSite(data, {
     lang,
     page,
-    missing: Boolean(slug && !page),
+    missing,
     admin: accountPage,
     me,
     onLanguage: () => {
@@ -200,6 +198,7 @@ async function render(data) {
       });
     },
   });
+  if (!accountPage && !missing) updateSearchHead(data, page);
   const icon = document.querySelector(".account-link");
   if (admin) {
     if (me) icon.href = "/admin/profile";
@@ -283,6 +282,21 @@ async function render(data) {
       signOut: logout,
     });
   }
+}
+
+function updateSearchHead(data, page) {
+  const canonical = document.querySelector('link[rel="canonical"]');
+  if (!canonical) return;
+  const meta = searchSettings(data, page, lang);
+  const origin = new URL(canonical.href).origin;
+  const url = new URL(canonicalPath(lang, page), origin).href;
+  canonical.href = url;
+  document.querySelector('link[hreflang="en"]').href = new URL(canonicalPath("en", page), origin);
+  document.querySelector('link[hreflang="zh-Hans"]').href = new URL(canonicalPath("zh", page), origin);
+  document.querySelector('meta[name="description"]').content = meta.description;
+  document.querySelector('meta[property="og:title"]').content = meta.title;
+  document.querySelector('meta[property="og:description"]').content = meta.description;
+  document.querySelector('meta[property="og:url"]').content = url;
 }
 
 function studentDialog(icon, onLogin) {

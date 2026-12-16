@@ -56,7 +56,8 @@ export function layoutFor(data) {
     pages: sitePages.map(([slug, en, zh], i) => {
       const saved = data.layout?.pages.find((page) => page.slug === slug);
       return { id: "p-" + String(i + 1).padStart(8, "0"), slug, nav: true,
-        title: saved?.title ?? [en, zh], sections: saved?.sections ?? [] };
+        title: saved?.title ?? [en, zh], sections: saved?.sections ?? [],
+        ...(saved?.search && { search: saved.search }) };
     }),
   };
 }

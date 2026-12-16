@@ -16,8 +16,13 @@ import {
 import { mediaLibrary, resolveMedia, publishImages, serveMedia, storeMedia } from "./editor-media.js";
 
 import { enqueue, copyPending, backups, historyPage, validSnapshotId } from "./editor-backups.js";
+import { excludedPage, pageResponse, publicPage, robots, sitemap } from "./site-search.js";
 
 export class SiteEditor extends DurableObject {
+  async publicSnapshot() {
+    return (await this.ctx.storage.get("site")) ?? { version: 0, data: model };
+  }
+
   // Only the Worker can call these RPCs. The archive is a separate SQLite database.
   get archive() {
     return this.env.CMS.getByName("ufcsa-published-backups-v1");
@@ -224,8 +229,18 @@ export class SiteEditor extends DurableObject {
 }
 export default {
   async fetch(request, env) {
-    const { pathname } = new URL(request.url);
-    if (!pathname.startsWith("/api/") && !pathname.startsWith("/media/")) return env.ASSETS.fetch(request);
+    const url = new URL(request.url);
+    const { pathname } = url;
+    if (!pathname.startsWith("/api/") && !pathname.startsWith("/media/")) {
+      if (request.method !== "GET" && request.method !== "HEAD") return env.ASSETS.fetch(request);
+      const searchOrigin = env.EDITOR_ORIGIN || url.origin;
+      if (pathname === "/sitemap.xml") return sitemap(request, searchOrigin);
+      if (pathname === "/robots.txt") return robots(request, searchOrigin);
+      const excluded = excludedPage(pathname) || url.searchParams.has("builder-preview");
+      const route = excluded ? null : publicPage(pathname);
+      const site = route && request.method !== "HEAD" ? await env.CMS.getByName("ufcsa").publicSnapshot() : null;
+      return pageResponse(request, env.ASSETS, { searchOrigin, site, route, excluded });
+    }
     if (request.method === "POST" || request.method === "PUT") {
       const size = Number(request.headers.get("content-length") ?? -1);
       const limit =

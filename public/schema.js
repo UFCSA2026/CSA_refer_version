@@ -1,4 +1,6 @@
 import { homeSections, mediaId, sectionTemplates } from "./layout.js";
+import { resourceGroups } from "./resource-groups.js";
+import { searchDescriptionLimit, searchTitleLimit } from "./search-settings.js";
 
 const isRecord = (value) => value && typeof value === "object" && !Array.isArray(value);
 const text = (value) => typeof value === "string" && value.length <= 4000;
@@ -28,12 +30,20 @@ function fields(value, shape, optional = {}) {
 }
 
 const optionalPair = (value) => pair(value, false);
+const shortPair = (limit) => (value) => optionalPair(value) && value.every((part) => part.length <= limit);
+const search = (value) => fields(value, {}, { title: shortPair(searchTitleLimit), description: shortPair(searchDescriptionLimit) });
+const homePage = (value) => fields(value, { title: pair }, {
+  search,
+  siteName: (name) => typeof name === "string" && name.length <= 70,
+});
 const optionalLink = (value) => https(value, true);
 const noBlank = (value) => text(value) && value.trim() !== "";
 const arrayOf = (value, max, check) => Array.isArray(value) && value.length <= max && value.every(check);
 const photo = { image, alt: optionalPair };
 const feature = (value) => fields(value, { title: pair, body: pair }, photo);
-const directoryItem = (value) => fields(value, { title: pair, body: optionalPair, link: optionalLink }, photo);
+const directoryItem = (value) => fields(value, { title: pair, body: optionalPair, link: optionalLink }, {
+  ...photo, group: (key) => typeof key === "string" && Object.hasOwn(resourceGroups, key),
+});
 const eventFields = { title: pair, body: optionalPair, date: optionalPair, image, link: optionalLink };
 const event = (value) => fields(value, eventFields, { alt: optionalPair });
 const resource = (value) => fields(value, { title: pair, body: optionalPair, link: optionalLink });
@@ -77,7 +87,7 @@ function layout(value) {
     title: pair,
     nav: bool,
     sections: (sections) => arrayOf(sections, 24, (block) => section(block, false)) && unique(sections, "id"),
-  });
+  }, { search });
   return fields(value, {
     home: (blocks) => arrayOf(blocks, 32, (block) => section(block, true)) && unique(blocks, "id") &&
       Object.keys(homeSections).every((id) => blocks.some((block) => block.id === id && block.type === "builtin")),
@@ -97,5 +107,5 @@ export function valid(data) {
     links: https,
     directory: (value) => isRecord(value) && Object.keys(value).length <= 80 &&
       Object.entries(value).every(([id, entry]) => slug(id) && directoryItem(entry)),
-  }, { layout });
+  }, { layout, homePage });
 }
