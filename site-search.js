@@ -45,8 +45,7 @@ export async function pageResponse(request, assets, { searchOrigin, site, route,
   const status = route || excluded ? 200 : 404;
   if (excluded || !route) headers.set("X-Robots-Tag", "noindex");
   if (headOnly) return new Response(null, { status, headers });
-  const response = new Response(template.body, { status, headers });
-  if (excluded || !route) return response;
+  if (excluded || !route) return new Response(template.body, { status, headers });
 
   const { language: lang, slug } = route;
   const { data } = site;
@@ -84,16 +83,13 @@ export async function pageResponse(request, assets, { searchOrigin, site, route,
     ? groupedResources(data.directory).map((group) =>
       `<section><h2>${xml(group.title[index])}</h2><p>${xml(group.description[index])}</p><ul>${group.entries.map(([, item]) =>
         `<li>${xml(item.title[index])}</li>`).join("")}</ul></section>`).join("") : "";
-  return new HTMLRewriter()
-    .on("html", { element(element) { element.setAttribute("lang", languages[index][1]); } })
-    .on("title", { element(element) { element.setInnerContent(meta.title); } })
-    .on("head", { element(element) { element.append(tags, { html: true }); } })
-    .on("header", { element(element) { element.setInnerContent(navigation, { html: true }); } })
-    .on("main", { element(element) {
-      element.setInnerContent(`<section class="wrap block"><h1>${xml(heading)}</h1><p>${xml(intro)}</p>${eventList}${groups}</section>`, { html: true });
-    } })
-    .on("body", { element(element) {
-      element.append(`<script type="application/json" id="site-state">${scriptJson(site)}</script>`, { html: true });
-    } })
-    .transform(response);
+  const content = `<section class="wrap block"><h1>${xml(heading)}</h1><p>${xml(intro)}</p>${eventList}${groups}</section>`;
+  const html = (await template.text())
+    .replace('<html lang="en">', `<html lang="${languages[index][1]}">`)
+    .replace(/<title>[^<]*<\/title>/, () => `<title>${xml(meta.title)}</title>`)
+    .replace("</head>", () => tags + "</head>")
+    .replace("<header></header>", () => "<header>" + navigation + "</header>")
+    .replace("<main></main>", () => "<main>" + content + "</main>")
+    .replace("</body>", () => `<script type="application/json" id="site-state">${scriptJson(site)}</script></body>`);
+  return new Response(html, { status, headers });
 }

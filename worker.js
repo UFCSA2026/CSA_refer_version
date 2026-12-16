@@ -19,10 +19,6 @@ import { enqueue, copyPending, backups, historyPage, validSnapshotId } from "./e
 import { excludedPage, pageResponse, publicPage, robots, sitemap } from "./site-search.js";
 
 export class SiteEditor extends DurableObject {
-  async publicSnapshot() {
-    return (await this.ctx.storage.get("site")) ?? { version: 0, data: model };
-  }
-
   // Only the Worker can call these RPCs. The archive is a separate SQLite database.
   get archive() {
     return this.env.CMS.getByName("ufcsa-published-backups-v1");
@@ -238,8 +234,17 @@ export default {
       if (pathname === "/robots.txt") return robots(request, searchOrigin);
       const excluded = excludedPage(pathname) || url.searchParams.has("builder-preview");
       const route = excluded ? null : publicPage(pathname);
-      const site = route && request.method !== "HEAD" ? await env.CMS.getByName("ufcsa").publicSnapshot() : null;
-      return pageResponse(request, env.ASSETS, { searchOrigin, site, route, excluded });
+      if (!route || request.method === "HEAD")
+        return pageResponse(request, env.ASSETS, { searchOrigin, route, excluded });
+      try {
+        const content = await env.CMS.getByName("ufcsa").fetch(new Request(new URL("/api/site", url)));
+        if (!content.ok) throw new Error("Could not load published content");
+        const site = await content.json();
+        return await pageResponse(request, env.ASSETS, { searchOrigin, site, route, excluded });
+      } catch (error) {
+        console.error("Public search response failed:", error.message);
+        return env.ASSETS.fetch(request);
+      }
     }
     if (request.method === "POST" || request.method === "PUT") {
       const size = Number(request.headers.get("content-length") ?? -1);
