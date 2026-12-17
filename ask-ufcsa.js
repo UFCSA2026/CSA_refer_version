@@ -51,7 +51,7 @@ function directAnswer(data, question, lang) {
   }
   const pastQuestion = /^(?:之前的|往期|过去的?|以前的)(?:\s*(?:uf\s*)?csa\s*)?活动(?:有哪些|有什么)?$|^(?:之前|以前)(?:都)?(?:办过|有过|有)(?:什么活动|哪些活动)$|^(?:list |show me |what (?:are|were) (?:the )?)?past (?:(?:uf\s*)?csa )?events$|^what events has (?:uf\s*)?csa held$/.test(normalized);
   const upcomingQuestion = /^(?:最近(?:有|有什么|有哪些)?|近期(?:有哪些)?)(?:\s*(?:uf\s*)?csa\s*)?活动(?:吗|有哪些|时间)?$|^(?:what (?:are|time are) (?:the )?)?upcoming (?:(?:uf\s*)?csa )?events$/.test(normalized);
-  const nextQuestion = /^(?:下一场|最近一场)(?:\s*(?:uf\s*)?csa\s*)?活动(?:是|在)?(?:什么|什么时候|哪天|几点)?$|^(?:what is|what['’]s|when is|when['’]s|what time is) the next (?:uf\s*)?csa event$/.test(normalized);
+  const nextQuestion = /^(?:下一场|最近一场)(?:\s*(?:uf\s*)?csa\s*)?活动(?:是|在)?(?:什么|什么时候|哪天|几点)?$|^(?:(?:what is|what['’]s|when is|when['’]s|what time is) (?:the |your )?next|next) (?:(?:uf\s*)?csa )?event$/.test(normalized);
   const { calendar } = layout.pages.find((page) => page.slug === "events");
   const { upcoming, past } = groupEvents(calendar.hidden ? [] : calendar.items);
   const titleKey = (value) => value.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
