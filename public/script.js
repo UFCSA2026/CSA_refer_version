@@ -1,3 +1,4 @@
+import { mountAskUfcsa } from "./ask-ufcsa.js";
 import {
   api,
   profile,
@@ -198,7 +199,10 @@ async function render(data) {
       });
     },
   });
-  if (!accountPage && !missing) updateSearchHead(data, page);
+  if (!accountPage && !missing) {
+    updateSearchHead(data, page);
+    if (!isPreview) mountAskUfcsa(main, lang);
+  }
   const icon = document.querySelector(".account-link");
   if (admin) {
     if (me) icon.href = "/admin/profile";

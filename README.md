@@ -79,3 +79,11 @@ Keep the existing Worker, custom domain, DNS, and storage bindings. After deploy
 - **Version history** shows published versions and activity. Preview an old version and use **Revert to this version** to publish it as a new version. In the editor, **Backups** provides checkpoints, comparisons, and draft recovery. Download a copy of the live site after important updates and store it outside Cloudflare. The portable JSON contains public content and referenced photos. Back up videos and library folders separately.
 - The SQLite Durable Object `ufcsa` is the source of truth. A second object, `ufcsa-published-backups-v1`, holds copies of published content. The Worker mirrors site, media, profile, and draft metadata into D1 (`ufcsa-production`) and uses private R2 buckets for uploads (`ufcsa-media` and `ufcsa-private`) and backups (`ufcsa-backups`). Check **Storage sync** and Worker logs if mirror jobs stay pending. Keep the CMS namespace and migration stable. To restore from R2, keep each backup document with its matching media files.
 - To run regressions against local Wrangler, use `node tests/events.mjs`, `node tests/forum-identity.mjs`, `node tests/media.mjs`, `node tests/accounts.mjs`, or `node tests/backups.mjs` as relevant. Set `TEST_MANAGER_PASSWORD` to the local credential where required. `TEST_MANAGER` defaults to President and `TEST_PORT` defaults to 8787. Run account and backup tests sequentially and use isolated local storage.
+
+## Ask UFCSA
+
+The chat launcher appears on public pages. Common questions use published website content directly. If no Gemini model or key is configured, other questions direct visitors to Contact.
+
+For local Gemini testing, set `GEMINI_MODEL` to the team's Gemini API model ID and `GEMINI_API_KEY` in the ignored `.dev.vars` file. On a deployed Worker, configure the model as an environment variable and the API key as a Worker secret.
+
+`node --test tests/ask-ufcsa.mjs` verifies the endpoint with a simulated Gemini response. Use a real local or preview request to verify the chosen model and credentials.

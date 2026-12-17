@@ -1,3 +1,4 @@
+import { askUfcsa } from "./ask-ufcsa.js";
 import { forum, prepareForum } from "./forum.js";
 import { queueSync, initializeSync, runSync, syncStatus } from "./editor-sync.js";
 import { logActivity, sectionsChanged } from "./editor-activity.js";
@@ -227,6 +228,13 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const { pathname } = url;
+    if (pathname === "/api/ask-ufcsa") {
+      return askUfcsa(request, env, async () => {
+        const site = await env.CMS.getByName("ufcsa").fetch(new Request(new URL("/api/site", url)));
+        if (!site.ok) throw new Error("Published site unavailable");
+        return (await site.json()).data;
+      });
+    }
     if (!pathname.startsWith("/api/") && !pathname.startsWith("/media/")) {
       if (request.method !== "GET" && request.method !== "HEAD") return env.ASSETS.fetch(request);
       const searchOrigin = env.EDITOR_ORIGIN || url.origin;
