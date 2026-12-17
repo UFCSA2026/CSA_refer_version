@@ -48,6 +48,11 @@ npx wrangler@4 deploy
 
 Keep the existing Worker, custom domain, DNS, and storage bindings. After deploying, check `/en`, `/zh`, `/admin`, `/api/site`, and `/sitemap.xml`.
 
+### Roll back a bad deployment
+
+1. For automatic deployments from `main` only, open **Workers & Pages → web2026version2 → Settings → Build → Branch control**. Set **Production branch** to `main`, turn off **Enable Preview Builds** (called **Builds for non-production branches** in older dashboards), and save. [Branch settings](https://developers.cloudflare.com/workers/ci-cd/builds/build-branches/)
+2. If the bad version is already live, open **web2026version2 → Deployments**. Find the last known-good version from `main`, open its **⋯** menu, and select **Rollback**. Check `ufcsa.org` after the rollback. [Rollback guide](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/)
+
 ## Edit and publish content · 编辑和发布
 
 - Sign in at `/admin` and select **Edit website**. Choose a page and edit its English and Chinese content. Use **Add section** for text and images, event cards, galleries, or links. Preview desktop, mobile, and both languages. Wait for **Draft saved to cloud** before switching devices. **Publish site** updates the live site without a GitHub push.
