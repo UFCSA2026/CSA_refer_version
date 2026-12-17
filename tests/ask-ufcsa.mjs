@@ -76,12 +76,43 @@ test("common questions answer from the site without calling Gemini", async () =>
     ["之前的活动有哪些？", "zh", "/zh/events"],
     ["What were the past CSA events?", "en", "/en/events"],
     ["When is Board Game Night?", "en", "/en/events"],
+    ["下一个活动是什么意思？", "zh", "/zh/events"],
+    ["请问，下次 CSA 活动是几点？", "zh", "/zh/events"],
+    ["下一场活动在哪里举行？", "zh", "/zh/events"],
+    ["Where will the next CSA event be held?", "en", "/en/events"],
+    ["What time does the next event start?", "en", "/en/events"],
+    ["What is your next event about?", "en", "/en/events"],
+    ["接下来有什么活动？", "zh", "/zh/events"],
+    ["Do you have any events coming up?", "en", "/en/events"],
+    ["能列出以前举办过哪些活动吗？", "zh", "/zh/events"],
+    ["Could you show me previous events?", "en", "/en/events"],
+    ["上一场活动是什么时候？", "zh", "/zh/events"],
+    ["When was the last event?", "en", "/en/events"],
+    ["桌游之夜在哪里举办？", "zh", "/zh/events"],
+    ["Can you tell me where Board Game Night is?", "en", "/en/events"],
+    ["请问我该如何加入学生会？", "zh", "/zh/contact"],
+    ["Could you tell me how to join the Chinese Student Association?", "en", "/en/contact"],
+    ["我想了解一下佛大中国学生会", "zh", "/zh/about"],
+    ["Can you tell me what UFCSA does?", "en", "/en/about"],
   ]) {
     const result = await askUfcsa(request(question, lang), { ...env, GEMINI_API_KEY: "" },
       async () => site, () => assert.fail("called Gemini for a direct answer"));
     assert.equal(result.status, 200);
     const body = await result.json();
     assert.ok(body.answer);
-    assert.equal(body.links[0].href, path);
+    assert.equal(body.links[0].href, path, question);
+  }
+});
+
+test("ambiguous or unsupported event questions never select an unrelated event", async () => {
+  for (const [question, lang] of [
+    ["event", "en"], ["活动", "zh"], ["What is an event?", "en"],
+    ["How much does the next event cost?", "en"], ["下一场活动怎么报名？", "zh"],
+    ["What is the next football event?", "en"], ["What events are coming up tomorrow?", "en"],
+  ]) {
+    const result = await askUfcsa(request(question, lang), { ...env, GEMINI_API_KEY: "" },
+      async () => site, () => assert.fail("called Gemini without a key"));
+    const body = await result.json();
+    assert.equal(body.links[0].href, `/${lang}/contact`, question);
   }
 });

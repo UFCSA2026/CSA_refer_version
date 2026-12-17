@@ -32,43 +32,80 @@ export function sourcesFor(data, lang, now) {
   return sources;
 }
 
+const normalize = (value) => value.normalize("NFKC").toLowerCase()
+  .replace(/[’‘]/g, "'").replace(/[^\p{L}\p{N}'\s]/gu, " ").replace(/\s+/g, " ").trim();
+const zhText = (question) => /\p{Script=Han}/u.test(question);
+const intent = {
+  time: /什么时候|几点|哪[天日]|什么时间|日期|时间|\b(?:when|what (?:day|date|time)|start time|event time)\b/,
+  place: /在哪里|在哪[儿里]?|地点|地址|场地|\b(?:where|location|venue|address|what room)\b/,
+  description: /是什么意思|是什么|做什么|做些什么|介绍|内容|\b(?:what(?:'s| is)|tell me about|what happens|what is .+ about|describe)\b/,
+  listing: /有哪些|有什么|举办过|办过|列[出举]|有没有|能看看|\b(?:what|which|any|list|show|see|do you have|tell me|events coming up)\b/,
+  unsupported: /报名|购票|价格|多少钱|费用|免费|取消|改期|停车|穿什么|能带|门票|为什么|多长时间|\b(?:register|registration|sign up|rsvp|ticket|cost|price|free|cancel(?:led|ed)?|reschedule|parking|dress code|why|how long|can i (?:bring|attend)|who (?:can|may))\b/,
+};
+
 function directAnswer(data, question, lang) {
-  const normalized = question.toLowerCase().replace(/[?？。!！]/g, "").trim();
-  const zh = /\p{Script=Han}/u.test(question);
+  const q = normalize(question);
+  const zh = zhText(question);
   const index = Number(zh);
   const layout = layoutFor(data);
-  const source = (slug) => {
-    const page = layout.pages.find((entry) => entry.slug === slug);
-    return { label: copy(page.title, Number(lang === "zh")), href: pageUrl(lang, page) };
-  };
+  const page = (slug) => layout.pages.find((entry) => entry.slug === slug);
+  const respond = (answer, slug) => ({
+    answer: answer || (zh ? "官网目前没有发布这项信息。" : "The website does not currently list this information."),
+    links: [{ label: copy(page(slug).title, Number(lang === "zh")), href: pageUrl(lang, page(slug)) }],
+  });
   const visible = (id) => layout.home.some((block) => block.id === id && !block.hidden);
-  const missing = zh ? "官网目前没有发布这项信息。" : "The website does not currently list this information.";
-  if (/^(?:我)?(?:要)?(?:怎么|如何)加入\s*(?:(?:uf\s*)?csa|学生会)(?:呢|啊|吗)?$|^how (?:do|can) i join (?:the )?(?:uf\s*)?csa$/.test(normalized)) {
-    return { answer: (visible("join") && copy(data.join?.body, index)) || missing, links: [source("contact")] };
+  const org = /(?:学生会|佛大中国学生会)|\b(?:uf\s*csa|csa|chinese student association)\b/.test(q);
+  const eventTopic = /活动|\bevents?\b/.test(q);
+  const specific = /\b(?:today|tomorrow|tonight|this (?:week|month|weekend)|last (?:week|month|weekend)|january|february|march|april|may [0-9]|june|july|august|september|october|november|december)\b|今天|明天|今晚|昨天|这周|本周|这个月|上周|上个月|[0-9]+月/.test(q);
+  if (intent.unsupported.test(q)) return null;
+  if (org && !eventTopic &&
+      /怎么|如何|什么方式|想加入|能加入|\b(?:how|steps|i want to|can i|can anyone)\b/.test(q) &&
+      /加入|入会|成为会员|\b(?:join|become a member|membership)\b/.test(q)) {
+    return respond(visible("join") && copy(data.join?.body, index), "contact");
   }
-  if (/^(?:(?:uf\s*)?csa\s*(?:是什么|是做什么的)|什么是\s*(?:uf\s*)?csa|(?:请)?介绍一下\s*(?:(?:uf\s*)?csa|学生会)|关于\s*(?:uf\s*)?csa)$|^(?:what is|tell me about) (?:the )?(?:uf\s*)?csa$/.test(normalized)) {
-    return { answer: (visible("about") && copy(data.about?.body, index)) || missing, links: [source("about")] };
+  if (org && !eventTopic &&
+      /是什么|做什么|做些什么|介绍|了解|^关于|\b(?:what is|what's|tell me about|what does .+ do|what (?:uf\s*csa|csa|the chinese student association) does|learn about|about)\b/.test(q) &&
+      !intent.time.test(q) && !intent.place.test(q)) {
+    return respond(visible("about") && copy(data.about?.body, index), "about");
   }
-  const pastQuestion = /^(?:之前的|往期|过去的?|以前的)(?:\s*(?:uf\s*)?csa\s*)?活动(?:有哪些|有什么)?$|^(?:之前|以前)(?:都)?(?:办过|有过|有)(?:什么活动|哪些活动)$|^(?:list |show me |what (?:are|were) (?:the )?)?past (?:(?:uf\s*)?csa )?events$|^what events has (?:uf\s*)?csa held$/.test(normalized);
-  const upcomingQuestion = /^(?:最近(?:有|有什么|有哪些)?|近期(?:有哪些)?)(?:\s*(?:uf\s*)?csa\s*)?活动(?:吗|有哪些|时间)?$|^(?:what (?:are|time are) (?:the )?)?upcoming (?:(?:uf\s*)?csa )?events$/.test(normalized);
-  const nextQuestion = /^(?:下一场|最近一场)(?:\s*(?:uf\s*)?csa\s*)?活动(?:是|在)?(?:什么|什么时候|哪天|几点)?$|^(?:(?:what is|what['’]s|when is|when['’]s|what time is) (?:the |your )?next|next) (?:(?:uf\s*)?csa )?event$/.test(normalized);
-  const { calendar } = layout.pages.find((page) => page.slug === "events");
+
+  const { calendar } = page("events");
   const { upcoming, past } = groupEvents(calendar.hidden ? [] : calendar.items);
-  const titleKey = (value) => value.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-  const named = /什么时候|几点|哪天|什么时间|\bwhen\b|\bwhat time\b/.test(normalized)
-    ? [...upcoming, ...past].filter((item) => item.title.some((title) => {
-      const key = titleKey(title);
-      return key.length >= 3 && titleKey(normalized).includes(key);
-    }))
-    : [];
-  if (pastQuestion || upcomingQuestion || nextQuestion || named.length) {
-    const items = named.length ? named : pastQuestion ? past : upcoming;
-    const listed = nextQuestion ? items.filter((item) => item.day === items[0]?.day) : items.slice(0, 5);
-    const answer = listed.map((event) => [event.day, copy(event.title, index), copy(event.details, index)]
-      .filter(Boolean).join(" · ")).join("\n");
-    return { answer: answer || missing, links: [source("events")] };
+  const next = /(?:下(?:一)?[场个次]|接下来(?:的)?(?:第)?一场|下一项|最近一场将举行的)\s*(?:(?:uf\s*)?csa\s*)?活动|\bnext (?:(?:uf\s*csa|csa) )?event\b/.test(q);
+  const last = /(?:上(?:一)?[场个次]|最近办完的|刚结束的)\s*(?:(?:uf\s*)?csa\s*)?活动|\blast (?:(?:uf\s*csa|csa) )?event\b/.test(q);
+  const pastScope = last || /之前|往期|过去|以前|历史|曾经|办过|举办过|\b(?:past|previous|earlier|recently held|have you held|have you hosted|has (?:uf\s*csa|csa) held|did .+ host)\b/.test(q);
+  const upcomingScope = /近期|最近|接下来|即将|将要|快要|\b(?:upcoming|coming up|planned|on the calendar|do you have coming|in the near future)\b/.test(q);
+  const time = intent.time.test(q), place = intent.place.test(q), description = intent.description.test(q);
+  const titleMatches = (event) => event.title.some((title) => {
+    const name = normalize(title);
+    if (name.length < 3) return false;
+    return zhText(name) ? q.replaceAll(" ", "").includes(name.replaceAll(" ", "")) :
+      ` ${q} `.includes(` ${name} `);
+  });
+  const named = time || place || description ? [...upcoming, ...past].filter(titleMatches) : [];
+  // A specific time range or competing scopes needs a different query from a general list.
+  if (specific || (pastScope && (next || upcomingScope))) return null;
+  if (named.length) {
+    const preferred = (pastScope ? past : upcoming).filter(titleMatches);
+    const listed = (preferred.length || pastScope || next || upcomingScope ? preferred : named).slice(0, 5);
+    return respond(listed.map((event) => [
+      event.day, copy(event.title, index),
+      (time || place) && copy(event.details, index),
+      description && copy(event.body, index),
+    ].filter(Boolean).join(" · ")).join("\n"), "events");
   }
-  return null;
+  if (!eventTopic) return null;
+
+  const asksAboutNext = next && (time || place || description || /^(?:next (?:(?:uf\s*csa|csa) )?event|下(?:一)?[场个次]活动)$/.test(q));
+  const listPast = pastScope && ((last && (time || place || description)) || intent.listing.test(q) || /^(?:往期|之前的|过去的?|以前的)活动$|^past (?:(?:uf\s*csa|csa) )?events$/.test(q));
+  const listUpcoming = upcomingScope && (intent.listing.test(q) || time || /^(?:近期|最近|即将举行的)活动$|^upcoming (?:(?:uf\s*csa|csa) )?events$/.test(q));
+  if (!asksAboutNext && !listPast && !listUpcoming) return null;
+  const items = listPast ? past : upcoming;
+  const listed = (asksAboutNext || last) ? items.filter((event) => event.day === items[0]?.day) : items.slice(0, 5);
+  return respond(listed.map((event) => [
+    event.day, copy(event.title, index), copy(event.details, index),
+    (asksAboutNext || last) && description && !time && !place && copy(event.body, index),
+  ].filter(Boolean).join(" · ")).join("\n"), "events");
 }
 
 const json = (data, status = 200) => Response.json(data, {
