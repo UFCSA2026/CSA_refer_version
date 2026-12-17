@@ -1,4 +1,5 @@
-import { homeSections, mediaId, sectionTemplates } from "./layout.js";
+import { bundledPhotos, homeSections, mediaId, sectionTemplates } from "./layout.js";
+import { validDay } from "./event-calendar.js";
 import { resourceGroups } from "./resource-groups.js";
 import { searchDescriptionLimit, searchTitleLimit } from "./search-settings.js";
 
@@ -20,7 +21,7 @@ function https(value, optional = false) {
 }
 
 function image(value, optional = true) {
-  return Boolean(mediaId(value)) || (typeof value === "string" && /^\/(campus|[123])\.jpg$/.test(value)) || https(value, optional);
+  return bundledPhotos.includes(value) || Boolean(mediaId(value)) || https(value, optional);
 }
 
 function fields(value, shape, optional = {}) {
@@ -48,6 +49,13 @@ const eventFields = { title: pair, body: optionalPair, date: optionalPair, image
 const event = (value) => fields(value, eventFields, { alt: optionalPair });
 const resource = (value) => fields(value, { title: pair, body: optionalPair, link: optionalLink });
 const galleryPhoto = (value) => fields(value, { image: (source) => image(source, false), alt: optionalPair, caption: optionalPair });
+const calendarEvent = (value) => fields(value, {
+  day: validDay, title: pair, details: optionalPair, body: optionalPair, link: optionalLink,
+  photos: (photos) => arrayOf(photos, 40, galleryPhoto),
+});
+const calendar = (value) => fields(value, {
+  hidden: bool, items: (items) => arrayOf(items, 60, calendarEvent),
+});
 
 function section(value, home) {
   if (!isRecord(value)) return false;
@@ -87,7 +95,7 @@ function layout(value) {
     title: pair,
     nav: bool,
     sections: (sections) => arrayOf(sections, 24, (block) => section(block, false)) && unique(sections, "id"),
-  }, { search });
+  }, { search, ...(item?.slug === "events" && { calendar }) });
   return fields(value, {
     home: (blocks) => arrayOf(blocks, 32, (block) => section(block, true)) && unique(blocks, "id") &&
       Object.keys(homeSections).every((id) => blocks.some((block) => block.id === id && block.type === "builtin")),

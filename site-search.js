@@ -1,5 +1,7 @@
 import { layoutFor, sitePages } from "./public/layout.js";
 import { groupedResources } from "./public/resource-groups.js";
+import { namedEvent } from "./public/event-calendar.js";
+import { calendarHtml } from "./public/calendar-view.js";
 import { canonicalPath, findPage, publicRoute, searchSettings, siteName } from "./public/search-settings.js";
 
 const languages = [["en", "en"], ["zh", "zh-Hans"]];
@@ -72,18 +74,24 @@ export async function pageResponse(request, assets, { searchOrigin, site, route,
     <meta property="og:description" content="${xml(meta.description)}">
     <meta property="og:url" content="${xml(canonical)}">
     ${website}`;
-  const pages = [undefined, ...layoutFor(data).pages];
+  const layout = layoutFor(data);
+  const pages = [undefined, ...layout.pages];
   const navigation = `<nav aria-label="${index ? "主导航" : "Main navigation"}">${pages.map((entry) =>
     `<a href="${xml(canonicalPath(lang, entry))}">${xml(searchSettings(data, entry, lang).name)}</a>`).join(" ")}</nav>`;
   const heading = page ? meta.name : data.hero.title[index];
   const intro = page ? meta.description : data.hero.body[index];
-  const eventList = slug === "events" ? `<ul>${data.events.map((event) =>
-    `<li>${xml(event.title[index])} · ${xml(event.date[index])}</li>`).join("")}</ul>` : "";
-  const groups = slug === "resources" && !layoutFor(data).home.some((block) => block.id === "directory" && block.hidden)
+  const calendar = calendarHtml(page?.calendar, lang);
+  const signature = slug === "events" && layout.home.find((block) => block.id === "events" && !block.hidden);
+  const eventList = signature ? `<section class="wrap block"><h2>${xml(signature.title?.[index] ?? (index ? "特色活动" : "Signature Events"))}</h2>
+    <ul>${data.events.filter(namedEvent).map((event) =>
+      `<li>${xml(event.title[index])} · ${xml(event.date[index])}</li>`).join("")}</ul></section>` : "";
+  const groups = slug === "resources" && !layout.home.some((block) => block.id === "directory" && block.hidden)
     ? groupedResources(data.directory).map((group) =>
       `<section><h2>${xml(group.title[index])}</h2><p>${xml(group.description[index])}</p><ul>${group.entries.map(([, item]) =>
         `<li>${xml(item.title[index])}</li>`).join("")}</ul></section>`).join("") : "";
-  const content = `<section class="wrap block"><h1>${xml(heading)}</h1><p>${xml(intro)}</p>${eventList}${groups}</section>`;
+  const content = slug === "events"
+    ? `<div class="page-heading"><div class="wrap"><h1>${xml(heading)}</h1></div></div>${calendar}${eventList}`
+    : `<section class="wrap block"><h1>${xml(heading)}</h1><p>${xml(intro)}</p>${groups}</section>`;
   const html = (await template.text())
     .replace('<html lang="en">', `<html lang="${languages[index][1]}">`)
     .replace(/<title>[^<]*<\/title>/, () => `<title>${xml(meta.title)}</title>`)
