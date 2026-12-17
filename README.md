@@ -65,6 +65,12 @@ Select **Home** or another page in the editor to change its bilingual **Page nam
 
 Under **Resources → Directory entries**, each entry has a **Resource group**. The public Resources page shows New to UF, Find a mentor, Career and internships, and Sports and activities. Existing entries use their default groups until an editor changes them.
 
+### Event calendar
+
+In **Events → Event calendar**, add the date in Gainesville, both titles, time and location, and an optional HTTPS link. Use **Add photo** for each image, then fill in the image description and caption in both languages. Today's events stay in Upcoming through midnight Eastern time. Use the arrows to order events on the same day. Signature Events still supplies the homepage cards. The public views skip cards with the default title pair `New event / 新活动`.
+
+Older publications start with four listings from [UFCSA on GatorConnect](https://gatorconnect.ufl.edu/organization/csa/events), including the [orientation poster](https://gatorconnect.ufl.edu/event/12659789). Once saved, the editor's calendar takes precedence, even when empty or hidden. Run `node tests/events.mjs` to check dates, saved content, photos and server rendering.
+
 ### Community forum
 
 The forum at `/en/forum` and `/zh/forum` shares four boards across languages. Trending is a topic board. Visitors can read posts and replies. Writing requires an active, unmuted user session. Admin sessions alone do not authorize posting. Users can choose **Web name** (default) or **Real name** at `/account#forum-settings`. A blank web name uses a random Gator nickname. Real names follow the site language, falling back to the English name when no Chinese name is available. Both modes show the saved two-digit class year and degree. N/A years are omitted. The preview covers both languages. Changes affect all old and new posts and replies, including Confessions. Email addresses are excluded from public author data. People can still share private information in their own messages. Authors can delete their replies or their own thread including its replies. Deleting an account leaves its posts under the generated nickname and removes the class label.

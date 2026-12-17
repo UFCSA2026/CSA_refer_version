@@ -2,6 +2,8 @@ import {avatar} from "./members.js";
 import { layoutFor, pageUrl, sharedSection } from "./layout.js";
 import { groupedResources } from "./resource-groups.js";
 import { searchSettings, siteName } from "./search-settings.js";
+import { csaEventsUrl, namedEvent } from "./event-calendar.js";
+import { bindPhotos, calendarHtml } from "./calendar-view.js";
 
 const $ = (selector) => document.querySelector(selector);
 const esc = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
@@ -56,11 +58,13 @@ export function showSite(data, { lang, page, missing, admin, me, images = {}, se
     main.innerHTML = `<section class="wrap block"><h1>${t("Page not found", "页面不存在")}</h1><a class="btn" href="${home}">${t("Go to homepage", "返回首页")}</a></section>`;
     return;
   }
-  const eventLists = new Map([["events", data.events]]);
+  const eventLists = new Map();
+  const signature = data.events.filter(namedEvent);
   const builtIn = layout.home.find((item) => item.id === sharedSection(page?.slug));
   const blocks = page ? [builtIn, ...page.sections] : layout.home;
   let heading = visible.has("hero") ? "" : '<div id="top" class="top-anchor"></div>';
   if (page) heading = `<div class="page-heading"><div class="wrap"><h1>${tr(page.title)}</h1></div></div>`;
+  if (page?.calendar) heading += calendarHtml(page.calendar, lang, images);
   if (page?.slug === "contact") heading += `<section class="wrap contact-links">
     <a href="mailto:${esc(data.email)}">${esc(data.email)} ↗</a>
     <a href="${esc(data.instagram)}">Instagram ↗</a>
@@ -72,6 +76,7 @@ export function showSite(data, { lang, page, missing, admin, me, images = {}, se
   main.innerHTML = heading + blocks.filter((block) => block && !block.hidden)
     .map((block) => block.type === "builtin" ? builtinBlock(block) : contentBlock(block)).join("");
 
+  if (page?.calendar) bindPhotos(main, page.calendar, lang, images);
   main.querySelectorAll("[data-event]").forEach((button) => {
     button.onclick = () => detail(eventLists.get(button.dataset.collection)[Number(button.dataset.event)]);
   });
@@ -93,6 +98,7 @@ export function showSite(data, { lang, page, missing, admin, me, images = {}, se
   }
 
   function imageCards(collection, items) {
+    eventLists.set(collection, items);
     return `<div class="cards">${items.map((event, i) => `<button data-collection="${esc(collection)}" data-event="${i}">${photo(event)}<small>${tr(event.date)}</small><strong>${tr(event.title)} <span class="arrow" aria-hidden="true">→</span></strong></button>`).join("") || t("Check back for new events.", "敬请期待新活动。")}</div>`;
   }
 
@@ -102,7 +108,7 @@ export function showSite(data, { lang, page, missing, admin, me, images = {}, se
     if (id === "hero") return `<section id="top" ${marker}></section>`;
     if (id === "events") return `<section class="wrap block" id="events" ${marker}>
       <div class="label">${t("Campus life", "校园生活")}</div>
-      <div class="row"><h2>${block.title ? tr(block.title) : t("Signature Events", "特色活动")}</h2><a href="${esc(data.instagram)}">${t("Event updates", "活动动态")} <span class="arrow" aria-hidden="true">→</span></a></div>${imageCards(id, data.events)}</section>`;
+      <div class="row"><h2>${block.title ? tr(block.title) : t("Signature Events", "特色活动")}</h2><a href="${page ? csaEventsUrl : pageUrl(lang, { slug: "events" })}">${t("Event updates", "活动动态")} <span class="arrow" aria-hidden="true">→</span></a></div>${imageCards(id, signature)}</section>`;
     if (id === "directory") return directory(block, marker);
     const item = data[id];
     const joinLink = id === "about" && visible.has("join");
@@ -145,8 +151,7 @@ export function showSite(data, { lang, page, missing, admin, me, images = {}, se
         break;
       }
       case "events":
-        eventLists.set(block.id, block.items);
-        content = heading + imageCards(block.id, block.items);
+        content = heading + imageCards(block.id, block.items.filter(namedEvent));
         break;
       case "gallery":
         content = `${heading}<div class="content-gallery">${block.items.filter((item) => item.image).map((item) =>
@@ -164,7 +169,7 @@ export function showSite(data, { lang, page, missing, admin, me, images = {}, se
 
   function detail(event) {
     const dialog = $("dialog");
-    const link = validHttps(event.link) ? event.link : data.instagram;
+    const link = validHttps(event.link) ? event.link : csaEventsUrl;
     dialog.innerHTML = `<button aria-label="${t("Close", "关闭")}">×</button>${photo(event)}<article><small>${tr(event.date)}</small><h2>${tr(event.title)}</h2><p>${tr(event.body)}</p><a class="btn" href="${esc(link)}">${t("Event information", "活动信息")} <span class="arrow" aria-hidden="true">→</span></a></article>`;
     dialog.querySelector("button").onclick = () => dialog.close();
     if (!dialog.open) dialog.showModal();
@@ -173,7 +178,7 @@ export function showSite(data, { lang, page, missing, admin, me, images = {}, se
   function renderHero(slide = 0) {
     const root = $('#top[data-builder-section="hero"]');
     if (!root) return;
-    const items = [data.hero, ...(visible.has("events") ? data.events.slice(0, 2) : [])];
+    const items = [data.hero, ...(visible.has("events") ? signature.slice(0, 2) : [])];
     const item = items[slide];
     const explore = visible.has("events") ? `<a class="btn" href="${pageUrl(lang, { slug: "events" })}">${t("Explore Events", "浏览活动")} →</a>` : "";
     const about = visible.has("about") ? `<a class="btn outline" href="${pageUrl(lang, { slug: "about" })}">${t("About Us", "关于我们")}</a>` : "";

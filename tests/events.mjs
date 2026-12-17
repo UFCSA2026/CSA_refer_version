@@ -1,0 +1,108 @@
+// No credentials or running Worker required.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { calendarHtml } from "../public/calendar-view.js";
+import { defaultCalendar, groupEvents, namedEvent, orientationPoster, validDay } from "../public/event-calendar.js";
+import { layoutFor, mediaReferences, newItem } from "../public/layout.js";
+import { valid } from "../public/schema.js";
+import { pageResponse, publicPage } from "../site-search.js";
+
+const seed = JSON.parse(readFileSync(new URL("../public/content.json", import.meta.url)));
+const calendarOf = (data) => layoutFor(data).pages.find((page) => page.slug === "events").calendar;
+const calendar = calendarOf(seed);
+assert.equal(calendar.items.length, 4);
+assert(readFileSync(new URL("../public" + orientationPoster, import.meta.url)).length > 0);
+assert.notEqual(calendar.items, calendarOf(seed).items);
+assert(valid(seed));
+
+// Simulate a publication that predates the fixed Events page.
+const data = structuredClone(seed);
+data.layout = { home: layoutFor(data).home, pages: [
+  { id: "p-12345678", slug: "new-page", nav: false, title: ["Old", "旧页"], sections: [] },
+] };
+const placeholder = newItem("events");
+placeholder.date = ["2345678", "2345678"];
+data.events.unshift(placeholder);
+assert(valid(data));
+assert.deepEqual(calendarOf(data), defaultCalendar());
+assert.deepEqual(data.layout.pages.map((p) => p.slug), ["new-page"]);
+assert(!namedEvent(placeholder));
+assert(namedEvent({ title: ["New event", "迎新会"] }));
+data.layout = layoutFor(data);
+const saved = calendarOf(data);
+assert(valid(data));
+saved.hidden = true;
+assert.equal(calendarHtml(calendarOf(data), "en"), "");
+saved.hidden = false;
+saved.items = [];
+assert.deepEqual(calendarOf(data).items, []);
+assert.equal(calendarHtml(calendarOf(data), "zh"), "");
+
+assert(validDay("2028-02-29"));
+for (const date of ["", "2027-02-29", "2026-04-31", "2026-13-01", "2026-8-02", null]) assert(!validDay(date));
+const event = (day, en) => ({ ...newItem("calendar"), day, title: [en, "活动"] });
+const dates = [event("2027-01-30", "Later"), event("2026-10-09", "Fall"), event("2027-01-29", "A"),
+  event("2027-01-29", "B"), event("2026-08-30", "Summer"), event("", "Draft"),
+  { ...newItem("calendar"), day: "2027-01-01" }];
+const names = (items) => items.map((item) => item.title[0]);
+const winter = groupEvents(dates, new Date("2027-01-30T04:59:59Z"));
+assert.deepEqual(names(winter.upcoming), ["A", "B", "Later"]);
+assert.deepEqual(names(winter.past), ["Fall", "Summer"]);
+assert.deepEqual(names(groupEvents(dates, new Date("2027-01-30T05:00:00Z")).past), ["A", "B", "Fall", "Summer"]);
+assert.equal(groupEvents(dates, new Date("2026-08-31T03:59:59Z")).today, "2026-08-30");
+assert.equal(groupEvents(dates, new Date("2026-08-31T04:00:00Z")).today, "2026-08-31");
+assert.equal(dates[0].title[0], "Later");
+
+const entry = event("2027-01-29", 'Board games & "cards" <3');
+const id = "a".repeat(32);
+const photo = { ...newItem("gallery"), image: "/media/" + id };
+entry.photos.push(photo, { ...photo, image: "/1.jpg" });
+saved.items = [entry];
+assert(valid(data));
+assert(mediaReferences(data).has(id));
+const rendered = calendarHtml(saved, "en", { [photo.image]: "blob:preview" }, new Date("2027-01-29T12:00Z"));
+assert.match(rendered, /Today &amp; upcoming/);
+assert.match(rendered, /Board games &amp; &quot;cards&quot; &lt;3/);
+assert.match(rendered, /src="blob:preview"/);
+assert.match(rendered, /2 photos/);
+assert.doesNotMatch(rendered, /calendar-past/);
+for (const patch of [{ day: "2026-02-30" }, { link: "http://example.org" }, { title: ["Name", ""] },
+  { photos: [newItem("gallery")] }, { photos: [{ ...photo, image: "//example.org/x.jpg" }] },
+  { photos: Array(41).fill(photo) }]) {
+  saved.items = [{ ...entry, ...patch }];
+  assert(!valid(data));
+}
+saved.items = Array(61).fill(entry);
+assert(!valid(data));
+saved.items = calendar.items;
+const about = data.layout.pages.find((page) => page.slug === "about");
+about.calendar = saved;
+assert(!valid(data));
+delete about.calendar;
+assert(valid(data));
+
+const template = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+async function markup(path) {
+  const searchOrigin = "https://example.org";
+  const response = await pageResponse(new Request(searchOrigin + path), { fetch: () => new Response(template) },
+    { searchOrigin, site: { version: 4, data }, route: publicPage(path), excluded: false });
+  assert.equal(response.status, 200);
+  // The page metadata can mention an event even when its section is hidden.
+  return (await response.text()).split("<main>")[1].split("</main>")[0];
+}
+const en = await markup("/en/events");
+assert.equal((en.match(/<time datetime=/g) || []).length, 4);
+assert(en.includes(orientationPoster));
+assert.match(en, /Board Game Night/);
+assert.doesNotMatch(en, /New event|2345678/);
+assert.match(await markup("/zh/events"), /阿卡贝拉招新/);
+assert.doesNotMatch(await markup("/en"), /event-calendar/);
+saved.hidden = true;
+assert.doesNotMatch(await markup("/en/events"), /event-calendar/);
+assert((await markup("/en/events")).includes(seed.events[0].title[0]));
+saved.hidden = false;
+data.layout.home.find((item) => item.id === "events").hidden = true;
+const calendarOnly = await markup("/en/events");
+assert.match(calendarOnly, /Board Game Night/);
+assert(!calendarOnly.includes(seed.events[0].title[0]));
+console.log("Event calendar, Gainesville dates, gallery data and bilingual rendering passed.");

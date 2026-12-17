@@ -1,9 +1,10 @@
 import { optimizeImage } from "./photo-upload.js";
 import { pickPhoto, resolvePhoto } from "./media-library.js";
-import { blockId, homeSections, layoutFor, mediaId, mediaReferences, newItem, newSection, pageUrl, previewChannel, sectionTemplates, siteSizeLimit, sharedSection } from "./layout.js";
+import { blockId, bundledPhotos, homeSections, layoutFor, mediaId, mediaReferences, newItem, newSection, pageUrl, previewChannel, sectionTemplates, siteSizeLimit, sharedSection } from "./layout.js";
 import { valid } from "./schema.js";
 import { homeName, searchDescriptionLimit, searchSettings, searchTitleLimit } from "./search-settings.js";
 import { resourceGroup, resourceGroups } from "./resource-groups.js";
+import { namedEvent, validDay } from "./event-calendar.js";
 
 const node = (tag, className = "", content) => {
   const element = document.createElement(tag);
@@ -23,7 +24,7 @@ function move(items, from, to) {
   items.splice(to, 0, items.splice(from, 1)[0]);
 }
 
-const itemNames = { events: "event", gallery: "photo", resources: "resource", directory: "entry" };
+const itemNames = { events: "event", calendar: "event", gallery: "photo", resources: "resource", directory: "entry" };
 const icons = { story: "¶", events: "◇", gallery: "▧", resources: "↗", builtin: "▤" };
 
 export async function mountBuilder(root, { site, token, lang, signOut, access }) {
@@ -237,7 +238,8 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
       updatePreviewBar();
       queueFrame();
     }
-    if (message.type === "select" && (blocks().some((entry) => message.id === entry.id) || shared()?.id === message.id) && selected !== message.id) {
+    const isCalendar = message.id === "calendar" && page()?.calendar;
+    if (message.type === "select" && (isCalendar || blocks().some((entry) => message.id === entry.id) || shared()?.id === message.id) && selected !== message.id) {
       selected = message.id;
       refresh();
     }
@@ -339,6 +341,11 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
 
   function publishError() {
     const pages = draft.layout.pages;
+    const events = pages.find((item) => item.slug === "events").calendar.items;
+    if (events.some((item) => !validDay(item.day)))
+      return "Choose a date for each event in Events → Event calendar.";
+    if (events.some((item) => item.photos.some((photo) => !photo.image)))
+      return "Add a photo or remove the empty image in Events → Event calendar.";
     if (pages.some((item) => !item.slug) || new Set(pages.map((item) => item.slug)).size !== pages.length)
       return "Give each page a unique web address.";
     if ([...draft.layout.home, ...pages.flatMap((item) => item.sections)].some((entry) =>
@@ -364,6 +371,12 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
       pageList.append(outlineRow(title(entry.title), "▱", pageId === entry.id, () => selectPage(entry.id)));
     }
     const layerList = node("div", "builder-list");
+    if (page()?.calendar) {
+      layerList.append(outlineRow("Event calendar", "▤", selected === "calendar", () => {
+        selected = "calendar";
+        refresh("section", "inspector");
+      }, page().calendar.hidden));
+    }
     const entries = shared() ? [shared(), ...blocks()] : blocks();
     for (const entry of entries) {
       const name = entry.title || (entry.type === "builtin" && (draft[entry.id]?.title || homeSections[entry.id]));
@@ -410,6 +423,20 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
   function drawInspector() {
     const entry = block();
     inspector.replaceChildren();
+    if (selected === "calendar" && page()?.calendar) {
+      const calendar = page().calendar;
+      heading("Event calendar", "Events page");
+      inspector.append(
+        toggle("Show the calendar", !calendar.hidden, (show) => {
+          calendar.hidden = !show;
+          drawOutline();
+          changed();
+        }),
+        node("p", "search-help", "Events move to Past events after midnight in Gainesville. Reorder events on the same date with the arrows."),
+        collection(calendar.items, "calendar", 60),
+      );
+      return;
+    }
     if (selected === "page") {
       const active = page() || (draft.homePage ??= { title: [...homeName] });
       heading(title(active.title), "Page");
@@ -554,7 +581,10 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
       list.querySelector("details[open] input")?.focus();
       changed();
     }, "builder-add");
-    group.append(node("h3", "", { events: "Event cards", gallery: "Photos", resources: "Resource links", directory: "Directory entries" }[type]), list, add);
+    group.append(node("h3", "", { events: "Event cards", calendar: "Dated events", gallery: "Photos", resources: "Resource links", directory: "Directory entries" }[type]));
+    if (type === "calendar" || type === "events")
+      group.append(node("p", "search-help", "Rename New event / 新活动 to show it on the website."));
+    group.append(list, add);
     draw();
     return group;
 
@@ -586,7 +616,14 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
         if (type === "gallery") {
           contents.append(photoField(entry), bilingual(entry, "caption", "Caption", true, undefined, rename));
         } else {
-          contents.append(bilingual(entry, "title", "Title", false, undefined, rename), bilingual(entry, "body", "Description", true));
+          contents.append(bilingual(entry, "title", "Title", false, undefined, rename));
+          if (type === "calendar") {
+            contents.append(
+              field("Event date (Gainesville)", entry.day, (day) => { entry.day = day; rename(); }, { type: "date" }),
+              bilingual(entry, "details", "Time and location"),
+            );
+          }
+          contents.append(bilingual(entry, "body", "Description", true));
           if (directory) {
             const label = node("label", "builder-field", node("span", "", "Resource group"));
             const select = node("select");
@@ -600,13 +637,18 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
             contents.append(label);
           }
           if (type === "events") contents.append(bilingual(entry, "date", "When & where"));
-          if (type !== "resources") contents.append(photoField(entry));
+          if (type !== "resources" && type !== "calendar") contents.append(photoField(entry));
           contents.append(urlField(entry));
+          if (type === "calendar") contents.append(collection(entry.photos, "gallery", 40));
         }
         details.append(summary, contents);
         list.append(details);
 
         function itemTitle() {
+          if (type === "events" || type === "calendar") {
+            const label = [entry.day, title(entry.title)].filter(Boolean).join(" · ");
+            return namedEvent(entry) ? label : label + " (not shown)";
+          }
           return type === "gallery" && !entry.caption?.some(Boolean) ? "Photo " + (index + 1) : title(entry.title || entry.caption);
         }
         function rename() { summary.textContent = itemTitle(); }
@@ -684,7 +726,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
           pendingUploads--;
           publishButton.disabled = !access.publish || pendingUploads > 0;
         }
-      } else if (!value || /^https:\/\//i.test(value) || /^\/(campus|[123])\.jpg$/.test(value)) {
+      } else if (!value || bundledPhotos.includes(value) || /^https:\/\//i.test(value)) {
         applyPhoto(value, value);
       } else note.textContent = t("Enter a media URL or HTTPS link.", "请输入媒体网址或 HTTPS 链接。");
     };
