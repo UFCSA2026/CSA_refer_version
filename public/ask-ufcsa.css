@@ -1,7 +1,7 @@
 .ask-ufcsa {
-  --ask-navy: var(--theme-text);
-  --ask-blue: var(--theme-soft);
-  --ask-orange: var(--theme-bright);
+  --ask-navy: #102c52;
+  --ask-blue: #eaf1fa;
+  --ask-orange: #ef531d;
   position: fixed;
   right: max(16px, env(safe-area-inset-right));
   bottom: max(14px, env(safe-area-inset-bottom));
@@ -24,14 +24,14 @@
   display: block;
   width: clamp(108px, 14vw, 152px);
   height: auto;
-  filter: drop-shadow(0 4px 6px rgb(var(--theme-rgb) / 0.25));
+  filter: drop-shadow(0 4px 6px #102c5240);
 }
 .ask-launcher img:not([hidden]) + span { display: none; }
 .ask-launcher span {
   display: block;
   padding: 9px 14px;
   border-radius: 8px;
-  background: var(--theme-link);
+  background: #784522;
   color: #fff;
   font-weight: 750;
 }
@@ -44,9 +44,9 @@
   grid-template-rows: auto minmax(0, 1fr) auto;
   overflow: hidden;
   background: #fff;
-  border: 1px solid var(--theme-line);
+  border: 1px solid #d8e1ee;
   border-radius: 17px;
-  box-shadow: 0 12px 36px rgb(var(--theme-rgb) / 0.2);
+  box-shadow: 0 12px 36px #102c5233;
 }
 .ask-heading {
   display: flex;
@@ -58,7 +58,7 @@
   background: var(--ask-navy);
 }
 .ask-heading h2 { margin: 0; font-size: 18px; line-height: 1.2; }
-.ask-heading p { margin: 4px 0 0; color: var(--theme-inverse); font-size: 12px; }
+.ask-heading p { margin: 4px 0 0; color: #dce9fa; font-size: 12px; }
 .ask-close {
   width: 36px;
   height: 36px;
@@ -78,7 +78,7 @@
   overflow: auto;
   overscroll-behavior: contain;
   padding: 14px;
-  background: var(--theme-wash);
+  background: #f8faff;
 }
 .ask-message {
   margin: 0;
@@ -93,13 +93,13 @@
   overflow-wrap: anywhere;
 }
 .ask-user { align-self: flex-end; color: #fff; background: var(--ask-navy); }
-.ask-message a { display: block; margin-top: 5px; color: var(--theme-link); text-decoration: underline; }
-.ask-form { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--theme-line); }
+.ask-message a { display: block; margin-top: 5px; color: #174b91; text-decoration: underline; }
+.ask-form { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid #d8e1ee; }
 .ask-form input {
   flex: 1;
   min-width: 0;
   padding: 9px;
-  border: 1px solid var(--theme-border);
+  border: 1px solid #a4b3c7;
   border-radius: 8px;
   font-size: 16px;
 }
@@ -108,7 +108,7 @@
   border-radius: 8px;
   padding: 8px 12px;
   color: #fff;
-  background: var(--theme-action);
+  background: #ba3910;
   font-weight: 700;
   cursor: pointer;
 }

@@ -1,5 +1,5 @@
 .forum-banner {
-  background: var(--theme-text) url("/forum-bubbles.svg") no-repeat right 10% center / auto 90%;
+  background: #09285a url("/forum-bubbles.svg") no-repeat right 10% center / auto 90%;
   color: white;
   padding: clamp(32px, 4vw, 60px) 0;
 }
@@ -15,7 +15,7 @@
 }
 .forum svg { width: 22px; height: 22px; flex: none; }
 .forum aside, .forum article, .forum form, .forum-empty {
-  border: 1px solid var(--theme-line);
+  border: 1px solid #dce2ec;
   border-radius: 16px;
   background: white;
 }
@@ -26,9 +26,9 @@
   gap: 12px;
 }
 .forum aside a { border-radius: 10px; padding: 15px; }
-.forum aside a:hover { background: var(--theme-wash); }
-.forum aside a[aria-current] { color: white; background: var(--theme-text); }
-.forum aside a[aria-current] svg { color: var(--theme-inverse); }
+.forum aside a:hover { background: #eef4ff; }
+.forum aside a[aria-current] { color: white; background: var(--blue); }
+.forum aside a[aria-current] svg { color: #ff9762; }
 .forum-toolbar, .forum .byline, .forum .post-actions {
   display: flex;
   justify-content: space-between;
@@ -38,25 +38,25 @@
 }
 .forum-toolbar { margin: 4px 0 24px; }
 .forum-toolbar h2 { font-size: clamp(32px, 3.2vw, 48px); }
-.forum .btn { white-space: nowrap; background: var(--theme-action); padding: 12px 19px; }
-.forum .btn:hover { background: var(--theme-hover); }
+.forum .btn { white-space: nowrap; background: #c63c09; padding: 12px 19px; }
+.forum .btn:hover { background: #a63106; }
 .forum button:disabled { opacity: .6; cursor: not-allowed; }
-.forum p { font-size: 16px; color: var(--theme-muted); margin: 7px 0 0; }
+.forum p { font-size: 16px; color: #435670; margin: 7px 0 0; }
 .forum-empty {
   padding: 56px 20px;
   display: grid;
   justify-items: center;
-  color: var(--theme-muted);
+  color: #52647c;
   text-align: center;
   gap: 6px;
 }
-.forum-empty svg { width: 58px; height: 58px; padding: 14px; color: var(--theme-link); background: var(--theme-soft); border-radius: 50%; margin-bottom: 8px; }
-.forum-empty strong { font-size: 21px; color: var(--theme-text); }
+.forum-empty svg { width: 58px; height: 58px; padding: 14px; color: #165cb2; background: #eaf2ff; border-radius: 50%; margin-bottom: 8px; }
+.forum-empty strong { font-size: 21px; color: var(--blue); }
 .forum article, .forum form { padding: clamp(18px, 2vw, 30px); margin-bottom: 16px; }
-.forum .byline { color: var(--theme-muted); font-size: 14px; }
-.forum .byline b { color: var(--theme-link); }
+.forum .byline { color: #5c6882; font-size: 14px; }
+.forum .byline b { color: #175b9b; }
 .forum h3 { font-size: 23px; line-height: 1.3; margin: 12px 0 0; }
-.forum .post-actions:not(:empty) { margin-top: 20px; font-size: 14px; color: var(--theme-link); }
+.forum .post-actions:not(:empty) { margin-top: 20px; font-size: 14px; color: #175b9b; }
 .forum .post-actions button, .forum [role=alert] { color: #ad2727; }
 .forum .post-actions button { margin-left: auto; }
 .forum .post-actions a { gap: 7px; }
@@ -88,11 +88,11 @@
   gap: 9px;
   min-width: 0;
 }
-.forum-author b, .name-preview b { overflow-wrap: anywhere; color: var(--theme-link); }
+.forum-author b, .name-preview b { overflow-wrap: anywhere; color: #175b9b; }
 .forum-author a { font-size: 14px; text-decoration: underline; }
 .class-tag {
-  background: var(--theme-soft);
-  color: var(--theme-link);
+  background: #eaf1fc;
+  color: #244e87;
   border-radius: 20px;
   padding: 3px 10px;
   font-size: 13px;
@@ -109,17 +109,17 @@
   justify-content: center;
   flex: 1 1 120px;
   gap: 8px;
-  border: 1px solid var(--theme-border);
+  border: 1px solid #b7c4d8;
   border-radius: 9px;
   padding: 12px 10px;
   margin: 0;
   cursor: pointer;
 }
-.name-modes input { width: 17px; height: 17px; margin: 0; accent-color: var(--theme-link); }
-.name-modes label:has(:checked) { background: var(--theme-wash); border-color: var(--theme-link); color: var(--theme-link); }
+.name-modes input { width: 17px; height: 17px; margin: 0; accent-color: #164e9b; }
+.name-modes label:has(:checked) { background: #eef5ff; border-color: #164e9b; color: #123e83; }
 #forum-settings .web-choice label { margin-bottom: 6px; }
 #forum-settings small { font-size: 14px; }
-.name-preview { background: var(--theme-wash); padding: 16px; border-radius: 10px; margin: 20px 0 8px; }
+.name-preview { background: #f6f8fc; padding: 16px; border-radius: 10px; margin: 20px 0 8px; }
 .name-preview > div { margin-top: 10px; }
-.name-preview div > span:first-child { font-size: 13px; width: 38px; color: var(--theme-muted); }
+.name-preview div > span:first-child { font-size: 13px; width: 38px; color: #52647c; }
 #forum-settings .btn { margin-top: 20px; }
