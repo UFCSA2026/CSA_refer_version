@@ -819,7 +819,7 @@ summary {
 .event-calendar { padding-top: clamp(30px, 4vw, 62px); }
 .event-calendar h2 { font-size: clamp(32px, 3.5vw, 54px); margin: 0; }
 .event-heading, .event-controls { display: flex; align-items: center; gap: 12px; }
-.event-heading { justify-content: space-between; flex-wrap: wrap; padding-bottom: 28px; }
+.event-heading { flex-direction: column; justify-content: center; text-align: center; padding-bottom: 28px; }
 .event-controls { font-size: 15px; font-variant-numeric: tabular-nums; }
 .event-controls button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid #09285a40; font-size: 22px; }
 .event-controls [data-play] { border: 0; border-radius: 6px; width: 62px; font: bold 14px Arial, sans-serif; }
