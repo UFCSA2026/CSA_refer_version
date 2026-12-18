@@ -62,6 +62,8 @@ Keep the existing Worker, custom domain, DNS, and storage bindings. After deploy
 - In **Home → Sponsors & partners**, add, reorder or remove logos in the fixed Platinum Sponsors row or the scrolling More Partners row. Upload an image or choose one from the media library, enter bilingual names and descriptions, and optionally link to a website. The contact button uses the site email unless you specify another address. Choose **Publish site** to make changes public. The Gallery photo slider uses the event calendar autoplay and interval settings.
 - In **Resources → Directory entries**, assign each entry to **New to UF**, **Find a mentor**, **Career and internships**, or **Sports and activities**. The main navigation includes About, Events, Resources, Sponsor, Contact, and Forum. Each page supports extra sections.
 
+- **Sponsor → Sponsors** shares the logo lists and contact settings with Home. Move a partner between tiers without re-uploading its logo. The Home visibility switch only affects Home. The Sponsor page also lets you edit its cover, statistics and three bilingual partnership descriptions. Sites with saved lists keep those lists, including intentionally empty ones.
+
 ## Accounts and permissions · 账号与权限
 
 - Students verify their `@ufl.edu` email at `/account`. Anyone with a non-UF address can verify and apply at [/account/request](https://ufcsa.org/account/request). Under **Manage → Community → User account**, admins with permission to manage admins can approve or reject **Pending requests**. Approval creates a regular account. Membership, board status, and organization titles are managed separately from portal access.

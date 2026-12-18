@@ -164,6 +164,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   const calendar = page ? page.calendar : layout.pages.find(item => item.slug === "events").calendar;
   let heading = visible.has("hero") ? "" : '<div id="top" class="top-anchor"></div>';
   if (page) heading = `<div class="page-heading"><div class="wrap"><h1>${tr(page.title)}</h1></div></div>`;
+  if (page?.slug === "sponsor" && builtIn && !builtIn.hidden) heading = "";
   if (page?.calendar) heading += calendarHtml(page.calendar, lang, images);
   if (page?.slug === "contact") heading += `<section class="wrap contact-links">
     <a href="mailto:${esc(data.email)}">${esc(data.email)} ↗</a>
@@ -188,7 +189,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   function bind(main) {
     bindCalendar(main, calendar, lang, images);
     animateStats(main);
-    const showcase = main.querySelector(".partner-showcase");
+    const showcase = main.querySelector(".sponsor-page, .partner-showcase");
     if (showcase) bindPartners(showcase);
     main.querySelectorAll("[data-event]").forEach((button) => {
       button.onclick = () => detail(eventLists.get(button.dataset.collection)[Number(button.dataset.event)]);
@@ -232,27 +233,61 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
       const count = block.counts?.[i] ?? value;
       return `<div><dt>${tr(label)}</dt><dd><span data-count="${count}">${count}</span>${unit || ""}+</dd></div>`;
     }).join("")}</dl>` : "";
+    if (id === "partners" && page?.slug === "sponsor") return sponsorPage(item, marker, stats);
     return `<section id="${id}" ${marker}><div class="wrap block split">${photo(item)}<div><h2>${tr(item.title)}</h2><p>${tr(item.body)}</p>
       <a class="btn" href="${link}">${joinLink ? t("Get involved", "参与活动") : t("Email us", "发送邮件")} <span class="arrow" aria-hidden="true">→</span></a></div></div>${stats}</section>`;
+  }
+
+  function sponsorPage(item, marker, stats) {
+    const ways = [
+      ["visibility", t("Brand visibility", "品牌展示"), "M3 9h4l13-6v18L7 15H3z M7 9v6l2 6h4l-2-4"],
+      ["community", t("Student outreach", "走近学生"), "M15 21v-2a6 6 0 0 0-12 0v2 M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M17 4a4 4 0 0 1 0 7 M17 14q5 1 5 7"],
+      ["events", t("Event support", "活动支持"), "M3 5h18v16H3z M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5"],
+    ];
+    const contact = `<button type="button" class="btn partner-contact" aria-haspopup="dialog">${tr(sponsors.action)} <span aria-hidden="true">↗</span></button>`;
+    return `<section id="partners" class="sponsor-page" ${marker}>
+      <div class="sponsor-hero">
+        ${photo(item.image ? item : { image: "/campus.jpg" }, true)}
+        <div class="wrap"><div class="sponsor-kicker">UFCSA · ${tr(page.title)}</div>
+        <h1>${tr(item.title)}</h1><p>${tr(item.body)}</p>${contact}</div>
+      </div>
+      ${stats}
+      ${sponsorSection("")}
+      <div class="sponsor-ways"><div class="wrap">
+        <h2>${t("Ways to partner with UFCSA", "如何与我们合作")}</h2>
+        <div class="sponsor-options">${ways.map(([key, title, path]) => `<article>
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="${path}"/></svg>
+          <h3>${title}</h3><p>${tr(sponsors[key])}</p></article>`).join("")}</div>
+        <div class="sponsor-invite"><p>${tr(sponsors.contact)}</p>
+          <a class="btn" href="mailto:${esc(sponsors.email || data.email)}?subject=UFCSA%20Partnership">${t("Email us", "邮件联系")} ↗</a>
+        </div>
+      </div></div>
+    </section>`;
   }
 
   function sponsorSection(marker) {
     function logos(tier) {
       return sponsors[tier].map((item, i) => {
         const logo = photo(item);
-        return logo ? `<button type="button" data-tier="${tier}" data-partner="${i}" aria-haspopup="dialog" aria-label="${tr(item.title)}">${logo}</button>` : "";
+        const caption = page && tier === "platinum" ? `<span>${tr(item.title)} <b aria-hidden="true">↗</b></span>` : "";
+        return logo ? `<button type="button" data-tier="${tier}" data-partner="${i}" aria-haspopup="dialog" aria-label="${tr(item.title)}">${logo}${caption}</button>` : "";
       }).join("");
     }
     const platinum = logos("platinum");
     const more = logos("more");
+    if (page && !platinum && !more) return "";
     return `<section class="partner-showcase wrap" ${marker}>
+      ${!page || platinum ? `
       <h2>${tr(sponsors.platinumTitle)}</h2>
       ${platinum ? `<div class="platinum-logos">${platinum}</div>` : `<p>${t("Become a platinum sponsor of UFCSA’s student programs.", "成为白金赞助商，支持佛大学生会的学生活动。")}</p>`}
+      ` : ""}
+      ${!page || more ? `
       <h2>${tr(sponsors.moreTitle)}</h2>
       ${more ? `<div class="partner-window"><div class="partner-track"><div class="partner-logos">${more}</div></div></div>
         <button class="partner-motion" type="button">${t("Pause logos", "暂停滚动")}</button>`
         : `<p>${t("We welcome partnerships with local businesses and campus organizations.", "欢迎本地商家和校园组织与我们合作。")}</p>`}
-      <button type="button" class="btn partner-contact" aria-haspopup="dialog">${tr(sponsors.action)} <span aria-hidden="true">→</span></button>
+      ` : ""}
+      ${page ? "" : `<button type="button" class="btn partner-contact" aria-haspopup="dialog">${tr(sponsors.action)} <span aria-hidden="true">→</span></button>`}
     </section>`;
   }
 

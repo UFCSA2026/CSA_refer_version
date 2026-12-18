@@ -56,6 +56,7 @@ const sponsors = value => fields(value, {
   more: items => arrayOf(items, 60, sponsor),
 }, {
   hidden: bool, platinumTitle: pair, moreTitle: pair, action: pair, contact: pair,
+  visibility: pair, community: pair, events: pair,
   email: email => email === "" || (text(email) && /^[\w.+-]+@[\w.-]+\.[a-z]+$/i.test(email)),
 });
 const eventFields = { title: pair, body: optionalPair, date: optionalPair, image, link: optionalLink };
