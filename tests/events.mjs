@@ -150,18 +150,18 @@ for (const invalid of [0, 1, 5.5, 61, "5"]) {
 delete saved.items[0].hidden;
 delete saved.items[0].linkLabel;
 for (const key of Object.keys(settings)) delete saved[key];
-const order = ['id="top"', "Upcoming Events", "Gallery", "Explore UFCSA", "Join our community", "Partner with us", "partner-stats"];
+const order = ['id="top"', "Upcoming Events", "Gallery", "Platinum Sponsors", "More Partners", "Join Our Partnering List", "Join our community", "Partner with us", "partner-stats"];
 let last = -1;
 for (const text of order) {
   const index = home.indexOf(text);
   assert(index > last, text);
   last = index;
 }
-assert.match(home, /<summary>Suborgs<\/summary>/);
+assert.doesNotMatch(home, /Explore UFCSA|id="programs"/);
 assert.doesNotMatch(home, /id="(about|conference|gator-games|stem-connect|interns|career-team|web-dev|sports)"/);
 assert.match(await markup("/en/resources"), /id="sports"/);
 assert.match(await markup("/en/about"), /id="about"/);
-assert.match(await markup("/zh"), /近期活动.*活动相册.*下属社团.*服务学生/s);
+assert.match(await markup("/zh"), /近期活动.*活动相册.*白金赞助商.*更多合作伙伴.*服务学生/s);
 assert.deepEqual([...home.matchAll(/data-count="(\d+)"/g)].map(x => x[1]), ["1500", "15", "30"]);
 const partners = data.layout.home.find(block => block.id === "partners");
 partners.counts = [1600, 16, 35];
@@ -182,3 +182,18 @@ const calendarOnly = await markup("/en/events");
 assert.match(calendarOnly, /Board Game Night/);
 assert(!calendarOnly.includes(seed.events[0].title[0]));
 console.log("Event calendar, Gainesville dates, gallery data and bilingual rendering passed.");
+
+assert.match(home, /event-grid.*gallery-controls.*Next photo/s);
+const sponsor = { title: ["Community & friends", "社区伙伴"], body: ["Partner profile", "合作伙伴简介"],
+  alt: ["Logo", "标志"], image: "/media/" + id, link: "https://example.org" };
+data.sponsors = { platinum: [sponsor], more: [{ ...sponsor, image: "/1.jpg" }], email: "partners@example.org" };
+assert(valid(data));
+assert(mediaReferences(data).has(id));
+const showcase = await markup("/en");
+assert.match(showcase, /platinum-logos.*Community &amp; friends.*partner-track.*data-tier="more"/s);
+assert.doesNotMatch(await markup("/en/resources"), /partner-track/);
+sponsor.link = "javascript:alert(1)";
+assert(!valid(data));
+sponsor.link = "";
+sponsor.image = "";
+assert(!valid(data));

@@ -1,4 +1,4 @@
-import { homeBlocks, onHome, partnerStats, suborgsDefault, layoutFor, pageUrl, sharedSection, rednoteUrl } from "./layout.js";
+import { homeBlocks, sponsorDefaults, partnerStats, newSponsors, layoutFor, pageUrl, sharedSection, rednoteUrl } from "./layout.js";
 import { groupedResources } from "./resource-groups.js";
 import { searchSettings, siteName } from "./search-settings.js";
 import { csaEventsUrl, namedEvent } from "./event-calendar.js";
@@ -159,6 +159,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   const eventLists = new Map();
   const signature = data.events.filter(namedEvent);
   const builtIn = layout.home.find((item) => item.id === sharedSection(page?.slug));
+  const sponsors = { ...sponsorDefaults, ...(data.sponsors || newSponsors()) };
   const blocks = page ? [builtIn, ...page.sections] : homeBlocks(layout.home);
   const calendar = page ? page.calendar : layout.pages.find(item => item.slug === "events").calendar;
   let heading = visible.has("hero") ? "" : '<div id="top" class="top-anchor"></div>';
@@ -173,7 +174,13 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     <p>${t("Share a resource, find a friend or start a conversation.", "分享实用资源，结识志同道合的朋友，聊聊校园生活。")}</p>
     </div></div><section class="wrap forum"></section>`;
   const slides = [data.hero, ...(visible.has("events") ? signature.slice(0, 2) : [])];
-  const main = heading + blocks.filter((block) => block && (!block.hidden || (!page && block.id === "events")))
+  // Older saved layouts use the directory slot on Home and Resources.
+  // Keep the two sections' visibility and data independent.
+  const main = heading + blocks.filter(block => {
+    if (!block) return false;
+    if (!page && block.id === "directory") return !sponsors.hidden;
+    return !block.hidden || (!page && block.id === "events");
+  })
     .map((block) => block.type === "builtin" ? builtinBlock(block) : contentBlock(block)).join("");
 
   return { header, footer, main, bind };
@@ -181,6 +188,8 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   function bind(main) {
     bindCalendar(main, calendar, lang, images);
     animateStats(main);
+    const showcase = main.querySelector(".partner-showcase");
+    if (showcase) bindPartners(showcase);
     main.querySelectorAll("[data-event]").forEach((button) => {
       button.onclick = () => detail(eventLists.get(button.dataset.collection)[Number(button.dataset.event)]);
     });
@@ -215,7 +224,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     if (id === "events") return `<section class="wrap block" id="events" ${marker}>
       <div class="label">${t("Campus life", "校园生活")}</div>
       <div class="row"><h2>${block.title ? tr(block.title) : t("Signature Events", "特色活动")}</h2><a href="${page ? csaEventsUrl : pageUrl(lang, { slug: "events" })}">${t("Event updates", "活动动态")} <span class="arrow" aria-hidden="true">→</span></a></div>${imageCards(id, signature)}</section>`;
-    if (id === "directory") return directory(block, marker);
+    if (id === "directory") return page ? directory(block, marker) : sponsorSection(marker);
     const item = data[id];
     const joinLink = id === "about" && visible.has("join");
     const link = joinLink ? pageUrl(lang, { slug: "contact" }) : "mailto:" + esc(data.email) + "?subject=" + encodeURIComponent(item.title[+zh]);
@@ -227,13 +236,75 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
       <a class="btn" href="${link}">${joinLink ? t("Get involved", "参与活动") : t("Email us", "发送邮件")} <span class="arrow" aria-hidden="true">→</span></a></div></div>${stats}</section>`;
   }
 
+  function sponsorSection(marker) {
+    function logos(tier) {
+      return sponsors[tier].map((item, i) => {
+        const logo = photo(item);
+        return logo ? `<button type="button" data-tier="${tier}" data-partner="${i}" aria-haspopup="dialog" aria-label="${tr(item.title)}">${logo}</button>` : "";
+      }).join("");
+    }
+    const platinum = logos("platinum");
+    const more = logos("more");
+    return `<section class="partner-showcase wrap" ${marker}>
+      <h2>${tr(sponsors.platinumTitle)}</h2>
+      ${platinum ? `<div class="platinum-logos">${platinum}</div>` : `<p>${t("Become a platinum sponsor of UFCSA’s student programs.", "成为白金赞助商，支持佛大学生会的学生活动。")}</p>`}
+      <h2>${tr(sponsors.moreTitle)}</h2>
+      ${more ? `<div class="partner-window"><div class="partner-track"><div class="partner-logos">${more}</div></div></div>
+        <button class="partner-motion" type="button">${t("Pause logos", "暂停滚动")}</button>`
+        : `<p>${t("We welcome partnerships with local businesses and campus organizations.", "欢迎本地商家和校园组织与我们合作。")}</p>`}
+      <button type="button" class="btn partner-contact" aria-haspopup="dialog">${tr(sponsors.action)} <span aria-hidden="true">→</span></button>
+    </section>`;
+  }
+
+  function bindPartners(section) {
+    const track = section.querySelector(".partner-track");
+    if (track) {
+      const group = track.firstElementChild;
+      // Two equal runs loop seamlessly even when only one logo has been added.
+      const originals = [...group.children];
+      const duplicate = button => {
+        const copy = button.cloneNode(true);
+        copy.tabIndex = -1;
+        copy.setAttribute("aria-hidden", "true");
+        copy.classList.add("logo-copy");
+        return copy;
+      };
+      while (group.children.length < 6) group.append(...originals.map(duplicate));
+      const repeat = group.cloneNode(false);
+      repeat.append(...[...group.children].map(duplicate));
+      track.append(repeat);
+      track.style.animationDuration = group.children.length * 4 + "s";
+      const motion = section.querySelector(".partner-motion");
+      motion.onclick = () => {
+        const paused = track.classList.toggle("paused");
+        motion.textContent = paused ? t("Play logos", "继续滚动") : t("Pause logos", "暂停滚动");
+      };
+    }
+    section.addEventListener("click", event => {
+      const button = event.target.closest("button[data-partner], .partner-contact");
+      if (!button) return;
+      const item = sponsors[button.dataset.tier]?.[button.dataset.partner];
+      const email = esc(sponsors.email || data.email);
+      const dialog = document.createElement("dialog");
+      dialog.className = "partner-dialog";
+      dialog.setAttribute("aria-labelledby", "partner-name");
+      const link = item ? (validHttps(item.link) ? `<a class="btn" href="${esc(item.link)}" target="_blank" rel="noopener noreferrer">${t("Visit website", "访问网站")} ↗</a>` : "")
+        : `<a class="btn" href="mailto:${email}?subject=UFCSA%20Partnership">${email}</a>`;
+      dialog.innerHTML = `<button type="button" aria-label="${t("Close", "关闭")}">×</button>
+        <article>${item ? photo(item) : ""}<h2 id="partner-name">${tr(item ? item.title : sponsors.action)}</h2>
+        <p>${tr(item ? item.body : sponsors.contact)}</p>${link}</article>`;
+      dialog.querySelector("button").onclick = () => dialog.close();
+      dialog.onclick = e => { if (e.target === dialog) dialog.close(); };
+      dialog.onclose = () => dialog.remove();
+      section.append(dialog);
+      dialog.showModal();
+    });
+  }
+
   function directory(block, marker) {
     const entry = ([id, item]) => `<details id="${esc(id)}"><summary>${tr(item.title)}</summary>${photo(item)}<p>${tr(item.body)}</p>
       <a href="${validHttps(item.link) ? esc(item.link) : "mailto:" + esc(data.email) + "?subject=" + encodeURIComponent(item.title[+zh])}">${validHttps(item.link) ? t("Visit website", "访问网站") : t("Email us", "联系我们")} →</a></details>`;
-    const grouped = page?.slug === "resources";
-    const homeEntries = Object.entries(data.directory).filter(([id]) => onHome(id));
-    if (!data.directory.suborgs) homeEntries.splice(2, 0, ["suborgs", block.suborgs || suborgsDefault()]);
-    const entries = grouped ? `<div class="resource-groups">${groupedResources(data.directory).map((group) => {
+    const entries = `<div class="resource-groups">${groupedResources(data.directory).map((group) => {
       const featured = group.entries.find(([id]) => id === group.featured);
       const [target, item] = featured || group.entries[0];
       const href = validHttps(item.link) ? esc(item.link) : "#" + esc(target);
@@ -242,12 +313,12 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
         <a class="resource-action" href="${href}">${featured ? tr(group.action) : tr(item.title)} <span aria-hidden="true">→</span></a>
         <div class="entries">${group.entries.map(entry).join("")}</div>
       </section>`;
-    }).join("")}</div>` : `<div class="entries">${homeEntries.map(entry).join("")}</div>`;
-    const heading = grouped ? t("Find what you need", "查找所需资源") : t("Explore UFCSA", "探索学生会");
+    }).join("")}</div>`;
+    const heading = t("Find what you need", "查找所需资源");
     return `<section class="wrap directory" id="programs" ${marker}>
       <div class="row"><h2>${block.title ? tr(block.title) : heading}</h2>
       <input type="search" id="search" aria-label="${t("Search directory", "搜索目录")}" placeholder="${t("Search programs and resources", "搜索项目和资源")}"></div>
-      <p ${(grouped ? Object.keys(data.directory) : homeEntries).length ? "hidden" : ""} id="empty">${t("No matching entries", "暂无匹配结果")}</p>
+      <p ${Object.keys(data.directory).length ? "hidden" : ""} id="empty">${t("No matching entries", "暂无匹配结果")}</p>
       ${entries}</section>`;
   }
 

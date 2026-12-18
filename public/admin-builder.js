@@ -1,6 +1,6 @@
 import { optimizeImage } from "./photo-upload.js";
 import { pickPhoto, resolvePhoto } from "./media-library.js";
-import { homeBlocks, onHome, partnerStats, suborgsDefault, blockId, bundledPhotos, homeSections, layoutFor, mediaId, mediaReferences, newItem, newSection, pageUrl, previewChannel, sectionTemplates, siteSizeLimit, sharedSection, rednoteUrl } from "./layout.js";
+import { homeBlocks, sponsorDefaults, partnerStats, newSponsors, blockId, bundledPhotos, homeSections, layoutFor, mediaId, mediaReferences, newItem, newSection, pageUrl, previewChannel, sectionTemplates, siteSizeLimit, sharedSection, rednoteUrl } from "./layout.js";
 import { valid } from "./schema.js";
 import { canonicalPath, homeName, searchDescriptionLimit, searchSettings, searchTitleLimit } from "./search-settings.js";
 import { resourceGroup, resourceGroups } from "./resource-groups.js";
@@ -24,7 +24,7 @@ function move(items, from, to) {
   items.splice(to, 0, items.splice(from, 1)[0]);
 }
 
-const itemNames = { events: "event", calendar: "event", gallery: "photo", resources: "resource", directory: "entry" };
+const itemNames = { sponsor: "partner", events: "event", calendar: "event", gallery: "photo", resources: "resource", directory: "entry" };
 const icons = { story: "¶", events: "◇", gallery: "▧", resources: "↗", builtin: "▤" };
 
 export async function mountBuilder(root, { site, token, lang, signOut, access }) {
@@ -366,6 +366,8 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     if ([...draft.layout.home, ...pages.flatMap((item) => item.sections)].some((entry) =>
       entry.type === "gallery" && entry.items.some((item) => !item.image)))
       return "Add an image to each gallery photo or remove the empty photo.";
+    if (draft.sponsors && [...draft.sponsors.platinum, ...draft.sponsors.more].some(item => !item.image))
+      return "Add a logo to each sponsor or remove the empty entry.";
     if (!valid(draft)) return "Check that every title has both languages, required fields are filled, and website links start with https://.";
     return "";
   }
@@ -395,11 +397,11 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     const entries = !pageId ? homeBlocks(blocks()) : shared() ? [shared(), ...blocks()] : blocks();
     for (const entry of entries) {
       const name = !pageId && entry.id === "events" ? ["Upcoming events & gallery", "近期活动与相册"] :
-        !pageId && entry.id === "directory" && !entry.title ? ["Explore UFCSA", "探索学生会"] : entry.title || (entry.type === "builtin" && (draft[entry.id]?.title || homeSections[entry.id]));
+        !pageId && entry.id === "directory" ? ["Sponsors & partners", "赞助商与合作伙伴"] : entry.title || (entry.type === "builtin" && (draft[entry.id]?.title || homeSections[entry.id]));
       layerList.append(outlineRow(title(name), icons[entry.type], selected === entry.id, () => {
         selected = entry.id;
         refresh("section", "inspector");
-      }, !pageId && entry.id === "events" ? eventCalendar().hidden : entry.hidden));
+      }, !pageId && entry.id === "events" ? eventCalendar().hidden : !pageId && entry.id === "directory" ? draft.sponsors?.hidden : entry.hidden));
     }
     if (!pageId || page()?.slug === "contact") layerList.append(outlineRow("Footer & links", "↗", selected === "footer", () => {
       selected = "footer";
@@ -520,12 +522,13 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     }
     if (!entry) return;
     const homeEvents = !pageId && entry.id === "events";
-    heading(homeEvents ? "Upcoming events & gallery" : entry.type === "builtin" ? homeSections[entry.id][0] : sectionTemplates[entry.type].name[0], pageId ? "Page section" : "Home section");
+    const sponsorSection = !pageId && entry.id === "directory";
+    heading(sponsorSection ? "Sponsors & partners" : homeEvents ? "Upcoming events & gallery" : entry.type === "builtin" ? homeSections[entry.id][0] : sectionTemplates[entry.type].name[0], pageId ? "Page section" : "Home section");
     const list = blocks();
     const shown = pageId ? list : homeBlocks(list);
     const index = shown.indexOf(entry);
     if (entry === shared()) {
-      if (entry.id !== "about") inspector.append(node("p", "", "Changes here also update the homepage."));
+      if (!["about", "directory"].includes(entry.id)) inspector.append(node("p", "", "Changes here also update the homepage."));
     }
     else inspector.append(orderActions(index, shown.length, (destination) => {
       move(list, list.indexOf(entry), list.indexOf(shown[destination]));
@@ -539,6 +542,10 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
       refresh(selected === "page" ? "top" : "section");
       changed();
     }));
+    if (sponsorSection) {
+      sponsorEditor(draft.sponsors ??= newSponsors());
+      return;
+    }
     if (homeEvents) {
       calendarEditor(inspector);
       return;
@@ -552,12 +559,8 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     inspector.append(content);
     if (entry.type === "builtin") {
       if (entry.id === "events" || entry.id === "directory") {
-        const defaults = entry.id === "events" ? homeSections.events : ["Explore UFCSA", "探索学生会"];
+        const defaults = entry.id === "events" ? homeSections.events : ["Find what you need", "查找所需资源"];
         content.append(bilingual(entry, "title", "Section title", false, defaults));
-        if (!pageId && !draft.directory.suborgs) {
-          const sub = entry.suborgs ??= suborgsDefault();
-          content.append(node("h3", "", "Suborgs"), bilingual(sub, "title", "Title"), bilingual(sub, "body", "Description", true), urlField(sub));
-        }
         content.append(entry.id === "events" ? collection(draft.events, "events", 60) : collection(draft.directory, "directory", 80));
       } else {
         const feature = draft[entry.id];
@@ -642,6 +645,26 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     return actions;
   }
 
+  function sponsorEditor(settings) {
+    inspector.append(
+      toggle("Show sponsors on Home", !settings.hidden, show => {
+        settings.hidden = !show;
+        drawOutline();
+        changed();
+      }),
+      node("p", "search-help", "Upload a logo or choose one from Media Library. Visitors can click it to see the partner description and website."),
+      collection(settings.platinum, "sponsor", 60, "Platinum Sponsors · fixed"),
+      collection(settings.more, "sponsor", 60, "More Partners · scrolling"),
+      node("h3", "", "Headings & partnership contact"),
+      bilingual(settings, "platinumTitle", "Platinum heading", false, sponsorDefaults.platinumTitle),
+      bilingual(settings, "moreTitle", "More partners heading", false, sponsorDefaults.moreTitle),
+      bilingual(settings, "action", "Button text", false, sponsorDefaults.action),
+      bilingual(settings, "contact", "Contact message", true, sponsorDefaults.contact),
+      field("Contact email (defaults to site email)", settings.email, value => { settings.email = value.trim(); },
+        { type: "email", placeholder: draft.email }),
+    );
+  }
+
   function calendarEditor(container) {
     const calendar = eventCalendar();
     const settings = { ...calendarDefaults, ...calendar };
@@ -681,7 +704,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     );
   }
 
-  function collection(items, type, max) {
+  function collection(items, type, max, label) {
     const group = node("div", "builder-collection");
     const name = itemNames[type];
     const list = node("div", "builder-items");
@@ -693,7 +716,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
       list.querySelector("details[open] input")?.focus();
       changed();
     }, "builder-add");
-    group.append(node("h3", "", { events: "Event cards", calendar: "Dated events", gallery: "Photos", resources: "Resource links", directory: "Directory entries" }[type]));
+    group.append(node("h3", "", label || { events: "Event cards", calendar: "Dated events", gallery: "Photos", resources: "Resource links", directory: "Directory entries" }[type]));
     if (type === "calendar" || type === "events")
       group.append(node("p", "search-help", "Rename New event / 新活动 to show it on the website."));
     group.append(list, add);
@@ -701,7 +724,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     return group;
 
     function keys() {
-      return Object.keys(items).filter(key => !directory || pageId || onHome(key));
+      return Object.keys(items);
     }
 
     function draw(open = -1) {
@@ -734,7 +757,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
         if (type === "gallery") {
           contents.append(photoField(entry), bilingual(entry, "caption", "Caption", true, undefined, rename));
         } else {
-          contents.append(bilingual(entry, "title", "Title", false, undefined, rename));
+          contents.append(bilingual(entry, "title", type === "sponsor" ? "Partner name" : "Title", false, undefined, rename));
           if (type === "calendar") {
             Object.assign(entry, schedule(entry));
             contents.prepend(toggle("Show this event", !entry.hidden, show => {

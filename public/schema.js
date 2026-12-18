@@ -48,6 +48,16 @@ const feature = (value) => fields(value, { title: pair, body: pair }, photo);
 const directoryItem = (value) => fields(value, { title: pair, body: optionalPair, link: optionalLink }, {
   ...photo, group: (key) => typeof key === "string" && Object.hasOwn(resourceGroups, key),
 });
+const sponsor = value => fields(value, {
+  title: pair, body: optionalPair, image: source => image(source, false), alt: optionalPair, link: optionalLink,
+});
+const sponsors = value => fields(value, {
+  platinum: items => arrayOf(items, 60, sponsor),
+  more: items => arrayOf(items, 60, sponsor),
+}, {
+  hidden: bool, platinumTitle: pair, moreTitle: pair, action: pair, contact: pair,
+  email: email => email === "" || (text(email) && /^[\w.+-]+@[\w.-]+\.[a-z]+$/i.test(email)),
+});
 const eventFields = { title: pair, body: optionalPair, date: optionalPair, image, link: optionalLink };
 const event = (value) => fields(value, eventFields, { alt: optionalPair });
 const resource = (value) => fields(value, { title: pair, body: optionalPair, link: optionalLink });
@@ -123,5 +133,5 @@ export function valid(data) {
     instagram: https,
     directory: (value) => isRecord(value) && Object.keys(value).length <= 80 &&
       Object.entries(value).every(([id, entry]) => slug(id) && directoryItem(entry)),
-  }, { layout, homePage, rednote: optionalLink, links: https });
+  }, { layout, homePage, sponsors, rednote: optionalLink, links: https });
 }

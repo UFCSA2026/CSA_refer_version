@@ -73,6 +73,7 @@ export function newItem(type) {
     case "events": return { title: [...newEventTitle], body: ["", ""], date: ["", ""], image: "", alt: ["", ""], link: "" };
     case "calendar": return { title: [...newEventTitle], body: ["", ""], day: "", start: "", end: "", details: ["", ""], link: "", photos: [] };
     case "gallery": return { image: "", alt: ["", ""], caption: ["", ""] };
+    case "sponsor": return { title: ["", ""], body: ["", ""], image: "", alt: ["", ""], link: "" };
     case "resources": return { title: ["New resource", "新资源"], body: ["", ""], link: "" };
   }
 }
@@ -95,14 +96,14 @@ export function rednoteUrl(data) {
 
 // About still supplies its own page. Its original slot stays in saved layouts.
 export const homeBlocks = (blocks) => blocks.filter(block => block.id !== "about");
-const resourcesOnly = new Set(["conference", "gator-games", "stem-connect", "interns", "career-team", "web-dev", "sports"]);
-export const onHome = id => !resourcesOnly.has(id);
-export const suborgsDefault = () => ({
-  title: ["Suborgs", "下属社团"],
-  body: ["Interested in a UFCSA student group? Tell us what you enjoy and we’ll help you find a group to join.",
-    "想加入佛大学生会的下属社团？告诉我们你的兴趣，我们会帮你联系合适的社团。"],
-  link: "",
-});
+export const sponsorDefaults = {
+  platinumTitle: ["Platinum Sponsors", "白金赞助商"],
+  moreTitle: ["More Partners", "更多合作伙伴"],
+  action: ["Join Our Partnering List", "成为合作伙伴"],
+  contact: ["Tell us about your organization and how you’d like to support UFCSA. Email us to discuss partnership opportunities.",
+    "欢迎介绍您的机构和希望支持佛大学生会的方式。请发邮件与我们洽谈合作。"],
+};
+export const newSponsors = () => ({ platinum: [], more: [] });
 export const partnerStats = [
   { value: 1500, label: ["Students served", "服务学生"] },
   { value: 15, label: ["Social media followers", "社交媒体关注者"], unit: "K" },

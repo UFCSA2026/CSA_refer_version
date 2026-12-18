@@ -46,10 +46,10 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false) {
       </dl>${link}</div></article>`;
   }
 
-  const controls = upcoming.length > 1 ? `<div class="event-controls">
-    <button type="button" data-step="-1" aria-label="${zh ? "上一场" : "Previous event"}">←</button>
-    <span>1 / ${upcoming.length}</span>
-    <button type="button" data-step="1" aria-label="${zh ? "下一场" : "Next event"}">→</button>
+  const controls = (count, gallery = false) => count > 1 ? `<div class="${gallery ? "gallery-controls" : "event-controls"}">
+    <button type="button" data-step="-1" aria-label="${gallery ? (zh ? "上一张" : "Previous photo") : (zh ? "上一场" : "Previous event")}">←</button>
+    <span>1 / ${count}</span>
+    <button type="button" data-step="1" aria-label="${gallery ? (zh ? "下一张" : "Next photo") : (zh ? "下一场" : "Next event")}">→</button>
     <button type="button" data-play>${zh ? "暂停" : "Pause"}</button>
   </div>` : "";
   const marker = home ? 'id="events" data-builder-section="events"' : 'data-builder-section="calendar"';
@@ -57,10 +57,10 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false) {
       <div class="wrap event-heading"><h2 id="next-events">${tr(settings.upcomingTitle)}</h2></div>
       ${upcoming.length ? `<div class="event-stage">${upcoming.map(card).join("")}</div>`
         : `<p class="wrap">${tr(settings.upcomingEmpty)}</p>`}
-      ${controls}
+      ${controls(upcoming.length)}
     </section>`;
   // The first image is the promotional poster. Prefer event photos when available.
-  const tiles = settings.showGallery && past.map(item => {
+  const tiles = (settings.showGallery ? past : []).flatMap(item => {
     const photos = photosFor(item, images);
     return (photos.length > 1 ? photos.slice(1) : photos).map(photo => {
       const alt = tr(photo.alt) || tr(photo.caption) || tr(item.title);
@@ -68,10 +68,10 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false) {
       return `<a class="calendar-cover${photos.length === 1 ? " poster-only" : ""}" href="${src}" aria-label="${zh ? "查看图片" : "View photo"} · ${alt}">
         <img loading="lazy" decoding="async" src="${src}" alt="${alt}">
       </a>`;
-    }).join("");
-  }).join("");
+    });
+  });
   const gallery = `<section class="wrap event-gallery"><h2>${tr(settings.galleryTitle)}</h2>
-      ${tiles ? `<div class="event-grid">${tiles}</div>` : `<p>${tr(settings.galleryEmpty)}</p>`}
+      ${tiles.length ? `<div class="event-grid">${tiles.join("")}</div>${controls(tiles.length, true)}` : `<p>${tr(settings.galleryEmpty)}</p>`}
     </section>`;
   return `<div class="event-calendar" ${marker}${settings.compact ? " data-compact" : ""}>
     ${settings.showUpcoming ? slider : ""}
@@ -79,14 +79,14 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false) {
   </div>`;
 }
 
-function carousel(root, zh, calendar) {
-  const stage = root.querySelector(".event-stage");
-  const controls = root.querySelector(".event-controls");
+function carousel(root, zh, calendar, gallery = false) {
+  const stage = root.querySelector(gallery ? ".event-grid" : ".event-stage");
+  const controls = root.querySelector(gallery ? ".gallery-controls" : ".event-controls");
   if (!controls) return () => {};
   const originals = [...stage.children];
   const total = originals.length;
   // Complete cycles give the transition a spare slide beyond each visible neighbor.
-  while (stage.children.length < 5) stage.append(...originals.map(node => node.cloneNode(true)));
+  while (!gallery && stage.children.length < 5) stage.append(...originals.map(node => node.cloneNode(true)));
   const slides = [...stage.children];
   const play = controls.querySelector("[data-play]");
   const seconds = validInterval(calendar.seconds) ? calendar.seconds : calendarDefaults.seconds;
@@ -106,10 +106,14 @@ function carousel(root, zh, calendar) {
   function move(step) {
     index = (index + step + slides.length) % slides.length;
     slides.forEach((slide, i) => {
+      slide.inert = i !== index;
+      if (gallery) {
+        slide.style.transform = `translateX(${-100 * index}%)`;
+        return;
+      }
       let slot = (i - index + slides.length) % slides.length;
       if (slot > slides.length / 2) slot -= slides.length;
       slide.dataset.slot = Math.abs(slot) <= 2 ? String(slot) : "off";
-      slide.inert = slot !== 0;
     });
     controls.querySelector("span").textContent = (index % total + 1) + " / " + total;
     arm();
@@ -153,7 +157,9 @@ export function bindCalendar(root, calendar, lang, images) {
         container = root.querySelector(".event-calendar");
       }
       key = current;
-      stop = carousel(container, lang === "zh", calendar);
+      const stopEvents = carousel(container, lang === "zh", calendar);
+      const stopGallery = carousel(container, lang === "zh", calendar, true);
+      stop = () => { stopEvents(); stopGallery(); };
       bindPhotos(container, calendar, lang, images);
     }
     timer = setTimeout(sync, 60000 - Date.now() % 60000 + 20);
