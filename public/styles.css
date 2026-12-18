@@ -818,11 +818,25 @@ summary {
 }
 .event-calendar { padding-top: clamp(30px, 4vw, 62px); }
 .event-calendar h2 { font-size: clamp(32px, 3.5vw, 54px); margin: 0; }
-.event-heading, .event-controls { display: flex; align-items: center; gap: 12px; }
-.event-heading { flex-direction: column; justify-content: center; text-align: center; padding-bottom: 28px; }
-.event-controls { font-size: 15px; font-variant-numeric: tabular-nums; }
-.event-controls button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid #09285a40; font-size: 22px; }
-.event-controls [data-play] { border: 0; border-radius: 6px; width: 62px; font: bold 14px Arial, sans-serif; }
+.event-heading { text-align: center; padding-bottom: 28px; }
+.event-controls {
+  display: grid;
+  grid-template-columns: auto auto auto;
+  place-items: center;
+  justify-content: center;
+  gap: 2px 10px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.event-controls button { width: 32px; height: 32px; border-radius: 50%; border: 1px solid #09285a40; font-size: 17px; }
+.event-controls [data-play] {
+  grid-column: 1 / -1;
+  border: 0;
+  border-radius: 6px;
+  width: 60px;
+  height: 28px;
+  font: bold 12px Arial, sans-serif;
+}
 .event-controls button:hover { background: var(--blue); color: white; }
 .event-stage {
   display: grid;
@@ -925,7 +939,6 @@ a.calendar-cover:hover { outline: 2px solid var(--orange); }
   .event-grid { gap: 12px; }
   .event-heading { padding-bottom: 12px; }
   .calendar-info p { font-size: 16px; }
-  .event-controls { gap: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .event-stage .event-item, .event-stage .calendar-info { transition: none; }
@@ -1711,5 +1724,4 @@ button.timeline-item:hover { background: #eff5ff; }
   [data-compact] .event-item[data-slot="1"] { --offset: .76; }
   [data-compact] .event-grid .calendar-cover { aspect-ratio: 1; }
   [data-compact] .calendar-cover span { right: 5px; bottom: 5px; font-size: 12px; padding: 2px 6px; }
-  [data-compact] .event-heading { gap: 6px; }
 }

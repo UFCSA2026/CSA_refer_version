@@ -54,9 +54,10 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false) {
   </div>` : "";
   const marker = home ? 'id="events" data-builder-section="events"' : 'data-builder-section="calendar"';
   const slider = `<section class="calendar-upcoming" aria-labelledby="next-events">
-      <div class="wrap event-heading"><h2 id="next-events">${tr(settings.upcomingTitle)}</h2>${controls}</div>
+      <div class="wrap event-heading"><h2 id="next-events">${tr(settings.upcomingTitle)}</h2></div>
       ${upcoming.length ? `<div class="event-stage">${upcoming.map(card).join("")}</div>`
         : `<p class="wrap">${tr(settings.upcomingEmpty)}</p>`}
+      ${controls}
     </section>`;
   // The first image is the promotional poster. Prefer event photos when available.
   const tiles = settings.showGallery && past.map(item => {
