@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { calendarHtml } from "../public/calendar-view.js";
 import { defaultCalendar, groupEvents, namedEvent, orientationPoster, validDay } from "../public/event-calendar.js";
-import { layoutFor, mediaReferences, newItem } from "../public/layout.js";
+import { layoutFor, mediaReferences, newItem, newSponsors } from "../public/layout.js";
 import { valid } from "../public/schema.js";
 import { pageResponse, publicPage } from "../site-search.js";
 
@@ -124,6 +124,20 @@ assert.match(en, /Board Game Night/);
 assert.doesNotMatch(en, /New event|2345678/);
 assert.match(await markup("/zh/events"), /阿卡贝拉招新/);
 const home = await markup("/en");
+const launch = newSponsors();
+assert(valid({ ...seed, sponsors: launch }));
+assert.equal(launch.platinum.length, 0);
+assert.equal(launch.more.length, 3);
+for (const partner of launch.more) {
+  assert(home.includes(partner.title[0]));
+  assert((await markup("/zh")).includes(partner.title[1]));
+  assert(readFileSync(new URL("../public" + partner.image, import.meta.url)).length);
+}
+launch.more.length = 0;
+assert.equal(newSponsors().more.length, 3);
+data.sponsors = launch;
+assert.doesNotMatch(await markup("/en"), /data-partner=/);
+delete data.sponsors;
 assert.match(home, /data-compact/);
 const settings = {
   upcomingTitle: ["Next on campus", "校园预告"], galleryTitle: ["Recaps", "活动回顾"],

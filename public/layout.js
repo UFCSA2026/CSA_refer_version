@@ -16,7 +16,7 @@ export const sectionTemplates = {
   resources: { name: ["Resources", "资源列表"], hint: ["Organize links to forms, documents, or pages.", "整理表单、文档或页面链接。"] },
 };
 
-export const bundledPhotos = ["/campus.jpg", "/board-games.svg", "/a-cappella.svg", "/1.jpg", "/2.jpg", "/3.jpg", orientationPoster];
+export const bundledPhotos = ["/campus.jpg", "/board-games.svg", "/a-cappella.svg", "/1.jpg", "/2.jpg", "/3.jpg", "/auia.png", "/costogram.svg", "/haima.svg", orientationPoster];
 export const mediaId = (value) =>
   typeof value === "string" ? /^\/media\/([0-9a-f]{32})$/.exec(value)?.[1] : undefined;
 
@@ -103,7 +103,32 @@ export const sponsorDefaults = {
   contact: ["Tell us about your organization and how you’d like to support UFCSA. Email us to discuss partnership opportunities.",
     "欢迎介绍您的机构和希望支持佛大学生会的方式。请发邮件与我们洽谈合作。"],
 };
-export const newSponsors = () => ({ platinum: [], more: [] });
+// Seed only sites with no saved sponsor settings. An intentionally empty list stays empty.
+export const newSponsors = () => ({
+  platinum: [],
+  more: [
+    {
+      title: ["AUIA Summer School", "AUIA 暑校"],
+      image: "/auia.png", alt: ["AUIA International Credit Course", "AUIA 国际学分课程"],
+      body: ["AUIA offers summer courses for students interested in earning transferable college credit.",
+        "AUIA 提供暑期国际学分课程，帮助学生了解课程选择与学分转换政策。"],
+      link: "https://www.auiaschool.com/",
+    },
+    {
+      title: ["Costogram", "Costogram"],
+      image: "/costogram.svg", alt: ["Costogram", "Costogram"],
+      body: ["Thank you to Costogram for partnering with UFCSA.", "感谢 Costogram 对佛大中国学生会的支持。"],
+      link: "",
+    },
+    {
+      title: ["Haima Classroom (海马课堂)", "海马课堂"],
+      image: "/haima.svg", alt: ["Haima Classroom", "海马课堂"],
+      body: ["Haima Classroom offers course tutoring and exam preparation for students studying abroad.",
+        "海马课堂为留学生提供课程辅导和考试复习支持。"],
+      link: "",
+    },
+  ],
+});
 export const partnerStats = [
   { value: 1500, label: ["Students served", "服务学生"] },
   { value: 15, label: ["Social media followers", "社交媒体关注者"], unit: "K" },
