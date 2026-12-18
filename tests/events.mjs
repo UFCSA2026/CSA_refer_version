@@ -126,17 +126,26 @@ assert.match(await markup("/zh/events"), /阿卡贝拉招新/);
 const home = await markup("/en");
 const launch = newSponsors();
 assert(valid({ ...seed, sponsors: launch }));
-assert.equal(launch.platinum.length, 0);
-assert.equal(launch.more.length, 3);
-for (const partner of launch.more) {
+assert.equal(launch.platinum.length, 3);
+assert.equal(launch.more.length, 0);
+for (const path of ["/en/sponsor", "/zh/sponsor"]) {
+  const view = await markup(path);
+  assert.equal((view.match(/<h1>/g) || []).length, 1);
+  assert.equal((view.match(/data-tier="platinum"/g) || []).length, 3);
+  assert(!view.includes("partner-track"));
+  assert(view.includes(path.startsWith("/zh") ? "如何与我们合作" : "Ways to partner with UFCSA"));
+  for (const partner of launch.platinum) assert(view.includes(partner.title[+path.startsWith("/zh")]));
+}
+for (const partner of launch.platinum) {
   assert(home.includes(partner.title[0]));
   assert((await markup("/zh")).includes(partner.title[1]));
   assert(readFileSync(new URL("../public" + partner.image, import.meta.url)).length);
 }
-launch.more.length = 0;
-assert.equal(newSponsors().more.length, 3);
+launch.platinum.length = 0;
+assert.equal(newSponsors().platinum.length, 3);
 data.sponsors = launch;
 assert.doesNotMatch(await markup("/en"), /data-partner=/);
+assert.doesNotMatch(await markup("/en/sponsor"), /data-partner=|Platinum Sponsors/);
 delete data.sponsors;
 assert.match(home, /data-compact/);
 const settings = {
@@ -164,7 +173,7 @@ for (const invalid of [0, 1, 5.5, 61, "5"]) {
 delete saved.items[0].hidden;
 delete saved.items[0].linkLabel;
 for (const key of Object.keys(settings)) delete saved[key];
-const order = ['id="top"', "Upcoming Events", "Gallery", "Platinum Sponsors", "More Partners", "Join Our Partnering List", "Join our community", "Partner with us", "partner-stats"];
+const order = ['id="top"', "Upcoming Events", "Gallery", "Platinum Sponsors", "More Partners", "Become a sponsor", "Join our community", "Partner with us", "partner-stats"];
 let last = -1;
 for (const text of order) {
   const index = home.indexOf(text);
@@ -205,6 +214,12 @@ assert(valid(data));
 assert(mediaReferences(data).has(id));
 const showcase = await markup("/en");
 assert.match(showcase, /platinum-logos.*Community &amp; friends.*partner-track.*data-tier="more"/s);
+data.sponsors.hidden = true;
+data.sponsors.community = ["Welcome <students>", "欢迎新生"];
+assert(valid(data));
+assert.doesNotMatch(await markup("/en"), /data-partner=/);
+assert.match(await markup("/en/sponsor"), /Community &amp; friends.*data-tier="more".*Welcome &lt;students>.*mailto:partners@example.org/s);
+assert.match(await markup("/zh/sponsor"), /欢迎新生/);
 assert.doesNotMatch(await markup("/en/resources"), /partner-track/);
 sponsor.link = "javascript:alert(1)";
 assert(!valid(data));
