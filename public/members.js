@@ -459,7 +459,7 @@ export async function directory(root, me, t, mediaType) {
       tab.setAttribute("aria-pressed", String(tab === tool));
     const key = tool ? tool.dataset.tool : active.key;
     history.replaceState(null, "", "/admin/dashboard#" + key);
-    document.title = (tool ? tool.textContent : active.name) + " | UF CSA";
+    document.title = "UFCSA | " + (tool ? tool.textContent : active.name);
   }
   async function showTool(tab) {
     if (tab.disabled || currentTool === tab) return;

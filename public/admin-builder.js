@@ -2,7 +2,7 @@ import { optimizeImage } from "./photo-upload.js";
 import { pickPhoto, resolvePhoto } from "./media-library.js";
 import { blockId, bundledPhotos, homeSections, layoutFor, mediaId, mediaReferences, newItem, newSection, pageUrl, previewChannel, sectionTemplates, siteSizeLimit, sharedSection } from "./layout.js";
 import { valid } from "./schema.js";
-import { homeName, searchDescriptionLimit, searchSettings, searchTitleLimit } from "./search-settings.js";
+import { canonicalPath, homeName, searchDescriptionLimit, searchSettings, searchTitleLimit } from "./search-settings.js";
 import { resourceGroup, resourceGroups } from "./resource-groups.js";
 import { namedEvent, validDay } from "./event-calendar.js";
 
@@ -45,7 +45,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
   draft.layout = layoutFor(draft);
   let version = site.version;
   let pageId = "";
-  let selected = "hero";
+  let selected = "page";
   let dirty = Boolean(local);
   let dead = false;
   let publishing = false;
@@ -130,7 +130,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
       draft = structuredClone(data);
       draft.layout = layoutFor(draft);
       pageId = "";
-      selected = "hero";
+      selected = "page";
       refresh("top","preview");
       loadPhotos();
       changed();
@@ -157,7 +157,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
   for (const control of studio.querySelectorAll("[data-panel]"))
     control.onclick = () => choosePane(control.dataset.panel);
   for (const control of studio.querySelectorAll("[data-lang]"))
-    control.onclick = () => { lang = control.dataset.lang; updatePreviewBar(); queueFrame(); };
+    control.onclick = () => setLanguage(control.dataset.lang);
   for (const control of studio.querySelectorAll("button[data-device]"))
     control.onclick = () => { stage.dataset.device = control.dataset.device; resizePreview(); updatePreviewBar(); };
 
@@ -204,13 +204,23 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     for (const choice of studio.querySelectorAll("[data-panel]")) choice.setAttribute("aria-pressed", choice.dataset.panel === pane);
   }
 
+  function setLanguage(next) {
+    lang = next;
+    if (selected === "page") drawInspector();
+    updatePreviewBar();
+    queueFrame();
+  }
+
   function updatePreviewBar() {
     find(".builder-location span").textContent = pageUrl(lang, page());
     find(".builder-live").href = pageUrl(lang, page());
     const preview = inspector.querySelector(".search-preview");
     if (preview) {
       const meta = searchSettings(draft, page(), lang);
-      preview.querySelector("small").textContent = meta.websiteName + " · " + pageUrl(lang, page());
+      inspector.querySelector(".search-tab strong").textContent = meta.browserTitle;
+      preview.querySelector("small").textContent = meta.websiteName + " · ufcsa.org" + canonicalPath(lang, page());
+      preview.hidden = !meta.indexed;
+      inspector.querySelector(".search-excluded").hidden = meta.indexed;
       preview.querySelector("strong").textContent = meta.title;
       preview.querySelector("p").textContent = meta.description;
     }
@@ -234,9 +244,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     if (event.origin !== location.origin || event.source !== frame.contentWindow || message?.channel !== previewChannel) return;
     if (message.type === "ready") queueFrame("top");
     if (message.type === "language") {
-      lang = lang === "en" ? "zh" : "en";
-      updatePreviewBar();
-      queueFrame();
+      setLanguage(lang === "en" ? "zh" : "en");
     }
     const isCalendar = message.id === "calendar" && page()?.calendar;
     if (message.type === "select" && (isCalendar || blocks().some((entry) => message.id === entry.id) || shared()?.id === message.id) && selected !== message.id) {
@@ -439,26 +447,70 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     }
     if (selected === "page") {
       const active = page() || (draft.homePage ??= { title: [...homeName] });
-      heading(title(active.title), "Page");
-      inspector.append(bilingual(active, "title", "Page name", false, undefined, () => {
-        inspector.querySelector("h2").textContent = title(active.title);
-        updatePreviewBar();
-      }));
+      heading(title(active.title), "Page settings");
+      const index = lang === "zh" ? 1 : 0;
+      const settings = node("div", "builder-seo");
+      const languages = node("div", "search-languages");
+      for (const [key, label] of [["en", "English"], ["zh", "中文"]]) {
+        const choice = button(label, () => setLanguage(key));
+        choice.setAttribute("aria-pressed", key === lang);
+        languages.append(choice);
+      }
+      const localized = (key, label, limit, multiline = false) => {
+        const item = key === "title" ? active : active.search;
+        const prop = key === "searchTitle" ? "title" : key;
+        const control = field(label, item[prop]?.[index], (value) => {
+          item[prop] ??= ["", ""];
+          item[prop][index] = value;
+          if (item === active) {
+            inspector.querySelector("h2").textContent = title(active.title);
+            drawOutline();
+          }
+          updatePreviewBar();
+        }, { multiline, maxLength: limit });
+        const input = control.querySelector("input,textarea");
+        input.name = key;
+        input.lang = lang;
+        return control;
+      };
+      const tab = node("div", "search-tab");
+      const icon = node("img");
+      icon.src = "/csa.svg";
+      icon.alt = "";
+      tab.append(icon, node("strong"));
+      settings.append(languages, localized("title", "Page name", 80));
+      if (!pageId) {
+        const brand = field("Site name for all tabs and search", active.siteName, (value) => {
+          active.siteName = value;
+          updatePreviewBar();
+        }, { maxLength: 70, placeholder: "UFCSA" });
+        brand.querySelector("input").name = "siteName";
+        settings.append(brand);
+      }
+      settings.append(node("small", "search-label", "Browser tab"), tab);
       const search = node("section", "builder-search");
-      search.append(node("h3", "", "Search appearance"));
       active.search ??= {};
-      if (!pageId) search.append(field("Site name in search", active.siteName, (value) => {
-        active.siteName = value;
-        updatePreviewBar();
-      }, { maxLength: 70, placeholder: "UFCSA" }));
-      search.append(
-        bilingual(active.search, "title", "Search title", false, undefined, updatePreviewBar, searchTitleLimit),
-        bilingual(active.search, "description", "Search description", true, undefined, updatePreviewBar, searchDescriptionLimit),
-      );
       const preview = node("div", "search-preview");
-      preview.append(node("small"), node("strong"), node("p"));
-      search.append(node("p", "search-help", "Blank fields use the suggested defaults. Search engines may show a different title or description."), preview);
-      inspector.append(search);
+      preview.append(node("small"), node("strong", "search-headline"), node("p"));
+      const sharing = node("details", "search-sharing");
+      sharing.append(node("summary", "", "Link preview image"),
+        node("p", "search-help", "Both languages use this photo when sharing a link. Leave it blank to use the home banner."),
+        photoField(active.search));
+      search.append(
+        node("h3", "", "Search appearance"),
+        preview,
+        node("p", "search-excluded", "Both languages are excluded from the sitemap. The page remains public."),
+        localized("searchTitle", "Search title", searchTitleLimit),
+        localized("description", "Search description", searchDescriptionLimit, true),
+        toggle("Allow indexing in both languages", active.search.indexed !== false, (checked) => {
+          active.search.indexed = checked;
+          updatePreviewBar();
+          changed();
+        }),
+        node("p", "search-help", "Leave fields blank to use the defaults. Search engines may choose different wording."),
+      );
+      settings.append(search, sharing);
+      inspector.append(settings);
       return;
     }
     if (selected === "footer") {

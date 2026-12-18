@@ -10,7 +10,7 @@ import {
 } from "./members.js";
 import { editorResetLink, showEditorAuth } from "./editor-auth.js";
 import { layoutFor, pageUrl, previewChannel, sitePages } from "./layout.js";
-import { canonicalPath, findPage, publicRoute, searchSettings } from "./search-settings.js";
+import { findPage, publicRoute, searchHead } from "./search-settings.js";
 import { showSite, updateAnchor } from "./site-view.js";
 
 const main = document.querySelector("main");
@@ -79,20 +79,25 @@ if (isPreview) {
   });
   toBuilder({ type: "ready" });
 } else {
-  window.addEventListener("pageshow", (event) => {
-    if (event.persisted) location.reload();
-  });
-  if (sessionStorage.getItem(sessionKey) && !editorResetLink()) {
-    try {
-      me = await api("me");
-    } catch {
-      sessionStorage.removeItem(sessionKey);
-    }
-  }
   const initialSite = document.getElementById("site-state");
-  const site = initialSite ? JSON.parse(initialSite.textContent) : await loadSite();
+  const [site, viewer] = await Promise.all([
+    initialSite ? JSON.parse(initialSite.textContent) : loadSite(!builder),
+    currentViewer(),
+  ]);
+  me = viewer;
   if (site) {
-    await render(site.data);
+    await render(site.data, Boolean(initialSite), site);
+    window.addEventListener("pageshow", async (event) => {
+      if (!event.persisted) return;
+      // Recheck private pages, but keep the browser's public page and scroll cache.
+      if (accountPage) return location.reload();
+      if (!me && !sessionStorage.getItem(sessionKey)) return;
+      const viewer = await currentViewer();
+      if (JSON.stringify(viewer) !== JSON.stringify(me)) {
+        me = viewer;
+        await render(site.data);
+      }
+    });
     const route = publicRoute(location.pathname);
     if (!accountPage && route && (!route.slug || findPage(site.data, route.slug))) enableNavigation(site.data);
   } else
@@ -110,6 +115,15 @@ function toBuilder(message) {
   parent.postMessage({ ...message, channel: previewChannel }, location.origin);
 }
 
+async function currentViewer() {
+  if (!sessionStorage.getItem(sessionKey) || editorResetLink()) return;
+  try {
+    return await api("me");
+  } catch {
+    sessionStorage.removeItem(sessionKey);
+  }
+}
+
 async function loadSite(useSeed = true) {
   try {
     const response = await fetch("/api/site", { cache: "no-store" });
@@ -125,8 +139,8 @@ async function loadSite(useSeed = true) {
 function enterPage() {
   if (motionQuery.matches) return;
   main.animate?.(
-    [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }],
-    { duration: 240, easing: "cubic-bezier(.2,.75,.3,1)" },
+    [{ opacity: 0.5, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }],
+    { duration: 175, easing: "cubic-bezier(.2,.75,.3,1)" },
   );
 }
 
@@ -171,7 +185,7 @@ function enableNavigation(data) {
   });
 }
 
-async function render(data) {
+async function render(data, hydrate = false, site) {
   const route = publicRoute(location.pathname);
   const slug = route?.slug;
   const page = accountPage ? undefined : findPage(data, slug);
@@ -181,7 +195,8 @@ async function render(data) {
     page,
     missing,
     admin: accountPage,
-    me,
+    hydrate,
+    userAvatar: me && avatar(me),
     onLanguage: () => {
       lang = t("zh", "en");
       localStorage.lang = lang;
@@ -192,7 +207,7 @@ async function render(data) {
           ? location.pathname
           : pageUrl(lang, page || (slug && { slug }))) + location.search + location.hash,
       );
-      if (accountPage) render(data);
+      if (accountPage) render(data, false, site);
       else transition(async () => {
         await render(data);
         document.querySelector("#lang").focus({ preventScroll: true });
@@ -200,7 +215,7 @@ async function render(data) {
     },
   });
   if (!accountPage && !missing) {
-    updateSearchHead(data, page);
+    if (!hydrate) updateSearchHead(data, page);
     if (!isPreview) mountAskUfcsa(main, lang);
   }
   const icon = document.querySelector(".account-link");
@@ -216,15 +231,17 @@ async function render(data) {
     };
     if (page?.slug === "forum") {
       const root = main.querySelector(".forum");
-      const { mountForum } = await import("./forum.js");
-      refresh = () => mountForum(root, lang, me, login);
-      if (root.isConnected) refresh();
+      // Load forum data outside the view transition so the header stays responsive.
+      import("./forum.js").then(({ mountForum }) => {
+        refresh = () => mountForum(root, lang, me, login);
+        if (root.isConnected) refresh();
+      }).catch(() => {
+        if (root.isConnected) root.textContent = t("Unable to load the forum. Please reload.", "论坛加载失败，请刷新。");
+      });
     }
   }
   if (!accountPage) return;
-  document.title =
-    (admin ? t("Admin", "管理后台") : t("My account", "我的账号")) +
-    " | UF CSA";
+  document.title = "UFCSA | " + (admin ? t("Admin", "管理后台") : t("My account", "我的账号"));
   if (!me) {
     main.innerHTML =
       '<section class="wrap edit signin"><h2></h2><form></form></section>';
@@ -248,7 +265,7 @@ async function render(data) {
     return;
   }
   if (!admin || adminProfile) {
-    document.title = t("My profile", "我的资料") + " | UF CSA";
+    document.title = "UFCSA | " + t("My profile", "我的资料");
     profile(main, me, t);
   } else if (!builder || !me.access.edit) {
     try {
@@ -259,7 +276,7 @@ async function render(data) {
             : "images"
           : null;
       if (mediaType)
-        document.title = t("Media library", "媒体库") + " | UF CSA";
+        document.title = "UFCSA | " + t("Media library", "媒体库");
       await directory(main, me, t, mediaType);
     } catch {
       main.textContent = t(
@@ -269,14 +286,7 @@ async function render(data) {
     }
   } else {
     const { mountBuilder } = await import("./admin-builder.js");
-    const site = await loadSite(false);
-    if (!site) {
-      main.textContent = t(
-        "Could not load the editor. Please reload.",
-        "无法加载编辑器，请刷新。",
-      );
-      return;
-    }
+    document.title = "UFCSA | " + t("Website editor", "网站编辑器");
     document.body.classList.add("builder-active");
     mountBuilder(main, {
       site,
@@ -291,16 +301,22 @@ async function render(data) {
 function updateSearchHead(data, page) {
   const canonical = document.querySelector('link[rel="canonical"]');
   if (!canonical) return;
-  const meta = searchSettings(data, page, lang);
-  const origin = new URL(canonical.href).origin;
-  const url = new URL(canonicalPath(lang, page), origin).href;
-  canonical.href = url;
-  document.querySelector('link[hreflang="en"]').href = new URL(canonicalPath("en", page), origin);
-  document.querySelector('link[hreflang="zh-Hans"]').href = new URL(canonicalPath("zh", page), origin);
+  const meta = searchHead(data, page, lang, new URL(canonical.href).origin);
+  canonical.href = meta.canonical;
+  for (const [tag, href] of Object.entries(meta.alternates))
+    document.querySelector(`link[hreflang="${tag}"]`).href = href;
+  for (const [property, value] of Object.entries(meta.properties))
+    document.querySelector(`meta[property="${property}"]`).content = value;
   document.querySelector('meta[name="description"]').content = meta.description;
-  document.querySelector('meta[property="og:title"]').content = meta.title;
-  document.querySelector('meta[property="og:description"]').content = meta.description;
-  document.querySelector('meta[property="og:url"]').content = url;
+  document.querySelector('meta[name="robots"]').content = meta.indexed ? "index,follow" : "noindex,follow";
+  document.getElementById("site-schema")?.remove();
+  if (meta.website) {
+    const schema = document.createElement("script");
+    schema.id = "site-schema";
+    schema.type = "application/ld+json";
+    schema.textContent = JSON.stringify(meta.website);
+    document.head.append(schema);
+  }
 }
 
 function studentDialog(icon, onLogin) {

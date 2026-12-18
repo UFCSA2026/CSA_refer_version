@@ -32,7 +32,10 @@ function fields(value, shape, optional = {}) {
 
 const optionalPair = (value) => pair(value, false);
 const shortPair = (limit) => (value) => optionalPair(value) && value.every((part) => part.length <= limit);
-const search = (value) => fields(value, {}, { title: shortPair(searchTitleLimit), description: shortPair(searchDescriptionLimit) });
+const search = (value) => fields(value, {}, {
+  title: shortPair(searchTitleLimit), description: shortPair(searchDescriptionLimit),
+  indexed: bool, image, alt: optionalPair,
+});
 const homePage = (value) => fields(value, { title: pair }, {
   search,
   siteName: (name) => typeof name === "string" && name.length <= 70,

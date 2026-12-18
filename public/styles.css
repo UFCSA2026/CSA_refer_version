@@ -91,17 +91,17 @@ nav .active .nav-indicator {
   nav .active .nav-indicator { view-transition-name: nav-indicator; }
   ::view-transition { pointer-events: none; }
   ::view-transition-group(*) {
-    animation-duration: 260ms;
+    animation-duration: 185ms;
     animation-timing-function: cubic-bezier(.2, .75, .3, 1);
   }
   ::view-transition-group(site-header) { animation-duration: 0s; }
-  ::view-transition-old(root) { animation: page-out 190ms ease-in both; }
-  ::view-transition-new(root) { animation: page-in 260ms cubic-bezier(.2, .75, .3, 1) both; }
+  ::view-transition-old(root) { animation: page-out 145ms ease-in both; }
+  ::view-transition-new(root) { animation: page-in 185ms cubic-bezier(.2, .75, .3, 1) both; }
   @keyframes page-out {
     to { opacity: 0; }
   }
   @keyframes page-in {
-    from { opacity: 0; transform: translateY(8px); }
+    from { opacity: 0; transform: translateY(4px); }
   }
 }
 nav a:hover,
@@ -123,9 +123,6 @@ summary:hover {
   border-radius: 8px;
   padding: 14px 24px;
   white-space: pre;
-  transition:
-    background-color 0.2s,
-    color 0.2s;
 }
 .btn:hover {
   background: #c03c08;
@@ -292,10 +289,6 @@ img {
   border-radius: 14px;
   aspect-ratio: 1.55;
   margin-bottom: 17px;
-  transition: 0.3s;
-}
-.cards button:hover img {
-  transform: translateY(-5px);
 }
 .cards strong {
   display: block;
@@ -992,10 +985,17 @@ summary {
 @media (min-width: 1151px) {
   .bar {
     gap: 1.35vw;
+    min-height: 86px;
+    height: auto;
+    padding-block: 14px;
   }
-  .bar nav {
+  .bar .brand { flex-shrink: 0; }
+  .bar > nav {
     gap: calc(1.35vw + 8px);
+    flex-shrink: 1;
+    min-width: 0;
   }
+  .bar nav a { min-width: 0; text-align: center; }
 }
 @media (max-width: 720px) {
   .pair {
@@ -1467,3 +1467,31 @@ button.timeline-item:hover { background: #eff5ff; }
   background: white;
 }
 .timeline [role=status]:not(:empty) { margin-bottom: 16px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  :where(a, button, summary, input, select, textarea) {
+    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease,
+      box-shadow 140ms ease, scale 130ms ease-out, translate 150ms ease-out;
+  }
+  .controls button { transition: width 160ms ease, color 140ms, background-color 140ms, scale 130ms; }
+  .controls button::before { transition: background-color 140ms; }
+  :is(button:enabled, .btn, .account-link):not([aria-disabled="true"]):active {
+    scale: .975;
+    transition-duration: 65ms;
+  }
+  @media (hover: hover) {
+    .btn:not(:disabled, [aria-disabled="true"]):hover { translate: 0 -2px; }
+    .cards button img { transition: translate 190ms ease-out; }
+    .cards button:hover img { translate: 0 -4px; }
+  }
+  dialog[open], nav.open, .ask-panel:not([hidden]), .intro {
+    animation: reveal 165ms cubic-bezier(.2,.75,.3,1);
+  }
+  dialog[open]::backdrop { animation: shade 150ms ease-out; }
+  @keyframes reveal {
+    from { opacity: .65; translate: 0 4px; }
+  }
+  @keyframes shade {
+    from { opacity: 0; }
+  }
+}

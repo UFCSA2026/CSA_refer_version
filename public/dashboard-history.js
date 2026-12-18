@@ -1,4 +1,5 @@
 import { api, auth } from "./members.js";
+import { homeName } from "./search-settings.js";
 import { layoutFor, previewChannel } from "./layout.js";
 
 function add(parent, tag, text, cls) {
@@ -211,7 +212,7 @@ export async function mountHistory(root, t) {
       const id = pages.value;
       language.textContent = lang === "en" ? "中文" : "English";
       pages.replaceChildren();
-      add(pages, "option", lang === "en" ? "Home" : "首页").value = "";
+      add(pages, "option", (data.homePage?.title || homeName)[lang === "en" ? 0 : 1]).value = "";
       for (const page of layout.pages)
         add(
           pages,

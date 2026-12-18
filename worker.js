@@ -238,17 +238,25 @@ export default {
     if (!pathname.startsWith("/api/") && !pathname.startsWith("/media/")) {
       if (request.method !== "GET" && request.method !== "HEAD") return env.ASSETS.fetch(request);
       const searchOrigin = env.EDITOR_ORIGIN || url.origin;
-      if (pathname === "/sitemap.xml") return sitemap(request, searchOrigin);
+      const published = async () => {
+        const content = await env.CMS.getByName("ufcsa").fetch(new Request(new URL("/api/site", url)));
+        if (!content.ok) throw new Error("Could not load published content");
+        return content.json();
+      };
+      if (pathname === "/sitemap.xml") {
+        try {
+          return sitemap(request, searchOrigin, (await published()).data);
+        } catch {
+          return new Response(null, { status: 503 });
+        }
+      }
       if (pathname === "/robots.txt") return robots(request, searchOrigin);
       const excluded = excludedPage(pathname) || url.searchParams.has("builder-preview");
       const route = excluded ? null : publicPage(pathname);
-      if (!route || request.method === "HEAD")
+      if (!route)
         return pageResponse(request, env.ASSETS, { searchOrigin, route, excluded });
       try {
-        const content = await env.CMS.getByName("ufcsa").fetch(new Request(new URL("/api/site", url)));
-        if (!content.ok) throw new Error("Could not load published content");
-        const site = await content.json();
-        return await pageResponse(request, env.ASSETS, { searchOrigin, site, route, excluded });
+        return await pageResponse(request, env.ASSETS, { searchOrigin, site: published(), route, excluded });
       } catch (error) {
         console.error("Public search response failed:", error.message);
         return env.ASSETS.fetch(request);
