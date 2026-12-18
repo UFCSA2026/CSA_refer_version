@@ -112,8 +112,7 @@ export function valid(data) {
     partners: feature,
     email: (value) => noBlank(value) && /^[\w.+-]+@[\w.-]+\.[a-z]+$/i.test(value),
     instagram: https,
-    links: https,
     directory: (value) => isRecord(value) && Object.keys(value).length <= 80 &&
       Object.entries(value).every(([id, entry]) => slug(id) && directoryItem(entry)),
-  }, { layout, homePage });
+  }, { layout, homePage, rednote: optionalLink, links: https });
 }

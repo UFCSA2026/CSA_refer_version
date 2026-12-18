@@ -463,8 +463,8 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     }
     if (selected === "footer") {
       heading("Footer & links", "Site settings");
-      inspector.append(...["email", "instagram", "links"].map((key, index) =>
-        field(["Contact email", "Instagram URL", "All links URL"][index], draft[key], (value) => { draft[key] = value; }, { type: index ? "url" : "email" })));
+      inspector.append(...["email", "instagram", "rednote"].map((key, index) =>
+        field(["Contact email", "Instagram URL", "RedNote (小红书) URL"][index], draft[key], (value) => { draft[key] = value; }, { type: index ? "url" : "email" })));
       return;
     }
     if (!entry) return;

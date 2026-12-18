@@ -48,9 +48,10 @@ export function showSite(data, { lang, page, missing, admin, me, images = {}, se
     $("nav").classList.remove("open");
     $("#menu").setAttribute("aria-expanded", "false");
   };
+  const rednote = data.rednote || "https://www.xiaohongshu.com/search_result?keyword=UFCSA2026";
   $("footer").innerHTML = `<div class="wrap" id="contact"><strong>UF CSA</strong><a href="mailto:${esc(data.email)}">${esc(data.email)}</a>
     <a href="${esc(data.instagram)}">Instagram <span class="arrow" aria-hidden="true">→</span></a>
-    <a href="${esc(data.links)}">${t("All links", "更多链接")} <span class="arrow" aria-hidden="true">→</span></a><a href="/admin">${t("Admin", "管理后台")}</a></div>`;
+    <a href="${esc(rednote)}">${t("RedNote", "小红书")} <span class="arrow" aria-hidden="true">→</span></a><a href="/admin">${t("Admin", "管理后台")}</a></div>`;
   if (admin) return;
 
   const main = $("main");
@@ -68,7 +69,7 @@ export function showSite(data, { lang, page, missing, admin, me, images = {}, se
   if (page?.slug === "contact") heading += `<section class="wrap contact-links">
     <a href="mailto:${esc(data.email)}">${esc(data.email)} ↗</a>
     <a href="${esc(data.instagram)}">Instagram ↗</a>
-    <a href="${esc(data.links)}">${t("All links", "更多链接")} ↗</a></section>`;
+    <a href="${esc(rednote)}">${t("RedNote", "小红书")} ↗</a></section>`;
   if (page?.slug === "forum") heading = `<div class="forum-banner"><div class="wrap">
     <div class="label">UF CSA</div><h1>${tr(page.title)}</h1>
     <p>${t("Share a resource, find a friend or start a conversation.", "分享实用资源，结识志同道合的朋友，聊聊校园生活。")}</p>
