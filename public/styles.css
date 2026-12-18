@@ -830,11 +830,15 @@ summary {
   justify-content: center;
   overflow: clip;
   touch-action: pan-y pinch-zoom;
-  padding: 10px 0;
+  padding: 10px 0 20px;
 }
-.event-calendar .event-item { padding: 0; }
 .event-stage .event-item {
   grid-area: 1 / 1;
+  padding: clamp(14px, 2vw, 26px);
+  background: white;
+  border: 1px solid #09285a26;
+  border-radius: 18px;
+  box-shadow: 0 5px 16px #09285a10;
   display: grid;
   grid-template-columns: 42% minmax(0, 1fr);
   align-items: center;
@@ -902,9 +906,9 @@ a.calendar-cover:hover { outline: 2px solid var(--orange); }
 .calendar-link:hover { text-decoration: underline; }
 .event-gallery { margin-top: clamp(46px, 6vw, 92px); }
 .event-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 40px 3%; margin-top: 28px; }
-.event-grid h3 { font-size: clamp(24px, 2.1vw, 32px); margin-top: 22px; }
-.event-grid .calendar-info p { font-size: 16px; }
-.event-grid dl { font-size: 15px; gap: 6px 12px; }
+.event-grid .calendar-cover { aspect-ratio: 4 / 3; border-radius: 12px; }
+.event-grid img { object-fit: cover; }
+.event-grid .poster-only img { object-fit: contain; }
 @media (max-width: 950px) {
   .event-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .event-stage { grid-template-columns: 80%; }
@@ -918,7 +922,7 @@ a.calendar-cover:hover { outline: 2px solid var(--orange); }
   .event-item[data-slot="-1"] { --offset: -.88; }
   .event-item[data-slot="1"] { --offset: .88; }
   .event-item[data-slot] { transform-origin: center 150px; }
-  .event-grid { grid-template-columns: 1fr; }
+  .event-grid { gap: 12px; }
   .event-heading { padding-bottom: 12px; }
   .calendar-info p { font-size: 16px; }
   .event-controls { gap: 8px; }
@@ -1643,8 +1647,6 @@ button.timeline-item:hover { background: #eff5ff; }
 }
 
 #events.event-calendar { padding-bottom: clamp(38px, 5vw, 72px); }
-.all-events { display: inline-block; margin-top: 20px; color: #175b9b; font-weight: bold; }
-.all-events:hover { text-decoration: underline; }
 .partner-stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1682,21 +1684,19 @@ button.timeline-item:hover { background: #eff5ff; }
   max-width: 1060px;
   margin: auto;
   grid-template-columns: min(70%, 730px);
-  padding: 5px 0;
+  padding: 6px 0 16px;
   mask-image: linear-gradient(to right, transparent, black 7% 93%, transparent);
 }
-[data-compact] .event-stage .event-item { grid-template-columns: 35% minmax(0, 1fr); gap: clamp(18px, 3vw, 40px); }
+[data-compact] .event-stage .event-item { padding: clamp(14px, 1.5vw, 20px); grid-template-columns: 35% minmax(0, 1fr); gap: clamp(18px, 3vw, 40px); }
 [data-compact] .event-item[data-slot="-1"] { --offset: -.36; }
 [data-compact] .calendar-info h3 { font-size: clamp(24px, 2.4vw, 34px); }
 [data-compact] .calendar-info p { font-size: 15px; line-height: 1.45; margin: 10px 0; }
 [data-compact] .calendar-info dl { gap: 4px 14px; margin: 12px 0; padding-top: 10px; font-size: 14px; }
-[data-compact] .calendar-link, [data-compact] .all-events { font-size: 14px; }
+[data-compact] .calendar-link { font-size: 14px; }
 [data-compact] .event-gallery { margin-top: clamp(26px, 3vw, 42px); }
 [data-compact] .event-gallery:first-child { margin-top: 0; }
 [data-compact] .event-grid { gap: 24px 2.4%; margin-top: 16px; }
 [data-compact] .event-grid .calendar-cover { aspect-ratio: 1.5; background: #eeeae2; border-radius: 9px; }
-[data-compact] .event-grid h3 { font-size: clamp(20px, 1.65vw, 25px); margin-top: 14px; }
-[data-compact] .event-grid p { font-size: 14px; }
 @media (max-width: 950px) {
   [data-compact] .event-stage { grid-template-columns: 78%; }
   [data-compact] .event-grid { gap: 22px 4%; }
@@ -1709,15 +1709,7 @@ button.timeline-item:hover { background: #eff5ff; }
   [data-compact] .event-item[data-slot] { transform-origin: center 100px; }
   [data-compact] .event-item[data-slot="-1"] { --offset: -.76; }
   [data-compact] .event-item[data-slot="1"] { --offset: .76; }
-  [data-compact] .event-grid .event-item {
-    display: grid;
-    grid-template-columns: 31% minmax(0, 1fr);
-    align-items: start;
-    gap: 14px;
-  }
-  [data-compact] .event-grid .calendar-cover { aspect-ratio: 4 / 5; }
-  [data-compact] .event-grid h3 { margin-top: 0; }
-  [data-compact] .event-grid dl { gap: 3px 7px; font-size: 13px; }
+  [data-compact] .event-grid .calendar-cover { aspect-ratio: 1; }
   [data-compact] .calendar-cover span { right: 5px; bottom: 5px; font-size: 12px; padding: 2px 6px; }
   [data-compact] .event-heading { gap: 6px; }
 }

@@ -78,6 +78,19 @@ assert.match(rendered, /Board games &amp; &quot;cards&quot; &lt;3/);
 assert.match(rendered, /src="blob:preview"/);
 assert.match(rendered, /2 photos/);
 assert.doesNotMatch(rendered, /calendar-past/);
+const afterStart = new Date("2027-01-30T12:00Z");
+for (const lang of ["en", "zh"]) {
+  for (const home of [true, false]) {
+    const view = calendarHtml({ items: [
+      { ...entry, body: ["Private body", "活动介绍"], photos: [...entry.photos, { ...photo, image: "/2.jpg" }] },
+      { ...entry, photos: [] },
+    ] }, lang, {}, afterStart, home);
+    const gallery = view.split('class="wrap event-gallery"')[1].split("</section>")[0];
+    assert.equal((gallery.match(/<img /g) || []).length, 2);
+    assert(gallery.includes("/1.jpg") && gallery.includes("/2.jpg"));
+    assert.doesNotMatch(gallery, /calendar-info|<time|<h3|<dl|calendar-link|Private body|活动介绍|campus.jpg|\/media\//);
+  }
+}
 for (const patch of [{ start: "25:01" }, { end: "12:61" }, { day: "2026-02-30" }, { link: "http://example.org" }, { title: ["Name", ""] },
   { photos: [newItem("gallery")] }, { photos: [{ ...photo, image: "//example.org/x.jpg" }] },
   { photos: Array(41).fill(photo) }]) {
@@ -86,7 +99,8 @@ for (const patch of [{ start: "25:01" }, { end: "12:61" }, { day: "2026-02-30" }
 }
 saved.items = Array(61).fill(entry);
 assert(!valid(data));
-saved.items = calendar.items;
+// Keep one future and three past records regardless of the date the suite runs.
+saved.items = calendar.items.map((item, index) => ({ ...item, day: index ? "2020-01-01" : "2099-01-01" }));
 const about = data.layout.pages.find((page) => page.slug === "about");
 about.calendar = saved;
 assert(!valid(data));
@@ -103,7 +117,7 @@ async function markup(path) {
   return (await response.text()).split("<main>")[1].split("</main>")[0];
 }
 const en = await markup("/en/events");
-assert.equal((en.match(/<time datetime=/g) || []).length, 4);
+assert.equal((en.match(/<time datetime=/g) || []).length, 1);
 assert(en.includes(orientationPoster));
 assert.match(en, /Board Game Night/);
 assert.doesNotMatch(en, /New event|2345678/);

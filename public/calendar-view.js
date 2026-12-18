@@ -23,7 +23,7 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false) {
   if (!settings.showUpcoming && !settings.showGallery) return "";
   if (!home && !upcoming.length && !past.length && !calendar.upcomingEmpty && !calendar.galleryEmpty) return "";
 
-  function card(item, index, slider) {
+  function card(item, index) {
     const title = tr(item.title);
     const photos = photosFor(item, images);
     const src = esc(photos[0]?.src || "/campus.jpg");
@@ -36,7 +36,7 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false) {
     const info = schedule(item);
     const time = eventTime(info, zh);
     const when = item.day + (time ? "T" + info.start : "");
-    const slot = slider ? ` data-slot="${index ? "off" : "0"}"${index ? " inert" : ""}` : "";
+    const slot = ` data-slot="${index ? "off" : "0"}"${index ? " inert" : ""}`;
     return `<article class="event-item"${slot}>${poster}<div class="calendar-info">
       <h3>${title}</h3>${tr(item.body) ? `<p>${tr(item.body)}</p>` : ""}
       <dl>
@@ -55,13 +55,22 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false) {
   const marker = home ? 'id="events" data-builder-section="events"' : 'data-builder-section="calendar"';
   const slider = `<section class="calendar-upcoming" aria-labelledby="next-events">
       <div class="wrap event-heading"><h2 id="next-events">${tr(settings.upcomingTitle)}</h2>${controls}</div>
-      ${upcoming.length ? `<div class="event-stage">${upcoming.map((item, i) => card(item, i, true)).join("")}</div>`
+      ${upcoming.length ? `<div class="event-stage">${upcoming.map(card).join("")}</div>`
         : `<p class="wrap">${tr(settings.upcomingEmpty)}</p>`}
     </section>`;
+  // The first image is the promotional poster. Prefer event photos when available.
+  const tiles = settings.showGallery && past.map(item => {
+    const photos = photosFor(item, images);
+    return (photos.length > 1 ? photos.slice(1) : photos).map(photo => {
+      const alt = tr(photo.alt) || tr(photo.caption) || tr(item.title);
+      const src = esc(photo.src);
+      return `<a class="calendar-cover${photos.length === 1 ? " poster-only" : ""}" href="${src}" aria-label="${zh ? "查看图片" : "View photo"} · ${alt}">
+        <img loading="lazy" decoding="async" src="${src}" alt="${alt}">
+      </a>`;
+    }).join("");
+  }).join("");
   const gallery = `<section class="wrap event-gallery"><h2>${tr(settings.galleryTitle)}</h2>
-      ${past.length ? `<div class="event-grid">${past.map((item, i) => card(item, i, false)).join("")}</div>`
-        : `<p>${tr(settings.galleryEmpty)}</p>`}
-      ${home ? `<a class="all-events" href="/${lang}/events">${zh ? "查看全部活动" : "View all events"} →</a>` : ""}
+      ${tiles ? `<div class="event-grid">${tiles}</div>` : `<p>${tr(settings.galleryEmpty)}</p>`}
     </section>`;
   return `<div class="event-calendar" ${marker}${settings.compact ? " data-compact" : ""}>
     ${settings.showUpcoming ? slider : ""}
@@ -161,16 +170,19 @@ export function bindCalendar(root, calendar, lang, images) {
 }
 export function bindPhotos(root, calendar, lang, images) {
   const zh = lang === "zh";
-  for (const cover of root.querySelectorAll(".calendar-cover[data-photo-index]")) {
+  const gallery = [...root.querySelectorAll(".event-grid img")];
+  for (const cover of root.querySelectorAll("a.calendar-cover")) {
+    const inGallery = !!cover.closest(".event-grid");
+    const start = inGallery ? gallery.indexOf(cover.querySelector("img")) : 0;
     cover.onclick = (event) => {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-      const item = calendar.items[Number(cover.dataset.photoIndex)];
-      const photos = item && photosFor(item, images);
+      const item = inGallery ? null : calendar.items[Number(cover.dataset.photoIndex)];
+      const photos = inGallery ? gallery : item && photosFor(item, images);
       if (!photos?.length) return;
       event.preventDefault();
       const dialog = document.createElement("dialog");
       dialog.className = "calendar-viewer";
-      dialog.setAttribute("aria-label", item.title[+zh]);
+      dialog.setAttribute("aria-label", inGallery ? root.querySelector(".event-gallery h2").textContent : item.title[+zh]);
       dialog.innerHTML = `<button type="button" aria-label="${zh ? "关闭" : "Close"}">×</button>
         <figure><img alt=""><figcaption aria-live="polite"></figcaption></figure>
         ${photos.length > 1 ? `<div>
@@ -181,13 +193,14 @@ export function bindPhotos(root, calendar, lang, images) {
       const [close, previous, next] = dialog.querySelectorAll("button");
       const image = dialog.querySelector("img");
       const caption = dialog.querySelector("figcaption");
-      let index = 0;
+      let index = start;
       function display(step) {
         index = (index + step + photos.length) % photos.length;
         const photo = photos[index];
         image.src = photo.src;
-        image.alt = photo.alt[+zh] || item.title[+zh];
-        caption.textContent = photo.caption[+zh] || item.title[+zh];
+        image.alt = inGallery ? photo.alt : photo.alt[+zh] || item.title[+zh];
+        if (inGallery) caption.hidden = true;
+        else caption.textContent = photo.caption[+zh] || item.title[+zh];
         if (next) dialog.querySelector("span").textContent = (index + 1) + " / " + photos.length;
       }
       if (next) {

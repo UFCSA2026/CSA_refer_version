@@ -676,7 +676,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
         changed();
       }),
       display,
-      node("p", "search-help", "Publish once to update Home and Events. Each event moves to Gallery at its Gainesville start time. Move a photo to the top to use it as the poster."),
+      node("p", "search-help", "Publish once to update Home and Events. The first image is the poster. At the Gainesville start time, Gallery shows the remaining photos, or the poster if it’s the only image."),
       collection(calendar.items, "calendar", 60),
     );
   }
