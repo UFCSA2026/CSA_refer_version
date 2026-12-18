@@ -13,12 +13,12 @@ function photosFor(item, images) {
 }
 
 // Used by the Worker, the public page and the editor's preview.
-export function calendarHtml(calendar, lang, images = {}, now) {
+export function calendarHtml(calendar, lang, images = {}, now, home = false) {
   if (!calendar || calendar.hidden) return "";
   const zh = lang === "zh";
   const tr = (pair) => esc(pair[+zh]);
   const { today, upcoming, past } = groupEvents(calendar.items, now);
-  if (!upcoming.length && !past.length) return "";
+  if (!home && !upcoming.length && !past.length) return "";
 
   function row(item) {
     const [year, month, day] = item.day.split("-");
@@ -47,12 +47,19 @@ export function calendarHtml(calendar, lang, images = {}, now) {
 
   const next = upcoming[0]?.day === today
     ? (zh ? "今天及近期活动" : "Today &amp; upcoming") : (zh ? "近期活动" : "Upcoming");
-  function group(items, title, className) {
-    return items.length ? `<section class="${className}"><h2>${title}</h2><ol>${items.map(row).join("")}</ol></section>` : "";
+  function group(items, title, className, empty) {
+    if (!home && !items.length) return "";
+    const rows = home ? items.slice(0, 3) : items;
+    const list = rows.length ? `<ol>${rows.map(row).join("")}</ol>` : `<p>${empty}</p>`;
+    return `<section class="${className}"><h2>${title}</h2>${list}</section>`;
   }
-  return `<div class="wrap event-calendar" data-builder-section="calendar">
-    ${group(upcoming, next, "calendar-upcoming")}
-    ${group(past, zh ? "往期活动" : "Past events", "calendar-past")}
+  const marker = home ? 'id="events" data-builder-section="events"' : 'data-builder-section="calendar"';
+  return `<div class="wrap event-calendar" ${marker}>
+    ${group(upcoming, home ? (zh ? "近期活动" : "Upcoming Events") : next, "calendar-upcoming",
+      zh ? "暂无近期活动，敬请期待。" : "Check back soon for new events.")}
+    ${group(past, zh ? "往期活动" : home ? "Past Events" : "Past events", "calendar-past",
+      zh ? "暂无往期活动。" : "No past events yet.")}
+    ${home ? `<a class="all-events" href="/${zh ? "zh" : "en"}/events">${zh ? "查看全部活动" : "View all events"} →</a>` : ""}
   </div>`;
 }
 

@@ -1,4 +1,4 @@
-import { layoutFor, pageUrl, sharedSection, rednoteUrl } from "./layout.js";
+import { homeBlocks, onHome, partnerStats, suborgsDefault, layoutFor, pageUrl, sharedSection, rednoteUrl } from "./layout.js";
 import { groupedResources } from "./resource-groups.js";
 import { searchSettings, siteName } from "./search-settings.js";
 import { csaEventsUrl, namedEvent } from "./event-calendar.js";
@@ -25,6 +25,7 @@ export function showSite(data, options) {
   document.title = admin ? siteName + " | " + t("Admin", "管理后台")
     : missing ? siteName + " | " + t("Page not found", "页面不存在")
     : searchSettings(data, page, lang).browserTitle;
+  statsObserver?.disconnect();
   const view = siteMarkup(data, options);
   // Keep server-rendered images, form values and scroll position on first load.
   if (!hydrate) $("header").innerHTML = view.header;
@@ -158,7 +159,8 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   const eventLists = new Map();
   const signature = data.events.filter(namedEvent);
   const builtIn = layout.home.find((item) => item.id === sharedSection(page?.slug));
-  const blocks = page ? [builtIn, ...page.sections] : layout.home;
+  const blocks = page ? [builtIn, ...page.sections] : homeBlocks(layout.home);
+  const calendar = page ? page.calendar : layout.pages.find(item => item.slug === "events").calendar;
   let heading = visible.has("hero") ? "" : '<div id="top" class="top-anchor"></div>';
   if (page) heading = `<div class="page-heading"><div class="wrap"><h1>${tr(page.title)}</h1></div></div>`;
   if (page?.calendar) heading += calendarHtml(page.calendar, lang, images);
@@ -171,13 +173,14 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     <p>${t("Share a resource, find a friend or start a conversation.", "分享实用资源，结识志同道合的朋友，聊聊校园生活。")}</p>
     </div></div><section class="wrap forum"></section>`;
   const slides = [data.hero, ...(visible.has("events") ? signature.slice(0, 2) : [])];
-  const main = heading + blocks.filter((block) => block && !block.hidden)
+  const main = heading + blocks.filter((block) => block && (!block.hidden || (!page && block.id === "events")))
     .map((block) => block.type === "builtin" ? builtinBlock(block) : contentBlock(block)).join("");
 
   return { header, footer, main, bind };
 
   function bind(main) {
-    if (page?.calendar) bindPhotos(main, page.calendar, lang, images);
+    if (calendar) bindPhotos(main, calendar, lang, images);
+    animateStats(main);
     main.querySelectorAll("[data-event]").forEach((button) => {
       button.onclick = () => detail(eventLists.get(button.dataset.collection)[Number(button.dataset.event)]);
     });
@@ -208,6 +211,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     const id = block.id;
     const marker = `data-builder-section="${id}"`;
     if (id === "hero") return `<section id="top" ${marker}>${hero(0)}</section>`;
+    if (!page && id === "events") return calendarHtml(calendar, lang, images, undefined, true);
     if (id === "events") return `<section class="wrap block" id="events" ${marker}>
       <div class="label">${t("Campus life", "校园生活")}</div>
       <div class="row"><h2>${block.title ? tr(block.title) : t("Signature Events", "特色活动")}</h2><a href="${page ? csaEventsUrl : pageUrl(lang, { slug: "events" })}">${t("Event updates", "活动动态")} <span class="arrow" aria-hidden="true">→</span></a></div>${imageCards(id, signature)}</section>`;
@@ -215,14 +219,20 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     const item = data[id];
     const joinLink = id === "about" && visible.has("join");
     const link = joinLink ? pageUrl(lang, { slug: "contact" }) : "mailto:" + esc(data.email) + "?subject=" + encodeURIComponent(item.title[+zh]);
+    const stats = id === "partners" ? `<dl class="wrap partner-stats">${partnerStats.map(({ value, label, unit }, i) => {
+      const count = block.counts?.[i] ?? value;
+      return `<div><dt>${tr(label)}</dt><dd><span data-count="${count}">${count}</span>${unit || ""}+</dd></div>`;
+    }).join("")}</dl>` : "";
     return `<section id="${id}" ${marker}><div class="wrap block split">${photo(item)}<div><h2>${tr(item.title)}</h2><p>${tr(item.body)}</p>
-      <a class="btn" href="${link}">${joinLink ? t("Get involved", "参与活动") : t("Email us", "发送邮件")} <span class="arrow" aria-hidden="true">→</span></a></div></div></section>`;
+      <a class="btn" href="${link}">${joinLink ? t("Get involved", "参与活动") : t("Email us", "发送邮件")} <span class="arrow" aria-hidden="true">→</span></a></div></div>${stats}</section>`;
   }
 
   function directory(block, marker) {
     const entry = ([id, item]) => `<details id="${esc(id)}"><summary>${tr(item.title)}</summary>${photo(item)}<p>${tr(item.body)}</p>
       <a href="${validHttps(item.link) ? esc(item.link) : "mailto:" + esc(data.email) + "?subject=" + encodeURIComponent(item.title[+zh])}">${validHttps(item.link) ? t("Visit website", "访问网站") : t("Email us", "联系我们")} →</a></details>`;
     const grouped = page?.slug === "resources";
+    const homeEntries = Object.entries(data.directory).filter(([id]) => onHome(id));
+    if (!data.directory.suborgs) homeEntries.splice(2, 0, ["suborgs", block.suborgs || suborgsDefault()]);
     const entries = grouped ? `<div class="resource-groups">${groupedResources(data.directory).map((group) => {
       const featured = group.entries.find(([id]) => id === group.featured);
       const [target, item] = featured || group.entries[0];
@@ -232,12 +242,12 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
         <a class="resource-action" href="${href}">${featured ? tr(group.action) : tr(item.title)} <span aria-hidden="true">→</span></a>
         <div class="entries">${group.entries.map(entry).join("")}</div>
       </section>`;
-    }).join("")}</div>` : `<div class="entries">${Object.entries(data.directory).map(entry).join("")}</div>`;
-    const heading = grouped ? t("Find what you need", "查找所需资源") : t("Explore UF CSA", "探索学生会");
+    }).join("")}</div>` : `<div class="entries">${homeEntries.map(entry).join("")}</div>`;
+    const heading = grouped ? t("Find what you need", "查找所需资源") : t("Explore UFCSA", "探索学生会");
     return `<section class="wrap directory" id="programs" ${marker}>
       <div class="row"><h2>${block.title ? tr(block.title) : heading}</h2>
       <input type="search" id="search" aria-label="${t("Search directory", "搜索目录")}" placeholder="${t("Search programs and resources", "搜索项目和资源")}"></div>
-      <p ${Object.keys(data.directory).length ? "hidden" : ""} id="empty">${t("No matching entries", "暂无匹配结果")}</p>
+      <p ${(grouped ? Object.keys(data.directory) : homeEntries).length ? "hidden" : ""} id="empty">${t("No matching entries", "暂无匹配结果")}</p>
       ${entries}</section>`;
   }
 
@@ -327,4 +337,27 @@ export function updateAnchor() {
   document.querySelectorAll("nav a").forEach((link) => {
     link.classList.toggle("active", link.getAttribute("aria-current") === "page" || (link.pathname === location.pathname && link.hash === (location.hash || "#top")));
   });
+}
+
+let statsObserver;
+function animateStats(main) {
+  const stats = main.querySelector(".partner-stats");
+  if (!stats || !window.IntersectionObserver || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const counters = [...stats.querySelectorAll("[data-count]")];
+  const observer = new IntersectionObserver(entries => {
+    if (!entries.some(entry => entry.isIntersecting)) return;
+    observer.disconnect();
+    const start = performance.now();
+    function tick(now) {
+      if (!stats.isConnected) return;
+      const progress = Math.min(1, Math.max(0, (now - start) / 1400));
+      for (const counter of counters) {
+        counter.textContent = Math.round(Number(counter.dataset.count) * (1 - (1 - progress) ** 3));
+      }
+      if (progress < 1) requestAnimationFrame(tick);
+    }
+    tick(start);
+  });
+  observer.observe(stats);
+  statsObserver = observer;
 }

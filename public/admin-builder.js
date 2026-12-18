@@ -1,6 +1,6 @@
 import { optimizeImage } from "./photo-upload.js";
 import { pickPhoto, resolvePhoto } from "./media-library.js";
-import { blockId, bundledPhotos, homeSections, layoutFor, mediaId, mediaReferences, newItem, newSection, pageUrl, previewChannel, sectionTemplates, siteSizeLimit, sharedSection, rednoteUrl } from "./layout.js";
+import { homeBlocks, onHome, partnerStats, suborgsDefault, blockId, bundledPhotos, homeSections, layoutFor, mediaId, mediaReferences, newItem, newSection, pageUrl, previewChannel, sectionTemplates, siteSizeLimit, sharedSection, rednoteUrl } from "./layout.js";
 import { valid } from "./schema.js";
 import { canonicalPath, homeName, searchDescriptionLimit, searchSettings, searchTitleLimit } from "./search-settings.js";
 import { resourceGroup, resourceGroups } from "./resource-groups.js";
@@ -108,6 +108,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
   const publishButton = find("[data-publish]");
   const templates = find(".builder-templates");
   const page = () => draft.layout.pages.find((item) => item.id === pageId);
+  const eventCalendar = () => draft.layout.pages.find(item => item.slug === "events").calendar;
   const blocks = () => page()?.sections || draft.layout.home;
   const shared = () => draft.layout.home.find((item) => item.id === sharedSection(page()?.slug));
   const block = () => selected === shared()?.id ? shared() : blocks().find((entry) => entry.id === selected);
@@ -385,13 +386,14 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
         refresh("section", "inspector");
       }, page().calendar.hidden));
     }
-    const entries = shared() ? [shared(), ...blocks()] : blocks();
+    const entries = !pageId ? homeBlocks(blocks()) : shared() ? [shared(), ...blocks()] : blocks();
     for (const entry of entries) {
-      const name = entry.title || (entry.type === "builtin" && (draft[entry.id]?.title || homeSections[entry.id]));
+      const name = !pageId && entry.id === "events" ? ["Upcoming & past events", "近期与往期活动"] :
+        !pageId && entry.id === "directory" && !entry.title ? ["Explore UFCSA", "探索学生会"] : entry.title || (entry.type === "builtin" && (draft[entry.id]?.title || homeSections[entry.id]));
       layerList.append(outlineRow(title(name), icons[entry.type], selected === entry.id, () => {
         selected = entry.id;
         refresh("section", "inspector");
-      }, entry.hidden));
+      }, !pageId && entry.id === "events" ? eventCalendar().hidden : entry.hidden));
     }
     if (!pageId || page()?.slug === "contact") layerList.append(outlineRow("Footer & links", "↗", selected === "footer", () => {
       selected = "footer";
@@ -520,36 +522,58 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
       return;
     }
     if (!entry) return;
-    heading(entry.type === "builtin" ? homeSections[entry.id][0] : sectionTemplates[entry.type].name[0], pageId ? "Page section" : "Home section");
+    const homeEvents = !pageId && entry.id === "events";
+    heading(homeEvents ? "Upcoming & past events" : entry.type === "builtin" ? homeSections[entry.id][0] : sectionTemplates[entry.type].name[0], pageId ? "Page section" : "Home section");
     const list = blocks();
-    const index = list.indexOf(entry);
-    if (entry === shared()) inspector.append(node("p", "", "Changes here also update the homepage."));
-    else inspector.append(orderActions(index, list.length, (destination) => {
-      move(list, index, destination);
+    const shown = pageId ? list : homeBlocks(list);
+    const index = shown.indexOf(entry);
+    if (entry === shared()) {
+      if (entry.id !== "about") inspector.append(node("p", "", "Changes here also update the homepage."));
+    }
+    else inspector.append(orderActions(index, shown.length, (destination) => {
+      move(list, list.indexOf(entry), list.indexOf(shown[destination]));
       refresh("section");
       changed();
     }, entry.type === "builtin" ? undefined : () => {
       if (!confirm("Delete this section from the draft?")) return;
-      list.splice(index, 1);
-      selected = list[index]?.id || list[index - 1]?.id || "page";
+      const neighbor = shown[index + 1] || shown[index - 1];
+      list.splice(list.indexOf(entry), 1);
+      selected = neighbor?.id || "page";
       refresh(selected === "page" ? "top" : "section");
       changed();
     }));
-    inspector.append(toggle("Show this section on the website", !entry.hidden, (value) => {
-      entry.hidden = !value;
+    const visibility = homeEvents ? eventCalendar() : entry;
+    inspector.append(toggle(homeEvents ? "Show calendar on Home and Events" : "Show this section on the website", !visibility.hidden, (value) => {
+      visibility.hidden = !value;
       drawOutline();
       changed();
     }));
     const content = node("div", "builder-fields");
     inspector.append(content);
     if (entry.type === "builtin") {
-      if (entry.id === "events" || entry.id === "directory") {
-        const defaults = entry.id === "events" ? homeSections.events : ["Explore UF CSA", "探索学生会"];
+      if (homeEvents) {
+        content.append(node("p", "search-help", "Home shows the first three upcoming and most recent three past events from the Events calendar. Dates use Gainesville time."),
+          collection(visibility.items, "calendar", 60));
+      } else if (entry.id === "events" || entry.id === "directory") {
+        const defaults = entry.id === "events" ? homeSections.events : ["Explore UFCSA", "探索学生会"];
         content.append(bilingual(entry, "title", "Section title", false, defaults));
+        if (!pageId && !draft.directory.suborgs) {
+          const sub = entry.suborgs ??= suborgsDefault();
+          content.append(node("h3", "", "Suborgs"), bilingual(sub, "title", "Title"), bilingual(sub, "body", "Description", true), urlField(sub));
+        }
         content.append(entry.id === "events" ? collection(draft.events, "events", 60) : collection(draft.directory, "directory", 80));
       } else {
         const feature = draft[entry.id];
         content.append(bilingual(feature, "title", "Title"), bilingual(feature, "body", "Description", true), photoField(feature));
+        if (entry.id === "partners") {
+          content.append(node("h3", "", "Partner statistics"));
+          partnerStats.forEach(({ label, value, unit }, i) => {
+            content.append(field(label[0] + (unit ? " (thousands)" : ""), entry.counts?.[i] ?? value, input => {
+              entry.counts ??= partnerStats.map(stat => stat.value);
+              entry.counts[i] = Number(input);
+            }, { type: "number" }));
+          });
+        }
       }
       return;
     }
@@ -629,7 +653,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     const add = button("+ Add " + name, () => {
       if (directory) items[blockId("entry")] = { title: ["New entry", "新项目"], body: ["", ""], link: "" };
       else items.push(newItem(type));
-      draw(Object.keys(items).length - 1);
+      draw(keys().length - 1);
       list.querySelector("details[open] input")?.focus();
       changed();
     }, "builder-add");
@@ -640,10 +664,14 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     draw();
     return group;
 
+    function keys() {
+      return Object.keys(items).filter(key => !directory || pageId || onHome(key));
+    }
+
     function draw(open = -1) {
       list.replaceChildren();
-      const entries = Object.entries(items);
-      add.disabled = entries.length >= max;
+      const entries = keys().map(key => [key, items[key]]);
+      add.disabled = Object.keys(items).length >= max;
       for (const [index, [key, entry]] of entries.entries()) {
         const details = node("details", "builder-item");
         details.open = index === open;
@@ -651,9 +679,11 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
         const contents = node("div", "builder-item-fields");
         contents.append(orderActions(index, entries.length, (destination) => {
           if (directory) {
-            move(entries, index, destination);
+            const all = Object.entries(items);
+            const ids = Object.keys(items);
+            move(all, ids.indexOf(key), ids.indexOf(entries[destination][0]));
             for (const id of Object.keys(items)) delete items[id];
-            for (const [id, value] of entries) items[id] = value;
+            for (const [id, value] of all) items[id] = value;
           } else {
             move(items, index, destination);
           }

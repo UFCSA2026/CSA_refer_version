@@ -92,3 +92,19 @@ export const previewChannel = "ufcsa-site-preview";
 export function rednoteUrl(data) {
   return data.rednote || "https://xhslink.com/m/ADQYRMaSw54";
 }
+
+// About still supplies its own page. Its original slot stays in saved layouts.
+export const homeBlocks = (blocks) => blocks.filter(block => block.id !== "about");
+const resourcesOnly = new Set(["conference", "gator-games", "stem-connect", "interns", "career-team", "web-dev", "sports"]);
+export const onHome = id => !resourcesOnly.has(id);
+export const suborgsDefault = () => ({
+  title: ["Suborgs", "下属社团"],
+  body: ["Interested in a UFCSA student group? Tell us what you enjoy and we’ll help you find a group to join.",
+    "想加入佛大学生会的下属社团？告诉我们你的兴趣，我们会帮你联系合适的社团。"],
+  link: "",
+});
+export const partnerStats = [
+  { value: 1500, label: ["Students served", "服务学生"] },
+  { value: 15, label: ["Social media followers", "社交媒体关注者"], unit: "K" },
+  { value: 30, label: ["Selected team members", "选拔入队的成员"] },
+];

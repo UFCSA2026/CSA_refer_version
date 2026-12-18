@@ -1635,3 +1635,43 @@ button.timeline-item:hover { background: #eff5ff; }
   .structure form { padding: 12px; }
   .structure form label { flex-basis: 100%; }
 }
+
+#events.event-calendar { padding-bottom: clamp(38px, 5vw, 72px); }
+#events .calendar-upcoming h2 {
+  font: bold clamp(29px, 3.2vw, 46px)/1.15 Georgia, "Songti SC", serif;
+  text-transform: none;
+  letter-spacing: -.02em;
+  color: white;
+  margin-bottom: 14px;
+}
+#events .calendar-upcoming h3 { font-size: clamp(22px, 2.2vw, 30px); }
+.all-events { display: inline-block; margin-top: 20px; color: #175b9b; font-weight: bold; }
+.all-events:hover { text-decoration: underline; }
+.partner-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 36px 0 58px;
+  border-top: 1px solid #09285a35;
+}
+.partner-stats div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  text-align: center;
+  padding: 0 10px;
+}
+.partner-stats div + div { border-left: 1px solid #09285a35; }
+.partner-stats dt { font-weight: 600; font-size: clamp(14px, 1.5vw, 20px); }
+.partner-stats dd {
+  font: bold clamp(42px, 5.4vw, 82px)/1.05 Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #bd3d08;
+  letter-spacing: -.055em;
+  margin: 0 0 8px;
+}
+@media (max-width: 600px) {
+  .partner-stats { width: 94%; padding: 26px 0 38px; }
+  .partner-stats dd { font-size: 8vw; }
+  .partner-stats dt { font-size: 13px; line-height: 1.35; }
+  .partner-stats div { padding: 0 4px; }
+}

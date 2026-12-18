@@ -64,6 +64,9 @@ function section(value, home) {
   if (!isRecord(value)) return false;
   if (value.type === "builtin") {
     const customTitle = ["events", "directory"].includes(value.id) ? { title: pair } : {};
+    if (value.id === "directory") customTitle.suborgs = directoryItem;
+    if (value.id === "partners") customTitle.counts = values => Array.isArray(values) && values.length === 3 &&
+      values.every(n => Number.isSafeInteger(n) && n >= 0 && n <= 99999);
     return home && fields(value, {
       id: (id) => Object.hasOwn(homeSections, id),
       type: (type) => type === "builtin",
