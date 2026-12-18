@@ -1,6 +1,6 @@
 import { optimizeImage } from "./photo-upload.js";
 import { pickPhoto, resolvePhoto } from "./media-library.js";
-import { blockId, bundledPhotos, homeSections, layoutFor, mediaId, mediaReferences, newItem, newSection, pageUrl, previewChannel, sectionTemplates, siteSizeLimit, sharedSection } from "./layout.js";
+import { blockId, bundledPhotos, homeSections, layoutFor, mediaId, mediaReferences, newItem, newSection, pageUrl, previewChannel, sectionTemplates, siteSizeLimit, sharedSection, rednoteUrl } from "./layout.js";
 import { valid } from "./schema.js";
 import { canonicalPath, homeName, searchDescriptionLimit, searchSettings, searchTitleLimit } from "./search-settings.js";
 import { resourceGroup, resourceGroups } from "./resource-groups.js";
@@ -515,8 +515,8 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     }
     if (selected === "footer") {
       heading("Footer & links", "Site settings");
-      inspector.append(...["email", "instagram", "links"].map((key, index) =>
-        field(["Contact email", "Instagram URL", "All links URL"][index], draft[key], (value) => { draft[key] = value; }, { type: index ? "url" : "email" })));
+      inspector.append(...["email", "instagram", "rednote"].map((key, index) =>
+        field(["Contact email", "Instagram URL", "RedNote (小红书) URL"][index], key === "rednote" ? rednoteUrl(draft) : draft[key], (value) => { draft[key] = value; }, { type: index ? "url" : "email" })));
       return;
     }
     if (!entry) return;

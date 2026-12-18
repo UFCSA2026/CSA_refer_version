@@ -88,3 +88,7 @@ export function pageUrl(lang, page) {
 }
 
 export const previewChannel = "ufcsa-site-preview";
+
+export function rednoteUrl(data) {
+  return data.rednote || "https://xhslink.com/m/ADQYRMaSw54";
+}

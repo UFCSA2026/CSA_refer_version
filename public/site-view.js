@@ -1,4 +1,4 @@
-import { layoutFor, pageUrl, sharedSection } from "./layout.js";
+import { layoutFor, pageUrl, sharedSection, rednoteUrl } from "./layout.js";
 import { groupedResources } from "./resource-groups.js";
 import { searchSettings, siteName } from "./search-settings.js";
 import { csaEventsUrl, namedEvent } from "./event-calendar.js";
@@ -30,27 +30,47 @@ export function showSite(data, options) {
   if (!hydrate) $("header").innerHTML = view.header;
   if (!hydrate) $("footer").innerHTML = view.footer;
   $("#lang").onclick = onLanguage;
-  $("#wechat-open")?.addEventListener("click", () => openWeChat(false));
-  $("#wechat-official")?.addEventListener("click", () => openWeChat(true));
+  $("#wechat-open")?.addEventListener("click", () => openSocialCard(
+    t("Add UFCSA on WeChat", "添加 UFCSA 微信好友"),
+    `<figure>
+      <img src="/ufcsa-wechat-contact.jpg" width="888" height="1131" alt="${t("Scan to add UFCSA as a WeChat friend", "扫码添加 UFCSA 微信好友")}">
+      <figcaption lang="zh-Hans">微信账号: <strong>UF_CSA</strong></figcaption>
+    </figure>`,
+  ));
+  $("#wechat-official")?.addEventListener("click", () => openSocialCard(
+    t("WeChat Official Account", "佛大 CSA 微信公众号"),
+    `<p>${t("Scan with WeChat to follow our official account.", "请用微信扫一扫，关注我们的公众号。")}</p>
+    <img src="/ufcsa-wechat.jpg" width="906" height="879" alt="${t("UFCSA WeChat official account QR code", "佛大 CSA 微信公众号二维码")}">`,
+  ));
+  $("#rednotes-open")?.addEventListener("click", () => openSocialCard(
+    t("UFCSA on RedNote", "佛大 CSA 小红书"),
+    `<figure class="rednotes-card">
+      <div class="rednotes-image"><img src="/ufcsa-rednotes.jpg" width="988" height="1348" alt="${t("Scan to follow UFCSA on RedNote", "扫码关注佛大 CSA 小红书")}"></div>
+      <figcaption>${t("RedNote ID", "小红书号")}: <strong>UFCSA2026</strong></figcaption>
+    </figure>
+    <div class="rednotes-actions">
+      <button type="button" class="rednotes-zoom">${t("Enlarge QR code", "放大二维码")}</button>
+      <a href="${esc(rednoteUrl(data))}" target="_blank" rel="noopener noreferrer">
+        ${t("Open profile", "打开主页")} <span class="arrow" aria-hidden="true">→</span>
+      </a>
+    </div>`,
+  ));
 
-  function openWeChat(official) {
+  function openSocialCard(title, content) {
     const modal = document.createElement("dialog");
-    modal.className = "wechat-dialog";
-    modal.setAttribute("aria-labelledby", "wechat-heading");
+    modal.className = "social-dialog";
+    modal.setAttribute("aria-labelledby", "social-heading");
     modal.innerHTML = `<section>
       <button type="button" aria-label="${t("Close", "关闭")}" autofocus>×</button>
-      <h2 id="wechat-heading">${official ? t("WeChat Official Account", "佛大 CSA 微信公众号") : t("Add UFCSA on WeChat", "添加 UFCSA 微信好友")}</h2>
-      ${official ? `
-        <p>${t("Scan with WeChat to follow our official account.", "请用微信扫一扫，关注我们的公众号。")}</p>
-        <img src="/ufcsa-wechat.jpg" width="906" height="879" alt="${t("UFCSA WeChat official account QR code", "佛大 CSA 微信公众号二维码")}">
-      ` : `
-        <figure>
-          <img src="/ufcsa-wechat-contact.jpg" width="888" height="1131" alt="${t("Scan to add UFCSA as a WeChat friend", "扫码添加 UFCSA 微信好友")}">
-          <figcaption lang="zh-Hans">微信账号: <strong>UF_CSA</strong></figcaption>
-        </figure>
-      `}
+      <h2 id="social-heading">${title}</h2>
+      ${content}
     </section>`;
     modal.querySelector("button").onclick = () => modal.close();
+    const zoom = modal.querySelector(".rednotes-zoom");
+    if (zoom) zoom.onclick = () => {
+      const enlarged = modal.querySelector(".rednotes-image").classList.toggle("enlarged");
+      zoom.textContent = enlarged ? t("Show card", "查看名片") : t("Enlarge QR code", "放大二维码");
+    };
     modal.onclick = event => { if (event.target === modal) modal.close(); };
     modal.onclose = () => modal.remove();
     document.body.append(modal);
@@ -107,7 +127,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
         </svg>
         Instagram <span class="arrow" aria-hidden="true">→</span>
       </a>
-      <button id="wechat-open" type="button" aria-haspopup="dialog" class="wechat-link">
+      <button id="wechat-open" type="button" aria-haspopup="dialog" class="social-link">
         <svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <path d="M9.3 16.3a10 10 0 0 1-3.8-.7l-3.3 1.7.9-3A6.5 6.5 0 0 1 .4 9.1c0-4 4-7.2 8.9-7.2 4.5 0 8.2 2.7 8.8 6.2-5.1-.7-9.6 2.8-8.8 8.2Z"/>
           <path d="M23.7 15c0-3.3-3.1-6-6.9-6s-6.8 2.7-6.8 6 3 5.9 6.8 5.9c1 0 2-.2 2.9-.5l2.7 1.6-.7-2.6a5.7 5.7 0 0 0 2-4.4Z"/>
@@ -115,14 +135,20 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
         </svg>
         ${t("WeChat", "微信")}
       </button>
-      <button id="wechat-official" type="button" aria-haspopup="dialog" class="wechat-link">
+      <button id="wechat-official" type="button" aria-haspopup="dialog" class="social-link">
         <svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <circle cx="12" cy="12" r="10.5"/>
           <path fill="var(--blue)" d="M5 12a4 4 0 0 1 4-4h2v2H9a2 2 0 1 0 2 2 4 4 0 1 1 4 4h-2v-2h2a2 2 0 1 0-2-2 4 4 0 0 1-8 0Z"/>
         </svg>
         ${t("WeChat Official Account", "微信公众号")}
       </button>
-      <a href="${esc(data.links)}">${t("All links", "更多链接")} <span class="arrow" aria-hidden="true">→</span></a>
+      <button id="rednotes-open" type="button" aria-haspopup="dialog" class="social-link">
+        <svg width="23" height="23" viewBox="0 0 36 36" aria-hidden="true">
+          <rect width="36" height="36" rx="9" fill="#ff2442"/>
+          <path fill="none" stroke="white" stroke-width="1.9" stroke-linejoin="round" d="M7 12v11H5M4 15l-1 6m7-6 1 6m5-9-3 5h3m1-2-4 6h4m-5 3 5-1m1-9h5m-2.5 0v9M17 23h7m0-9h6v4m-7 0h10v5h-3m-4-11v13m6-12v2"/>
+        </svg>
+        ${t("RedNote", "小红书")}
+      </button>
     </section>
     <div class="footer-base"><span>© ${new Date().getFullYear()} UFCSA · ${t("Gainesville, Florida", "佛罗里达州盖恩斯维尔")}</span>
       <a href="/admin">${t("Admin portal", "管理后台")}</a></div>
@@ -139,7 +165,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   if (page?.slug === "contact") heading += `<section class="wrap contact-links">
     <a href="mailto:${esc(data.email)}">${esc(data.email)} ↗</a>
     <a href="${esc(data.instagram)}">Instagram ↗</a>
-    <a href="${esc(data.links)}">${t("All links", "更多链接")} ↗</a></section>`;
+    <a href="${esc(rednoteUrl(data))}">${t("RedNote", "小红书")} ↗</a></section>`;
   if (page?.slug === "forum") heading = `<div class="forum-banner"><div class="wrap">
     <div class="label">UF CSA</div><h1>${tr(page.title)}</h1>
     <p>${t("Share a resource, find a friend or start a conversation.", "分享实用资源，结识志同道合的朋友，聊聊校园生活。")}</p>

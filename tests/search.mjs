@@ -18,6 +18,13 @@ const response = (path, method = "GET") =>
 
 data.layout = layoutFor(data);
 const pages = data.layout.pages;
+assert(valid(data));
+assert(!valid({ ...data, rednote: "javascript:alert(1)" }));
+data.rednote = "https://example.org/ufcsa";
+assert(valid(data));
+assert((await (await response("/en/contact")).text()).includes('href="https://example.org/ufcsa"'));
+delete data.rednote;
+
 assert.equal(searchSettings(data, undefined, "en").browserTitle, "UFCSA | Home");
 for (const page of pages) {
   for (const [i, lang] of ["en", "zh"].entries()) {
@@ -29,8 +36,13 @@ for (const page of pages) {
     assert(html.includes(`rel="canonical" href="${origin + path}"`));
     assert(html.includes('hreflang="x-default"'));
     assert(!html.includes('id="site-schema"'));
+    if (page.slug === "contact") assert(html.includes('href="https://xhslink.com/m/ADQYRMaSw54"'));
     const footer = html.split("<footer>")[1].split("</footer>")[0];
-    for (const [id, label] of [["wechat-open", i ? "微信" : "WeChat"], ["wechat-official", i ? "微信公众号" : "WeChat Official Account"]]) {
+    for (const [id, label] of [
+      ["wechat-open", i ? "微信" : "WeChat"],
+      ["wechat-official", i ? "微信公众号" : "WeChat Official Account"],
+      ["rednotes-open", i ? "小红书" : "RedNote"],
+    ]) {
       const button = footer.split(`id="${id}"`)[1].split("</button>")[0];
       assert.match(button, /aria-haspopup="dialog"[^>]*>\s*<svg/);
       assert.equal(button.split("</svg>")[1].trim(), label);

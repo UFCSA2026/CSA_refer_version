@@ -359,7 +359,7 @@ footer { border-top: 4px solid var(--orange); }
 .footer-brand strong { display: block; letter-spacing: .04em; font-size: 24px; }
 .footer-grid h2 { font: bold 13px Arial, sans-serif; text-transform: uppercase; letter-spacing: .13em; margin-bottom: 12px; color: #a7c8ef; }
 .footer-grid section a { display: block; width: fit-content; font-weight: 500; line-height: 2; }
-.footer-grid section .footer-instagram, .wechat-link {
+.footer-grid section .footer-instagram, .social-link {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -368,10 +368,10 @@ footer { border-top: 4px solid var(--orange); }
 }
 .footer-instagram .arrow { margin-left: 0; }
 .footer-instagram:is(:hover, :focus-visible) svg { color: #ffae83; }
-.wechat-link:is(:hover, :focus-visible) svg { color: #6ce7a2; }
-dialog.wechat-dialog { width: min(94vw, 430px); }
-.wechat-dialog section { padding: 26px 0 12px; text-align: center; }
-.wechat-dialog button {
+.social-link:is(:hover, :focus-visible) svg { color: #6ce7a2; }
+dialog.social-dialog { width: min(94vw, 430px); }
+.social-dialog section { padding: 26px 0 12px; text-align: center; }
+.social-dialog section > button {
   position: absolute;
   top: 8px;
   right: 8px;
@@ -380,23 +380,45 @@ dialog.wechat-dialog { width: min(94vw, 430px); }
   font-size: 26px;
   border-radius: 50%;
 }
-.wechat-dialog button:hover { background: #edf3fa; }
-.wechat-dialog h2 { font: bold 21px/1.3 Arial, sans-serif; margin: 0 44px; letter-spacing: normal; }
-.wechat-dialog p { margin: 8px 18px; font-size: 15px; }
-.wechat-dialog img {
+.social-dialog button:hover { background: #edf3fa; }
+.social-dialog h2 { font: bold 21px/1.3 Arial, sans-serif; margin: 0 44px; letter-spacing: normal; }
+.social-dialog p { margin: 8px 18px; font-size: 15px; }
+.social-dialog img {
   width: min(100%, max(260px, 100dvh - 160px));
   height: auto;
   margin: auto;
 }
-.wechat-dialog figure { margin: 0; }
-.wechat-dialog figure img { width: min(100%, max(240px, 78dvh - 126px)); }
-.wechat-dialog figcaption {
+.social-dialog figure { margin: 0; }
+.social-dialog figure img { width: min(100%, max(240px, 78dvh - 126px)); }
+.social-dialog figcaption {
   margin: 0 16px 10px;
   font-size: 18px;
   user-select: text;
 }
-.wechat-dialog figcaption strong { user-select: all; }
-.footer-grid a:hover, .wechat-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.social-dialog .rednotes-card img { width: min(100%, max(230px, 73dvh - 150px)); }
+.social-dialog .rednotes-card figcaption { margin: 6px 0 0; }
+.social-dialog a { display: inline-flex; align-items: center; min-height: 44px; color: #175b9b; }
+.rednotes-actions { display: flex; justify-content: center; gap: 16px; align-items: center; }
+.rednotes-actions :is(a, button) { min-height: 44px; font-size: 14px; color: #175b9b; }
+@media (max-width: 370px) { .social-dialog h2 { font-size: 17px; } }
+/* Display the 264px square around the QR at (657, 1017) in the original 988px card. */
+.rednotes-image.enlarged {
+  position: relative;
+  width: min(95%, 320px, 60dvh);
+  aspect-ratio: 1;
+  overflow: hidden;
+  margin: auto;
+}
+.social-dialog .rednotes-image.enlarged img {
+  position: absolute;
+  width: 374.24%;
+  max-width: none;
+  left: -248.86%;
+  top: -385.23%;
+}
+.social-dialog a:hover { text-decoration: underline; }
+.social-dialog figcaption strong { user-select: all; }
+.footer-grid a:hover, .social-link:hover { text-decoration: underline; text-underline-offset: 4px; }
 .footer-links { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 18px; }
 .footer-base { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; grid-column: 1/-1; padding-top: 20px; border-top: 1px solid #ffffff40; font-size: 13px; color: #c4d7ef; }
 @media (max-width: 920px) {
