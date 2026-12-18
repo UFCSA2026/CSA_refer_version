@@ -30,22 +30,32 @@ export function showSite(data, options) {
   if (!hydrate) $("header").innerHTML = view.header;
   if (!hydrate) $("footer").innerHTML = view.footer;
   $("#lang").onclick = onLanguage;
-  $("#wechat-open")?.addEventListener("click", () => {
+  $("#wechat-open")?.addEventListener("click", () => openWeChat(false));
+  $("#wechat-official")?.addEventListener("click", () => openWeChat(true));
+
+  function openWeChat(official) {
     const modal = document.createElement("dialog");
     modal.className = "wechat-dialog";
     modal.setAttribute("aria-labelledby", "wechat-heading");
     modal.innerHTML = `<section>
       <button type="button" aria-label="${t("Close", "关闭")}" autofocus>×</button>
-      <h2 id="wechat-heading">${t("UFCSA on WeChat", "佛大 CSA 微信公众号")}</h2>
-      <p>${t("Scan with WeChat to follow our official account.", "请用微信扫一扫，关注我们的公众号。")}</p>
-      <img src="/ufcsa-wechat.jpg" width="906" height="879" alt="${t("UFCSA WeChat official account QR code", "佛大 CSA 微信公众号二维码")}">
+      <h2 id="wechat-heading">${official ? t("WeChat Official Account", "佛大 CSA 微信公众号") : t("Add UFCSA on WeChat", "添加 UFCSA 微信好友")}</h2>
+      ${official ? `
+        <p>${t("Scan with WeChat to follow our official account.", "请用微信扫一扫，关注我们的公众号。")}</p>
+        <img src="/ufcsa-wechat.jpg" width="906" height="879" alt="${t("UFCSA WeChat official account QR code", "佛大 CSA 微信公众号二维码")}">
+      ` : `
+        <figure>
+          <img src="/ufcsa-wechat-contact.jpg" width="888" height="1131" alt="${t("Scan to add UFCSA as a WeChat friend", "扫码添加 UFCSA 微信好友")}">
+          <figcaption lang="zh-Hans">微信账号: <strong>UF_CSA</strong></figcaption>
+        </figure>
+      `}
     </section>`;
     modal.querySelector("button").onclick = () => modal.close();
     modal.onclick = event => { if (event.target === modal) modal.close(); };
     modal.onclose = () => modal.remove();
     document.body.append(modal);
     modal.showModal();
-  });
+  }
   $("#menu").onclick = () => {
     const open = $("nav").classList.toggle("open");
     $("#menu").setAttribute("aria-expanded", open);
@@ -97,13 +107,20 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
         </svg>
         Instagram <span class="arrow" aria-hidden="true">→</span>
       </a>
-      <button id="wechat-open" type="button" aria-haspopup="dialog">
+      <button id="wechat-open" type="button" aria-haspopup="dialog" class="wechat-link">
         <svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <path d="M9.3 16.3a10 10 0 0 1-3.8-.7l-3.3 1.7.9-3A6.5 6.5 0 0 1 .4 9.1c0-4 4-7.2 8.9-7.2 4.5 0 8.2 2.7 8.8 6.2-5.1-.7-9.6 2.8-8.8 8.2Z"/>
           <path d="M23.7 15c0-3.3-3.1-6-6.9-6s-6.8 2.7-6.8 6 3 5.9 6.8 5.9c1 0 2-.2 2.9-.5l2.7 1.6-.7-2.6a5.7 5.7 0 0 0 2-4.4Z"/>
           <g fill="var(--blue)"><circle cx="6" cy="7" r="1.1"/><circle cx="12" cy="7" r="1.1"/><circle cx="14.5" cy="13.5" r=".9"/><circle cx="19.3" cy="13.5" r=".9"/></g>
         </svg>
-        ${t("WeChat", "微信公众号")}
+        ${t("WeChat", "微信")}
+      </button>
+      <button id="wechat-official" type="button" aria-haspopup="dialog" class="wechat-link">
+        <svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <circle cx="12" cy="12" r="10.5"/>
+          <path fill="var(--blue)" d="M5 12a4 4 0 0 1 4-4h2v2H9a2 2 0 1 0 2 2 4 4 0 1 1 4 4h-2v-2h2a2 2 0 1 0-2-2 4 4 0 0 1-8 0Z"/>
+        </svg>
+        ${t("WeChat Official Account", "微信公众号")}
       </button>
       <a href="${esc(data.links)}">${t("All links", "更多链接")} <span class="arrow" aria-hidden="true">→</span></a>
     </section>

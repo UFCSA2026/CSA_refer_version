@@ -30,8 +30,11 @@ for (const page of pages) {
     assert(html.includes('hreflang="x-default"'));
     assert(!html.includes('id="site-schema"'));
     const footer = html.split("<footer>")[1].split("</footer>")[0];
-    assert.match(footer, /<button id="wechat-open" type="button" aria-haspopup="dialog">\s*<svg/);
-    assert(footer.includes(i ? "微信公众号" : "WeChat"));
+    for (const [id, label] of [["wechat-open", i ? "微信" : "WeChat"], ["wechat-official", i ? "微信公众号" : "WeChat Official Account"]]) {
+      const button = footer.split(`id="${id}"`)[1].split("</button>")[0];
+      assert.match(button, /aria-haspopup="dialog"[^>]*>\s*<svg/);
+      assert.equal(button.split("</svg>")[1].trim(), label);
+    }
     assert.match(footer, /class="footer-instagram" href="https:\/\/www\.instagram\.com\/ufcsa\?[^"]+" target="_blank" rel="noopener noreferrer"[^>]*>\s*<svg/);
     assert(html.includes('class="brand"') && html.includes("<footer><div"));
   }

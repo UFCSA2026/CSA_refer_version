@@ -359,7 +359,7 @@ footer { border-top: 4px solid var(--orange); }
 .footer-brand strong { display: block; letter-spacing: .04em; font-size: 24px; }
 .footer-grid h2 { font: bold 13px Arial, sans-serif; text-transform: uppercase; letter-spacing: .13em; margin-bottom: 12px; color: #a7c8ef; }
 .footer-grid section a { display: block; width: fit-content; font-weight: 500; line-height: 2; }
-.footer-grid section .footer-instagram, #wechat-open {
+.footer-grid section .footer-instagram, .wechat-link {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -368,7 +368,7 @@ footer { border-top: 4px solid var(--orange); }
 }
 .footer-instagram .arrow { margin-left: 0; }
 .footer-instagram:is(:hover, :focus-visible) svg { color: #ffae83; }
-#wechat-open:is(:hover, :focus-visible) svg { color: #6ce7a2; }
+.wechat-link:is(:hover, :focus-visible) svg { color: #6ce7a2; }
 dialog.wechat-dialog { width: min(94vw, 430px); }
 .wechat-dialog section { padding: 26px 0 12px; text-align: center; }
 .wechat-dialog button {
@@ -388,7 +388,15 @@ dialog.wechat-dialog { width: min(94vw, 430px); }
   height: auto;
   margin: auto;
 }
-.footer-grid a:hover, #wechat-open:hover { text-decoration: underline; text-underline-offset: 4px; }
+.wechat-dialog figure { margin: 0; }
+.wechat-dialog figure img { width: min(100%, max(240px, 78dvh - 126px)); }
+.wechat-dialog figcaption {
+  margin: 0 16px 10px;
+  font-size: 18px;
+  user-select: text;
+}
+.wechat-dialog figcaption strong { user-select: all; }
+.footer-grid a:hover, .wechat-link:hover { text-decoration: underline; text-underline-offset: 4px; }
 .footer-links { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 18px; }
 .footer-base { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; grid-column: 1/-1; padding-top: 20px; border-top: 1px solid #ffffff40; font-size: 13px; color: #c4d7ef; }
 @media (max-width: 920px) {
