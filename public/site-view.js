@@ -19,7 +19,7 @@ const logo = `<img src="/csa.svg" alt="" />
 const validHttps = (value) => typeof value === "string" && /^https:\/\//i.test(value);
 
 export function showSite(data, options) {
-  const { lang, page, admin, missing, onLanguage, hydrate, userAvatar } = options;
+  const { lang, page, admin, missing, onLanguage, hydrate } = options;
   const t = (en, cn) => lang === "zh" ? cn : en;
   document.documentElement.lang = t("en", "zh-Hans");
   document.title = admin ? siteName + " | " + t("Admin", "管理后台")
@@ -27,7 +27,7 @@ export function showSite(data, options) {
     : searchSettings(data, page, lang).browserTitle;
   const view = siteMarkup(data, options);
   // Keep server-rendered images, form values and scroll position on first load.
-  if (!hydrate || userAvatar) $("header").innerHTML = view.header;
+  if (!hydrate) $("header").innerHTML = view.header;
   if (!hydrate) $("footer").innerHTML = view.footer;
   $("#lang").onclick = onLanguage;
   $("#menu").onclick = () => {
@@ -45,7 +45,7 @@ export function showSite(data, options) {
   view.bind?.(main);
 }
 
-export function siteMarkup(data, { lang, page, missing, admin, userAvatar, images = {}, selected }) {
+export function siteMarkup(data, { lang, page, missing, admin, images = {}, selected }) {
   const zh = lang === "zh";
   const t = (en, cn) => zh ? cn : en;
   const tr = (pair) => esc(pair?.[+zh]);
@@ -57,12 +57,27 @@ export function siteMarkup(data, { lang, page, missing, admin, userAvatar, image
   const header = `<div class="wrap bar">
     <a class="brand" aria-label="${t("UF Chinese Student Association home", "佛大中国学生会首页")}" href="${home}">${logo}</a>
     <nav>${links.join("")}</nav>
-    <button id="lang"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12H22"/></svg>${t("中文", "English")}</button>
+    <div class="language-choice" role="group" aria-label="${t("Language", "语言")}">
+      ${zh ? '<button id="lang" lang="en" aria-label="English">ENG</button><span lang="zh-Hans" aria-current="true">中</span>'
+        : '<span lang="en" aria-current="true">ENG</span><button id="lang" lang="zh-Hans" aria-label="中文">中</button>'}
+    </div>
     <button id="menu" aria-label="${t("Menu", "菜单")}" aria-expanded="false">☰</button>
-    <a class="account-link" href="/account" aria-label="${userAvatar?t('My profile','我的资料'):t('Sign in','登录')}">${userAvatar?userAvatar:`<svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 22v-2a8 6 0 0 1 16 0v2"/></svg><span>${t('Login','登录')}</span>`}</a></div>`;
-  const footer = `<div class="wrap" id="contact"><strong>UF CSA</strong><a href="mailto:${esc(data.email)}">${esc(data.email)}</a>
-    <a href="${esc(data.instagram)}">Instagram <span class="arrow" aria-hidden="true">→</span></a>
-    <a href="${esc(data.links)}">${t("All links", "更多链接")} <span class="arrow" aria-hidden="true">→</span></a><a href="/admin">${t("Admin", "管理后台")}</a></div>`;
+    <a class="account-link" href="/account" aria-label="${t('Sign in','登录')}"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 22v-2a8 6 0 0 1 16 0v2"/></svg><span>${t('Login','登录')}</span></a></div>`;
+  const footer = `<div class="wrap footer-grid" id="contact">
+    <a class="footer-brand" href="${home}">
+      <img src="/csa.svg" width="54" height="54" alt="">
+      <span><strong>UFCSA</strong>${t("Chinese Student Association", "佛大中国学生会")}<br>${t("University of Florida", "佛罗里达大学")}</span>
+    </a>
+    <section><h2>${t("Explore", "探索")}</h2><div class="footer-links">${layout.pages.map((entry) =>
+      `<a href="${pageUrl(lang, entry)}">${tr(entry.title)}</a>`).join("")}</div></section>
+    <section><h2>${t("Connect", "联系我们")}</h2>
+      <a href="mailto:${esc(data.email)}">${esc(data.email)}</a>
+      <a href="${esc(data.instagram)}">Instagram <span class="arrow" aria-hidden="true">→</span></a>
+      <a href="${esc(data.links)}">${t("All links", "更多链接")} <span class="arrow" aria-hidden="true">→</span></a>
+    </section>
+    <div class="footer-base"><span>© ${new Date().getFullYear()} UFCSA · ${t("Gainesville, Florida", "佛罗里达州盖恩斯维尔")}</span>
+      <a href="/admin">${t("Admin portal", "管理后台")}</a></div>
+  </div>`;
   if (admin) return { header, footer };
   if (missing) return { header, footer, main: `<section class="wrap block"><h1>${t("Page not found", "页面不存在")}</h1><a class="btn" href="${home}">${t("Go to homepage", "返回首页")}</a></section>` };
   const eventLists = new Map();

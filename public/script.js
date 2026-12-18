@@ -29,6 +29,7 @@ let lang = /^\/zh(?:\/|$)/.test(location.pathname) ||
   (accountPage && !/^\/en(?:\/|$)/.test(location.pathname) && localStorage.lang === "zh")
   ? "zh" : "en";
 let me;
+let activeTransition;
 const t = (en, zh) => (lang === "zh" ? zh : en);
 const isPreview =
   window.parent !== window &&
@@ -107,6 +108,7 @@ if (isPreview) {
     );
   window.addEventListener("hashchange", async () => {
     if (accountPage && editorResetLink()) location.reload();
+    else if (accountPage && me) profileAnchor();
     else if (!accountPage) updateAnchor();
   });
 }
@@ -152,6 +154,10 @@ async function transition(update) {
     return;
   }
   const change = document.startViewTransition(update);
+  activeTransition = change;
+  change.finished.finally(() => {
+    if (activeTransition === change) activeTransition = undefined;
+  }).catch(() => {});
   // Fast follow-up clicks can cancel the visual effect while the render succeeds.
   change.ready.catch(() => {});
   await change.updateCallbackDone;
@@ -174,13 +180,21 @@ function enableNavigation(data) {
     // Let the browser own URLs, keyboard focus, history and scroll restoration.
     event.intercept({
       scroll: "manual",
-      handler: () => transition(async () => {
-        if (event.signal.aborted) return;
-        lang = route.language;
-        document.querySelector("dialog[open]")?.close();
-        await render(data);
-        if (!event.signal.aborted) event.scroll();
-      }),
+      handler: () => {
+        const update = async () => {
+          if (event.signal.aborted) return;
+          lang = route.language;
+          document.querySelector("dialog[open]")?.close();
+          await render(data);
+          if (!event.signal.aborted) event.scroll();
+        };
+        // Restore history immediately, even if a forward animation is still running.
+        if (event.navigationType === "traverse") {
+          activeTransition?.skipTransition();
+          return update();
+        }
+        return transition(update);
+      },
     });
   });
 }
@@ -196,7 +210,6 @@ async function render(data, hydrate = false, site) {
     missing,
     admin: accountPage,
     hydrate,
-    userAvatar: me && avatar(me),
     onLanguage: () => {
       lang = t("zh", "en");
       localStorage.lang = lang;
@@ -204,7 +217,7 @@ async function render(data, hydrate = false, site) {
         null,
         "",
         (accountPage
-          ? location.pathname
+          ? location.pathname.replace(/^\/(en|zh)\//, "/" + lang + "/")
           : pageUrl(lang, page || (slug && { slug }))) + location.search + location.hash,
       );
       if (accountPage) render(data, false, site);
@@ -219,10 +232,9 @@ async function render(data, hydrate = false, site) {
     if (!isPreview) mountAskUfcsa(main, lang);
   }
   const icon = document.querySelector(".account-link");
-  if (admin) {
-    if (me) icon.href = "/admin/profile";
-    else icon.remove();
-  } else if (!accountPage) {
+  if (me) profileMenu(icon);
+  if (admin && !me) icon.remove();
+  if (!accountPage) {
     let refresh;
     const login = () => studentDialog(icon, refresh);
     if (!me) icon.onclick = (event) => {
@@ -267,6 +279,7 @@ async function render(data, hydrate = false, site) {
   if (!admin || adminProfile) {
     document.title = "UFCSA | " + t("My profile", "我的资料");
     profile(main, me, t);
+    profileAnchor();
   } else if (!builder || !me.access.edit) {
     try {
       const mediaType =
@@ -319,6 +332,61 @@ function updateSearchHead(data, page) {
   }
 }
 
+function profileAnchor() {
+  const target = document.getElementById(location.hash.slice(1));
+  if (!target?.matches("#forum-settings, #security")) return;
+  if (target.id === "security") target.open = true;
+  target.scrollIntoView({ block: "start" });
+}
+
+function profileMenu(icon) {
+  const name = me.profile?.english?.trim().split(/\s+/)[0] || me.profile?.chinese ||
+    (admin && me.owner ? t("President", "会长") : t("Profile", "个人资料"));
+  const wrap = document.createElement("div");
+  wrap.className = "profile-menu";
+  const path = admin ? "/admin/profile" : "/" + lang + "/account";
+  wrap.innerHTML = `<button class="account-link" aria-expanded="false" aria-controls="profile-options">
+      ${avatar(me)}<span class="first-name"></span><svg width="13" height="8" viewBox="0 0 14 8" fill="none" aria-hidden="true"><path d="M1 1l6 6 6-6" stroke="currentColor" stroke-width="1.8"/></svg>
+    </button>
+    <div id="profile-options" hidden>
+      <a href="${path}">${t("My profile", "我的资料")}</a>
+      ${admin ? `<a href="/admin/dashboard">${t("Admin dashboard", "管理后台")}</a>` :
+        `<a href="${path}#forum-settings">${t("Forum identity", "论坛身份")}</a>`}
+      <a href="${path}#security">${t("Change password", "修改密码")}</a>
+      <button type="button">${t("Sign out", "退出登录")}</button>
+    </div>`;
+  wrap.querySelector(".first-name").textContent = name;
+  const toggle = wrap.querySelector("button");
+  const options = wrap.querySelector("#profile-options");
+  function setOpen(open) {
+    options.hidden = !open;
+    toggle.setAttribute("aria-expanded", String(open));
+    if (open) {
+      document.querySelector("nav").classList.remove("open");
+      document.querySelector("#menu").setAttribute("aria-expanded", "false");
+    }
+  }
+  toggle.onclick = () => setOpen(options.hidden);
+  options.querySelector("button").onclick = logout;
+  options.onclick = () => setOpen(false);
+  wrap.onfocusout = (event) => {
+    if (event.relatedTarget && !wrap.contains(event.relatedTarget)) setOpen(false);
+  };
+  wrap.onkeydown = (event) => {
+    if (event.key === "Escape") {
+      setOpen(false);
+      toggle.focus();
+    }
+  };
+  icon.replaceWith(wrap);
+  return toggle;
+}
+
+document.addEventListener("pointerdown", (event) => {
+  const menu = document.querySelector(".profile-menu");
+  if (menu && !menu.contains(event.target)) menu.querySelector('[aria-expanded="true"]')?.click();
+});
+
 function studentDialog(icon, onLogin) {
   const modal = document.createElement("dialog");
   modal.className = "student-login";
@@ -334,11 +402,8 @@ function studentDialog(icon, onLogin) {
     async ({ token }) => {
       sessionStorage.setItem(sessionKey, token);
       me = await api("me");
-      icon.innerHTML = avatar(me);
-      icon.setAttribute("aria-label", t("My profile", "我的资料"));
-      icon.onclick = null;
       modal.close();
-      icon.focus({ preventScroll: true });
+      profileMenu(icon).focus({ preventScroll: true });
       onLogin?.();
       return true;
     },

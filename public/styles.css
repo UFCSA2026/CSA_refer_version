@@ -44,7 +44,6 @@ nav,
 .actions,
 .controls,
 .row,
-footer div,
 #lang,
 .btn {
   display: flex;
@@ -109,8 +108,34 @@ nav a:hover,
 summary:hover {
   color: #cc440b;
 }
-#lang {
-  gap: 6px;
+.language-choice { display: flex; align-items: center; font-size: 14px; font-weight: 800; }
+.language-choice::after { content: ""; height: 15px; width: 1px; background: #ced7e4; order: 1; }
+.language-choice > :first-child { padding-right: 9px; }
+.language-choice > :last-child { order: 2; padding-left: 9px; }
+#lang { min-height: 42px; color: #61728a; }
+#lang:hover { color: #bd430c; }
+.profile-menu { position: relative; }
+.first-name { max-width: clamp(56px, 7vw, 112px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile-menu .portrait { width: 33px; height: 33px; }
+.profile-menu [aria-expanded=true] svg { transform: rotate(180deg); }
+#profile-options {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 10px);
+  width: 212px;
+  padding: 7px;
+  border-radius: 13px;
+  background: white;
+  border: 1px solid #dce5ef;
+  box-shadow: 0 12px 32px #09285a26;
+}
+#profile-options :is(a,button) { display: block; text-align: left; width: 100%; padding: 11px 14px; border-radius: 7px; }
+#profile-options button { color: #a52634; border-top: 1px solid #e9edf3; }
+#profile-options :is(a,button):hover { background: #eff5ff; }
+@media (max-width: 390px) {
+  .profile-menu .account-link { gap: 4px; }
+  .profile-menu .portrait { width: 29px; height: 29px; }
+  .first-name { max-width: 48px; }
 }
 #menu {
   display: none;
@@ -321,11 +346,30 @@ footer {
 .split p {
   max-width: 780px;
 }
-footer div {
-  justify-content: space-between;
-  gap: 24px;
-  flex-wrap: wrap;
-  padding: 46px 0;
+footer { border-top: 4px solid var(--orange); }
+.footer-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr auto;
+  gap: 32px 6vw;
+  padding: 44px max(0px, 184px - max(7vw, (100vw - 1260px) / 2)) 24px 0;
+  font-size: 15px;
+}
+.footer-brand { display: flex; align-items: center; align-self: start; gap: 16px; font-weight: 400; }
+.footer-brand img { width: 54px; height: 54px; object-fit: contain; flex: none; background: white; padding: 9px; border-radius: 12px; }
+.footer-brand strong { display: block; letter-spacing: .04em; font-size: 24px; }
+.footer-grid h2 { font: bold 13px Arial, sans-serif; text-transform: uppercase; letter-spacing: .13em; margin-bottom: 12px; color: #a7c8ef; }
+.footer-grid section a { display: block; width: fit-content; font-weight: 500; line-height: 2; }
+.footer-grid a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.footer-links { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 18px; }
+.footer-base { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; grid-column: 1/-1; padding-top: 20px; border-top: 1px solid #ffffff40; font-size: 13px; color: #c4d7ef; }
+@media (max-width: 920px) {
+  .footer-grid { grid-template-columns: 1fr auto; padding-right: 100px; }
+  .footer-brand { grid-column: 1/-1; }
+}
+@media (max-width: 580px) {
+  .footer-grid { grid-template-columns: 1fr; padding: 30px 0 24px; gap: 24px; }
+  .footer-grid section a { line-height: 2.35; }
+  .footer-base { padding-right: 112px; }
 }
 dialog {
   width: min(92%, 550px);
@@ -426,9 +470,6 @@ summary {
     gap: 14px;
     font-size: 14px;
   }
-  #lang svg {
-    display: none;
-  }
   #top {
     min-height: 590px;
   }
@@ -482,8 +523,7 @@ summary {
   .cards {
     grid-template-columns: 1fr;
   }
-  .split,
-  footer div {
+  .split {
     flex-direction: column;
     align-items: start;
   }
@@ -1014,7 +1054,7 @@ summary {
   }
 }
 @media (max-width: 420px) {
-  .account-link span:not(.portrait) {
+  a.account-link span:not(.portrait) {
     display: none;
   }
 }
@@ -1494,4 +1534,45 @@ button.timeline-item:hover { background: #eff5ff; }
   @keyframes shade {
     from { opacity: 0; }
   }
+}
+
+.roster-level, .structure-kicker {
+  margin: 20px 0 8px;
+  font: bold 12px/1.4 Arial,sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .12em;
+  color: #4d6886;
+}
+.roster-level { background: #f0f5fa; border-radius: 6px; padding: 10px 12px; }
+.structure-kicker { margin-top: 0; color: #ad400e; }
+.designation .effective-access { color: #15645c; font-size: 12px; }
+.board-fields { border: 0; padding: 0; margin: 0; }
+.structure p { font-size: 15px; color: #455c77; margin: 12px 0 20px; }
+.structure section { border: 1px solid var(--line); border-radius: 12px; margin-top: 18px; padding: 16px; }
+.structure h3 { margin: 0 auto 0 0; font-size: 18px; }
+.department-heading, .department-member, .structure form {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 12px;
+}
+.structure button:not(.btn) { color: #135899; font-size: 14px; padding-block: 6px; }
+.structure button:not(.btn):enabled:hover { text-decoration: underline; }
+.structure .department-member { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
+.department-member span { flex: 1 1 140px; font-size: 14px; }
+.structure form { padding: 16px; background: #f3f7fc; border-radius: 12px; margin-block: 16px; }
+.structure form input:not([type=checkbox]) { width: auto; min-width: 0; flex: 1 1 195px; margin: 0; border-color: #c4d2e0; }
+.structure form p, .structure form h3, .structure output { flex-basis: 100%; margin: 0; }
+.structure output:empty { display: none; }
+.structure output { color: #a42d37; font-size: 14px; }
+.structure form label { font-weight: bold; font-size: 14px; }
+.structure form input[type=checkbox] { accent-color: #17568b; width: 17px; height: 17px; vertical-align: middle; display: inline; margin: 0; }
+.permission-table { overflow-x: auto; }
+.permission-table table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.permission-table :is(th,td) { text-align: center; padding: 15px 8px; border-bottom: 1px solid var(--line); color: #64748b; }
+.permission-table th:first-child { text-align: left; color: var(--blue); }
+.permission-table thead { background: #f0f5fa; font-size: 13px; }
+.permission-table .yes { color: #056251; background: #e2f7f0; font-weight: bold; border-radius: 8px; padding: 5px 9px; }
+@media (max-width: 720px) {
+  .permission-table th:first-child { position: sticky; left: 0; background: white; min-width: 85px; }
+  .permission-table :is(td,th) { padding: 10px 5px; }
+  .structure form { padding: 12px; }
+  .structure form label { flex-basis: 100%; }
 }

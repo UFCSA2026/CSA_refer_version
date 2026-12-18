@@ -1,3 +1,4 @@
+import { assignBoard, changeManagement, management, defaultLimits } from "./editor-management.js";
 import { queueSync } from "./editor-sync.js";
 import { logActivity } from "./editor-activity.js";
 import { profileData, forumByline, publicName } from "./public/member-fields.js";
@@ -128,7 +129,7 @@ export async function checkSession(storage, { user, hash, portal, key }, adminOn
   const account = await findAccount(storage, user);
   if (!account?.verified || account.record.disabled || session.verifier !== account.record.hash) return false;
   if (portal === "student") return hasUserLogin(user, account.record) && { level: "student" };
-  return isAdmin(account) && permissions(user, account);
+  return isAdmin(account) && permissions(user, account, await management(storage));
 }
 
 export const forumAlias = (id) => "Gator " + id.slice(0, 8).toUpperCase();
@@ -194,7 +195,7 @@ async function login(db, credentials) {
     if (portal === "admin" && !isAdmin(current)) return reply({ error: "admin" }, 403);
     if (portal === "admin") await logActivity(tx, user, "Signed in");
     await tx.put(sessionKey(user, portal), record);
-    return reply({ token, canPublish: portal === "admin" && permissions(user, current).publish });
+    return reply({ token, canPublish: portal === "admin" && permissions(user, current, await management(tx)).publish });
   });
 }
 
@@ -372,20 +373,20 @@ async function grantInitialManager(tx, user, account) {
   return { ...account, record };
 }
 
-function permissions(user, account) {
-  const president = owner(user);
-  const delegated = isAdmin(account) && account.record.level === "manager" && account.record.adminManagement === true;
-  if (president || delegated)
-    return { level: president ? "president" : "manager", admins: true, students: true, edit: true, upload: true, publish: true };
+function permissions(user, account, settings) {
+  if (owner(user))
+    return { level: "president", admins: true, students: true, edit: true, upload: true, publish: true };
   if (!isAdmin(account)) return { level: "student" };
   const level = account.record.level ?? "editor";
-  const edit = level === "editor" || level === "manager";
+  const limits = settings?.roles[level] ?? defaultLimits;
+  const edit = (level === "editor" || level === "manager") && limits.edit;
   return {
     level,
+    ...(level === "manager" && account.record.adminManagement === true && { admins: true }),
     students: level === "manager",
     edit,
-    upload: edit && account.record.upload !== false,
-    publish: edit && account.record.publish !== false,
+    upload: edit && limits.upload && account.record.upload !== false,
+    publish: edit && limits.publish && account.record.publish !== false,
   };
 }
 function assignment(body) {
@@ -397,7 +398,7 @@ function assignment(body) {
     publish: body.level !== "viewer" && body.publish === true,
   };
 }
-function summary(user, account) {
+function summary(user, account, settings) {
   const a = account?.record;
   return {
     user,
@@ -405,7 +406,10 @@ function summary(user, account) {
     membership: a?.membership || "student",
     owner: owner(user),
     userLogin: hasUserLogin(user, a),
-    access: permissions(user, account),
+    access: permissions(user, account, settings),
+    ...(settings && isAdmin(account) && { individual: permissions(user, account) }),
+    position: a?.position || "officer",
+    department: a?.department || "",
     disabled: !!a?.disabled,
     muted: !!a?.muted,
     verified: owner(user) || account.verified,
@@ -448,6 +452,7 @@ async function manageMember(tx, actor, target, account, access, body) {
       return fail("invalid");
     if (next.membership !== body.previous) return fail("stale", 409);
     next.membership = body.board ? "board" : "member";
+    if (!(await assignBoard(tx, next, body))) return fail("invalid");
     if (body.title !== undefined) {
       if (typeof body.title !== "string" || body.title.length > 60) return fail("invalid");
       next[isAdmin(account) ? "memberTitle" : "title"] = body.title.trim();
@@ -480,7 +485,8 @@ async function manageMember(tx, actor, target, account, access, body) {
 
   if (
     body.action === "member-access" &&
-    (next.membership !== account.record.membership || body.title !== undefined)
+    (next.membership !== account.record.membership || body.title !== undefined ||
+      next.department !== account.record.department || next.position !== account.record.position)
   )
     await logActivity(
       tx,
@@ -495,6 +501,22 @@ async function manageMember(tx, actor, target, account, access, body) {
 
 export async function accountRequest(request, db, credentials, path) {
   const user = credentials.user;
+  if (path === "/api/management") {
+    const access = await checkSession(db, credentials);
+    if (!access?.students) return fail("denied", 403);
+    if (request.method === "GET") return reply(await management(db));
+    if (request.method !== "POST") return fail("method", 405);
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body.action !== "string") return fail("invalid");
+    if (body.action === "role" && !(await confirm(db, user, body.current))) return fail("current", 403);
+    return db.transaction(async tx => {
+      const live = await checkSession(tx, credentials);
+      if (!live?.students) return fail("denied", 403);
+      const result = await changeManagement(tx, user, live, body);
+      if (typeof result !== "string") return reply(result);
+      return fail(result, result === "denied" ? 403 : result === "stale" ? 409 : 400);
+    });
+  }
   if (path === "/api/registration-requests") {
     if (!(await checkSession(db, credentials))?.admins) return fail("denied", 403);
     if (request.method !== "GET") return fail("method", 405);
@@ -513,6 +535,7 @@ export async function accountRequest(request, db, credentials, path) {
   if (request.method === "GET") {
     if (privileged) {
       const rows = [];
+      const settings = await management(db);
       if (access.admins) rows.push(summary("president", await findAccount(db, "president")));
       for (const prefix of ["account:", "member:"]) {
         const records = await db.list({ prefix });
@@ -522,7 +545,7 @@ export async function accountRequest(request, db, credentials, path) {
             key,
             record,
             verified: prefix === "account:" || record.verified === true,
-          });
+          }, settings);
 
           row.profile = { ...row.profile };
           delete row.profile.bio;
@@ -535,6 +558,7 @@ export async function accountRequest(request, db, credentials, path) {
             // Dual accounts also have a user profile. Expose membership separately from portal grants.
             rows.push({
               ...row,
+              individual: undefined,
               role: "student",
               access: { level: "student" },
               title: record.memberTitle || "",
@@ -627,7 +651,7 @@ export async function accountRequest(request, db, credentials, path) {
           !["student", "member", "board"].includes(body.membership) ||
           typeof body.title !== "string" ||
           body.title.length > 60 ||
-          Object.keys(body).some((key) => !["email", "action", "membership", "title"].includes(key))
+          Object.keys(body).some((key) => !["email", "action", "membership", "title", "position", "department"].includes(key))
         )
           return fail("invalid");
         // A dual account's organization title is separate from its portal title.
@@ -636,6 +660,7 @@ export async function accountRequest(request, db, credentials, path) {
           membership: body.membership,
           [admin ? "memberTitle" : "title"]: body.title.trim(),
         };
+        if (!(await assignBoard(tx, next, body))) return fail("invalid");
         await tx.put(account.key, next);
         await queueSync(tx, "profile", target);
         await logActivity(

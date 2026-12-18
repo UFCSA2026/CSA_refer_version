@@ -129,6 +129,8 @@ async function profile(db, env, user) {
         ...profileData(account.profile || {}, false),
         forumSettings: account.forumSettings,
         memberTitle: account.memberTitle || "",
+        department: account.department,
+        position: account.position,
         pendingAdmin: !!account.pendingAdmin,
       }),
       Number(!!account.disabled),
@@ -139,6 +141,15 @@ async function profile(db, env, user) {
 }
 
 async function syncOne(db, env, { kind, value, id, at }) {
+  if (kind === "management") {
+    const settings = value;
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS ufcsa_management (revision INTEGER PRIMARY KEY, settings TEXT NOT NULL)").run();
+    const json = JSON.stringify(settings);
+    await env.DB.prepare("INSERT OR REPLACE INTO ufcsa_management VALUES (?,?)").bind(settings.revision, json).run();
+    return env.BACKUPS.put("management/v" + settings.revision + ".json", json, {
+      httpMetadata: { contentType: "application/json" },
+    });
+  }
   if (kind === "folders") return mirrorLibrary(env, "folders", await db.get("library-folders"));
   if (kind === "placement")
     return mirrorLibrary(env, value, { folder: (await db.get("media:" + value)).folder });

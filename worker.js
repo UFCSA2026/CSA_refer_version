@@ -152,7 +152,7 @@ export class SiteEditor extends DurableObject {
     const publish = path === "/api/site" && request.method === "PUT";
     const upload = path === "/api/media" && request.method === "POST";
     const draftImage = read && path.startsWith("/api/media/") && mediaId(path.slice(4));
-    if (["/api/me", "/api/accounts", "/api/registration-requests", "/api/password"].includes(path)) {
+    if (["/api/me", "/api/management", "/api/accounts", "/api/registration-requests", "/api/password"].includes(path)) {
       const auth = await sessionCredentials(request);
       return auth ? accountRequest(request, db, auth, path) : reply(null, 401);
     }
@@ -278,7 +278,7 @@ export default {
     }
     if (
       request.method === "POST" &&
-      (isAuthRoute(pathname) || ["/api/password", "/api/accounts", "/api/me", "/api/forum"].includes(pathname))
+      (isAuthRoute(pathname) || ["/api/password", "/api/management", "/api/accounts", "/api/me", "/api/forum"].includes(pathname))
     ) {
       if (request.headers.get("content-type")?.split(";")[0].trim() !== "application/json")
         return reply(null, 415);
