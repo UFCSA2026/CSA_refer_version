@@ -125,6 +125,12 @@ export class SiteEditor extends DurableObject {
           initializeSync(tx, (await tx.get("site")) ?? { version: 0, data: model }),
         );
       }
+      // Older publications still contain the original Instagram handle. Leave
+      // custom URLs and stored version history untouched.
+      const legacyInstagram = "https://instagram.com/uf.csa";
+      if (site.data.instagram === legacyInstagram) site.data.instagram = model.instagram;
+      if (site.data.directory.gallery?.link === legacyInstagram)
+        site.data.directory.gallery.link = site.data.instagram;
       const response = reply(site);
       response.headers.set(
         "X-UFCSA-Sync",

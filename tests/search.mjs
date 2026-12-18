@@ -29,6 +29,10 @@ for (const page of pages) {
     assert(html.includes(`rel="canonical" href="${origin + path}"`));
     assert(html.includes('hreflang="x-default"'));
     assert(!html.includes('id="site-schema"'));
+    const footer = html.split("<footer>")[1].split("</footer>")[0];
+    assert.match(footer, /<button id="wechat-open" type="button" aria-haspopup="dialog">\s*<svg/);
+    assert(footer.includes(i ? "微信公众号" : "WeChat"));
+    assert.match(footer, /class="footer-instagram" href="https:\/\/www\.instagram\.com\/ufcsa\?[^"]+" target="_blank" rel="noopener noreferrer"[^>]*>\s*<svg/);
     assert(html.includes('class="brand"') && html.includes("<footer><div"));
   }
 }

@@ -30,6 +30,22 @@ export function showSite(data, options) {
   if (!hydrate) $("header").innerHTML = view.header;
   if (!hydrate) $("footer").innerHTML = view.footer;
   $("#lang").onclick = onLanguage;
+  $("#wechat-open")?.addEventListener("click", () => {
+    const modal = document.createElement("dialog");
+    modal.className = "wechat-dialog";
+    modal.setAttribute("aria-labelledby", "wechat-heading");
+    modal.innerHTML = `<section>
+      <button type="button" aria-label="${t("Close", "关闭")}" autofocus>×</button>
+      <h2 id="wechat-heading">${t("UFCSA on WeChat", "佛大 CSA 微信公众号")}</h2>
+      <p>${t("Scan with WeChat to follow our official account.", "请用微信扫一扫，关注我们的公众号。")}</p>
+      <img src="/ufcsa-wechat.jpg" width="906" height="879" alt="${t("UFCSA WeChat official account QR code", "佛大 CSA 微信公众号二维码")}">
+    </section>`;
+    modal.querySelector("button").onclick = () => modal.close();
+    modal.onclick = event => { if (event.target === modal) modal.close(); };
+    modal.onclose = () => modal.remove();
+    document.body.append(modal);
+    modal.showModal();
+  });
   $("#menu").onclick = () => {
     const open = $("nav").classList.toggle("open");
     $("#menu").setAttribute("aria-expanded", open);
@@ -72,7 +88,23 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
       `<a href="${pageUrl(lang, entry)}">${tr(entry.title)}</a>`).join("")}</div></section>
     <section><h2>${t("Connect", "联系我们")}</h2>
       <a href="mailto:${esc(data.email)}">${esc(data.email)}</a>
-      <a href="${esc(data.instagram)}">Instagram <span class="arrow" aria-hidden="true">→</span></a>
+      <a class="footer-instagram" href="${esc(data.instagram)}" target="_blank" rel="noopener noreferrer"
+        aria-label="${t("UFCSA on Instagram (opens in a new tab)", "UFCSA 的 Instagram（在新标签页打开）")}">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <rect x="2" y="2" width="20" height="20" rx="6"/>
+          <circle cx="12" cy="12" r="4.6"/>
+          <circle cx="17.7" cy="6.3" r="1.25" fill="currentColor" stroke="none"/>
+        </svg>
+        Instagram <span class="arrow" aria-hidden="true">→</span>
+      </a>
+      <button id="wechat-open" type="button" aria-haspopup="dialog">
+        <svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M9.3 16.3a10 10 0 0 1-3.8-.7l-3.3 1.7.9-3A6.5 6.5 0 0 1 .4 9.1c0-4 4-7.2 8.9-7.2 4.5 0 8.2 2.7 8.8 6.2-5.1-.7-9.6 2.8-8.8 8.2Z"/>
+          <path d="M23.7 15c0-3.3-3.1-6-6.9-6s-6.8 2.7-6.8 6 3 5.9 6.8 5.9c1 0 2-.2 2.9-.5l2.7 1.6-.7-2.6a5.7 5.7 0 0 0 2-4.4Z"/>
+          <g fill="var(--blue)"><circle cx="6" cy="7" r="1.1"/><circle cx="12" cy="7" r="1.1"/><circle cx="14.5" cy="13.5" r=".9"/><circle cx="19.3" cy="13.5" r=".9"/></g>
+        </svg>
+        ${t("WeChat", "微信公众号")}
+      </button>
       <a href="${esc(data.links)}">${t("All links", "更多链接")} <span class="arrow" aria-hidden="true">→</span></a>
     </section>
     <div class="footer-base"><span>© ${new Date().getFullYear()} UFCSA · ${t("Gainesville, Florida", "佛罗里达州盖恩斯维尔")}</span>
