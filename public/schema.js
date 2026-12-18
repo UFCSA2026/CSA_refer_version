@@ -1,5 +1,5 @@
 import { bundledPhotos, homeSections, mediaId, sectionTemplates } from "./layout.js";
-import { validDay, validTime } from "./event-calendar.js";
+import { validDay, validTime, validInterval } from "./event-calendar.js";
 import { resourceGroups } from "./resource-groups.js";
 import { searchDescriptionLimit, searchTitleLimit } from "./search-settings.js";
 
@@ -55,9 +55,12 @@ const galleryPhoto = (value) => fields(value, { image: (source) => image(source,
 const calendarEvent = (value) => fields(value, {
   day: validDay, title: pair, details: optionalPair, body: optionalPair, link: optionalLink,
   photos: (photos) => arrayOf(photos, 40, galleryPhoto),
-}, { start: validTime, end: value => value === "" || validTime(value) });
+}, { hidden: bool, linkLabel: optionalPair, start: validTime, end: value => value === "" || validTime(value) });
 const calendar = (value) => fields(value, {
   hidden: bool, items: (items) => arrayOf(items, 60, calendarEvent),
+}, {
+  upcomingTitle: pair, galleryTitle: pair, upcomingEmpty: pair, galleryEmpty: pair,
+  showUpcoming: bool, showGallery: bool, autoplay: bool, compact: bool, seconds: validInterval,
 });
 
 function section(value, home) {

@@ -1,4 +1,4 @@
-import { groupEvents, schedule, eventTime } from "./event-calendar.js";
+import { calendarDefaults, groupEvents, schedule, eventTime, validInterval } from "./event-calendar.js";
 import { bundledPhotos, mediaId } from "./layout.js";
 
 const esc = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;")
@@ -19,7 +19,9 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false) {
   const zh = lang === "zh";
   const tr = pair => esc(pair[+zh]);
   const { upcoming, past } = groupEvents(calendar.items, now);
-  if (!home && !upcoming.length && !past.length) return "";
+  const settings = { ...calendarDefaults, ...calendar };
+  if (!settings.showUpcoming && !settings.showGallery) return "";
+  if (!home && !upcoming.length && !past.length && !calendar.upcomingEmpty && !calendar.galleryEmpty) return "";
 
   function card(item, index, slider) {
     const title = tr(item.title);
@@ -30,7 +32,7 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false) {
     const poster = photos.length ? `<a class="calendar-cover" data-photo-index="${calendar.items.indexOf(item)}" href="${src}" aria-label="${zh ? "查看图片" : "View photos"} · ${title} (${photos.length})">${image}<span aria-hidden="true">${count}</span></a>`
       : `<div class="calendar-cover fallback">${image}<strong>UFCSA</strong></div>`;
     const label = /^https:\/\/gatorconnect\.ufl\.edu\//i.test(item.link) ? "GatorConnect" : zh ? "活动详情" : "Event details";
-    const link = https(item.link) ? `<a class="calendar-link" href="${esc(item.link)}" target="_blank" rel="noopener noreferrer">${label} ↗</a>` : "";
+    const link = https(item.link) ? `<a class="calendar-link" href="${esc(item.link)}" target="_blank" rel="noopener noreferrer">${tr(item.linkLabel || ["", ""]) || label} ↗</a>` : "";
     const info = schedule(item);
     const time = eventTime(info, zh);
     const when = item.day + (time ? "T" + info.start : "");
@@ -51,21 +53,23 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false) {
     <button type="button" data-play>${zh ? "暂停" : "Pause"}</button>
   </div>` : "";
   const marker = home ? 'id="events" data-builder-section="events"' : 'data-builder-section="calendar"';
-  return `<div class="event-calendar" ${marker}>
-    <section class="calendar-upcoming" aria-labelledby="next-events">
-      <div class="wrap event-heading"><h2 id="next-events">${zh ? "近期活动" : "Upcoming Events"}</h2>${controls}</div>
+  const slider = `<section class="calendar-upcoming" aria-labelledby="next-events">
+      <div class="wrap event-heading"><h2 id="next-events">${tr(settings.upcomingTitle)}</h2>${controls}</div>
       ${upcoming.length ? `<div class="event-stage">${upcoming.map((item, i) => card(item, i, true)).join("")}</div>`
-        : `<p class="wrap">${zh ? "暂无近期活动，敬请期待。" : "Check back soon for new events."}</p>`}
-    </section>
-    <section class="wrap event-gallery"><h2>${zh ? "活动相册" : "Gallery"}</h2>
+        : `<p class="wrap">${tr(settings.upcomingEmpty)}</p>`}
+    </section>`;
+  const gallery = `<section class="wrap event-gallery"><h2>${tr(settings.galleryTitle)}</h2>
       ${past.length ? `<div class="event-grid">${past.map((item, i) => card(item, i, false)).join("")}</div>`
-        : `<p>${zh ? "暂无活动照片。" : "Event photos will appear here."}</p>`}
+        : `<p>${tr(settings.galleryEmpty)}</p>`}
       ${home ? `<a class="all-events" href="/${lang}/events">${zh ? "查看全部活动" : "View all events"} →</a>` : ""}
-    </section>
+    </section>`;
+  return `<div class="event-calendar" ${marker}${settings.compact ? " data-compact" : ""}>
+    ${settings.showUpcoming ? slider : ""}
+    ${settings.showGallery ? gallery : ""}
   </div>`;
 }
 
-function carousel(root, zh) {
+function carousel(root, zh, calendar) {
   const stage = root.querySelector(".event-stage");
   const controls = root.querySelector(".event-controls");
   if (!controls) return () => {};
@@ -75,7 +79,8 @@ function carousel(root, zh) {
   while (stage.children.length < 5) stage.append(...originals.map(node => node.cloneNode(true)));
   const slides = [...stage.children];
   const play = controls.querySelector("[data-play]");
-  let paused = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const seconds = validInterval(calendar.seconds) ? calendar.seconds : calendarDefaults.seconds;
+  let paused = calendar.autoplay === false || matchMedia("(prefers-reduced-motion: reduce)").matches;
   let index = 0, timer, touch;
   function arm() {
     clearTimeout(timer);
@@ -86,7 +91,7 @@ function carousel(root, zh) {
       if (stage.matches(":focus-within")) return;
       if (document.querySelector("dialog[open]")) arm();
       else move(1);
-    }, 5000);
+    }, seconds * 1000);
   }
   function move(step) {
     index = (index + step + slides.length) % slides.length;
@@ -133,12 +138,12 @@ export function bindCalendar(root, calendar, lang, images) {
     const current = upcoming.map(item => calendar.items.indexOf(item)).join(",");
     if (key !== current) {
       stop?.();
-      if (key !== undefined || container.querySelectorAll(".event-stage article").length !== upcoming.length) {
+      if (key !== undefined || container.querySelectorAll(".event-stage article").length !== (calendar.showUpcoming === false ? 0 : upcoming.length)) {
         container.outerHTML = calendarHtml(calendar, lang, images, now, home);
         container = root.querySelector(".event-calendar");
       }
       key = current;
-      stop = carousel(container, lang === "zh");
+      stop = carousel(container, lang === "zh", calendar);
       bindPhotos(container, calendar, lang, images);
     }
     timer = setTimeout(sync, 60000 - Date.now() % 60000 + 20);
@@ -156,12 +161,13 @@ export function bindCalendar(root, calendar, lang, images) {
 }
 export function bindPhotos(root, calendar, lang, images) {
   const zh = lang === "zh";
-  for (const cover of root.querySelectorAll(".calendar-cover")) {
+  for (const cover of root.querySelectorAll(".calendar-cover[data-photo-index]")) {
     cover.onclick = (event) => {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-      event.preventDefault();
       const item = calendar.items[Number(cover.dataset.photoIndex)];
-      const photos = photosFor(item, images);
+      const photos = item && photosFor(item, images);
+      if (!photos?.length) return;
+      event.preventDefault();
       const dialog = document.createElement("dialog");
       dialog.className = "calendar-viewer";
       dialog.setAttribute("aria-label", item.title[+zh]);

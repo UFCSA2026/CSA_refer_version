@@ -100,7 +100,10 @@ if (isPreview) {
       }
     });
     const route = publicRoute(location.pathname);
-    if (!accountPage && route && (!route.slug || findPage(site.data, route.slug))) enableNavigation(site.data);
+    if (!accountPage && route && (!route.slug || findPage(site.data, route.slug))) {
+      enableNavigation(site.data);
+      watchPublications(site);
+    }
   } else
     main.textContent = t(
       "The site could not load. Please try again.",
@@ -126,9 +129,10 @@ async function currentViewer() {
   }
 }
 
-async function loadSite(useSeed = true) {
+async function loadSite(useSeed = true, version) {
   try {
-    const response = await fetch("/api/site", { cache: "no-store" });
+    const headers = version === undefined ? {} : { "If-None-Match": `W/"site-${version}"` };
+    const response = await fetch("/api/site", { cache: "no-store", headers });
     if (response.ok) return await response.json();
   } catch {}
   if (!useSeed) return null;
@@ -161,6 +165,37 @@ async function transition(update) {
   // Fast follow-up clicks can cancel the visual effect while the render succeeds.
   change.ready.catch(() => {});
   await change.updateCallbackDone;
+}
+
+// Never push an editor draft into a visitor's tab. Check the published version
+// on return and when another tab publishes, without blocking navigation.
+function watchPublications(site) {
+  let checking = false;
+  async function refresh() {
+    if (document.hidden || checking) return;
+    const route = publicRoute(location.pathname);
+    if (!route || (route.slug && route.slug !== "events")) return;
+    checking = true;
+    try {
+      const latest = await loadSite(false, site.version);
+      if (!latest || latest.version <= site.version || document.hidden) return;
+      if (publicRoute(location.pathname)?.slug !== route.slug || document.querySelector("dialog[open]")) return;
+      if (main.querySelector("input:focus, textarea:focus, .entries details[open], .ask-launcher[aria-expanded=true]")) return;
+      // Navigation and language switching both hold a reference to this object.
+      for (const key of Object.keys(site.data)) delete site.data[key];
+      Object.assign(site.data, latest.data);
+      site.version = latest.version;
+      await render(site.data);
+    } finally {
+      checking = false;
+    }
+  }
+  window.addEventListener("storage", event => {
+    if (event.key === "ufcsa-published-version") refresh();
+  });
+  document.addEventListener("visibilitychange", refresh);
+  window.addEventListener("pageshow", event => { if (event.persisted) refresh(); });
+  setInterval(refresh, 60000);
 }
 
 function enableNavigation(data) {

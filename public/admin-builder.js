@@ -4,7 +4,7 @@ import { homeBlocks, onHome, partnerStats, suborgsDefault, blockId, bundledPhoto
 import { valid } from "./schema.js";
 import { canonicalPath, homeName, searchDescriptionLimit, searchSettings, searchTitleLimit } from "./search-settings.js";
 import { resourceGroup, resourceGroups } from "./resource-groups.js";
-import { namedEvent, validDay, validTime, schedule } from "./event-calendar.js";
+import { calendarDefaults, namedEvent, validDay, validTime, validInterval, schedule } from "./event-calendar.js";
 
 const node = (tag, className = "", content) => {
   const element = document.createElement(tag);
@@ -336,6 +336,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
       revision = null;
       dirty = false;
       try { localStorage.removeItem(storageKey); } catch {}
+      try { localStorage.setItem("ufcsa-published-version", String(version)); } catch {}
       setStatus("Published to the website");
     } catch {
       setStatus("Couldn’t reach the website. Your draft is saved on this device.", true);
@@ -350,7 +351,10 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
 
   function publishError() {
     const pages = draft.layout.pages;
-    const events = pages.find((item) => item.slug === "events").calendar.items;
+    const calendar = eventCalendar();
+    if (!validInterval(calendar.seconds ?? calendarDefaults.seconds))
+      return "Set the event slide interval to a whole number from 2 to 60 seconds.";
+    const events = calendar.items;
     if (events.some((item) => !validDay(item.day)))
       return "Choose a date for each event in Events → Event calendar.";
     if (events.some(item => item.start !== undefined && !validTime(item.start)))
@@ -436,17 +440,8 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     const entry = block();
     inspector.replaceChildren();
     if (selected === "calendar" && page()?.calendar) {
-      const calendar = page().calendar;
-      heading("Event calendar", "Events page");
-      inspector.append(
-        toggle("Show the calendar", !calendar.hidden, (show) => {
-          calendar.hidden = !show;
-          drawOutline();
-          changed();
-        }),
-        node("p", "search-help", "Events move to the gallery at their Gainesville start time. The first photo is the poster."),
-        collection(calendar.items, "calendar", 60),
-      );
+      heading("Event calendar", "Home & Events");
+      calendarEditor(inspector);
       return;
     }
     if (selected === "page") {
@@ -544,19 +539,19 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
       refresh(selected === "page" ? "top" : "section");
       changed();
     }));
-    const visibility = homeEvents ? eventCalendar() : entry;
-    inspector.append(toggle(homeEvents ? "Show calendar on Home and Events" : "Show this section on the website", !visibility.hidden, (value) => {
-      visibility.hidden = !value;
+    if (homeEvents) {
+      calendarEditor(inspector);
+      return;
+    }
+    inspector.append(toggle("Show this section on the website", !entry.hidden, (value) => {
+      entry.hidden = !value;
       drawOutline();
       changed();
     }));
     const content = node("div", "builder-fields");
     inspector.append(content);
     if (entry.type === "builtin") {
-      if (homeEvents) {
-        content.append(node("p", "search-help", "Upcoming events rotate every five seconds until their Gainesville start time. The first photo is the poster."),
-          collection(visibility.items, "calendar", 60));
-      } else if (entry.id === "events" || entry.id === "directory") {
+      if (entry.id === "events" || entry.id === "directory") {
         const defaults = entry.id === "events" ? homeSections.events : ["Explore UFCSA", "探索学生会"];
         content.append(bilingual(entry, "title", "Section title", false, defaults));
         if (!pageId && !draft.directory.suborgs) {
@@ -647,6 +642,45 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     return actions;
   }
 
+  function calendarEditor(container) {
+    const calendar = eventCalendar();
+    const settings = { ...calendarDefaults, ...calendar };
+    const option = (key, label) => toggle(label, settings[key], value => {
+      calendar[key] = value;
+      changed();
+    });
+    const interval = field("Seconds per slide (2–60)", settings.seconds, value => {
+      calendar.seconds = Number(value);
+    }, { type: "number" });
+    const input = interval.querySelector("input");
+    input.min = 2;
+    input.max = 60;
+    const display = node("details", "builder-item");
+    const controls = node("div", "builder-item-fields");
+    display.append(node("summary", "", "Display, timing & bilingual headings"), controls);
+    controls.append(
+      option("compact", "Compact layout"),
+      option("showUpcoming", "Show upcoming events"),
+      option("autoplay", "Play slides automatically"),
+      interval,
+      bilingual(calendar, "upcomingTitle", "Upcoming heading", false, calendarDefaults.upcomingTitle),
+      bilingual(calendar, "upcomingEmpty", "No upcoming events message", false, calendarDefaults.upcomingEmpty),
+      option("showGallery", "Show gallery"),
+      bilingual(calendar, "galleryTitle", "Gallery heading", false, calendarDefaults.galleryTitle),
+      bilingual(calendar, "galleryEmpty", "Empty gallery message", false, calendarDefaults.galleryEmpty),
+    );
+    container.append(
+      toggle("Show calendar on Home and Events", !calendar.hidden, show => {
+        calendar.hidden = !show;
+        drawOutline();
+        changed();
+      }),
+      display,
+      node("p", "search-help", "Publish once to update Home and Events. Each event moves to Gallery at its Gainesville start time. Move a photo to the top to use it as the poster."),
+      collection(calendar.items, "calendar", 60),
+    );
+  }
+
   function collection(items, type, max) {
     const group = node("div", "builder-collection");
     const name = itemNames[type];
@@ -703,6 +737,11 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
           contents.append(bilingual(entry, "title", "Title", false, undefined, rename));
           if (type === "calendar") {
             Object.assign(entry, schedule(entry));
+            contents.prepend(toggle("Show this event", !entry.hidden, show => {
+              entry.hidden = !show;
+              rename();
+              changed();
+            }));
             contents.append(
               field("Event date (Gainesville)", entry.day, (day) => { entry.day = day; rename(); }, { type: "date" }),
               field("Start time (Gainesville)", entry.start, value => { entry.start = value; rename(); }, { type: "time" }),
@@ -726,7 +765,10 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
           if (type === "events") contents.append(bilingual(entry, "date", "When & where"));
           if (type !== "resources" && type !== "calendar") contents.append(photoField(entry));
           contents.append(urlField(entry));
-          if (type === "calendar") contents.append(collection(entry.photos, "gallery", 40));
+          if (type === "calendar") contents.append(
+            bilingual(entry, "linkLabel", "Link text (optional)"),
+            collection(entry.photos, "gallery", 40),
+          );
         }
         details.append(summary, contents);
         list.append(details);
@@ -734,7 +776,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
         function itemTitle() {
           if (type === "events" || type === "calendar") {
             const label = [entry.day, entry.start, title(entry.title)].filter(Boolean).join(" · ");
-            return namedEvent(entry) ? label : label + " (not shown)";
+            return !entry.hidden && namedEvent(entry) ? label : label + " (not shown)";
           }
           return type === "gallery" && !entry.caption?.some(Boolean) ? "Photo " + (index + 1) : title(entry.title || entry.caption);
         }

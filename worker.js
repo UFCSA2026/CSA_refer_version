@@ -131,7 +131,11 @@ export class SiteEditor extends DurableObject {
       if (site.data.instagram === legacyInstagram) site.data.instagram = model.instagram;
       if (site.data.directory.gallery?.link === legacyInstagram)
         site.data.directory.gallery.link = site.data.instagram;
-      const response = reply(site);
+      const etag = `W/"site-${site.version}"`;
+      const response = request.headers.get("If-None-Match") === etag
+        ? new Response(null, { status: 304, headers: { "Cache-Control": "no-store" } })
+        : reply(site);
+      response.headers.set("ETag", etag);
       response.headers.set(
         "X-UFCSA-Sync",
         state.get("synced-version") === site.version ? "complete" : "pending",

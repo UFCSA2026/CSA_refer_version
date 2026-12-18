@@ -109,6 +109,32 @@ assert.match(en, /Board Game Night/);
 assert.doesNotMatch(en, /New event|2345678/);
 assert.match(await markup("/zh/events"), /阿卡贝拉招新/);
 const home = await markup("/en");
+assert.match(home, /data-compact/);
+const settings = {
+  upcomingTitle: ["Next on campus", "校园预告"], galleryTitle: ["Recaps", "活动回顾"],
+  upcomingEmpty: ["Coming soon", "敬请期待"], galleryEmpty: ["No photos yet", "暂无照片"],
+  compact: false, seconds: 8, autoplay: false, showGallery: true, showUpcoming: true,
+};
+Object.assign(saved, settings);
+saved.items[0].linkLabel = ["Details here", "查看详情"];
+assert(valid(data));
+for (const path of ["/en", "/en/events", "/zh", "/zh/events"]) {
+  const view = await markup(path);
+  const zh = path.startsWith("/zh");
+  assert(view.includes(settings.upcomingTitle[+zh]) && view.includes(settings.galleryTitle[+zh]));
+  assert(view.includes(saved.items[0].linkLabel[+zh]));
+  assert.doesNotMatch(view, /data-compact/);
+}
+saved.items[0].hidden = true;
+saved.showGallery = false;
+assert.doesNotMatch(await markup("/en"), /event-gallery|12854634/);
+for (const invalid of [0, 1, 5.5, 61, "5"]) {
+  saved.seconds = invalid;
+  assert(!valid(data));
+}
+delete saved.items[0].hidden;
+delete saved.items[0].linkLabel;
+for (const key of Object.keys(settings)) delete saved[key];
 const order = ['id="top"', "Upcoming Events", "Gallery", "Explore UFCSA", "Join our community", "Partner with us", "partner-stats"];
 let last = -1;
 for (const text of order) {

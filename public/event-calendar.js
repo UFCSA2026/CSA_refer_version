@@ -1,3 +1,13 @@
+export const calendarDefaults = {
+  upcomingTitle: ["Upcoming Events", "近期活动"],
+  galleryTitle: ["Gallery", "活动相册"],
+  upcomingEmpty: ["Check back soon for new events.", "暂无近期活动，敬请期待。"],
+  galleryEmpty: ["Event photos will appear here.", "暂无活动照片。"],
+  showUpcoming: true, showGallery: true, autoplay: true, compact: true, seconds: 5,
+};
+
+export const validInterval = value => Number.isInteger(value) && value >= 2 && value <= 60;
+
 export const newEventTitle = ["New event", "新活动"];
 export const orientationPoster = "/orientation-2026.jpg";
 export const csaEventsUrl = "https://gatorconnect.ufl.edu/organization/csa/events";
@@ -101,7 +111,7 @@ export function groupEvents(items, now = new Date()) {
   const current = today + "T" + parts.hour + ":" + parts.minute;
   const upcoming = [], past = [], keys = new Map();
   for (const item of items) {
-    if (!validDay(item.day) || !namedEvent(item)) continue;
+    if (item.hidden || !validDay(item.day) || !namedEvent(item)) continue;
     const { start } = schedule(item);
     // Legacy date-only events stay upcoming through the day.
     const key = item.day + "T" + (validTime(start) ? start : "24:00");
