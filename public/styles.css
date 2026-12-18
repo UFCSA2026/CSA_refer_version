@@ -1817,6 +1817,14 @@ main:has(> #top) > :is(.event-calendar, .partner-showcase, #join, #partners, .co
   z-index: -1;
   background: linear-gradient(90deg, #041d47fa, #041d47dd 32%, #041d4770 63%, #041d4710);
 }
+/* Keep the portrait clear of the copy without changing custom CMS covers. */
+.sponsor-portrait > img {
+  left: auto;
+  width: 66%;
+  object-position: center 41%;
+  mask-image: linear-gradient(90deg, transparent, #0003 30%, black 53%);
+}
+.sponsor-hero.sponsor-portrait::after { background: none; }
 .sponsor-kicker {
   display: flex;
   gap: 14px;
@@ -1900,6 +1908,15 @@ main:has(> #top) > :is(.event-calendar, .partner-showcase, #join, #partners, .co
 .sponsor-invite .btn { flex: none; background: white; color: var(--blue); }
 .sponsor-invite .btn:is(:hover,:focus-visible) { color: #bd3d08; }
 @media (max-width: 760px) {
+  .sponsor-portrait { padding-top: 0; }
+  .sponsor-portrait > img {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: clamp(230px, 68vw, 340px);
+    object-position: center 46%;
+    mask-image: linear-gradient(black 67%, transparent);
+  }
   .sponsor-hero::after { background: linear-gradient(90deg, #041d47f5, #041d4799); }
   .sponsor-hero p { max-width: 100%; }
   .sponsor-page .platinum-logos button[data-partner] { flex-basis: min(100%, 420px); }

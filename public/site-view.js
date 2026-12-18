@@ -246,8 +246,8 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     ];
     const contact = `<button type="button" class="btn partner-contact" aria-haspopup="dialog">${tr(sponsors.action)} <span aria-hidden="true">↗</span></button>`;
     return `<section id="partners" class="sponsor-page" ${marker}>
-      <div class="sponsor-hero">
-        ${photo(item.image ? item : { image: "/campus.jpg" }, true)}
+      <div class="sponsor-hero${item.image ? "" : " sponsor-portrait"}">
+        ${photo(item.image ? item : { image: "/partner-cover.jpg" }, true)}
         <div class="wrap"><div class="sponsor-kicker">UFCSA · ${tr(page.title)}</div>
         <h1>${tr(item.title)}</h1><p>${tr(item.body)}</p>${contact}</div>
       </div>
