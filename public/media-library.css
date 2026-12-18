@@ -1,12 +1,12 @@
 .media-library,
 .media-modal {
-  --line: #d7e0ec;
-  --sub: #4c6280;
+  --line: var(--theme-line);
+  --sub: var(--theme-muted);
   font:
     15px/1.5 system-ui,
     "Microsoft YaHei",
     sans-serif;
-  color: #112f58;
+  color: var(--theme-text);
 }
 .media-heading,
 .media-toolbar,
@@ -41,7 +41,7 @@
 .media-library select,
 .media-edit input:not([type="checkbox"]) {
   background: white;
-  border: 1px solid #b8c8dd;
+  border: 1px solid var(--theme-border);
   padding: 11px 14px;
   font: inherit;
   color: inherit;
@@ -54,7 +54,7 @@
 }
 .media-message:not(:empty) {
   padding: 12px 16px;
-  background: #e9f2ff;
+  background: var(--theme-soft);
   border-radius: 10px;
   margin-bottom: 20px;
 }
@@ -69,12 +69,12 @@
   border-radius: 15px;
   overflow: hidden;
   background: white;
-  box-shadow: 0 4px 14px #09285a06;
+  box-shadow: 0 4px 14px rgb(var(--theme-rgb) / 0.02);
 }
 .media-thumb {
   aspect-ratio: 16/10;
   position: relative;
-  background: #e1ebf6;
+  background: var(--theme-soft);
 }
 .media-thumb img {
   position: absolute;
@@ -132,18 +132,18 @@ a.media-path:hover {
 }
 .media-tools button:hover,
 .media-heading button:not(.btn):hover {
-  color: #b8390f;
+  color: var(--theme-action);
 }
 .media-tools .media-use,
 .media-more {
-  background: #153765;
+  background: var(--theme-text);
   color: white;
   border-radius: 7px;
   padding: 7px 11px;
 }
 .media-tools .media-use:hover {
   color: white;
-  background: #245ba1;
+  background: var(--theme-link);
 }
 .media-more {
   margin: 16px 0;
@@ -151,7 +151,7 @@ a.media-path:hover {
 .media-info output:not(:empty),
 .media-modal form output:not(:empty) {
   display: block;
-  color: #96400b;
+  color: var(--theme-link);
   margin-top: 8px;
   font-size: 14px;
 }
@@ -182,7 +182,7 @@ dialog.media-edit {
   width: 100%;
   height: 160px;
   object-fit: contain;
-  background: #f1f5fa;
+  background: var(--theme-wash);
   border-radius: 10px;
 }
 .media-edit input[type="file"] {
@@ -201,7 +201,7 @@ dialog.media-edit {
 .media-check input {
   width: 18px;
   height: 18px;
-  accent-color: var(--blue);
+  accent-color: var(--theme-text);
 }
 .media-edit .media-check {
   flex-wrap: nowrap;
@@ -260,10 +260,10 @@ dialog.media-edit {
   clip-path: polygon(0 0, 40% 0, 55% 18%, 100% 18%, 100% 100%, 0 100%);
 }
 .folder-bar button:hover {
-  border-color: #486593;
+  border-color: var(--theme-muted);
 }
 .folder-bar button[aria-pressed="true"] {
-  background: #113769;
+  background: var(--theme-text);
   color: white;
 }
 .folder-bar span {
@@ -276,7 +276,7 @@ dialog.media-edit {
   height: 100%;
   position: absolute;
   inset: 0;
-  background: #11243d;
+  background: var(--theme-text);
 }
 .media-thumb {
   display: grid;
@@ -284,7 +284,7 @@ dialog.media-edit {
 }
 .media-preview-button {
   background: white;
-  border: 1px solid #bed1e8;
+  border: 1px solid var(--theme-border);
   padding: 10px 16px;
   border-radius: 9px;
 }
@@ -293,7 +293,7 @@ dialog.media-edit {
   display: block;
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid #b8c8dd;
+  border: 1px solid var(--theme-border);
   border-radius: 9px;
   font: inherit;
   color: inherit;

@@ -132,14 +132,14 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
         <svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <path d="M9.3 16.3a10 10 0 0 1-3.8-.7l-3.3 1.7.9-3A6.5 6.5 0 0 1 .4 9.1c0-4 4-7.2 8.9-7.2 4.5 0 8.2 2.7 8.8 6.2-5.1-.7-9.6 2.8-8.8 8.2Z"/>
           <path d="M23.7 15c0-3.3-3.1-6-6.9-6s-6.8 2.7-6.8 6 3 5.9 6.8 5.9c1 0 2-.2 2.9-.5l2.7 1.6-.7-2.6a5.7 5.7 0 0 0 2-4.4Z"/>
-          <g fill="var(--blue)"><circle cx="6" cy="7" r="1.1"/><circle cx="12" cy="7" r="1.1"/><circle cx="14.5" cy="13.5" r=".9"/><circle cx="19.3" cy="13.5" r=".9"/></g>
+          <g fill="var(--theme-band)"><circle cx="6" cy="7" r="1.1"/><circle cx="12" cy="7" r="1.1"/><circle cx="14.5" cy="13.5" r=".9"/><circle cx="19.3" cy="13.5" r=".9"/></g>
         </svg>
         ${t("WeChat", "微信")}
       </button>
       <button id="wechat-official" type="button" aria-haspopup="dialog" class="social-link">
         <svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <circle cx="12" cy="12" r="10.5"/>
-          <path fill="var(--blue)" d="M5 12a4 4 0 0 1 4-4h2v2H9a2 2 0 1 0 2 2 4 4 0 1 1 4 4h-2v-2h2a2 2 0 1 0-2-2 4 4 0 0 1-8 0Z"/>
+          <path fill="var(--theme-band)" d="M5 12a4 4 0 0 1 4-4h2v2H9a2 2 0 1 0 2 2 4 4 0 1 1 4 4h-2v-2h2a2 2 0 1 0-2-2 4 4 0 0 1-8 0Z"/>
         </svg>
         ${t("WeChat Official Account", "微信公众号")}
       </button>
