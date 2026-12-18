@@ -4,7 +4,7 @@ import { homeBlocks, onHome, partnerStats, suborgsDefault, blockId, bundledPhoto
 import { valid } from "./schema.js";
 import { canonicalPath, homeName, searchDescriptionLimit, searchSettings, searchTitleLimit } from "./search-settings.js";
 import { resourceGroup, resourceGroups } from "./resource-groups.js";
-import { namedEvent, validDay } from "./event-calendar.js";
+import { namedEvent, validDay, validTime, schedule } from "./event-calendar.js";
 
 const node = (tag, className = "", content) => {
   const element = document.createElement(tag);
@@ -353,6 +353,8 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     const events = pages.find((item) => item.slug === "events").calendar.items;
     if (events.some((item) => !validDay(item.day)))
       return "Choose a date for each event in Events → Event calendar.";
+    if (events.some(item => item.start !== undefined && !validTime(item.start)))
+      return "Choose a Gainesville start time for each new event.";
     if (events.some((item) => item.photos.some((photo) => !photo.image)))
       return "Add a photo or remove the empty image in Events → Event calendar.";
     if (pages.some((item) => !item.slug) || new Set(pages.map((item) => item.slug)).size !== pages.length)
@@ -388,7 +390,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     }
     const entries = !pageId ? homeBlocks(blocks()) : shared() ? [shared(), ...blocks()] : blocks();
     for (const entry of entries) {
-      const name = !pageId && entry.id === "events" ? ["Upcoming & past events", "近期与往期活动"] :
+      const name = !pageId && entry.id === "events" ? ["Upcoming events & gallery", "近期活动与相册"] :
         !pageId && entry.id === "directory" && !entry.title ? ["Explore UFCSA", "探索学生会"] : entry.title || (entry.type === "builtin" && (draft[entry.id]?.title || homeSections[entry.id]));
       layerList.append(outlineRow(title(name), icons[entry.type], selected === entry.id, () => {
         selected = entry.id;
@@ -442,7 +444,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
           drawOutline();
           changed();
         }),
-        node("p", "search-help", "Events move to Past events after midnight in Gainesville. Reorder events on the same date with the arrows."),
+        node("p", "search-help", "Events move to the gallery at their Gainesville start time. The first photo is the poster."),
         collection(calendar.items, "calendar", 60),
       );
       return;
@@ -523,7 +525,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     }
     if (!entry) return;
     const homeEvents = !pageId && entry.id === "events";
-    heading(homeEvents ? "Upcoming & past events" : entry.type === "builtin" ? homeSections[entry.id][0] : sectionTemplates[entry.type].name[0], pageId ? "Page section" : "Home section");
+    heading(homeEvents ? "Upcoming events & gallery" : entry.type === "builtin" ? homeSections[entry.id][0] : sectionTemplates[entry.type].name[0], pageId ? "Page section" : "Home section");
     const list = blocks();
     const shown = pageId ? list : homeBlocks(list);
     const index = shown.indexOf(entry);
@@ -552,7 +554,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     inspector.append(content);
     if (entry.type === "builtin") {
       if (homeEvents) {
-        content.append(node("p", "search-help", "Home shows the first three upcoming and most recent three past events from the Events calendar. Dates use Gainesville time."),
+        content.append(node("p", "search-help", "Upcoming events rotate every five seconds until their Gainesville start time. The first photo is the poster."),
           collection(visibility.items, "calendar", 60));
       } else if (entry.id === "events" || entry.id === "directory") {
         const defaults = entry.id === "events" ? homeSections.events : ["Explore UFCSA", "探索学生会"];
@@ -700,9 +702,12 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
         } else {
           contents.append(bilingual(entry, "title", "Title", false, undefined, rename));
           if (type === "calendar") {
+            Object.assign(entry, schedule(entry));
             contents.append(
               field("Event date (Gainesville)", entry.day, (day) => { entry.day = day; rename(); }, { type: "date" }),
-              bilingual(entry, "details", "Time and location"),
+              field("Start time (Gainesville)", entry.start, value => { entry.start = value; rename(); }, { type: "time" }),
+              field("End time (optional)", entry.end, value => { entry.end = value; }, { type: "time" }),
+              bilingual(entry, "details", "Location"),
             );
           }
           contents.append(bilingual(entry, "body", "Description", true));
@@ -728,7 +733,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
 
         function itemTitle() {
           if (type === "events" || type === "calendar") {
-            const label = [entry.day, title(entry.title)].filter(Boolean).join(" · ");
+            const label = [entry.day, entry.start, title(entry.title)].filter(Boolean).join(" · ");
             return namedEvent(entry) ? label : label + " (not shown)";
           }
           return type === "gallery" && !entry.caption?.some(Boolean) ? "Photo " + (index + 1) : title(entry.title || entry.caption);

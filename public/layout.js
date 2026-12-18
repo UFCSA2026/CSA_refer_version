@@ -16,7 +16,7 @@ export const sectionTemplates = {
   resources: { name: ["Resources", "资源列表"], hint: ["Organize links to forms, documents, or pages.", "整理表单、文档或页面链接。"] },
 };
 
-export const bundledPhotos = ["/campus.jpg", "/1.jpg", "/2.jpg", "/3.jpg", orientationPoster];
+export const bundledPhotos = ["/campus.jpg", "/board-games.svg", "/a-cappella.svg", "/1.jpg", "/2.jpg", "/3.jpg", orientationPoster];
 export const mediaId = (value) =>
   typeof value === "string" ? /^\/media\/([0-9a-f]{32})$/.exec(value)?.[1] : undefined;
 
@@ -71,7 +71,7 @@ export const blockId = (prefix) => prefix + "-" + crypto.randomUUID().slice(0, 8
 export function newItem(type) {
   switch (type) {
     case "events": return { title: [...newEventTitle], body: ["", ""], date: ["", ""], image: "", alt: ["", ""], link: "" };
-    case "calendar": return { title: [...newEventTitle], body: ["", ""], day: "", details: ["", ""], link: "", photos: [] };
+    case "calendar": return { title: [...newEventTitle], body: ["", ""], day: "", start: "", end: "", details: ["", ""], link: "", photos: [] };
     case "gallery": return { image: "", alt: ["", ""], caption: ["", ""] };
     case "resources": return { title: ["New resource", "新资源"], body: ["", ""], link: "" };
   }

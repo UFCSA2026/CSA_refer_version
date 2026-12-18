@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 600">
+  <defs>
+    <pattern id="grid" width="56" height="56" patternUnits="userSpaceOnUse" patternTransform="rotate(14)"><path fill="#183e87" d="M0 0h28v28H0zm28 28h28v28H28z"/></pattern>
+    <g id="die"><rect width="150" height="150" rx="26" fill="#081d49" y="14"/><rect width="150" height="150" rx="26" fill="#fff6db"/></g>
+    <path id="spark" d="M0-34Q4-4 28 0 4 4 0 34-4 4-28 0-4-4 0-34" fill="#ffd866"/>
+  </defs>
+  <path fill="#113575" d="M0 0h480v600H0z"/><path fill="url(#grid)" d="M0 0h480v600H0z"/>
+  <circle cx="240" cy="373" r="183" fill="#ff6935"/>
+  <g font-family="Arial,sans-serif" font-weight="900" fill="#fff6db" text-anchor="middle">
+    <text x="240" y="58" font-size="23" letter-spacing="8">UFCSA</text>
+    <text x="240" y="135" font-size="59" letter-spacing="-3">BOARD GAME</text>
+    <text x="240" y="221" font-size="104" letter-spacing="-5">NIGHT</text>
+  </g>
+  <g transform="translate(71 323) rotate(-22)" fill="#102e68"><use href="#die"/><circle cx="38" cy="38" r="15"/><circle cx="112" cy="38" r="15"/><circle cx="75" cy="75" r="15"/><circle cx="38" cy="112" r="15"/><circle cx="112" cy="112" r="15"/></g>
+  <g transform="translate(270 311) rotate(18)" fill="#df3a28"><use href="#die"/><circle cx="40" cy="40" r="16"/><circle cx="110" cy="110" r="16"/><circle cx="75" cy="75" r="16"/></g>
+  <use href="#spark" x="64" y="241"/><use href="#spark" x="412" y="285"/><use href="#spark" x="231" y="506"/>
+</svg>

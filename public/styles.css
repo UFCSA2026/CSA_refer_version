@@ -816,116 +816,122 @@ summary {
 .cards button:not(:has(img)) {
   min-height: 105px;
 }
-.event-calendar {
-  padding-top: clamp(28px, 4vw, 54px);
+.event-calendar { padding-top: clamp(30px, 4vw, 62px); }
+.event-calendar h2 { font-size: clamp(32px, 3.5vw, 54px); margin: 0; }
+.event-heading, .event-controls { display: flex; align-items: center; gap: 12px; }
+.event-heading { justify-content: space-between; flex-wrap: wrap; padding-bottom: 28px; }
+.event-controls { font-size: 15px; font-variant-numeric: tabular-nums; }
+.event-controls button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid #09285a40; font-size: 22px; }
+.event-controls [data-play] { border: 0; border-radius: 6px; width: 62px; font: bold 14px Arial, sans-serif; }
+.event-controls button:hover { background: var(--blue); color: white; }
+.event-stage {
+  display: grid;
+  grid-template-columns: min(69%, 1000px);
+  justify-content: center;
+  overflow: clip;
+  touch-action: pan-y pinch-zoom;
+  padding: 10px 0;
 }
-.event-calendar ol {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.event-calendar .event-item { padding: 0; }
+.event-stage .event-item {
+  grid-area: 1 / 1;
+  display: grid;
+  grid-template-columns: 42% minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(22px, 4vw, 66px);
+  transition: transform .72s cubic-bezier(.22,.75,.2,1), opacity .65s, filter .65s;
+  transform: translateX(calc(var(--offset, 0) * 100%)) scale(var(--scale, 1));
+  z-index: 3;
 }
-.event-calendar h2 {
-  font-size: clamp(32px, 3.2vw, 46px);
-  margin-bottom: 22px;
+.event-item[data-slot]:not([data-slot="0"]) {
+  --scale: .82;
+  opacity: .48;
+  filter: grayscale(82%);
+  z-index: 2;
 }
-.calendar-upcoming {
-  background: var(--blue);
-  color: white;
+.event-stage .calendar-info { transition: opacity .4s; }
+.event-item[data-slot]:not([data-slot="0"]) .calendar-info { opacity: 0; }
+.event-item[data-slot="-1"] { --offset: -.41; }
+.event-item[data-slot="1"] { --offset: .94; }
+.event-item[data-slot="-2"], .event-item[data-slot="2"], .event-item[data-slot="off"] {
+  --scale: .64;
+  --offset: 1.5;
+  opacity: 0 !important;
+  z-index: 1;
+  visibility: hidden;
+}
+.event-item[data-slot="-2"] { --offset: -1.5; }
+.event-item[data-slot="off"] { transition: none; }
+.event-stage:has(.event-item:only-child) { grid-template-columns: min(86%, 920px); }
+.calendar-cover {
+  display: block;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
   border-radius: 14px;
-  padding: 32px clamp(22px, 4vw, 50px);
+  background: #e7eaf0;
 }
-.calendar-upcoming h2 {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: #ffb183;
-  font: bold 14px/1.4 Arial, "Microsoft YaHei", sans-serif;
-  text-transform: uppercase;
-  letter-spacing: .12em;
-  margin: 0;
-}
-.calendar-upcoming h2::before {
-  content: "";
-  width: 32px;
-  height: 3px;
-  background: #ff763f;
-}
-.calendar-past { margin-top: 48px; }
-.calendar-past:first-child { margin-top: 0; }
-.calendar-row {
-  display: grid;
-  grid-template-columns: 100px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 24px;
-  padding: 28px 0;
-  border-top: 1px solid #09285a35;
-}
-.calendar-upcoming .calendar-row { border-color: #ffffff40; }
-.calendar-upcoming .calendar-row:first-child { border: 0; padding-top: 18px; }
-.calendar-upcoming .calendar-row:last-child { padding-bottom: 0; }
-.calendar-past .calendar-row:last-child { border-bottom: 1px solid #09285a35; }
-.calendar-row time {
-  display: grid;
-  justify-items: center;
-  gap: 3px;
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1.15;
-  text-transform: uppercase;
-  letter-spacing: .08em;
-}
-.calendar-row time span:first-child { color: #ac3809; }
-.calendar-row time b { font: bold 42px/1.1 Georgia, serif; letter-spacing: -.04em; }
-.calendar-row:lang(zh) time b { font-size: 32px; }
-.calendar-info { border-left: 1px solid #09285a35; padding-left: clamp(20px, 3vw, 42px); }
-.calendar-info h3 { margin: 0; font: bold 28px/1.22 Georgia, "Songti SC", serif; }
-.calendar-details { font-size: 15px; font-weight: 600; margin-top: 6px; }
-.calendar-info p { color: #405571; font-size: 16px; line-height: 1.5; margin: 9px 0; max-width: 65ch; }
-.calendar-link {
-  display: inline-block;
-  color: #104d9a;
-  font-size: 15px;
-  padding: 6px 0;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-.calendar-link span { display: inline-block; margin-left: 3px; }
-.calendar-upcoming .calendar-info { border-color: #ffffff50; }
-.calendar-upcoming h3 { font-size: clamp(30px, 3vw, 42px); }
-.calendar-upcoming p { color: #e0eaff; }
-.calendar-upcoming .calendar-link, .calendar-upcoming time span:first-child { color: #ffb183; }
-.calendar-link:hover { text-decoration-thickness: 2px; }
-.calendar-cover { display: block; position: relative; width: clamp(160px, 23vw, 310px); }
-.calendar-cover img { aspect-ratio: 5 / 3; object-fit: contain; background: #fff; border-radius: 8px; }
+.calendar-cover img { width: 100%; height: 100%; max-height: none; object-fit: contain; }
+.calendar-cover.fallback img { object-fit: cover; filter: brightness(.6); }
+.calendar-cover.fallback strong { position: absolute; left: 8%; bottom: 5%; font-size: 32px; color: white; }
 .calendar-cover span {
   position: absolute;
-  right: 6px;
-  bottom: 6px;
-  padding: 4px 9px;
-  border-radius: 6px;
+  right: 12px;
+  bottom: 12px;
+  background: #061e42cc;
   color: white;
-  background: #041936e0;
-  font-size: 14px;
+  padding: 3px 10px;
+  font-size: 15px;
+  border-radius: 18px;
 }
-.calendar-cover:hover img { outline: 2px solid var(--orange); }
+a.calendar-cover:hover { outline: 2px solid var(--orange); }
+.calendar-info h3 { font: bold clamp(30px, 3.4vw, 52px)/1.08 Georgia, "Songti SC", serif; margin: 0; letter-spacing: -.025em; }
+.calendar-info p { color: #405571; font-size: 17px; line-height: 1.55; margin: 16px 0; white-space: pre-line; }
+.calendar-info dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 20px;
+  margin: 20px 0;
+  padding-top: 18px;
+  border-top: 1px solid #09285a30;
+}
+.calendar-info dt { font-weight: bold; color: #a5370b; }
+.calendar-info dd { margin: 0; }
+.calendar-link { color: #175b9b; font-weight: bold; }
+.calendar-link:hover { text-decoration: underline; }
+.event-gallery { margin-top: clamp(46px, 6vw, 92px); }
+.event-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 40px 3%; margin-top: 28px; }
+.event-grid h3 { font-size: clamp(24px, 2.1vw, 32px); margin-top: 22px; }
+.event-grid .calendar-info p { font-size: 16px; }
+.event-grid dl { font-size: 15px; gap: 6px 12px; }
+@media (max-width: 950px) {
+  .event-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .event-stage { grid-template-columns: 80%; }
+  .calendar-info dl { font-size: 15px; gap: 6px 12px; }
+}
+@media (max-width: 700px) {
+  .event-stage, .event-stage:has(.event-item:only-child) { grid-template-columns: 86%; }
+  .event-stage .event-item { grid-template-columns: 1fr; align-content: start; gap: 24px; }
+  .event-stage .calendar-cover { max-width: 360px; margin: auto; }
+  .event-stage:has(.event-item + .event-item) { grid-template-columns: min(78%, 360px); }
+  .event-item[data-slot="-1"] { --offset: -.88; }
+  .event-item[data-slot="1"] { --offset: .88; }
+  .event-item[data-slot] { transform-origin: center 150px; }
+  .event-grid { grid-template-columns: 1fr; }
+  .event-heading { padding-bottom: 12px; }
+  .calendar-info p { font-size: 16px; }
+  .event-controls { gap: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .event-stage .event-item, .event-stage .calendar-info { transition: none; }
+}
 .calendar-viewer { width: min(92vw, 950px); }
 .calendar-viewer figure { margin: 0; }
 .calendar-viewer img { height: auto; max-height: 68vh; object-fit: contain; }
 .calendar-viewer figcaption { padding: 16px 22px; text-align: center; white-space: pre-line; }
 .calendar-viewer > div { display: flex; justify-content: center; align-items: center; gap: 20px; padding-bottom: 14px; }
 .calendar-viewer button { min-width: 44px; min-height: 44px; font-size: 23px; box-shadow: 0 0 0 1px #09285a35; border-radius: 50%; }
-@media (max-width: 720px) {
-  .calendar-row { grid-template-columns: 60px minmax(0, 1fr); gap: 14px; align-items: start; padding: 23px 0; }
-  .calendar-upcoming { padding: 22px 16px; }
-  .calendar-past { margin-top: 32px; }
-  .calendar-info { padding-left: 14px; }
-  .calendar-info h3 { font-size: 24px; }
-  .calendar-info p, .calendar-details { font-size: 15px; }
-  .calendar-row time { font-size: 12px; padding-top: 3px; }
-  .calendar-row time b { font-size: 32px; }
-  .calendar-row:lang(zh) time b { font-size: 22px; }
-  .calendar-cover { grid-column: 2; width: 100%; }
-}
 .page-heading + .directory { padding-top: 40px; }
 .contact-links {
   display: grid;
@@ -1637,14 +1643,6 @@ button.timeline-item:hover { background: #eff5ff; }
 }
 
 #events.event-calendar { padding-bottom: clamp(38px, 5vw, 72px); }
-#events .calendar-upcoming h2 {
-  font: bold clamp(29px, 3.2vw, 46px)/1.15 Georgia, "Songti SC", serif;
-  text-transform: none;
-  letter-spacing: -.02em;
-  color: white;
-  margin-bottom: 14px;
-}
-#events .calendar-upcoming h3 { font-size: clamp(22px, 2.2vw, 30px); }
 .all-events { display: inline-block; margin-top: 20px; color: #175b9b; font-weight: bold; }
 .all-events:hover { text-decoration: underline; }
 .partner-stats {

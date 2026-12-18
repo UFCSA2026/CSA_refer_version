@@ -1,8 +1,10 @@
-import { groupEvents } from "./public/event-calendar.js";
+import { groupEvents, schedule, eventTime } from "./public/event-calendar.js";
 import { layoutFor, pageUrl } from "./public/layout.js";
 
 const text = (value, max = 450) => String(value ?? "").trim().slice(0, max);
 const copy = (value, index) => text(value?.[index] || value?.[1 - index]);
+
+const whenWhere = (item, index) => [eventTime(item, index), copy(schedule(item).details, index)].filter(Boolean).join(" · ");
 
 export function sourcesFor(data, lang, now) {
   const index = Number(lang === "zh");
@@ -24,7 +26,7 @@ export function sourcesFor(data, lang, now) {
     add(events, "Gainesville date: " + today + ". Published upcoming event count: " + upcoming.length);
     for (const [status, items] of [["Upcoming", upcoming.slice(0, 12)], ["Past", past.slice(0, 12)]]) {
       for (const item of items) {
-        add(events, [status, item.day, copy(item.title, index), copy(item.details, index),
+        add(events, [status, item.day, copy(item.title, index), whenWhere(item, index),
           copy(item.body, index)].filter(Boolean).join(" · "));
       }
     }
@@ -90,7 +92,7 @@ function directAnswer(data, question, lang) {
     const listed = (preferred.length || pastScope || next || upcomingScope ? preferred : named).slice(0, 5);
     return respond(listed.map((event) => [
       event.day, copy(event.title, index),
-      (time || place) && copy(event.details, index),
+      (time || place) && whenWhere(event, index),
       description && copy(event.body, index),
     ].filter(Boolean).join(" · ")).join("\n"), "events");
   }
@@ -103,7 +105,7 @@ function directAnswer(data, question, lang) {
   const items = listPast ? past : upcoming;
   const listed = (asksAboutNext || last) ? items.filter((event) => event.day === items[0]?.day) : items.slice(0, 5);
   return respond(listed.map((event) => [
-    event.day, copy(event.title, index), copy(event.details, index),
+    event.day, copy(event.title, index), whenWhere(event, index),
     (asksAboutNext || last) && description && !time && !place && copy(event.body, index),
   ].filter(Boolean).join(" · ")).join("\n"), "events");
 }

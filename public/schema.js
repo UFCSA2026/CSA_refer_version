@@ -1,5 +1,5 @@
 import { bundledPhotos, homeSections, mediaId, sectionTemplates } from "./layout.js";
-import { validDay } from "./event-calendar.js";
+import { validDay, validTime } from "./event-calendar.js";
 import { resourceGroups } from "./resource-groups.js";
 import { searchDescriptionLimit, searchTitleLimit } from "./search-settings.js";
 
@@ -55,7 +55,7 @@ const galleryPhoto = (value) => fields(value, { image: (source) => image(source,
 const calendarEvent = (value) => fields(value, {
   day: validDay, title: pair, details: optionalPair, body: optionalPair, link: optionalLink,
   photos: (photos) => arrayOf(photos, 40, galleryPhoto),
-});
+}, { start: validTime, end: value => value === "" || validTime(value) });
 const calendar = (value) => fields(value, {
   hidden: bool, items: (items) => arrayOf(items, 60, calendarEvent),
 });

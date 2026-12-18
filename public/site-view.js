@@ -2,7 +2,7 @@ import { homeBlocks, onHome, partnerStats, suborgsDefault, layoutFor, pageUrl, s
 import { groupedResources } from "./resource-groups.js";
 import { searchSettings, siteName } from "./search-settings.js";
 import { csaEventsUrl, namedEvent } from "./event-calendar.js";
-import { bindPhotos, calendarHtml } from "./calendar-view.js";
+import { bindCalendar, calendarHtml } from "./calendar-view.js";
 
 const $ = (selector) => document.querySelector(selector);
 const esc = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
@@ -179,7 +179,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   return { header, footer, main, bind };
 
   function bind(main) {
-    if (calendar) bindPhotos(main, calendar, lang, images);
+    bindCalendar(main, calendar, lang, images);
     animateStats(main);
     main.querySelectorAll("[data-event]").forEach((button) => {
       button.onclick = () => detail(eventLists.get(button.dataset.collection)[Number(button.dataset.event)]);

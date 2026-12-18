@@ -16,31 +16,34 @@ export function defaultCalendar() {
       {
         day: "2027-01-29",
         title: ["Board Game Night", "桌游之夜"],
-        details: ["6:30–10:30 PM ET · Reitz Union, Room 2335", "美东时间 18:30–22:30 · Reitz Union 2335 室"],
+        start: "18:30", end: "22:30",
+        details: ["Reitz Union, Room 2335", "Reitz Union 2335 室"],
         body: ["Play board games and meet other Gators on Friday night.", "周五晚上来和大家玩桌游，认识几个新朋友。"],
         link: "https://gatorconnect.ufl.edu/event/12854634",
-        photos: [],
+        photos: [{ image: "/board-games.svg", alt: ["", ""], caption: ["", ""] }],
       },
       {
-        // UF listed two different time ranges for October 9. Only the date and venue agree.
         day: "2026-10-09",
         title: ["Board Game Night", "桌游之夜"],
-        details: ["Reitz Union", "Reitz Union"],
+        start: "18:00", end: "23:00",
+        details: ["Reitz Union, Rooms 2335 & 2340", "Reitz Union 2335 和 2340 室"],
         body: ["The fall game night brought students together over board games and cards.", "秋季桌游夜，大家围坐在一起玩桌游、打牌。"],
         link: "https://gatorconnect.ufl.edu/event/12781792",
-        photos: [],
+        photos: [{ image: "/board-games.svg", alt: ["", ""], caption: ["", ""] }],
       },
       {
         day: "2026-09-17",
         title: ["A Cappella Auditions", "阿卡贝拉招新"],
-        details: ["5–8 PM ET · Reitz Union, Room G315", "美东时间 17:00–20:00 · Reitz Union G315 室"],
+        start: "17:00", end: "20:00",
+        details: ["Reitz Union, Room G315", "Reitz Union G315 室"],
         body: ["CSA’s Chinese a cappella group held auditions for new singers.", "学生会的中文无伴奏合唱团举行了新成员试音。"],
         link: "https://gatorconnect.ufl.edu/event/12764082",
-        photos: [],
+        photos: [{ image: "/a-cappella.svg", alt: ["", ""], caption: ["", ""] }],
       },
       {
         day: "2026-08-30",
         title: ["Fall Orientation", "开学迎新会"],
+        start: "16:00", end: "19:00",
         details: ["Reitz Union, Rion Ballroom", "Reitz Union · Rion Ballroom"],
         body: ["The club fair featured a stamp raffle and performances by student dance and music groups.", "迎新会上有社团摊位、集章抽奖，还有学生舞团、乐队和民乐社的演出。"],
         link: "https://gatorconnect.ufl.edu/event/12659789",
@@ -60,20 +63,52 @@ export function validDay(day) {
   return Number.isFinite(date.getTime()) && date.toISOString().startsWith(day);
 }
 
-// Dates are Gainesville calendar days, independent of the visitor's time zone.
-const ufDay = new Intl.DateTimeFormat("en-US", {
+export const validTime = value => typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+
+// Older calendars stored a time range and venue together in one bilingual field.
+export function schedule(item) {
+  if (item.start !== undefined) return item;
+  const match = /^(\d{1,2})(?::(\d\d))?\s*(AM|PM)?(?:[–-](\d{1,2})(?::(\d\d))?\s*(AM|PM)?)?\s*(?:ET)?\s*·/i.exec(item.details[0]);
+  if (!match) return item;
+  const clock = (hours, minutes, period) => {
+    const hour = period ? Number(hours) % 12 + (/pm/i.test(period) ? 12 : 0) : Number(hours);
+    return String(hour).padStart(2, "0") + ":" + (minutes || "00");
+  };
+  return { ...item, start: clock(match[1], match[2], match[3] || match[6]),
+    end: match[4] ? clock(match[4], match[5], match[6]) : "",
+    details: item.details.map(value => value.replace(/^[^·]*·\s*/, "")) };
+}
+
+export function eventTime(item, zh) {
+  const { start, end } = schedule(item);
+  if (!validTime(start)) return "";
+  function format(time) {
+    if (zh) return time;
+    const [h, m] = time.split(":");
+    return (Number(h) % 12 || 12) + ":" + m + (Number(h) < 12 ? " AM" : " PM");
+  }
+  return (zh ? "美东时间 " : "") + format(start) + (validTime(end) ? "–" + format(end) : "") + (zh ? "" : " ET");
+}
+
+const ufClock = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit",
+  hour: "2-digit", minute: "2-digit", hourCycle: "h23",
 });
 
 export function groupEvents(items, now = new Date()) {
-  const parts = Object.fromEntries(ufDay.formatToParts(now).map(({ type, value }) => [type, value]));
+  const parts = Object.fromEntries(ufClock.formatToParts(now).map(({ type, value }) => [type, value]));
   const today = [parts.year, parts.month, parts.day].join("-");
-  const upcoming = [], past = [];
+  const current = today + "T" + parts.hour + ":" + parts.minute;
+  const upcoming = [], past = [], keys = new Map();
   for (const item of items) {
     if (!validDay(item.day) || !namedEvent(item)) continue;
-    (item.day < today ? past : upcoming).push(item);
+    const { start } = schedule(item);
+    // Legacy date-only events stay upcoming through the day.
+    const key = item.day + "T" + (validTime(start) ? start : "24:00");
+    keys.set(item, key);
+    (key <= current ? past : upcoming).push(item);
   }
-  upcoming.sort((a, b) => a.day.localeCompare(b.day));
-  past.sort((a, b) => b.day.localeCompare(a.day));
+  upcoming.sort((a, b) => keys.get(a).localeCompare(keys.get(b)));
+  past.sort((a, b) => keys.get(b).localeCompare(keys.get(a)));
   return { today, upcoming, past };
 }

@@ -52,8 +52,20 @@ assert.deepEqual(names(groupEvents(dates, new Date("2027-01-30T05:00:00Z")).past
 assert.equal(groupEvents(dates, new Date("2026-08-31T03:59:59Z")).today, "2026-08-30");
 assert.equal(groupEvents(dates, new Date("2026-08-31T04:00:00Z")).today, "2026-08-31");
 assert.equal(dates[0].title[0], "Later");
+const timed = ["16:30", "09:30", "12:00"].map(start => ({ ...event("2027-06-05", start), start }));
+const noon = groupEvents(timed, new Date("2027-06-05T16:00:00Z"));
+assert.deepEqual(names(noon.upcoming), ["16:30"]);
+assert.deepEqual(names(noon.past), ["12:00", "09:30"]);
+const timedHtml = calendarHtml({ items: timed }, "en", {}, new Date("2027-06-05T13:00:00Z"));
+assert.match(timedHtml, /1 \/ 3/);
+assert.match(timedHtml, /9:30 AM ET/);
+assert.match(timedHtml, /4:30 PM ET/);
+const legacy = { ...event("2027-01-29", "Legacy"), details: ["6:30–10:30 PM ET · Reitz", "美东时间 18:30–22:30 · Reitz"] };
+delete legacy.start;
+assert.equal(groupEvents([legacy], new Date("2027-01-29T23:30:00Z")).past.length, 1);
 
 const entry = event("2027-01-29", 'Board games & "cards" <3');
+entry.start = "18:30";
 const id = "a".repeat(32);
 const photo = { ...newItem("gallery"), image: "/media/" + id };
 entry.photos.push(photo, { ...photo, image: "/1.jpg" });
@@ -61,12 +73,12 @@ saved.items = [entry];
 assert(valid(data));
 assert(mediaReferences(data).has(id));
 const rendered = calendarHtml(saved, "en", { [photo.image]: "blob:preview" }, new Date("2027-01-29T12:00Z"));
-assert.match(rendered, /Today &amp; upcoming/);
+assert.match(rendered, /Upcoming Events/);
 assert.match(rendered, /Board games &amp; &quot;cards&quot; &lt;3/);
 assert.match(rendered, /src="blob:preview"/);
 assert.match(rendered, /2 photos/);
 assert.doesNotMatch(rendered, /calendar-past/);
-for (const patch of [{ day: "2026-02-30" }, { link: "http://example.org" }, { title: ["Name", ""] },
+for (const patch of [{ start: "25:01" }, { end: "12:61" }, { day: "2026-02-30" }, { link: "http://example.org" }, { title: ["Name", ""] },
   { photos: [newItem("gallery")] }, { photos: [{ ...photo, image: "//example.org/x.jpg" }] },
   { photos: Array(41).fill(photo) }]) {
   saved.items = [{ ...entry, ...patch }];
@@ -97,7 +109,7 @@ assert.match(en, /Board Game Night/);
 assert.doesNotMatch(en, /New event|2345678/);
 assert.match(await markup("/zh/events"), /阿卡贝拉招新/);
 const home = await markup("/en");
-const order = ['id="top"', "Upcoming Events", "Past Events", "Explore UFCSA", "Join our community", "Partner with us", "partner-stats"];
+const order = ['id="top"', "Upcoming Events", "Gallery", "Explore UFCSA", "Join our community", "Partner with us", "partner-stats"];
 let last = -1;
 for (const text of order) {
   const index = home.indexOf(text);
@@ -108,7 +120,7 @@ assert.match(home, /<summary>Suborgs<\/summary>/);
 assert.doesNotMatch(home, /id="(about|conference|gator-games|stem-connect|interns|career-team|web-dev|sports)"/);
 assert.match(await markup("/en/resources"), /id="sports"/);
 assert.match(await markup("/en/about"), /id="about"/);
-assert.match(await markup("/zh"), /近期活动.*往期活动.*下属社团.*服务学生/s);
+assert.match(await markup("/zh"), /近期活动.*活动相册.*下属社团.*服务学生/s);
 assert.deepEqual([...home.matchAll(/data-count="(\d+)"/g)].map(x => x[1]), ["1500", "15", "30"]);
 const partners = data.layout.home.find(block => block.id === "partners");
 partners.counts = [1600, 16, 35];
@@ -118,7 +130,7 @@ partners.counts = [-1, 16, 35];
 assert(!valid(data));
 delete partners.counts;
 const noDates = calendarHtml({ items: [] }, "en", {}, undefined, true);
-assert.match(noDates, /Upcoming Events.*Past Events/s);
+assert.match(noDates, /Upcoming Events.*Gallery/s);
 saved.hidden = true;
 assert.doesNotMatch(await markup("/en"), /event-calendar/);
 assert.doesNotMatch(await markup("/en/events"), /event-calendar/);
