@@ -99,14 +99,17 @@ export const homeBlocks = (blocks) => blocks.filter(block => block.id !== "about
 export const sponsorDefaults = {
   platinumTitle: ["Platinum Sponsors", "白金赞助商"],
   moreTitle: ["More Partners", "更多合作伙伴"],
-  action: ["Join Our Partnering List", "成为合作伙伴"],
+  action: ["Become a sponsor", "成为赞助商"],
+  visibility: ["Introduce your organization through event posters and bilingual updates.", "通过活动海报和中英文活动预告，让更多同学认识您的品牌。"],
+  community: ["Meet new students at orientation and share resources for life in Gainesville.", "在迎新活动中认识新同学，分享盖恩斯维尔的生活资源。"],
+  events: ["Support student performances with a venue, refreshments or equipment.", "为学生演出提供场地、茶点或设备，一起办好校园晚会。"],
   contact: ["Tell us about your organization and how you’d like to support UFCSA. Email us to discuss partnership opportunities.",
     "欢迎介绍您的机构和希望支持佛大学生会的方式。请发邮件与我们洽谈合作。"],
 };
 // Seed only sites with no saved sponsor settings. An intentionally empty list stays empty.
 export const newSponsors = () => ({
-  platinum: [],
-  more: [
+  more: [],
+  platinum: [
     {
       title: ["AUIA Summer School", "AUIA 暑校"],
       image: "/auia.png", alt: ["AUIA International Credit Course", "AUIA 国际学分课程"],

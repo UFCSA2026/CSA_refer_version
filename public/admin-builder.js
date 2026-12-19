@@ -573,6 +573,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
               entry.counts[i] = Number(input);
             }, { type: "number" }));
           });
+          if (page()?.slug === "sponsor") sponsorEditor(draft.sponsors ??= newSponsors());
         }
       }
       return;
@@ -652,7 +653,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
         drawOutline();
         changed();
       }),
-      node("p", "search-help", "Upload a logo or choose one from Media Library. Visitors can click it to see the partner description and website."),
+      node("p", "search-help", "Home and Sponsor share these logos, profiles and contact details. Select a logo to edit its description and website."),
       collection(settings.platinum, "sponsor", 60, "Platinum Sponsors · fixed"),
       collection(settings.more, "sponsor", 60, "More Partners · scrolling"),
       node("h3", "", "Headings & partnership contact"),
@@ -662,6 +663,10 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
       bilingual(settings, "contact", "Contact message", true, sponsorDefaults.contact),
       field("Contact email (defaults to site email)", settings.email, value => { settings.email = value.trim(); },
         { type: "email", placeholder: draft.email }),
+      node("h3", "", "Sponsor page · ways to partner"),
+      bilingual(settings, "visibility", "Brand visibility", true, sponsorDefaults.visibility),
+      bilingual(settings, "community", "Student outreach", true, sponsorDefaults.community),
+      bilingual(settings, "events", "Event support", true, sponsorDefaults.events),
     );
   }
 
@@ -758,6 +763,20 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
           contents.append(photoField(entry), bilingual(entry, "caption", "Caption", true, undefined, rename));
         } else {
           contents.append(bilingual(entry, "title", type === "sponsor" ? "Partner name" : "Title", false, undefined, rename));
+          if (type === "sponsor") {
+            const promote = items === draft.sponsors.more;
+            const target = promote ? draft.sponsors.platinum : draft.sponsors.more;
+            const transfer = button(promote ? "Move to Platinum Sponsors" : "Move to More Partners", () => {
+              if (target.length >= 60) {
+                alert("The destination already has 60 partners. Remove one before moving this partner.");
+                return;
+              }
+              target.push(...items.splice(index, 1));
+              drawInspector();
+              changed();
+            });
+            contents.append(transfer);
+          }
           if (type === "calendar") {
             Object.assign(entry, schedule(entry));
             contents.prepend(toggle("Show this event", !entry.hidden, show => {
