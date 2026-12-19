@@ -125,7 +125,17 @@ export class SiteEditor extends DurableObject {
           initializeSync(tx, (await tx.get("site")) ?? { version: 0, data: model }),
         );
       }
-      const response = reply(site);
+      // Older publications still contain the original Instagram handle. Leave
+      // custom URLs and stored version history untouched.
+      const legacyInstagram = "https://instagram.com/uf.csa";
+      if (site.data.instagram === legacyInstagram) site.data.instagram = model.instagram;
+      if (site.data.directory.gallery?.link === legacyInstagram)
+        site.data.directory.gallery.link = site.data.instagram;
+      const etag = `W/"site-${site.version}"`;
+      const response = request.headers.get("If-None-Match") === etag
+        ? new Response(null, { status: 304, headers: { "Cache-Control": "no-store" } })
+        : reply(site);
+      response.headers.set("ETag", etag);
       response.headers.set(
         "X-UFCSA-Sync",
         state.get("synced-version") === site.version ? "complete" : "pending",
@@ -152,7 +162,7 @@ export class SiteEditor extends DurableObject {
     const publish = path === "/api/site" && request.method === "PUT";
     const upload = path === "/api/media" && request.method === "POST";
     const draftImage = read && path.startsWith("/api/media/") && mediaId(path.slice(4));
-    if (["/api/me", "/api/accounts", "/api/registration-requests", "/api/password"].includes(path)) {
+    if (["/api/me", "/api/management", "/api/accounts", "/api/registration-requests", "/api/password"].includes(path)) {
       const auth = await sessionCredentials(request);
       return auth ? accountRequest(request, db, auth, path) : reply(null, 401);
     }
@@ -238,17 +248,25 @@ export default {
     if (!pathname.startsWith("/api/") && !pathname.startsWith("/media/")) {
       if (request.method !== "GET" && request.method !== "HEAD") return env.ASSETS.fetch(request);
       const searchOrigin = env.EDITOR_ORIGIN || url.origin;
-      if (pathname === "/sitemap.xml") return sitemap(request, searchOrigin);
+      const published = async () => {
+        const content = await env.CMS.getByName("ufcsa").fetch(new Request(new URL("/api/site", url)));
+        if (!content.ok) throw new Error("Could not load published content");
+        return content.json();
+      };
+      if (pathname === "/sitemap.xml") {
+        try {
+          return sitemap(request, searchOrigin, (await published()).data);
+        } catch {
+          return new Response(null, { status: 503 });
+        }
+      }
       if (pathname === "/robots.txt") return robots(request, searchOrigin);
       const excluded = excludedPage(pathname) || url.searchParams.has("builder-preview");
       const route = excluded ? null : publicPage(pathname);
-      if (!route || request.method === "HEAD")
+      if (!route)
         return pageResponse(request, env.ASSETS, { searchOrigin, route, excluded });
       try {
-        const content = await env.CMS.getByName("ufcsa").fetch(new Request(new URL("/api/site", url)));
-        if (!content.ok) throw new Error("Could not load published content");
-        const site = await content.json();
-        return await pageResponse(request, env.ASSETS, { searchOrigin, site, route, excluded });
+        return await pageResponse(request, env.ASSETS, { searchOrigin, site: published(), route, excluded });
       } catch (error) {
         console.error("Public search response failed:", error.message);
         return env.ASSETS.fetch(request);
@@ -270,7 +288,7 @@ export default {
     }
     if (
       request.method === "POST" &&
-      (isAuthRoute(pathname) || ["/api/password", "/api/accounts", "/api/me", "/api/forum"].includes(pathname))
+      (isAuthRoute(pathname) || ["/api/password", "/api/management", "/api/accounts", "/api/me", "/api/forum"].includes(pathname))
     ) {
       if (request.headers.get("content-type")?.split(";")[0].trim() !== "application/json")
         return reply(null, 415);

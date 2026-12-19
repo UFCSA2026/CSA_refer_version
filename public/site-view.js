@@ -1,9 +1,8 @@
-import {avatar} from "./members.js";
-import { layoutFor, pageUrl, sharedSection } from "./layout.js";
+import { homeBlocks, sponsorDefaults, partnerStats, newSponsors, layoutFor, pageUrl, sharedSection, rednoteUrl } from "./layout.js";
 import { groupedResources } from "./resource-groups.js";
 import { searchSettings, siteName } from "./search-settings.js";
 import { csaEventsUrl, namedEvent } from "./event-calendar.js";
-import { bindPhotos, calendarHtml } from "./calendar-view.js";
+import { bindCalendar, calendarHtml } from "./calendar-view.js";
 
 const $ = (selector) => document.querySelector(selector);
 const esc = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
@@ -19,26 +18,65 @@ const logo = `<img src="/csa.svg" alt="" />
 
 const validHttps = (value) => typeof value === "string" && /^https:\/\//i.test(value);
 
-export function showSite(data, { lang, page, missing, admin, me, images = {}, selected, onLanguage }) {
-  const zh = lang === "zh";
-  const t = (en, cn) => zh ? cn : en;
-  const tr = (pair) => esc(pair?.[+zh]);
-  const home = pageUrl(lang);
-  const layout = layoutFor(data);
-  const visible = new Set(layout.home.filter((section) => section.type === "builtin" && !section.hidden).map((section) => section.id));
-  const links = layout.pages.map((entry) =>
-    `<a href="${pageUrl(lang, entry)}"${page?.slug === entry.slug ? ' aria-current="page"' : ""}>${tr(entry.title)}<span class="nav-indicator" aria-hidden="true"></span></a>`);
+export function showSite(data, options) {
+  const { lang, page, admin, missing, onLanguage, hydrate } = options;
+  const t = (en, cn) => lang === "zh" ? cn : en;
   document.documentElement.lang = t("en", "zh-Hans");
   document.title = admin ? siteName + " | " + t("Admin", "管理后台")
     : missing ? siteName + " | " + t("Page not found", "页面不存在")
     : searchSettings(data, page, lang).browserTitle;
-  $("header").innerHTML = `<div class="wrap bar">
-    <a class="brand" aria-label="${t("UF Chinese Student Association home", "佛大中国学生会首页")}" href="${home}">${logo}</a>
-    <nav>${links.join("")}</nav>
-    <button id="lang"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12H22"/></svg>${t("中文", "English")}</button>
-    <button id="menu" aria-label="${t("Menu", "菜单")}" aria-expanded="false">☰</button>
-    <a class="account-link" href="/account" aria-label="${me?t('My profile','我的资料'):t('Sign in','登录')}">${me?avatar(me):`<svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 22v-2a8 6 0 0 1 16 0v2"/></svg><span>${t('Login','登录')}</span>`}</a></div>`;
+  statsObserver?.disconnect();
+  const view = siteMarkup(data, options);
+  // Keep server-rendered images, form values and scroll position on first load.
+  if (!hydrate) $("header").innerHTML = view.header;
+  if (!hydrate) $("footer").innerHTML = view.footer;
   $("#lang").onclick = onLanguage;
+  $("#wechat-open")?.addEventListener("click", () => openSocialCard(
+    t("Add UFCSA on WeChat", "添加 UFCSA 微信好友"),
+    `<figure>
+      <img src="/ufcsa-wechat-contact.jpg" width="888" height="1131" alt="${t("Scan to add UFCSA as a WeChat friend", "扫码添加 UFCSA 微信好友")}">
+      <figcaption lang="zh-Hans">微信账号: <strong>UF_CSA</strong></figcaption>
+    </figure>`,
+  ));
+  $("#wechat-official")?.addEventListener("click", () => openSocialCard(
+    t("WeChat Official Account", "佛大 CSA 微信公众号"),
+    `<p>${t("Scan with WeChat to follow our official account.", "请用微信扫一扫，关注我们的公众号。")}</p>
+    <img src="/ufcsa-wechat.jpg" width="906" height="879" alt="${t("UFCSA WeChat official account QR code", "佛大 CSA 微信公众号二维码")}">`,
+  ));
+  $("#rednotes-open")?.addEventListener("click", () => openSocialCard(
+    t("UFCSA on RedNote", "佛大 CSA 小红书"),
+    `<figure class="rednotes-card">
+      <div class="rednotes-image"><img src="/ufcsa-rednotes.jpg" width="988" height="1348" alt="${t("Scan to follow UFCSA on RedNote", "扫码关注佛大 CSA 小红书")}"></div>
+      <figcaption>${t("RedNote ID", "小红书号")}: <strong>UFCSA2026</strong></figcaption>
+    </figure>
+    <div class="rednotes-actions">
+      <button type="button" class="rednotes-zoom">${t("Enlarge QR code", "放大二维码")}</button>
+      <a href="${esc(rednoteUrl(data))}" target="_blank" rel="noopener noreferrer">
+        ${t("Open profile", "打开主页")} <span class="arrow" aria-hidden="true">→</span>
+      </a>
+    </div>`,
+  ));
+
+  function openSocialCard(title, content) {
+    const modal = document.createElement("dialog");
+    modal.className = "social-dialog";
+    modal.setAttribute("aria-labelledby", "social-heading");
+    modal.innerHTML = `<section>
+      <button type="button" aria-label="${t("Close", "关闭")}" autofocus>×</button>
+      <h2 id="social-heading">${title}</h2>
+      ${content}
+    </section>`;
+    modal.querySelector("button").onclick = () => modal.close();
+    const zoom = modal.querySelector(".rednotes-zoom");
+    if (zoom) zoom.onclick = () => {
+      const enlarged = modal.querySelector(".rednotes-image").classList.toggle("enlarged");
+      zoom.textContent = enlarged ? t("Show card", "查看名片") : t("Enlarge QR code", "放大二维码");
+    };
+    modal.onclick = event => { if (event.target === modal) modal.close(); };
+    modal.onclose = () => modal.remove();
+    document.body.append(modal);
+    modal.showModal();
+  }
   $("#menu").onclick = () => {
     const open = $("nav").classList.toggle("open");
     $("#menu").setAttribute("aria-expanded", open);
@@ -48,53 +86,129 @@ export function showSite(data, { lang, page, missing, admin, me, images = {}, se
     $("nav").classList.remove("open");
     $("#menu").setAttribute("aria-expanded", "false");
   };
-  $("footer").innerHTML = `<div class="wrap" id="contact"><strong>UF CSA</strong><a href="mailto:${esc(data.email)}">${esc(data.email)}</a>
-    <a href="${esc(data.instagram)}">Instagram <span class="arrow" aria-hidden="true">→</span></a>
-    <a href="${esc(data.links)}">${t("All links", "更多链接")} <span class="arrow" aria-hidden="true">→</span></a><a href="/admin">${t("Admin", "管理后台")}</a></div>`;
   if (admin) return;
-
   const main = $("main");
-  if (missing) {
-    main.innerHTML = `<section class="wrap block"><h1>${t("Page not found", "页面不存在")}</h1><a class="btn" href="${home}">${t("Go to homepage", "返回首页")}</a></section>`;
-    return;
-  }
+  if (!hydrate) main.innerHTML = view.main;
+  view.bind?.(main);
+}
+
+export function siteMarkup(data, { lang, page, missing, admin, images = {}, selected }) {
+  const zh = lang === "zh";
+  const t = (en, cn) => zh ? cn : en;
+  const tr = (pair) => esc(pair?.[+zh]);
+  const home = pageUrl(lang);
+  const layout = layoutFor(data);
+  const visible = new Set(layout.home.filter((section) => section.type === "builtin" && !section.hidden).map((section) => section.id));
+  const links = layout.pages.map((entry) =>
+    `<a href="${pageUrl(lang, entry)}"${page?.slug === entry.slug ? ' aria-current="page" class="active"' : ""}>${tr(entry.title)}<span class="nav-indicator" aria-hidden="true"></span></a>`);
+  const header = `<div class="wrap bar">
+    <a class="brand" aria-label="${t("UF Chinese Student Association home", "佛大中国学生会首页")}" href="${home}">${logo}</a>
+    <nav>${links.join("")}</nav>
+    <div class="language-choice" role="group" aria-label="${t("Language", "语言")}">
+      ${zh ? '<button id="lang" lang="en" aria-label="English">ENG</button><span lang="zh-Hans" aria-current="true">中</span>'
+        : '<span lang="en" aria-current="true">ENG</span><button id="lang" lang="zh-Hans" aria-label="中文">中</button>'}
+    </div>
+    <button id="menu" aria-label="${t("Menu", "菜单")}" aria-expanded="false">☰</button>
+    <a class="account-link" href="/account" aria-label="${t('Sign in','登录')}"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 22v-2a8 6 0 0 1 16 0v2"/></svg><span>${t('Login','登录')}</span></a></div>`;
+  const footer = `<div class="wrap footer-grid" id="contact">
+    <a class="footer-brand" href="${home}">
+      <img src="/csa.svg" width="54" height="54" alt="">
+      <span><strong>UFCSA</strong>${t("Chinese Student Association", "佛大中国学生会")}<br>${t("University of Florida", "佛罗里达大学")}</span>
+    </a>
+    <section><h2>${t("Explore", "探索")}</h2><div class="footer-links">${layout.pages.map((entry) =>
+      `<a href="${pageUrl(lang, entry)}">${tr(entry.title)}</a>`).join("")}</div></section>
+    <section><h2>${t("Connect", "联系我们")}</h2>
+      <a href="mailto:${esc(data.email)}">${esc(data.email)}</a>
+      <a class="footer-instagram" href="${esc(data.instagram)}" target="_blank" rel="noopener noreferrer"
+        aria-label="${t("UFCSA on Instagram (opens in a new tab)", "UFCSA 的 Instagram（在新标签页打开）")}">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <rect x="2" y="2" width="20" height="20" rx="6"/>
+          <circle cx="12" cy="12" r="4.6"/>
+          <circle cx="17.7" cy="6.3" r="1.25" fill="currentColor" stroke="none"/>
+        </svg>
+        Instagram <span class="arrow" aria-hidden="true">→</span>
+      </a>
+      <button id="wechat-open" type="button" aria-haspopup="dialog" class="social-link">
+        <svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M9.3 16.3a10 10 0 0 1-3.8-.7l-3.3 1.7.9-3A6.5 6.5 0 0 1 .4 9.1c0-4 4-7.2 8.9-7.2 4.5 0 8.2 2.7 8.8 6.2-5.1-.7-9.6 2.8-8.8 8.2Z"/>
+          <path d="M23.7 15c0-3.3-3.1-6-6.9-6s-6.8 2.7-6.8 6 3 5.9 6.8 5.9c1 0 2-.2 2.9-.5l2.7 1.6-.7-2.6a5.7 5.7 0 0 0 2-4.4Z"/>
+          <g fill="var(--blue)"><circle cx="6" cy="7" r="1.1"/><circle cx="12" cy="7" r="1.1"/><circle cx="14.5" cy="13.5" r=".9"/><circle cx="19.3" cy="13.5" r=".9"/></g>
+        </svg>
+        ${t("WeChat", "微信")}
+      </button>
+      <button id="wechat-official" type="button" aria-haspopup="dialog" class="social-link">
+        <svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <circle cx="12" cy="12" r="10.5"/>
+          <path fill="var(--blue)" d="M5 12a4 4 0 0 1 4-4h2v2H9a2 2 0 1 0 2 2 4 4 0 1 1 4 4h-2v-2h2a2 2 0 1 0-2-2 4 4 0 0 1-8 0Z"/>
+        </svg>
+        ${t("WeChat Official Account", "微信公众号")}
+      </button>
+      <button id="rednotes-open" type="button" aria-haspopup="dialog" class="social-link">
+        <svg width="23" height="23" viewBox="0 0 36 36" aria-hidden="true">
+          <rect width="36" height="36" rx="9" fill="#ff2442"/>
+          <path fill="none" stroke="white" stroke-width="1.9" stroke-linejoin="round" d="M7 12v11H5M4 15l-1 6m7-6 1 6m5-9-3 5h3m1-2-4 6h4m-5 3 5-1m1-9h5m-2.5 0v9M17 23h7m0-9h6v4m-7 0h10v5h-3m-4-11v13m6-12v2"/>
+        </svg>
+        ${t("RedNote", "小红书")}
+      </button>
+    </section>
+    <div class="footer-base"><span>© ${new Date().getFullYear()} UFCSA · ${t("Gainesville, Florida", "佛罗里达州盖恩斯维尔")}</span>
+      <a href="/admin">${t("Admin portal", "管理后台")}</a></div>
+  </div>`;
+  if (admin) return { header, footer };
+  if (missing) return { header, footer, main: `<section class="wrap block"><h1>${t("Page not found", "页面不存在")}</h1><a class="btn" href="${home}">${t("Go to homepage", "返回首页")}</a></section>` };
   const eventLists = new Map();
   const signature = data.events.filter(namedEvent);
   const builtIn = layout.home.find((item) => item.id === sharedSection(page?.slug));
-  const blocks = page ? [builtIn, ...page.sections] : layout.home;
+  const sponsors = { ...sponsorDefaults, ...(data.sponsors || newSponsors()) };
+  const blocks = page ? [builtIn, ...page.sections] : homeBlocks(layout.home);
+  const calendar = page ? page.calendar : layout.pages.find(item => item.slug === "events").calendar;
   let heading = visible.has("hero") ? "" : '<div id="top" class="top-anchor"></div>';
   if (page) heading = `<div class="page-heading"><div class="wrap"><h1>${tr(page.title)}</h1></div></div>`;
   if (page?.calendar) heading += calendarHtml(page.calendar, lang, images);
   if (page?.slug === "contact") heading += `<section class="wrap contact-links">
     <a href="mailto:${esc(data.email)}">${esc(data.email)} ↗</a>
     <a href="${esc(data.instagram)}">Instagram ↗</a>
-    <a href="${esc(data.links)}">${t("All links", "更多链接")} ↗</a></section>`;
+    <a href="${esc(rednoteUrl(data))}">${t("RedNote", "小红书")} ↗</a></section>`;
   if (page?.slug === "forum") heading = `<div class="forum-banner"><div class="wrap">
     <div class="label">UF CSA</div><h1>${tr(page.title)}</h1>
     <p>${t("Share a resource, find a friend or start a conversation.", "分享实用资源，结识志同道合的朋友，聊聊校园生活。")}</p>
     </div></div><section class="wrap forum"></section>`;
-  main.innerHTML = heading + blocks.filter((block) => block && !block.hidden)
+  const slides = [data.hero, ...(visible.has("events") ? signature.slice(0, 2) : [])];
+  // Older saved layouts use the directory slot on Home and Resources.
+  // Keep the two sections' visibility and data independent.
+  const main = heading + blocks.filter(block => {
+    if (!block) return false;
+    if (!page && block.id === "directory") return !sponsors.hidden;
+    return !block.hidden || (!page && block.id === "events");
+  })
     .map((block) => block.type === "builtin" ? builtinBlock(block) : contentBlock(block)).join("");
 
-  if (page?.calendar) bindPhotos(main, page.calendar, lang, images);
-  main.querySelectorAll("[data-event]").forEach((button) => {
-    button.onclick = () => detail(eventLists.get(button.dataset.collection)[Number(button.dataset.event)]);
-  });
-  for (const link of main.querySelectorAll('.resource-action[href^="#"]')) {
-    link.onclick = () => { document.getElementById(link.hash.slice(1)).open = true; };
+  return { header, footer, main, bind };
+
+  function bind(main) {
+    bindCalendar(main, calendar, lang, images);
+    animateStats(main);
+    const showcase = main.querySelector(".partner-showcase");
+    if (showcase) bindPartners(showcase);
+    main.querySelectorAll("[data-event]").forEach((button) => {
+      button.onclick = () => detail(eventLists.get(button.dataset.collection)[Number(button.dataset.event)]);
+    });
+    for (const link of main.querySelectorAll('.resource-action[href^="#"]')) {
+      link.onclick = () => { document.getElementById(link.hash.slice(1)).open = true; };
+    }
+    $("#search")?.addEventListener("input", filterDirectory);
+    bindHero(0);
+    if (selected) {
+      const marked = [...main.querySelectorAll("[data-builder-section]")].find((node) => node.dataset.builderSection === selected);
+      if (marked) marked.dataset.selected = "true";
+    }
+    updateAnchor();
   }
-  $("#search")?.addEventListener("input", filterDirectory);
-  renderHero();
-  if (selected) {
-    const marked = [...main.querySelectorAll("[data-builder-section]")].find((node) => node.dataset.builderSection === selected);
-    if (marked) marked.dataset.selected = "true";
-  }
-  updateAnchor();
 
   function photo(item, eager = false) {
     const source = images[item.image] || item.image;
     if (!source || !(validHttps(source) || /^\/[a-z0-9/.:-]+$/i.test(source) || source.startsWith("blob:"))) return "";
-    return `<img src="${esc(source)}" alt="${tr(item.alt)}"${eager ? "" : ' loading="lazy"'}>`;
+    return `<img src="${esc(source)}" alt="${tr(item.alt)}"${eager ? ' fetchpriority="high"' : ' loading="lazy"'}>`;
   }
 
   function imageCards(collection, items) {
@@ -105,23 +219,92 @@ export function showSite(data, { lang, page, missing, admin, me, images = {}, se
   function builtinBlock(block) {
     const id = block.id;
     const marker = `data-builder-section="${id}"`;
-    if (id === "hero") return `<section id="top" ${marker}></section>`;
+    if (id === "hero") return `<section id="top" ${marker}>${hero(0)}</section>`;
+    if (!page && id === "events") return calendarHtml(calendar, lang, images, undefined, true);
     if (id === "events") return `<section class="wrap block" id="events" ${marker}>
       <div class="label">${t("Campus life", "校园生活")}</div>
       <div class="row"><h2>${block.title ? tr(block.title) : t("Signature Events", "特色活动")}</h2><a href="${page ? csaEventsUrl : pageUrl(lang, { slug: "events" })}">${t("Event updates", "活动动态")} <span class="arrow" aria-hidden="true">→</span></a></div>${imageCards(id, signature)}</section>`;
-    if (id === "directory") return directory(block, marker);
+    if (id === "directory") return page ? directory(block, marker) : sponsorSection(marker);
     const item = data[id];
     const joinLink = id === "about" && visible.has("join");
     const link = joinLink ? pageUrl(lang, { slug: "contact" }) : "mailto:" + esc(data.email) + "?subject=" + encodeURIComponent(item.title[+zh]);
+    const stats = id === "partners" ? `<dl class="wrap partner-stats">${partnerStats.map(({ value, label, unit }, i) => {
+      const count = block.counts?.[i] ?? value;
+      return `<div><dt>${tr(label)}</dt><dd><span data-count="${count}">${count}</span>${unit || ""}+</dd></div>`;
+    }).join("")}</dl>` : "";
     return `<section id="${id}" ${marker}><div class="wrap block split">${photo(item)}<div><h2>${tr(item.title)}</h2><p>${tr(item.body)}</p>
-      <a class="btn" href="${link}">${joinLink ? t("Get involved", "参与活动") : t("Email us", "发送邮件")} <span class="arrow" aria-hidden="true">→</span></a></div></div></section>`;
+      <a class="btn" href="${link}">${joinLink ? t("Get involved", "参与活动") : t("Email us", "发送邮件")} <span class="arrow" aria-hidden="true">→</span></a></div></div>${stats}</section>`;
+  }
+
+  function sponsorSection(marker) {
+    function logos(tier) {
+      return sponsors[tier].map((item, i) => {
+        const logo = photo(item);
+        return logo ? `<button type="button" data-tier="${tier}" data-partner="${i}" aria-haspopup="dialog" aria-label="${tr(item.title)}">${logo}</button>` : "";
+      }).join("");
+    }
+    const platinum = logos("platinum");
+    const more = logos("more");
+    return `<section class="partner-showcase wrap" ${marker}>
+      <h2>${tr(sponsors.platinumTitle)}</h2>
+      ${platinum ? `<div class="platinum-logos">${platinum}</div>` : `<p>${t("Become a platinum sponsor of UFCSA’s student programs.", "成为白金赞助商，支持佛大学生会的学生活动。")}</p>`}
+      <h2>${tr(sponsors.moreTitle)}</h2>
+      ${more ? `<div class="partner-window"><div class="partner-track"><div class="partner-logos">${more}</div></div></div>
+        <button class="partner-motion" type="button">${t("Pause logos", "暂停滚动")}</button>`
+        : `<p>${t("We welcome partnerships with local businesses and campus organizations.", "欢迎本地商家和校园组织与我们合作。")}</p>`}
+      <button type="button" class="btn partner-contact" aria-haspopup="dialog">${tr(sponsors.action)} <span aria-hidden="true">→</span></button>
+    </section>`;
+  }
+
+  function bindPartners(section) {
+    const track = section.querySelector(".partner-track");
+    if (track) {
+      const group = track.firstElementChild;
+      // Two equal runs loop seamlessly even when only one logo has been added.
+      const originals = [...group.children];
+      const duplicate = button => {
+        const copy = button.cloneNode(true);
+        copy.tabIndex = -1;
+        copy.setAttribute("aria-hidden", "true");
+        copy.classList.add("logo-copy");
+        return copy;
+      };
+      while (group.children.length < 6) group.append(...originals.map(duplicate));
+      const repeat = group.cloneNode(false);
+      repeat.append(...[...group.children].map(duplicate));
+      track.append(repeat);
+      track.style.animationDuration = group.children.length * 4 + "s";
+      const motion = section.querySelector(".partner-motion");
+      motion.onclick = () => {
+        const paused = track.classList.toggle("paused");
+        motion.textContent = paused ? t("Play logos", "继续滚动") : t("Pause logos", "暂停滚动");
+      };
+    }
+    section.addEventListener("click", event => {
+      const button = event.target.closest("button[data-partner], .partner-contact");
+      if (!button) return;
+      const item = sponsors[button.dataset.tier]?.[button.dataset.partner];
+      const email = esc(sponsors.email || data.email);
+      const dialog = document.createElement("dialog");
+      dialog.className = "partner-dialog";
+      dialog.setAttribute("aria-labelledby", "partner-name");
+      const link = item ? (validHttps(item.link) ? `<a class="btn" href="${esc(item.link)}" target="_blank" rel="noopener noreferrer">${t("Visit website", "访问网站")} ↗</a>` : "")
+        : `<a class="btn" href="mailto:${email}?subject=UFCSA%20Partnership">${email}</a>`;
+      dialog.innerHTML = `<button type="button" aria-label="${t("Close", "关闭")}">×</button>
+        <article>${item ? photo(item) : ""}<h2 id="partner-name">${tr(item ? item.title : sponsors.action)}</h2>
+        <p>${tr(item ? item.body : sponsors.contact)}</p>${link}</article>`;
+      dialog.querySelector("button").onclick = () => dialog.close();
+      dialog.onclick = e => { if (e.target === dialog) dialog.close(); };
+      dialog.onclose = () => dialog.remove();
+      section.append(dialog);
+      dialog.showModal();
+    });
   }
 
   function directory(block, marker) {
     const entry = ([id, item]) => `<details id="${esc(id)}"><summary>${tr(item.title)}</summary>${photo(item)}<p>${tr(item.body)}</p>
       <a href="${validHttps(item.link) ? esc(item.link) : "mailto:" + esc(data.email) + "?subject=" + encodeURIComponent(item.title[+zh])}">${validHttps(item.link) ? t("Visit website", "访问网站") : t("Email us", "联系我们")} →</a></details>`;
-    const grouped = page?.slug === "resources";
-    const entries = grouped ? `<div class="resource-groups">${groupedResources(data.directory).map((group) => {
+    const entries = `<div class="resource-groups">${groupedResources(data.directory).map((group) => {
       const featured = group.entries.find(([id]) => id === group.featured);
       const [target, item] = featured || group.entries[0];
       const href = validHttps(item.link) ? esc(item.link) : "#" + esc(target);
@@ -130,8 +313,8 @@ export function showSite(data, { lang, page, missing, admin, me, images = {}, se
         <a class="resource-action" href="${href}">${featured ? tr(group.action) : tr(item.title)} <span aria-hidden="true">→</span></a>
         <div class="entries">${group.entries.map(entry).join("")}</div>
       </section>`;
-    }).join("")}</div>` : `<div class="entries">${Object.entries(data.directory).map(entry).join("")}</div>`;
-    const heading = grouped ? t("Find what you need", "查找所需资源") : t("Explore UF CSA", "探索学生会");
+    }).join("")}</div>`;
+    const heading = t("Find what you need", "查找所需资源");
     return `<section class="wrap directory" id="programs" ${marker}>
       <div class="row"><h2>${block.title ? tr(block.title) : heading}</h2>
       <input type="search" id="search" aria-label="${t("Search directory", "搜索目录")}" placeholder="${t("Search programs and resources", "搜索项目和资源")}"></div>
@@ -175,21 +358,25 @@ export function showSite(data, { lang, page, missing, admin, me, images = {}, se
     if (!dialog.open) dialog.showModal();
   }
 
-  function renderHero(slide = 0) {
-    const root = $('#top[data-builder-section="hero"]');
-    if (!root) return;
-    const items = [data.hero, ...(visible.has("events") ? signature.slice(0, 2) : [])];
-    const item = items[slide];
+  function hero(slide) {
+    const item = slides[slide];
     const explore = visible.has("events") ? `<a class="btn" href="${pageUrl(lang, { slug: "events" })}">${t("Explore Events", "浏览活动")} →</a>` : "";
     const about = visible.has("about") ? `<a class="btn outline" href="${pageUrl(lang, { slug: "about" })}">${t("About Us", "关于我们")}</a>` : "";
-    root.innerHTML = `${photo(item, true) || photo(data.hero, true)}<div class="wrap intro"><div class="label">${slide ? tr(item.date) : t("University of Florida", "佛罗里达大学")}</div>
+    return `${photo(item, true) || photo(data.hero, true)}<div class="wrap intro"><div class="label">${slide ? tr(item.date) : t("University of Florida", "佛罗里达大学")}</div>
       <h1>${tr(item.title)}</h1><p>${tr(item.body)}</p><div class="actions">${slide ? `<button class="btn" id="more">${t("View details", "查看详情")} →</button>` : explore + about}</div></div>
-      ${items.length > 1 ? `<div class="wrap controls">${items.map((_, i) => `<button aria-label="${t("Slide", "幻灯片")} ${i + 1}" class="${i === slide ? "on" : ""}"></button>`).join("")}<button aria-label="${t("Previous", "上一张")}">←</button><button aria-label="${t("Next", "下一张")}">→</button></div>` : ""}`;
-    if (slide) $("#more").onclick = () => detail(item);
+      ${slides.length > 1 ? `<div class="wrap controls">${slides.map((_, i) => `<button aria-label="${t("Slide", "幻灯片")} ${i + 1}" class="${i === slide ? "on" : ""}"></button>`).join("")}<button aria-label="${t("Previous", "上一张")}">←</button><button aria-label="${t("Next", "下一张")}">→</button></div>` : ""}`;
+  }
+
+  function bindHero(slide) {
+    const root = $('#top[data-builder-section="hero"]');
+    if (!root) return;
+    if (slide) $("#more").onclick = () => detail(slides[slide]);
     root.querySelectorAll(".controls button").forEach((button, i) => {
       button.onclick = () => {
-        const next = i < items.length ? i : (slide + (i === items.length ? -1 : 1) + items.length) % items.length;
-        renderHero(next);
+        const next = i < slides.length ? i : (slide + (i === slides.length ? -1 : 1) + slides.length) % slides.length;
+        if (next === slide) return;
+        root.innerHTML = hero(next);
+        bindHero(next);
         root.querySelectorAll(".controls button")[i]?.focus({ preventScroll: true });
       };
     });
@@ -221,4 +408,27 @@ export function updateAnchor() {
   document.querySelectorAll("nav a").forEach((link) => {
     link.classList.toggle("active", link.getAttribute("aria-current") === "page" || (link.pathname === location.pathname && link.hash === (location.hash || "#top")));
   });
+}
+
+let statsObserver;
+function animateStats(main) {
+  const stats = main.querySelector(".partner-stats");
+  if (!stats || !window.IntersectionObserver || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const counters = [...stats.querySelectorAll("[data-count]")];
+  const observer = new IntersectionObserver(entries => {
+    if (!entries.some(entry => entry.isIntersecting)) return;
+    observer.disconnect();
+    const start = performance.now();
+    function tick(now) {
+      if (!stats.isConnected) return;
+      const progress = Math.min(1, Math.max(0, (now - start) / 1400));
+      for (const counter of counters) {
+        counter.textContent = Math.round(Number(counter.dataset.count) * (1 - (1 - progress) ** 3));
+      }
+      if (progress < 1) requestAnimationFrame(tick);
+    }
+    tick(start);
+  });
+  observer.observe(stats);
+  statsObserver = observer;
 }

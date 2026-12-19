@@ -77,7 +77,7 @@ const role = (row, t) =>
     : row.role === "student"
       ? t(...(groups[row.membership] || groups.student))
       : t(...roles[row.access.level]);
-function accessFields(form, t, access) {
+function accessFields(form, t, access, limits) {
   const box = form.querySelector(".access-choice");
   const options = ["viewer", "editor", "manager"];
   box.innerHTML = `<label>${t("Access role", "权限角色")}<select name="level">${options.map((k) => `<option value="${k}">${t(...roles[k])}</option>`).join("")}</select></label>
@@ -100,6 +100,16 @@ function accessFields(form, t, access) {
       ),
       viewer: t("View the website only.", "仅浏览网站。"),
     }[level.value];
+    if (editable) {
+      const cap = limits[level.value];
+      const blocked = [!cap.edit && t("editing","编辑"), !cap.upload && t("uploads","上传"),
+        !cap.publish && t("publishing","发布")].filter(Boolean);
+      if (blocked.length) box.querySelector("p").textContent = t("Role permissions currently block ", "角色权限已禁用") + blocked.join(" · ");
+      for (const control of [upload, publish]) {
+        control.disabled = !cap[control.name];
+        if (!initial && control.disabled) control.checked = false;
+      }
+    }
   }
   level.onchange = () => update(false);
   update(true);
@@ -262,7 +272,7 @@ export function profile(root, me, t) {
  <button class="btn">${t("Save profile", "保存资料")}</button> <output></output>
  </form>
  ${me.role === "student" ? '<form id="forum-settings" class="sheet"></form>' : ""}
- <details class="sheet"><summary>${t("Change password", "修改密码")}</summary><form id="password">${current(t) + passwords(t)}<button class="btn">${t("Update and sign out", "更新并退出")}</button> <output></output></form></details></section>`;
+ <details class="sheet" id="security"><summary>${t("Change password", "修改密码")}</summary><form id="password">${current(t) + passwords(t)}<button class="btn">${t("Update and sign out", "更新并退出")}</button> <output></output></form></details></section>`;
   root.querySelector("#exit").onclick = logout;
   if (me.role === "student") forumSettings(root.querySelector("#forum-settings"), me, t);
   const form = root.querySelector("#personal"),
@@ -346,7 +356,9 @@ export async function directory(root, me, t, mediaType) {
     allowed: access.students,
   }));
   const sections = [...accounts, ...memberships].filter((s) => s.allowed);
-  let rows = access.students ? await api("accounts") : [];
+  let [rows, settings, structure] = access.students
+    ? await Promise.all([api("accounts"), api("management"), import("./admin-structure.js")])
+    : [[], null, null];
   const requested = location.hash.slice(1) || mediaType;
   let active = sections.find((s) => s.key === requested) || sections[0];
   const denied = (allowed) =>
@@ -361,8 +373,13 @@ export async function directory(root, me, t, mediaType) {
   const tool = (key, name, allowed) =>
     `<button type="button" data-tool="${key}" ${denied(allowed)}>${name}</button>`;
   const menu = [
-    menuGroup(t("Accounts", "账号"), accounts.map(menuItem)),
-    menuGroup(t("Role", "角色"), memberships.map(menuItem)),
+    menuGroup(t("Community", "用户与会员"), [menuItem(accounts[0]), menuItem(memberships[1])]),
+    menuGroup(t("UFCSA organization", "UFCSA 组织架构"), [
+      menuItem(memberships[0]), tool("departments", t("Departments", "部门"), access.students),
+    ]),
+    menuGroup(t("Admin portal", "管理后台"), [
+      menuItem(accounts[1]), tool("roles", t("Role permissions", "角色权限"), access.students),
+    ]),
     menuGroup(t("Media Library", "媒体库"), [
       tool("images", t("Images", "图片"), access.edit),
       tool("videos", t("Videos", "视频"), access.edit),
@@ -459,7 +476,7 @@ export async function directory(root, me, t, mediaType) {
       tab.setAttribute("aria-pressed", String(tab === tool));
     const key = tool ? tool.dataset.tool : active.key;
     history.replaceState(null, "", "/admin/dashboard#" + key);
-    document.title = (tool ? tool.textContent : active.name) + " | UF CSA";
+    document.title = "UFCSA | " + (tool ? tool.textContent : active.name);
   }
   async function showTool(tab) {
     if (tab.disabled || currentTool === tab) return;
@@ -470,7 +487,17 @@ export async function directory(root, me, t, mediaType) {
     toolPanel.append(panel);
     panel.textContent = t("Loading…", "加载中…");
     try {
-      if (type === "history") {
+      if (type === "departments" || type === "roles") {
+        structure.mountStructure(panel, {
+          type, settings, rows, access, t, roles,
+          manage: row => open("member-access", row),
+          save: async payload => {
+            settings = await api("management", payload);
+            if (payload.action === "role") rows = await api("accounts");
+            return settings;
+          },
+        });
+      } else if (type === "history") {
         const { mountHistory } = await import("./dashboard-history.js");
         if (panel.isConnected) await mountHistory(panel, t);
       } else {
@@ -673,19 +700,31 @@ export async function directory(root, me, t, mediaType) {
     const q = search.value.toLowerCase().trim();
     list.replaceChildren();
     const visible = group(active);
-    if (active.key === "admin")
-      visible.sort(
-        (a, b) => Number(!!b.pendingAdmin) - Number(!!a.pendingAdmin),
-      );
+    const boardView = active.key === "board";
+    const adminView = active.key === "admin";
+    const order = Object.keys(boardView ? structure.positions : roles);
+    const key = row => boardView ? row.position : row.pendingAdmin ? "pending" : row.access.level;
+    if (boardView || adminView) visible.sort((a, b) => order.indexOf(key(a)) - order.indexOf(key(b)));
+    let last;
     for (const row of visible) {
       const p = row.profile;
+      const department = settings.departments.find(item => item.id === row.department)?.name;
+      const boardInfo = row.membership === "board" && row.role === "student"
+        ? [t(...structure.positions[row.position]), department, row.title].filter(Boolean).join(" · ") : "";
       if (
-        ![row.user, role(row, t), row.title, p.english, p.chinese]
+        ![row.user, role(row, t), row.title, boardInfo, p.english, p.chinese]
           .join(" ")
           .toLowerCase()
           .includes(q)
       )
         continue;
+      if ((boardView || adminView) && last !== key(row)) {
+        last = key(row);
+        const label = document.createElement("h3");
+        label.className = "roster-level";
+        label.textContent = boardView ? t(...structure.positions[last]) : role(row, t);
+        list.append(label);
+      }
       const card = document.createElement("div");
       card.className = "person";
       const name = row.owner ? "President" : p.english || row.user;
@@ -698,8 +737,18 @@ export async function directory(root, me, t, mediaType) {
             ? t("Muted", "已禁言")
             : t("Active", "正常");
       card.innerHTML = `<div class="identity">${avatar(row)}<div><strong>${esc(name)} ${esc(p.chinese)}</strong><span>${esc(row.user)}</span></div></div>
-        <div class="designation">${role(row, t)}<span>${esc(row.title || [p.major, p.year].filter(Boolean).join(" · "))}</span></div>
+        <div class="designation">${role(row, t)}<span>${esc(boardInfo || row.title || [p.major, p.year].filter(Boolean).join(" · "))}</span></div>
         <span class="state ${pending || row.disabled || row.muted ? "limited" : ""}">${state}</span><div class="row-actions"></div>`;
+      if (adminView && !pending) {
+        const effective = document.createElement("span");
+        effective.className = "effective-access";
+        const a = row.access;
+        effective.textContent = [
+          a.admins && t("Admins","管理员"), a.students && t("Users","用户"),
+          a.edit && t("Edit","编辑"), a.upload && t("Upload","上传"), a.publish && t("Publish","发布"),
+        ].filter(Boolean).join(" · ") || t("View only","只读");
+        card.querySelector(".designation").append(effective);
+      }
       const tools = card.querySelector(".row-actions");
       if (row.owner || (row.role === "admin" && row.user === me.user)) {
         const link = document.createElement("a");
@@ -898,8 +947,9 @@ export async function directory(root, me, t, mediaType) {
           : ""
       }
       ${enroll ? input(t("User email", "用户邮箱"), "email", "", "type=email required maxlength=254") : ""}
+      ${membership || switches ? '<fieldset class="board-fields"></fieldset>' : ""}
       ${grant ? '<div class="access-choice"></div>' : ""}
-      ${grant || membership || switches ? `${input(t("Organization title (optional)", "社团职务（选填）"), "title", row?.title, "maxlength=60")}` : ""}
+      ${grant || membership || switches ? `${input(grant ? t("Portal title (optional)", "后台职务（选填）") : t("Organization title (optional)", "社团职务（选填）"), "title", row?.title, "maxlength=60")}` : ""}
       ${update ? `<label><input type="checkbox" name="disabled" ${row.disabled ? "checked" : ""}>${t("Suspend sign-in", "暂停登录")}</label>` : ""}
       ${create || password ? `<div class="pair">${passwords(t)}</div>` : ""}
       ${membership || reset || switches || cancelSetup ? "" : current(t)}
@@ -908,6 +958,7 @@ export async function directory(root, me, t, mediaType) {
     dialog.querySelector("button").onclick = () => dialog.close();
     const form = dialog.querySelector("form");
 
+    if (membership || switches) structure.boardFields(form, row, settings.departments, t);
     const accessConfirm = form.querySelector(".access-confirm");
     if (accessConfirm) {
       const toggle = form.elements.admin;
@@ -919,7 +970,7 @@ export async function directory(root, me, t, mediaType) {
       updateConfirm();
     }
     if (access.admins && grant)
-      accessFields(form, t, update ? row.access : { level: "viewer" });
+      accessFields(form, t, update ? row.individual || row.access : { level: "viewer" }, settings.roles);
     if (update && access.admins) {
       const tools = form.querySelector(".row-actions");
       if (row.userLogin)
@@ -965,8 +1016,8 @@ export async function directory(root, me, t, mediaType) {
       if (grant)
         Object.assign(data, {
           role: "admin",
-          upload: !!v.upload,
-          publish: !!v.publish,
+          upload: form.elements.upload.checked,
+          publish: form.elements.publish.checked,
         });
       if (update) data.disabled = !!v.disabled;
       if (action === "mute" || action === "unmute")
@@ -985,6 +1036,12 @@ export async function directory(root, me, t, mediaType) {
               "已使用原账号授予只读权限 · ",
             ) + data.email;
           return;
+        }
+        if (currentTool?.dataset.tool === "departments") {
+          const tab = currentTool;
+          currentTool = null;
+          for (const section of sections) section.button.querySelector("span").textContent = group(section).length;
+          return showTool(tab);
         }
         show(active);
         status.textContent =

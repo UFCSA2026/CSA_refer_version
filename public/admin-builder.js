@@ -1,10 +1,10 @@
 import { optimizeImage } from "./photo-upload.js";
 import { pickPhoto, resolvePhoto } from "./media-library.js";
-import { blockId, bundledPhotos, homeSections, layoutFor, mediaId, mediaReferences, newItem, newSection, pageUrl, previewChannel, sectionTemplates, siteSizeLimit, sharedSection } from "./layout.js";
+import { homeBlocks, sponsorDefaults, partnerStats, newSponsors, blockId, bundledPhotos, homeSections, layoutFor, mediaId, mediaReferences, newItem, newSection, pageUrl, previewChannel, sectionTemplates, siteSizeLimit, sharedSection, rednoteUrl } from "./layout.js";
 import { valid } from "./schema.js";
-import { homeName, searchDescriptionLimit, searchSettings, searchTitleLimit } from "./search-settings.js";
+import { canonicalPath, homeName, searchDescriptionLimit, searchSettings, searchTitleLimit } from "./search-settings.js";
 import { resourceGroup, resourceGroups } from "./resource-groups.js";
-import { namedEvent, validDay } from "./event-calendar.js";
+import { calendarDefaults, namedEvent, validDay, validTime, validInterval, schedule } from "./event-calendar.js";
 
 const node = (tag, className = "", content) => {
   const element = document.createElement(tag);
@@ -24,7 +24,7 @@ function move(items, from, to) {
   items.splice(to, 0, items.splice(from, 1)[0]);
 }
 
-const itemNames = { events: "event", calendar: "event", gallery: "photo", resources: "resource", directory: "entry" };
+const itemNames = { sponsor: "partner", events: "event", calendar: "event", gallery: "photo", resources: "resource", directory: "entry" };
 const icons = { story: "¶", events: "◇", gallery: "▧", resources: "↗", builtin: "▤" };
 
 export async function mountBuilder(root, { site, token, lang, signOut, access }) {
@@ -45,7 +45,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
   draft.layout = layoutFor(draft);
   let version = site.version;
   let pageId = "";
-  let selected = "hero";
+  let selected = "page";
   let dirty = Boolean(local);
   let dead = false;
   let publishing = false;
@@ -108,6 +108,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
   const publishButton = find("[data-publish]");
   const templates = find(".builder-templates");
   const page = () => draft.layout.pages.find((item) => item.id === pageId);
+  const eventCalendar = () => draft.layout.pages.find(item => item.slug === "events").calendar;
   const blocks = () => page()?.sections || draft.layout.home;
   const shared = () => draft.layout.home.find((item) => item.id === sharedSection(page()?.slug));
   const block = () => selected === shared()?.id ? shared() : blocks().find((entry) => entry.id === selected);
@@ -130,7 +131,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
       draft = structuredClone(data);
       draft.layout = layoutFor(draft);
       pageId = "";
-      selected = "hero";
+      selected = "page";
       refresh("top","preview");
       loadPhotos();
       changed();
@@ -157,7 +158,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
   for (const control of studio.querySelectorAll("[data-panel]"))
     control.onclick = () => choosePane(control.dataset.panel);
   for (const control of studio.querySelectorAll("[data-lang]"))
-    control.onclick = () => { lang = control.dataset.lang; updatePreviewBar(); queueFrame(); };
+    control.onclick = () => setLanguage(control.dataset.lang);
   for (const control of studio.querySelectorAll("button[data-device]"))
     control.onclick = () => { stage.dataset.device = control.dataset.device; resizePreview(); updatePreviewBar(); };
 
@@ -204,13 +205,23 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     for (const choice of studio.querySelectorAll("[data-panel]")) choice.setAttribute("aria-pressed", choice.dataset.panel === pane);
   }
 
+  function setLanguage(next) {
+    lang = next;
+    if (selected === "page") drawInspector();
+    updatePreviewBar();
+    queueFrame();
+  }
+
   function updatePreviewBar() {
     find(".builder-location span").textContent = pageUrl(lang, page());
     find(".builder-live").href = pageUrl(lang, page());
     const preview = inspector.querySelector(".search-preview");
     if (preview) {
       const meta = searchSettings(draft, page(), lang);
-      preview.querySelector("small").textContent = meta.websiteName + " · " + pageUrl(lang, page());
+      inspector.querySelector(".search-tab strong").textContent = meta.browserTitle;
+      preview.querySelector("small").textContent = meta.websiteName + " · ufcsa.org" + canonicalPath(lang, page());
+      preview.hidden = !meta.indexed;
+      inspector.querySelector(".search-excluded").hidden = meta.indexed;
       preview.querySelector("strong").textContent = meta.title;
       preview.querySelector("p").textContent = meta.description;
     }
@@ -234,9 +245,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     if (event.origin !== location.origin || event.source !== frame.contentWindow || message?.channel !== previewChannel) return;
     if (message.type === "ready") queueFrame("top");
     if (message.type === "language") {
-      lang = lang === "en" ? "zh" : "en";
-      updatePreviewBar();
-      queueFrame();
+      setLanguage(lang === "en" ? "zh" : "en");
     }
     const isCalendar = message.id === "calendar" && page()?.calendar;
     if (message.type === "select" && (isCalendar || blocks().some((entry) => message.id === entry.id) || shared()?.id === message.id) && selected !== message.id) {
@@ -327,6 +336,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
       revision = null;
       dirty = false;
       try { localStorage.removeItem(storageKey); } catch {}
+      try { localStorage.setItem("ufcsa-published-version", String(version)); } catch {}
       setStatus("Published to the website");
     } catch {
       setStatus("Couldn’t reach the website. Your draft is saved on this device.", true);
@@ -341,9 +351,14 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
 
   function publishError() {
     const pages = draft.layout.pages;
-    const events = pages.find((item) => item.slug === "events").calendar.items;
+    const calendar = eventCalendar();
+    if (!validInterval(calendar.seconds ?? calendarDefaults.seconds))
+      return "Set the event slide interval to a whole number from 2 to 60 seconds.";
+    const events = calendar.items;
     if (events.some((item) => !validDay(item.day)))
       return "Choose a date for each event in Events → Event calendar.";
+    if (events.some(item => item.start !== undefined && !validTime(item.start)))
+      return "Choose a Gainesville start time for each new event.";
     if (events.some((item) => item.photos.some((photo) => !photo.image)))
       return "Add a photo or remove the empty image in Events → Event calendar.";
     if (pages.some((item) => !item.slug) || new Set(pages.map((item) => item.slug)).size !== pages.length)
@@ -351,6 +366,8 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     if ([...draft.layout.home, ...pages.flatMap((item) => item.sections)].some((entry) =>
       entry.type === "gallery" && entry.items.some((item) => !item.image)))
       return "Add an image to each gallery photo or remove the empty photo.";
+    if (draft.sponsors && [...draft.sponsors.platinum, ...draft.sponsors.more].some(item => !item.image))
+      return "Add a logo to each sponsor or remove the empty entry.";
     if (!valid(draft)) return "Check that every title has both languages, required fields are filled, and website links start with https://.";
     return "";
   }
@@ -377,13 +394,14 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
         refresh("section", "inspector");
       }, page().calendar.hidden));
     }
-    const entries = shared() ? [shared(), ...blocks()] : blocks();
+    const entries = !pageId ? homeBlocks(blocks()) : shared() ? [shared(), ...blocks()] : blocks();
     for (const entry of entries) {
-      const name = entry.title || (entry.type === "builtin" && (draft[entry.id]?.title || homeSections[entry.id]));
+      const name = !pageId && entry.id === "events" ? ["Upcoming events & gallery", "近期活动与相册"] :
+        !pageId && entry.id === "directory" ? ["Sponsors & partners", "赞助商与合作伙伴"] : entry.title || (entry.type === "builtin" && (draft[entry.id]?.title || homeSections[entry.id]));
       layerList.append(outlineRow(title(name), icons[entry.type], selected === entry.id, () => {
         selected = entry.id;
         refresh("section", "inspector");
-      }, entry.hidden));
+      }, !pageId && entry.id === "events" ? eventCalendar().hidden : !pageId && entry.id === "directory" ? draft.sponsors?.hidden : entry.hidden));
     }
     if (!pageId || page()?.slug === "contact") layerList.append(outlineRow("Footer & links", "↗", selected === "footer", () => {
       selected = "footer";
@@ -424,65 +442,114 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     const entry = block();
     inspector.replaceChildren();
     if (selected === "calendar" && page()?.calendar) {
-      const calendar = page().calendar;
-      heading("Event calendar", "Events page");
-      inspector.append(
-        toggle("Show the calendar", !calendar.hidden, (show) => {
-          calendar.hidden = !show;
-          drawOutline();
-          changed();
-        }),
-        node("p", "search-help", "Events move to Past events after midnight in Gainesville. Reorder events on the same date with the arrows."),
-        collection(calendar.items, "calendar", 60),
-      );
+      heading("Event calendar", "Home & Events");
+      calendarEditor(inspector);
       return;
     }
     if (selected === "page") {
       const active = page() || (draft.homePage ??= { title: [...homeName] });
-      heading(title(active.title), "Page");
-      inspector.append(bilingual(active, "title", "Page name", false, undefined, () => {
-        inspector.querySelector("h2").textContent = title(active.title);
-        updatePreviewBar();
-      }));
+      heading(title(active.title), "Page settings");
+      const index = lang === "zh" ? 1 : 0;
+      const settings = node("div", "builder-seo");
+      const languages = node("div", "search-languages");
+      for (const [key, label] of [["en", "English"], ["zh", "中文"]]) {
+        const choice = button(label, () => setLanguage(key));
+        choice.setAttribute("aria-pressed", key === lang);
+        languages.append(choice);
+      }
+      const localized = (key, label, limit, multiline = false) => {
+        const item = key === "title" ? active : active.search;
+        const prop = key === "searchTitle" ? "title" : key;
+        const control = field(label, item[prop]?.[index], (value) => {
+          item[prop] ??= ["", ""];
+          item[prop][index] = value;
+          if (item === active) {
+            inspector.querySelector("h2").textContent = title(active.title);
+            drawOutline();
+          }
+          updatePreviewBar();
+        }, { multiline, maxLength: limit });
+        const input = control.querySelector("input,textarea");
+        input.name = key;
+        input.lang = lang;
+        return control;
+      };
+      const tab = node("div", "search-tab");
+      const icon = node("img");
+      icon.src = "/csa.svg";
+      icon.alt = "";
+      tab.append(icon, node("strong"));
+      settings.append(languages, localized("title", "Page name", 80));
+      if (!pageId) {
+        const brand = field("Site name for all tabs and search", active.siteName, (value) => {
+          active.siteName = value;
+          updatePreviewBar();
+        }, { maxLength: 70, placeholder: "UFCSA" });
+        brand.querySelector("input").name = "siteName";
+        settings.append(brand);
+      }
+      settings.append(node("small", "search-label", "Browser tab"), tab);
       const search = node("section", "builder-search");
-      search.append(node("h3", "", "Search appearance"));
       active.search ??= {};
-      if (!pageId) search.append(field("Site name in search", active.siteName, (value) => {
-        active.siteName = value;
-        updatePreviewBar();
-      }, { maxLength: 70, placeholder: "UFCSA" }));
-      search.append(
-        bilingual(active.search, "title", "Search title", false, undefined, updatePreviewBar, searchTitleLimit),
-        bilingual(active.search, "description", "Search description", true, undefined, updatePreviewBar, searchDescriptionLimit),
-      );
       const preview = node("div", "search-preview");
-      preview.append(node("small"), node("strong"), node("p"));
-      search.append(node("p", "search-help", "Blank fields use the suggested defaults. Search engines may show a different title or description."), preview);
-      inspector.append(search);
+      preview.append(node("small"), node("strong", "search-headline"), node("p"));
+      const sharing = node("details", "search-sharing");
+      sharing.append(node("summary", "", "Link preview image"),
+        node("p", "search-help", "Both languages use this photo when sharing a link. Leave it blank to use the home banner."),
+        photoField(active.search));
+      search.append(
+        node("h3", "", "Search appearance"),
+        preview,
+        node("p", "search-excluded", "Both languages are excluded from the sitemap. The page remains public."),
+        localized("searchTitle", "Search title", searchTitleLimit),
+        localized("description", "Search description", searchDescriptionLimit, true),
+        toggle("Allow indexing in both languages", active.search.indexed !== false, (checked) => {
+          active.search.indexed = checked;
+          updatePreviewBar();
+          changed();
+        }),
+        node("p", "search-help", "Leave fields blank to use the defaults. Search engines may choose different wording."),
+      );
+      settings.append(search, sharing);
+      inspector.append(settings);
       return;
     }
     if (selected === "footer") {
       heading("Footer & links", "Site settings");
-      inspector.append(...["email", "instagram", "links"].map((key, index) =>
-        field(["Contact email", "Instagram URL", "All links URL"][index], draft[key], (value) => { draft[key] = value; }, { type: index ? "url" : "email" })));
+      inspector.append(...["email", "instagram", "rednote"].map((key, index) =>
+        field(["Contact email", "Instagram URL", "RedNote (小红书) URL"][index], key === "rednote" ? rednoteUrl(draft) : draft[key], (value) => { draft[key] = value; }, { type: index ? "url" : "email" })));
       return;
     }
     if (!entry) return;
-    heading(entry.type === "builtin" ? homeSections[entry.id][0] : sectionTemplates[entry.type].name[0], pageId ? "Page section" : "Home section");
+    const homeEvents = !pageId && entry.id === "events";
+    const sponsorSection = !pageId && entry.id === "directory";
+    heading(sponsorSection ? "Sponsors & partners" : homeEvents ? "Upcoming events & gallery" : entry.type === "builtin" ? homeSections[entry.id][0] : sectionTemplates[entry.type].name[0], pageId ? "Page section" : "Home section");
     const list = blocks();
-    const index = list.indexOf(entry);
-    if (entry === shared()) inspector.append(node("p", "", "Changes here also update the homepage."));
-    else inspector.append(orderActions(index, list.length, (destination) => {
-      move(list, index, destination);
+    const shown = pageId ? list : homeBlocks(list);
+    const index = shown.indexOf(entry);
+    if (entry === shared()) {
+      if (!["about", "directory"].includes(entry.id)) inspector.append(node("p", "", "Changes here also update the homepage."));
+    }
+    else inspector.append(orderActions(index, shown.length, (destination) => {
+      move(list, list.indexOf(entry), list.indexOf(shown[destination]));
       refresh("section");
       changed();
     }, entry.type === "builtin" ? undefined : () => {
       if (!confirm("Delete this section from the draft?")) return;
-      list.splice(index, 1);
-      selected = list[index]?.id || list[index - 1]?.id || "page";
+      const neighbor = shown[index + 1] || shown[index - 1];
+      list.splice(list.indexOf(entry), 1);
+      selected = neighbor?.id || "page";
       refresh(selected === "page" ? "top" : "section");
       changed();
     }));
+    if (sponsorSection) {
+      sponsorEditor(draft.sponsors ??= newSponsors());
+      return;
+    }
+    if (homeEvents) {
+      calendarEditor(inspector);
+      return;
+    }
     inspector.append(toggle("Show this section on the website", !entry.hidden, (value) => {
       entry.hidden = !value;
       drawOutline();
@@ -492,12 +559,21 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     inspector.append(content);
     if (entry.type === "builtin") {
       if (entry.id === "events" || entry.id === "directory") {
-        const defaults = entry.id === "events" ? homeSections.events : ["Explore UF CSA", "探索学生会"];
+        const defaults = entry.id === "events" ? homeSections.events : ["Find what you need", "查找所需资源"];
         content.append(bilingual(entry, "title", "Section title", false, defaults));
         content.append(entry.id === "events" ? collection(draft.events, "events", 60) : collection(draft.directory, "directory", 80));
       } else {
         const feature = draft[entry.id];
         content.append(bilingual(feature, "title", "Title"), bilingual(feature, "body", "Description", true), photoField(feature));
+        if (entry.id === "partners") {
+          content.append(node("h3", "", "Partner statistics"));
+          partnerStats.forEach(({ label, value, unit }, i) => {
+            content.append(field(label[0] + (unit ? " (thousands)" : ""), entry.counts?.[i] ?? value, input => {
+              entry.counts ??= partnerStats.map(stat => stat.value);
+              entry.counts[i] = Number(input);
+            }, { type: "number" }));
+          });
+        }
       }
       return;
     }
@@ -569,7 +645,66 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     return actions;
   }
 
-  function collection(items, type, max) {
+  function sponsorEditor(settings) {
+    inspector.append(
+      toggle("Show sponsors on Home", !settings.hidden, show => {
+        settings.hidden = !show;
+        drawOutline();
+        changed();
+      }),
+      node("p", "search-help", "Upload a logo or choose one from Media Library. Visitors can click it to see the partner description and website."),
+      collection(settings.platinum, "sponsor", 60, "Platinum Sponsors · fixed"),
+      collection(settings.more, "sponsor", 60, "More Partners · scrolling"),
+      node("h3", "", "Headings & partnership contact"),
+      bilingual(settings, "platinumTitle", "Platinum heading", false, sponsorDefaults.platinumTitle),
+      bilingual(settings, "moreTitle", "More partners heading", false, sponsorDefaults.moreTitle),
+      bilingual(settings, "action", "Button text", false, sponsorDefaults.action),
+      bilingual(settings, "contact", "Contact message", true, sponsorDefaults.contact),
+      field("Contact email (defaults to site email)", settings.email, value => { settings.email = value.trim(); },
+        { type: "email", placeholder: draft.email }),
+    );
+  }
+
+  function calendarEditor(container) {
+    const calendar = eventCalendar();
+    const settings = { ...calendarDefaults, ...calendar };
+    const option = (key, label) => toggle(label, settings[key], value => {
+      calendar[key] = value;
+      changed();
+    });
+    const interval = field("Seconds per slide (2–60)", settings.seconds, value => {
+      calendar.seconds = Number(value);
+    }, { type: "number" });
+    const input = interval.querySelector("input");
+    input.min = 2;
+    input.max = 60;
+    const display = node("details", "builder-item");
+    const controls = node("div", "builder-item-fields");
+    display.append(node("summary", "", "Display, timing & bilingual headings"), controls);
+    controls.append(
+      option("compact", "Compact layout"),
+      option("showUpcoming", "Show upcoming events"),
+      option("autoplay", "Play slides automatically"),
+      interval,
+      bilingual(calendar, "upcomingTitle", "Upcoming heading", false, calendarDefaults.upcomingTitle),
+      bilingual(calendar, "upcomingEmpty", "No upcoming events message", false, calendarDefaults.upcomingEmpty),
+      option("showGallery", "Show gallery"),
+      bilingual(calendar, "galleryTitle", "Gallery heading", false, calendarDefaults.galleryTitle),
+      bilingual(calendar, "galleryEmpty", "Empty gallery message", false, calendarDefaults.galleryEmpty),
+    );
+    container.append(
+      toggle("Show calendar on Home and Events", !calendar.hidden, show => {
+        calendar.hidden = !show;
+        drawOutline();
+        changed();
+      }),
+      display,
+      node("p", "search-help", "Publish once to update Home and Events. The first image is the poster. At the Gainesville start time, Gallery shows the remaining photos, or the poster if it’s the only image."),
+      collection(calendar.items, "calendar", 60),
+    );
+  }
+
+  function collection(items, type, max, label) {
     const group = node("div", "builder-collection");
     const name = itemNames[type];
     const list = node("div", "builder-items");
@@ -577,21 +712,25 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     const add = button("+ Add " + name, () => {
       if (directory) items[blockId("entry")] = { title: ["New entry", "新项目"], body: ["", ""], link: "" };
       else items.push(newItem(type));
-      draw(Object.keys(items).length - 1);
+      draw(keys().length - 1);
       list.querySelector("details[open] input")?.focus();
       changed();
     }, "builder-add");
-    group.append(node("h3", "", { events: "Event cards", calendar: "Dated events", gallery: "Photos", resources: "Resource links", directory: "Directory entries" }[type]));
+    group.append(node("h3", "", label || { events: "Event cards", calendar: "Dated events", gallery: "Photos", resources: "Resource links", directory: "Directory entries" }[type]));
     if (type === "calendar" || type === "events")
       group.append(node("p", "search-help", "Rename New event / 新活动 to show it on the website."));
     group.append(list, add);
     draw();
     return group;
 
+    function keys() {
+      return Object.keys(items);
+    }
+
     function draw(open = -1) {
       list.replaceChildren();
-      const entries = Object.entries(items);
-      add.disabled = entries.length >= max;
+      const entries = keys().map(key => [key, items[key]]);
+      add.disabled = Object.keys(items).length >= max;
       for (const [index, [key, entry]] of entries.entries()) {
         const details = node("details", "builder-item");
         details.open = index === open;
@@ -599,9 +738,11 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
         const contents = node("div", "builder-item-fields");
         contents.append(orderActions(index, entries.length, (destination) => {
           if (directory) {
-            move(entries, index, destination);
+            const all = Object.entries(items);
+            const ids = Object.keys(items);
+            move(all, ids.indexOf(key), ids.indexOf(entries[destination][0]));
             for (const id of Object.keys(items)) delete items[id];
-            for (const [id, value] of entries) items[id] = value;
+            for (const [id, value] of all) items[id] = value;
           } else {
             move(items, index, destination);
           }
@@ -616,11 +757,19 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
         if (type === "gallery") {
           contents.append(photoField(entry), bilingual(entry, "caption", "Caption", true, undefined, rename));
         } else {
-          contents.append(bilingual(entry, "title", "Title", false, undefined, rename));
+          contents.append(bilingual(entry, "title", type === "sponsor" ? "Partner name" : "Title", false, undefined, rename));
           if (type === "calendar") {
+            Object.assign(entry, schedule(entry));
+            contents.prepend(toggle("Show this event", !entry.hidden, show => {
+              entry.hidden = !show;
+              rename();
+              changed();
+            }));
             contents.append(
               field("Event date (Gainesville)", entry.day, (day) => { entry.day = day; rename(); }, { type: "date" }),
-              bilingual(entry, "details", "Time and location"),
+              field("Start time (Gainesville)", entry.start, value => { entry.start = value; rename(); }, { type: "time" }),
+              field("End time (optional)", entry.end, value => { entry.end = value; }, { type: "time" }),
+              bilingual(entry, "details", "Location"),
             );
           }
           contents.append(bilingual(entry, "body", "Description", true));
@@ -639,15 +788,18 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
           if (type === "events") contents.append(bilingual(entry, "date", "When & where"));
           if (type !== "resources" && type !== "calendar") contents.append(photoField(entry));
           contents.append(urlField(entry));
-          if (type === "calendar") contents.append(collection(entry.photos, "gallery", 40));
+          if (type === "calendar") contents.append(
+            bilingual(entry, "linkLabel", "Link text (optional)"),
+            collection(entry.photos, "gallery", 40),
+          );
         }
         details.append(summary, contents);
         list.append(details);
 
         function itemTitle() {
           if (type === "events" || type === "calendar") {
-            const label = [entry.day, title(entry.title)].filter(Boolean).join(" · ");
-            return namedEvent(entry) ? label : label + " (not shown)";
+            const label = [entry.day, entry.start, title(entry.title)].filter(Boolean).join(" · ");
+            return !entry.hidden && namedEvent(entry) ? label : label + " (not shown)";
           }
           return type === "gallery" && !entry.caption?.some(Boolean) ? "Photo " + (index + 1) : title(entry.title || entry.caption);
         }

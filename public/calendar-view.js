@@ -1,72 +1,195 @@
-import { groupEvents } from "./event-calendar.js";
+import { calendarDefaults, groupEvents, schedule, eventTime, validInterval } from "./event-calendar.js";
 import { bundledPhotos, mediaId } from "./layout.js";
 
 const esc = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;")
   .replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 const https = (value) => /^https:\/\//i.test(value);
-const monthName = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" });
 
 function photosFor(item, images) {
   return item.photos.filter(({ image }) =>
     bundledPhotos.includes(image) || mediaId(image) || https(image)
   ).map((photo) => ({ ...photo, src: images[photo.image] || photo.image }));
 }
+const dateFormats = ["en-US", "zh-CN"].map(locale => new Intl.DateTimeFormat(locale, {
+  timeZone: "UTC", year: "numeric", month: "short", day: "numeric", weekday: "short",
+}));
 
-// Used by the Worker, the public page and the editor's preview.
-export function calendarHtml(calendar, lang, images = {}, now) {
+export function calendarHtml(calendar, lang, images = {}, now, home = false) {
   if (!calendar || calendar.hidden) return "";
   const zh = lang === "zh";
-  const tr = (pair) => esc(pair[+zh]);
-  const { today, upcoming, past } = groupEvents(calendar.items, now);
-  if (!upcoming.length && !past.length) return "";
+  const tr = pair => esc(pair[+zh]);
+  const { upcoming, past } = groupEvents(calendar.items, now);
+  const settings = { ...calendarDefaults, ...calendar };
+  if (!settings.showUpcoming && !settings.showGallery) return "";
+  if (!home && !upcoming.length && !past.length && !calendar.upcomingEmpty && !calendar.galleryEmpty) return "";
 
-  function row(item) {
-    const [year, month, day] = item.day.split("-");
-    const label = zh ? Number(month) + "月" : monthName.format(new Date(item.day));
+  function card(item, index) {
     const title = tr(item.title);
-    const details = tr(item.details);
-    const body = tr(item.body);
     const photos = photosFor(item, images);
-    const linkLabel = /^https:\/\/gatorconnect\.ufl\.edu\//i.test(item.link)
-      ? "GatorConnect" : zh ? "活动详情" : "Event details";
-    const link = https(item.link) ? `<a class="calendar-link" href="${esc(item.link)}" aria-label="${linkLabel} · ${title} · ${item.day}" target="_blank" rel="noopener noreferrer">${linkLabel} <span aria-hidden="true">↗</span></a>` : "";
-    const photoLabel = zh ? "查看图片" : "View photos";
-    const preview = photos.length ? `<a class="calendar-cover" data-photo-index="${calendar.items.indexOf(item)}" href="${esc(photos[0].src)}" aria-label="${photoLabel} · ${title} (${photos.length})">
-      <img loading="lazy" decoding="async" src="${esc(photos[0].src)}" alt="${tr(photos[0].alt)}">
-      <span aria-hidden="true">${photos.length > 1 ? (zh ? photos.length + " 张" : photos.length + " photos") : "⤢"}</span></a>` : "";
-    return `<li class="calendar-row">
-      <time datetime="${item.day}"><span>${label}</span><b>${Number(day)}${zh ? "日" : ""}</b><span>${year}</span></time>
-      <div class="calendar-info">
-        <h3>${title}</h3>
-        ${details ? `<div class="calendar-details">${details}</div>` : ""}
-        ${body ? `<p>${body}</p>` : ""}
-        ${link}
-      </div>${preview}
-    </li>`;
+    const src = esc(photos[0]?.src || "/campus.jpg");
+    const image = `<img loading="lazy" decoding="async" src="${src}" alt="${photos.length ? tr(photos[0].alt) || title : ""}">`;
+    const count = photos.length > 1 ? (zh ? photos.length + " 张" : photos.length + " photos") : "⤢";
+    const poster = photos.length ? `<a class="calendar-cover" data-photo-index="${calendar.items.indexOf(item)}" href="${src}" aria-label="${zh ? "查看图片" : "View photos"} · ${title} (${photos.length})">${image}<span aria-hidden="true">${count}</span></a>`
+      : `<div class="calendar-cover fallback">${image}<strong>UFCSA</strong></div>`;
+    const label = /^https:\/\/gatorconnect\.ufl\.edu\//i.test(item.link) ? "GatorConnect" : zh ? "活动详情" : "Event details";
+    const link = https(item.link) ? `<a class="calendar-link" href="${esc(item.link)}" target="_blank" rel="noopener noreferrer">${tr(item.linkLabel || ["", ""]) || label} ↗</a>` : "";
+    const info = schedule(item);
+    const time = eventTime(info, zh);
+    const when = item.day + (time ? "T" + info.start : "");
+    const slot = ` data-slot="${index ? "off" : "0"}"${index ? " inert" : ""}`;
+    return `<article class="event-item"${slot}>${poster}<div class="calendar-info">
+      <h3>${title}</h3>${tr(item.body) ? `<p>${tr(item.body)}</p>` : ""}
+      <dl>
+        <dt>${zh ? "日期" : "Date"}</dt><dd><time datetime="${when}">${dateFormats[+zh].format(new Date(item.day))}</time></dd>
+        <dt>${zh ? "时间" : "Time"}</dt><dd>${time || (zh ? "未公布" : "Not listed")}</dd>
+        <dt>${zh ? "地点" : "Location"}</dt><dd>${tr(info.details) || (zh ? "未公布" : "Not listed")}</dd>
+      </dl>${link}</div></article>`;
   }
 
-  const next = upcoming[0]?.day === today
-    ? (zh ? "今天及近期活动" : "Today &amp; upcoming") : (zh ? "近期活动" : "Upcoming");
-  function group(items, title, className) {
-    return items.length ? `<section class="${className}"><h2>${title}</h2><ol>${items.map(row).join("")}</ol></section>` : "";
-  }
-  return `<div class="wrap event-calendar" data-builder-section="calendar">
-    ${group(upcoming, next, "calendar-upcoming")}
-    ${group(past, zh ? "往期活动" : "Past events", "calendar-past")}
+  const controls = (count, gallery = false) => count > 1 ? `<div class="${gallery ? "gallery-controls" : "event-controls"}">
+    <button type="button" data-step="-1" aria-label="${gallery ? (zh ? "上一张" : "Previous photo") : (zh ? "上一场" : "Previous event")}">←</button>
+    <span>1 / ${count}</span>
+    <button type="button" data-step="1" aria-label="${gallery ? (zh ? "下一张" : "Next photo") : (zh ? "下一场" : "Next event")}">→</button>
+    <button type="button" data-play>${zh ? "暂停" : "Pause"}</button>
+  </div>` : "";
+  const marker = home ? 'id="events" data-builder-section="events"' : 'data-builder-section="calendar"';
+  const slider = `<section class="calendar-upcoming" aria-labelledby="next-events">
+      <div class="wrap event-heading"><h2 id="next-events">${tr(settings.upcomingTitle)}</h2></div>
+      ${upcoming.length ? `<div class="event-stage">${upcoming.map(card).join("")}</div>`
+        : `<p class="wrap">${tr(settings.upcomingEmpty)}</p>`}
+      ${controls(upcoming.length)}
+    </section>`;
+  // The first image is the promotional poster. Prefer event photos when available.
+  const tiles = (settings.showGallery ? past : []).flatMap(item => {
+    const photos = photosFor(item, images);
+    return (photos.length > 1 ? photos.slice(1) : photos).map(photo => {
+      const alt = tr(photo.alt) || tr(photo.caption) || tr(item.title);
+      const src = esc(photo.src);
+      return `<a class="calendar-cover${photos.length === 1 ? " poster-only" : ""}" href="${src}" aria-label="${zh ? "查看图片" : "View photo"} · ${alt}">
+        <img loading="lazy" decoding="async" src="${src}" alt="${alt}">
+      </a>`;
+    });
+  });
+  const gallery = `<section class="wrap event-gallery"><h2>${tr(settings.galleryTitle)}</h2>
+      ${tiles.length ? `<div class="event-grid">${tiles.join("")}</div>${controls(tiles.length, true)}` : `<p>${tr(settings.galleryEmpty)}</p>`}
+    </section>`;
+  return `<div class="event-calendar" ${marker}${settings.compact ? " data-compact" : ""}>
+    ${settings.showUpcoming ? slider : ""}
+    ${settings.showGallery ? gallery : ""}
   </div>`;
 }
 
+function carousel(root, zh, calendar, gallery = false) {
+  const stage = root.querySelector(gallery ? ".event-grid" : ".event-stage");
+  const controls = root.querySelector(gallery ? ".gallery-controls" : ".event-controls");
+  if (!controls) return () => {};
+  const originals = [...stage.children];
+  const total = originals.length;
+  // Complete cycles give the transition a spare slide beyond each visible neighbor.
+  while (!gallery && stage.children.length < 5) stage.append(...originals.map(node => node.cloneNode(true)));
+  const slides = [...stage.children];
+  const play = controls.querySelector("[data-play]");
+  const seconds = validInterval(calendar.seconds) ? calendar.seconds : calendarDefaults.seconds;
+  let paused = calendar.autoplay === false || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let index = 0, timer, touch;
+  function arm() {
+    clearTimeout(timer);
+    play.textContent = paused ? (zh ? "播放" : "Play") : (zh ? "暂停" : "Pause");
+    if (paused || document.hidden || stage.matches(":focus-within") || stage.matches(":hover") && matchMedia("(hover:hover)").matches) return;
+    timer = setTimeout(() => {
+      if (!stage.isConnected) return;
+      if (stage.matches(":focus-within")) return;
+      if (document.querySelector("dialog[open]")) arm();
+      else move(1);
+    }, seconds * 1000);
+  }
+  function move(step) {
+    index = (index + step + slides.length) % slides.length;
+    slides.forEach((slide, i) => {
+      slide.inert = i !== index;
+      if (gallery) {
+        slide.style.transform = `translateX(${-100 * index}%)`;
+        return;
+      }
+      let slot = (i - index + slides.length) % slides.length;
+      if (slot > slides.length / 2) slot -= slides.length;
+      slide.dataset.slot = Math.abs(slot) <= 2 ? String(slot) : "off";
+    });
+    controls.querySelector("span").textContent = (index % total + 1) + " / " + total;
+    arm();
+  }
+  for (const button of controls.querySelectorAll("[data-step]")) button.onclick = () => move(Number(button.dataset.step));
+  play.onclick = () => { paused = !paused; arm(); };
+  stage.ontouchstart = e => { touch = e.touches[0]; };
+  stage.ontouchend = e => {
+    if (!touch) return;
+    const dx = e.changedTouches[0].clientX - touch.clientX;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(e.changedTouches[0].clientY - touch.clientY)) move(dx < 0 ? 1 : -1);
+    touch = null;
+  };
+  stage.onmouseenter = stage.onmouseleave = arm;
+  stage.addEventListener("focusin", arm);
+  stage.addEventListener("focusout", () => queueMicrotask(arm));
+  document.addEventListener("visibilitychange", arm);
+  move(0);
+  return () => {
+    clearTimeout(timer);
+    document.removeEventListener("visibilitychange", arm);
+  };
+}
+
+let dispose;
+export function bindCalendar(root, calendar, lang, images) {
+  dispose?.();
+  let container = root.querySelector(".event-calendar");
+  if (!calendar || !container) return;
+  const home = container.id === "events";
+  let stop, timer, key;
+  function sync() {
+    clearTimeout(timer);
+    const now = new Date();
+    const { upcoming } = groupEvents(calendar.items, now);
+    const current = upcoming.map(item => calendar.items.indexOf(item)).join(",");
+    if (key !== current) {
+      stop?.();
+      if (key !== undefined || container.querySelectorAll(".event-stage article").length !== (calendar.showUpcoming === false ? 0 : upcoming.length)) {
+        container.outerHTML = calendarHtml(calendar, lang, images, now, home);
+        container = root.querySelector(".event-calendar");
+      }
+      key = current;
+      const stopEvents = carousel(container, lang === "zh", calendar);
+      const stopGallery = carousel(container, lang === "zh", calendar, true);
+      stop = () => { stopEvents(); stopGallery(); };
+      bindPhotos(container, calendar, lang, images);
+    }
+    timer = setTimeout(sync, 60000 - Date.now() % 60000 + 20);
+  }
+  sync();
+  document.addEventListener("visibilitychange", sync);
+  window.addEventListener("pageshow", sync);
+  dispose = () => {
+    clearTimeout(timer);
+    stop?.();
+    document.removeEventListener("visibilitychange", sync);
+    window.removeEventListener("pageshow", sync);
+    dispose = undefined;
+  };
+}
 export function bindPhotos(root, calendar, lang, images) {
   const zh = lang === "zh";
-  for (const cover of root.querySelectorAll(".calendar-cover")) {
+  const gallery = [...root.querySelectorAll(".event-grid img")];
+  for (const cover of root.querySelectorAll("a.calendar-cover")) {
+    const inGallery = !!cover.closest(".event-grid");
+    const start = inGallery ? gallery.indexOf(cover.querySelector("img")) : 0;
     cover.onclick = (event) => {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      const item = inGallery ? null : calendar.items[Number(cover.dataset.photoIndex)];
+      const photos = inGallery ? gallery : item && photosFor(item, images);
+      if (!photos?.length) return;
       event.preventDefault();
-      const item = calendar.items[Number(cover.dataset.photoIndex)];
-      const photos = photosFor(item, images);
       const dialog = document.createElement("dialog");
       dialog.className = "calendar-viewer";
-      dialog.setAttribute("aria-label", item.title[+zh]);
+      dialog.setAttribute("aria-label", inGallery ? root.querySelector(".event-gallery h2").textContent : item.title[+zh]);
       dialog.innerHTML = `<button type="button" aria-label="${zh ? "关闭" : "Close"}">×</button>
         <figure><img alt=""><figcaption aria-live="polite"></figcaption></figure>
         ${photos.length > 1 ? `<div>
@@ -77,13 +200,14 @@ export function bindPhotos(root, calendar, lang, images) {
       const [close, previous, next] = dialog.querySelectorAll("button");
       const image = dialog.querySelector("img");
       const caption = dialog.querySelector("figcaption");
-      let index = 0;
+      let index = start;
       function display(step) {
         index = (index + step + photos.length) % photos.length;
         const photo = photos[index];
         image.src = photo.src;
-        image.alt = photo.alt[+zh] || item.title[+zh];
-        caption.textContent = photo.caption[+zh] || item.title[+zh];
+        image.alt = inGallery ? photo.alt : photo.alt[+zh] || item.title[+zh];
+        if (inGallery) caption.hidden = true;
+        else caption.textContent = photo.caption[+zh] || item.title[+zh];
         if (next) dialog.querySelector("span").textContent = (index + 1) + " / " + photos.length;
       }
       if (next) {

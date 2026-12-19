@@ -19,9 +19,9 @@ const request = (question, lang = "zh") => {
   });
 };
 
-test("calendar uses Gainesville midnight and excludes unnamed draft cards", () => {
-  const before = sourcesFor(site, "en", new Date("2027-01-30T04:59:00Z"));
-  const after = sourcesFor(site, "en", new Date("2027-01-30T05:00:00Z"));
+test("calendar uses Gainesville start time and excludes unnamed draft cards", () => {
+  const before = sourcesFor(site, "en", new Date("2027-01-29T23:29:59Z"));
+  const after = sourcesFor(site, "en", new Date("2027-01-29T23:30:00Z"));
   assert.ok(before.some(({ content }) => content.startsWith("Upcoming · 2027-01-29")));
   assert.ok(after.some(({ content }) => content.startsWith("Past · 2027-01-29")));
   assert.ok(!after.some(({ content }) => content.includes("New event")));

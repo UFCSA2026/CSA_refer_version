@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { calendarHtml } from "../public/calendar-view.js";
 import { defaultCalendar, groupEvents, namedEvent, orientationPoster, validDay } from "../public/event-calendar.js";
-import { layoutFor, mediaReferences, newItem } from "../public/layout.js";
+import { layoutFor, mediaReferences, newItem, newSponsors } from "../public/layout.js";
 import { valid } from "../public/schema.js";
 import { pageResponse, publicPage } from "../site-search.js";
 
@@ -52,8 +52,21 @@ assert.deepEqual(names(groupEvents(dates, new Date("2027-01-30T05:00:00Z")).past
 assert.equal(groupEvents(dates, new Date("2026-08-31T03:59:59Z")).today, "2026-08-30");
 assert.equal(groupEvents(dates, new Date("2026-08-31T04:00:00Z")).today, "2026-08-31");
 assert.equal(dates[0].title[0], "Later");
+const timed = ["16:30", "09:30", "12:00"].map(start => ({ ...event("2027-06-05", start), start }));
+const noon = groupEvents(timed, new Date("2027-06-05T16:00:00Z"));
+assert.deepEqual(names(noon.upcoming), ["16:30"]);
+assert.deepEqual(names(noon.past), ["12:00", "09:30"]);
+const timedHtml = calendarHtml({ items: timed }, "en", {}, new Date("2027-06-05T13:00:00Z"));
+assert.match(timedHtml, /id="next-events".*class="event-stage".*class="event-controls".*data-step="1".*data-play/s);
+assert.match(timedHtml, /1 \/ 3/);
+assert.match(timedHtml, /9:30 AM ET/);
+assert.match(timedHtml, /4:30 PM ET/);
+const legacy = { ...event("2027-01-29", "Legacy"), details: ["6:30–10:30 PM ET · Reitz", "美东时间 18:30–22:30 · Reitz"] };
+delete legacy.start;
+assert.equal(groupEvents([legacy], new Date("2027-01-29T23:30:00Z")).past.length, 1);
 
 const entry = event("2027-01-29", 'Board games & "cards" <3');
+entry.start = "18:30";
 const id = "a".repeat(32);
 const photo = { ...newItem("gallery"), image: "/media/" + id };
 entry.photos.push(photo, { ...photo, image: "/1.jpg" });
@@ -61,12 +74,25 @@ saved.items = [entry];
 assert(valid(data));
 assert(mediaReferences(data).has(id));
 const rendered = calendarHtml(saved, "en", { [photo.image]: "blob:preview" }, new Date("2027-01-29T12:00Z"));
-assert.match(rendered, /Today &amp; upcoming/);
+assert.match(rendered, /Upcoming Events/);
 assert.match(rendered, /Board games &amp; &quot;cards&quot; &lt;3/);
 assert.match(rendered, /src="blob:preview"/);
 assert.match(rendered, /2 photos/);
 assert.doesNotMatch(rendered, /calendar-past/);
-for (const patch of [{ day: "2026-02-30" }, { link: "http://example.org" }, { title: ["Name", ""] },
+const afterStart = new Date("2027-01-30T12:00Z");
+for (const lang of ["en", "zh"]) {
+  for (const home of [true, false]) {
+    const view = calendarHtml({ items: [
+      { ...entry, body: ["Private body", "活动介绍"], photos: [...entry.photos, { ...photo, image: "/2.jpg" }] },
+      { ...entry, photos: [] },
+    ] }, lang, {}, afterStart, home);
+    const gallery = view.split('class="wrap event-gallery"')[1].split("</section>")[0];
+    assert.equal((gallery.match(/<img /g) || []).length, 2);
+    assert(gallery.includes("/1.jpg") && gallery.includes("/2.jpg"));
+    assert.doesNotMatch(gallery, /calendar-info|<time|<h3|<dl|calendar-link|Private body|活动介绍|campus.jpg|\/media\//);
+  }
+}
+for (const patch of [{ start: "25:01" }, { end: "12:61" }, { day: "2026-02-30" }, { link: "http://example.org" }, { title: ["Name", ""] },
   { photos: [newItem("gallery")] }, { photos: [{ ...photo, image: "//example.org/x.jpg" }] },
   { photos: Array(41).fill(photo) }]) {
   saved.items = [{ ...entry, ...patch }];
@@ -74,7 +100,8 @@ for (const patch of [{ day: "2026-02-30" }, { link: "http://example.org" }, { ti
 }
 saved.items = Array(61).fill(entry);
 assert(!valid(data));
-saved.items = calendar.items;
+// Keep one future and three past records regardless of the date the suite runs.
+saved.items = calendar.items.map((item, index) => ({ ...item, day: index ? "2020-01-01" : "2099-01-01" }));
 const about = data.layout.pages.find((page) => page.slug === "about");
 about.calendar = saved;
 assert(!valid(data));
@@ -91,13 +118,76 @@ async function markup(path) {
   return (await response.text()).split("<main>")[1].split("</main>")[0];
 }
 const en = await markup("/en/events");
-assert.equal((en.match(/<time datetime=/g) || []).length, 4);
+assert.equal((en.match(/<time datetime=/g) || []).length, 1);
 assert(en.includes(orientationPoster));
 assert.match(en, /Board Game Night/);
 assert.doesNotMatch(en, /New event|2345678/);
 assert.match(await markup("/zh/events"), /阿卡贝拉招新/);
-assert.doesNotMatch(await markup("/en"), /event-calendar/);
+const home = await markup("/en");
+const launch = newSponsors();
+assert(valid({ ...seed, sponsors: launch }));
+assert.equal(launch.platinum.length, 0);
+assert.equal(launch.more.length, 3);
+for (const partner of launch.more) {
+  assert(home.includes(partner.title[0]));
+  assert((await markup("/zh")).includes(partner.title[1]));
+  assert(readFileSync(new URL("../public" + partner.image, import.meta.url)).length);
+}
+launch.more.length = 0;
+assert.equal(newSponsors().more.length, 3);
+data.sponsors = launch;
+assert.doesNotMatch(await markup("/en"), /data-partner=/);
+delete data.sponsors;
+assert.match(home, /data-compact/);
+const settings = {
+  upcomingTitle: ["Next on campus", "校园预告"], galleryTitle: ["Recaps", "活动回顾"],
+  upcomingEmpty: ["Coming soon", "敬请期待"], galleryEmpty: ["No photos yet", "暂无照片"],
+  compact: false, seconds: 8, autoplay: false, showGallery: true, showUpcoming: true,
+};
+Object.assign(saved, settings);
+saved.items[0].linkLabel = ["Details here", "查看详情"];
+assert(valid(data));
+for (const path of ["/en", "/en/events", "/zh", "/zh/events"]) {
+  const view = await markup(path);
+  const zh = path.startsWith("/zh");
+  assert(view.includes(settings.upcomingTitle[+zh]) && view.includes(settings.galleryTitle[+zh]));
+  assert(view.includes(saved.items[0].linkLabel[+zh]));
+  assert.doesNotMatch(view, /data-compact/);
+}
+saved.items[0].hidden = true;
+saved.showGallery = false;
+assert.doesNotMatch(await markup("/en"), /event-gallery|12854634/);
+for (const invalid of [0, 1, 5.5, 61, "5"]) {
+  saved.seconds = invalid;
+  assert(!valid(data));
+}
+delete saved.items[0].hidden;
+delete saved.items[0].linkLabel;
+for (const key of Object.keys(settings)) delete saved[key];
+const order = ['id="top"', "Upcoming Events", "Gallery", "Platinum Sponsors", "More Partners", "Join Our Partnering List", "Join our community", "Partner with us", "partner-stats"];
+let last = -1;
+for (const text of order) {
+  const index = home.indexOf(text);
+  assert(index > last, text);
+  last = index;
+}
+assert.doesNotMatch(home, /Explore UFCSA|id="programs"/);
+assert.doesNotMatch(home, /id="(about|conference|gator-games|stem-connect|interns|career-team|web-dev|sports)"/);
+assert.match(await markup("/en/resources"), /id="sports"/);
+assert.match(await markup("/en/about"), /id="about"/);
+assert.match(await markup("/zh"), /近期活动.*活动相册.*白金赞助商.*更多合作伙伴.*服务学生/s);
+assert.deepEqual([...home.matchAll(/data-count="(\d+)"/g)].map(x => x[1]), ["1500", "15", "30"]);
+const partners = data.layout.home.find(block => block.id === "partners");
+partners.counts = [1600, 16, 35];
+assert(valid(data));
+assert.match(await markup("/en"), /data-count="1600"/);
+partners.counts = [-1, 16, 35];
+assert(!valid(data));
+delete partners.counts;
+const noDates = calendarHtml({ items: [] }, "en", {}, undefined, true);
+assert.match(noDates, /Upcoming Events.*Gallery/s);
 saved.hidden = true;
+assert.doesNotMatch(await markup("/en"), /event-calendar/);
 assert.doesNotMatch(await markup("/en/events"), /event-calendar/);
 assert((await markup("/en/events")).includes(seed.events[0].title[0]));
 saved.hidden = false;
@@ -106,3 +196,18 @@ const calendarOnly = await markup("/en/events");
 assert.match(calendarOnly, /Board Game Night/);
 assert(!calendarOnly.includes(seed.events[0].title[0]));
 console.log("Event calendar, Gainesville dates, gallery data and bilingual rendering passed.");
+
+assert.match(home, /event-grid.*gallery-controls.*Next photo/s);
+const sponsor = { title: ["Community & friends", "社区伙伴"], body: ["Partner profile", "合作伙伴简介"],
+  alt: ["Logo", "标志"], image: "/media/" + id, link: "https://example.org" };
+data.sponsors = { platinum: [sponsor], more: [{ ...sponsor, image: "/1.jpg" }], email: "partners@example.org" };
+assert(valid(data));
+assert(mediaReferences(data).has(id));
+const showcase = await markup("/en");
+assert.match(showcase, /platinum-logos.*Community &amp; friends.*partner-track.*data-tier="more"/s);
+assert.doesNotMatch(await markup("/en/resources"), /partner-track/);
+sponsor.link = "javascript:alert(1)";
+assert(!valid(data));
+sponsor.link = "";
+sponsor.image = "";
+assert(!valid(data));

@@ -1,8 +1,17 @@
-import { groupEvents } from "./public/event-calendar.js";
+import { groupEvents, schedule, eventTime } from "./public/event-calendar.js";
 import { layoutFor, pageUrl } from "./public/layout.js";
 
 const text = (value, max = 450) => String(value ?? "").trim().slice(0, max);
 const copy = (value, index) => text(value?.[index] || value?.[1 - index]);
+
+const whenWhere = (item, index) => [eventTime(item, index), copy(schedule(item).details, index)].filter(Boolean).join(" · ");
+
+function visibleEvents(calendar, now) {
+  const groups = groupEvents(calendar.hidden ? [] : calendar.items, now);
+  if (calendar.showUpcoming === false) groups.upcoming = [];
+  if (calendar.showGallery === false) groups.past = [];
+  return groups;
+}
 
 export function sourcesFor(data, lang, now) {
   const index = Number(lang === "zh");
@@ -20,11 +29,11 @@ export function sourcesFor(data, lang, now) {
   add(page("contact"), "Official contact email: " + text(data.email));
   const events = page("events");
   if (!events.calendar.hidden) {
-    const { today, upcoming, past } = groupEvents(events.calendar.items, now);
+    const { today, upcoming, past } = visibleEvents(events.calendar, now);
     add(events, "Gainesville date: " + today + ". Published upcoming event count: " + upcoming.length);
     for (const [status, items] of [["Upcoming", upcoming.slice(0, 12)], ["Past", past.slice(0, 12)]]) {
       for (const item of items) {
-        add(events, [status, item.day, copy(item.title, index), copy(item.details, index),
+        add(events, [status, item.day, copy(item.title, index), whenWhere(item, index),
           copy(item.body, index)].filter(Boolean).join(" · "));
       }
     }
@@ -70,7 +79,7 @@ function directAnswer(data, question, lang) {
   }
 
   const { calendar } = page("events");
-  const { upcoming, past } = groupEvents(calendar.hidden ? [] : calendar.items);
+  const { upcoming, past } = visibleEvents(calendar);
   const next = /(?:下(?:一)?[场个次]|接下来(?:的)?(?:第)?一场|下一项|最近一场将举行的)\s*(?:(?:uf\s*)?csa\s*)?活动|\bnext (?:(?:uf\s*csa|csa) )?event\b/.test(q);
   const last = /(?:上(?:一)?[场个次]|最近办完的|刚结束的)\s*(?:(?:uf\s*)?csa\s*)?活动|\blast (?:(?:uf\s*csa|csa) )?event\b/.test(q);
   const pastScope = last || /之前|往期|过去|以前|历史|曾经|办过|举办过|\b(?:past|previous|earlier|recently held|have you held|have you hosted|has (?:uf\s*csa|csa) held|did .+ host)\b/.test(q);
@@ -90,7 +99,7 @@ function directAnswer(data, question, lang) {
     const listed = (preferred.length || pastScope || next || upcomingScope ? preferred : named).slice(0, 5);
     return respond(listed.map((event) => [
       event.day, copy(event.title, index),
-      (time || place) && copy(event.details, index),
+      (time || place) && whenWhere(event, index),
       description && copy(event.body, index),
     ].filter(Boolean).join(" · ")).join("\n"), "events");
   }
@@ -103,7 +112,7 @@ function directAnswer(data, question, lang) {
   const items = listPast ? past : upcoming;
   const listed = (asksAboutNext || last) ? items.filter((event) => event.day === items[0]?.day) : items.slice(0, 5);
   return respond(listed.map((event) => [
-    event.day, copy(event.title, index), copy(event.details, index),
+    event.day, copy(event.title, index), whenWhere(event, index),
     (asksAboutNext || last) && description && !time && !place && copy(event.body, index),
   ].filter(Boolean).join(" · ")).join("\n"), "events");
 }

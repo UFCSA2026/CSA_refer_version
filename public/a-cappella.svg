@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 600">
+  <path fill="#ffce98" d="M0 0h480v600H0z"/>
+  <circle fill="#ec5030" cx="240" cy="372" r="194"/>
+  <g fill="#09285a" font-family="Arial,sans-serif" text-anchor="middle" font-weight="900">
+    <text x="240" y="57" font-size="23" letter-spacing="8">UFCSA</text>
+    <text x="240" y="133" font-size="67" letter-spacing="-4">A CAPPELLA</text>
+    <text x="240" y="196" font-size="58" letter-spacing="-2">AUDITIONS</text>
+  </g>
+  <g stroke="#09285a" stroke-width="16" stroke-linecap="round" fill="none" transform="rotate(15 240 380)">
+    <path d="M240 461v166M131 351v6a109 109 0 0 0 218 0v-6"/>
+    <rect x="164" y="237" width="152" height="187" rx="76" fill="#fff6de"/>
+    <path d="M169 305h42m-42 44h42m58-44h42m-42 44h42"/>
+  </g>
+  <path d="M49 357v50m33-80v110m33-80v50m262-70v66m33-100v135m33-101v66" stroke="#fff6de" stroke-width="13" stroke-linecap="round"/>
+</svg>

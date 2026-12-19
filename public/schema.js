@@ -1,5 +1,5 @@
 import { bundledPhotos, homeSections, mediaId, sectionTemplates } from "./layout.js";
-import { validDay } from "./event-calendar.js";
+import { validDay, validTime, validInterval } from "./event-calendar.js";
 import { resourceGroups } from "./resource-groups.js";
 import { searchDescriptionLimit, searchTitleLimit } from "./search-settings.js";
 
@@ -32,7 +32,10 @@ function fields(value, shape, optional = {}) {
 
 const optionalPair = (value) => pair(value, false);
 const shortPair = (limit) => (value) => optionalPair(value) && value.every((part) => part.length <= limit);
-const search = (value) => fields(value, {}, { title: shortPair(searchTitleLimit), description: shortPair(searchDescriptionLimit) });
+const search = (value) => fields(value, {}, {
+  title: shortPair(searchTitleLimit), description: shortPair(searchDescriptionLimit),
+  indexed: bool, image, alt: optionalPair,
+});
 const homePage = (value) => fields(value, { title: pair }, {
   search,
   siteName: (name) => typeof name === "string" && name.length <= 70,
@@ -45,6 +48,16 @@ const feature = (value) => fields(value, { title: pair, body: pair }, photo);
 const directoryItem = (value) => fields(value, { title: pair, body: optionalPair, link: optionalLink }, {
   ...photo, group: (key) => typeof key === "string" && Object.hasOwn(resourceGroups, key),
 });
+const sponsor = value => fields(value, {
+  title: pair, body: optionalPair, image: source => image(source, false), alt: optionalPair, link: optionalLink,
+});
+const sponsors = value => fields(value, {
+  platinum: items => arrayOf(items, 60, sponsor),
+  more: items => arrayOf(items, 60, sponsor),
+}, {
+  hidden: bool, platinumTitle: pair, moreTitle: pair, action: pair, contact: pair,
+  email: email => email === "" || (text(email) && /^[\w.+-]+@[\w.-]+\.[a-z]+$/i.test(email)),
+});
 const eventFields = { title: pair, body: optionalPair, date: optionalPair, image, link: optionalLink };
 const event = (value) => fields(value, eventFields, { alt: optionalPair });
 const resource = (value) => fields(value, { title: pair, body: optionalPair, link: optionalLink });
@@ -52,15 +65,21 @@ const galleryPhoto = (value) => fields(value, { image: (source) => image(source,
 const calendarEvent = (value) => fields(value, {
   day: validDay, title: pair, details: optionalPair, body: optionalPair, link: optionalLink,
   photos: (photos) => arrayOf(photos, 40, galleryPhoto),
-});
+}, { hidden: bool, linkLabel: optionalPair, start: validTime, end: value => value === "" || validTime(value) });
 const calendar = (value) => fields(value, {
   hidden: bool, items: (items) => arrayOf(items, 60, calendarEvent),
+}, {
+  upcomingTitle: pair, galleryTitle: pair, upcomingEmpty: pair, galleryEmpty: pair,
+  showUpcoming: bool, showGallery: bool, autoplay: bool, compact: bool, seconds: validInterval,
 });
 
 function section(value, home) {
   if (!isRecord(value)) return false;
   if (value.type === "builtin") {
     const customTitle = ["events", "directory"].includes(value.id) ? { title: pair } : {};
+    if (value.id === "directory") customTitle.suborgs = directoryItem;
+    if (value.id === "partners") customTitle.counts = values => Array.isArray(values) && values.length === 3 &&
+      values.every(n => Number.isSafeInteger(n) && n >= 0 && n <= 99999);
     return home && fields(value, {
       id: (id) => Object.hasOwn(homeSections, id),
       type: (type) => type === "builtin",
@@ -112,8 +131,7 @@ export function valid(data) {
     partners: feature,
     email: (value) => noBlank(value) && /^[\w.+-]+@[\w.-]+\.[a-z]+$/i.test(value),
     instagram: https,
-    links: https,
     directory: (value) => isRecord(value) && Object.keys(value).length <= 80 &&
       Object.entries(value).every(([id, entry]) => slug(id) && directoryItem(entry)),
-  }, { layout, homePage });
+  }, { layout, homePage, sponsors, rednote: optionalLink, links: https });
 }

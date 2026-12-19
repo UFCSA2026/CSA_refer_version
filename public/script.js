@@ -10,7 +10,7 @@ import {
 } from "./members.js";
 import { editorResetLink, showEditorAuth } from "./editor-auth.js";
 import { layoutFor, pageUrl, previewChannel, sitePages } from "./layout.js";
-import { canonicalPath, findPage, publicRoute, searchSettings } from "./search-settings.js";
+import { findPage, publicRoute, searchHead } from "./search-settings.js";
 import { showSite, updateAnchor } from "./site-view.js";
 
 const main = document.querySelector("main");
@@ -29,6 +29,7 @@ let lang = /^\/zh(?:\/|$)/.test(location.pathname) ||
   (accountPage && !/^\/en(?:\/|$)/.test(location.pathname) && localStorage.lang === "zh")
   ? "zh" : "en";
 let me;
+let activeTransition;
 const t = (en, zh) => (lang === "zh" ? zh : en);
 const isPreview =
   window.parent !== window &&
@@ -79,22 +80,30 @@ if (isPreview) {
   });
   toBuilder({ type: "ready" });
 } else {
-  window.addEventListener("pageshow", (event) => {
-    if (event.persisted) location.reload();
-  });
-  if (sessionStorage.getItem(sessionKey) && !editorResetLink()) {
-    try {
-      me = await api("me");
-    } catch {
-      sessionStorage.removeItem(sessionKey);
-    }
-  }
   const initialSite = document.getElementById("site-state");
-  const site = initialSite ? JSON.parse(initialSite.textContent) : await loadSite();
+  const [site, viewer] = await Promise.all([
+    initialSite ? JSON.parse(initialSite.textContent) : loadSite(!builder),
+    currentViewer(),
+  ]);
+  me = viewer;
   if (site) {
-    await render(site.data);
+    await render(site.data, Boolean(initialSite), site);
+    window.addEventListener("pageshow", async (event) => {
+      if (!event.persisted) return;
+      // Recheck private pages, but keep the browser's public page and scroll cache.
+      if (accountPage) return location.reload();
+      if (!me && !sessionStorage.getItem(sessionKey)) return;
+      const viewer = await currentViewer();
+      if (JSON.stringify(viewer) !== JSON.stringify(me)) {
+        me = viewer;
+        await render(site.data);
+      }
+    });
     const route = publicRoute(location.pathname);
-    if (!accountPage && route && (!route.slug || findPage(site.data, route.slug))) enableNavigation(site.data);
+    if (!accountPage && route && (!route.slug || findPage(site.data, route.slug))) {
+      enableNavigation(site.data);
+      watchPublications(site);
+    }
   } else
     main.textContent = t(
       "The site could not load. Please try again.",
@@ -102,6 +111,7 @@ if (isPreview) {
     );
   window.addEventListener("hashchange", async () => {
     if (accountPage && editorResetLink()) location.reload();
+    else if (accountPage && me) profileAnchor();
     else if (!accountPage) updateAnchor();
   });
 }
@@ -110,9 +120,19 @@ function toBuilder(message) {
   parent.postMessage({ ...message, channel: previewChannel }, location.origin);
 }
 
-async function loadSite(useSeed = true) {
+async function currentViewer() {
+  if (!sessionStorage.getItem(sessionKey) || editorResetLink()) return;
   try {
-    const response = await fetch("/api/site", { cache: "no-store" });
+    return await api("me");
+  } catch {
+    sessionStorage.removeItem(sessionKey);
+  }
+}
+
+async function loadSite(useSeed = true, version) {
+  try {
+    const headers = version === undefined ? {} : { "If-None-Match": `W/"site-${version}"` };
+    const response = await fetch("/api/site", { cache: "no-store", headers });
     if (response.ok) return await response.json();
   } catch {}
   if (!useSeed) return null;
@@ -125,8 +145,8 @@ async function loadSite(useSeed = true) {
 function enterPage() {
   if (motionQuery.matches) return;
   main.animate?.(
-    [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }],
-    { duration: 240, easing: "cubic-bezier(.2,.75,.3,1)" },
+    [{ opacity: 0.5, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }],
+    { duration: 175, easing: "cubic-bezier(.2,.75,.3,1)" },
   );
 }
 
@@ -138,9 +158,44 @@ async function transition(update) {
     return;
   }
   const change = document.startViewTransition(update);
+  activeTransition = change;
+  change.finished.finally(() => {
+    if (activeTransition === change) activeTransition = undefined;
+  }).catch(() => {});
   // Fast follow-up clicks can cancel the visual effect while the render succeeds.
   change.ready.catch(() => {});
   await change.updateCallbackDone;
+}
+
+// Never push an editor draft into a visitor's tab. Check the published version
+// on return and when another tab publishes, without blocking navigation.
+function watchPublications(site) {
+  let checking = false;
+  async function refresh() {
+    if (document.hidden || checking) return;
+    const route = publicRoute(location.pathname);
+    if (!route || (route.slug && route.slug !== "events")) return;
+    checking = true;
+    try {
+      const latest = await loadSite(false, site.version);
+      if (!latest || latest.version <= site.version || document.hidden) return;
+      if (publicRoute(location.pathname)?.slug !== route.slug || document.querySelector("dialog[open]")) return;
+      if (main.querySelector("input:focus, textarea:focus, .entries details[open], .ask-launcher[aria-expanded=true]")) return;
+      // Navigation and language switching both hold a reference to this object.
+      for (const key of Object.keys(site.data)) delete site.data[key];
+      Object.assign(site.data, latest.data);
+      site.version = latest.version;
+      await render(site.data);
+    } finally {
+      checking = false;
+    }
+  }
+  window.addEventListener("storage", event => {
+    if (event.key === "ufcsa-published-version") refresh();
+  });
+  document.addEventListener("visibilitychange", refresh);
+  window.addEventListener("pageshow", event => { if (event.persisted) refresh(); });
+  setInterval(refresh, 60000);
 }
 
 function enableNavigation(data) {
@@ -160,18 +215,26 @@ function enableNavigation(data) {
     // Let the browser own URLs, keyboard focus, history and scroll restoration.
     event.intercept({
       scroll: "manual",
-      handler: () => transition(async () => {
-        if (event.signal.aborted) return;
-        lang = route.language;
-        document.querySelector("dialog[open]")?.close();
-        await render(data);
-        if (!event.signal.aborted) event.scroll();
-      }),
+      handler: () => {
+        const update = async () => {
+          if (event.signal.aborted) return;
+          lang = route.language;
+          document.querySelector("dialog[open]")?.close();
+          await render(data);
+          if (!event.signal.aborted) event.scroll();
+        };
+        // Restore history immediately, even if a forward animation is still running.
+        if (event.navigationType === "traverse") {
+          activeTransition?.skipTransition();
+          return update();
+        }
+        return transition(update);
+      },
     });
   });
 }
 
-async function render(data) {
+async function render(data, hydrate = false, site) {
   const route = publicRoute(location.pathname);
   const slug = route?.slug;
   const page = accountPage ? undefined : findPage(data, slug);
@@ -181,7 +244,7 @@ async function render(data) {
     page,
     missing,
     admin: accountPage,
-    me,
+    hydrate,
     onLanguage: () => {
       lang = t("zh", "en");
       localStorage.lang = lang;
@@ -189,10 +252,10 @@ async function render(data) {
         null,
         "",
         (accountPage
-          ? location.pathname
+          ? location.pathname.replace(/^\/(en|zh)\//, "/" + lang + "/")
           : pageUrl(lang, page || (slug && { slug }))) + location.search + location.hash,
       );
-      if (accountPage) render(data);
+      if (accountPage) render(data, false, site);
       else transition(async () => {
         await render(data);
         document.querySelector("#lang").focus({ preventScroll: true });
@@ -200,14 +263,13 @@ async function render(data) {
     },
   });
   if (!accountPage && !missing) {
-    updateSearchHead(data, page);
+    if (!hydrate) updateSearchHead(data, page);
     if (!isPreview) mountAskUfcsa(main, lang);
   }
   const icon = document.querySelector(".account-link");
-  if (admin) {
-    if (me) icon.href = "/admin/profile";
-    else icon.remove();
-  } else if (!accountPage) {
+  if (me) profileMenu(icon);
+  if (admin && !me) icon.remove();
+  if (!accountPage) {
     let refresh;
     const login = () => studentDialog(icon, refresh);
     if (!me) icon.onclick = (event) => {
@@ -216,15 +278,17 @@ async function render(data) {
     };
     if (page?.slug === "forum") {
       const root = main.querySelector(".forum");
-      const { mountForum } = await import("./forum.js");
-      refresh = () => mountForum(root, lang, me, login);
-      if (root.isConnected) refresh();
+      // Load forum data outside the view transition so the header stays responsive.
+      import("./forum.js").then(({ mountForum }) => {
+        refresh = () => mountForum(root, lang, me, login);
+        if (root.isConnected) refresh();
+      }).catch(() => {
+        if (root.isConnected) root.textContent = t("Unable to load the forum. Please reload.", "论坛加载失败，请刷新。");
+      });
     }
   }
   if (!accountPage) return;
-  document.title =
-    (admin ? t("Admin", "管理后台") : t("My account", "我的账号")) +
-    " | UF CSA";
+  document.title = "UFCSA | " + (admin ? t("Admin", "管理后台") : t("My account", "我的账号"));
   if (!me) {
     main.innerHTML =
       '<section class="wrap edit signin"><h2></h2><form></form></section>';
@@ -248,8 +312,9 @@ async function render(data) {
     return;
   }
   if (!admin || adminProfile) {
-    document.title = t("My profile", "我的资料") + " | UF CSA";
+    document.title = "UFCSA | " + t("My profile", "我的资料");
     profile(main, me, t);
+    profileAnchor();
   } else if (!builder || !me.access.edit) {
     try {
       const mediaType =
@@ -259,7 +324,7 @@ async function render(data) {
             : "images"
           : null;
       if (mediaType)
-        document.title = t("Media library", "媒体库") + " | UF CSA";
+        document.title = "UFCSA | " + t("Media library", "媒体库");
       await directory(main, me, t, mediaType);
     } catch {
       main.textContent = t(
@@ -269,14 +334,7 @@ async function render(data) {
     }
   } else {
     const { mountBuilder } = await import("./admin-builder.js");
-    const site = await loadSite(false);
-    if (!site) {
-      main.textContent = t(
-        "Could not load the editor. Please reload.",
-        "无法加载编辑器，请刷新。",
-      );
-      return;
-    }
+    document.title = "UFCSA | " + t("Website editor", "网站编辑器");
     document.body.classList.add("builder-active");
     mountBuilder(main, {
       site,
@@ -291,17 +349,78 @@ async function render(data) {
 function updateSearchHead(data, page) {
   const canonical = document.querySelector('link[rel="canonical"]');
   if (!canonical) return;
-  const meta = searchSettings(data, page, lang);
-  const origin = new URL(canonical.href).origin;
-  const url = new URL(canonicalPath(lang, page), origin).href;
-  canonical.href = url;
-  document.querySelector('link[hreflang="en"]').href = new URL(canonicalPath("en", page), origin);
-  document.querySelector('link[hreflang="zh-Hans"]').href = new URL(canonicalPath("zh", page), origin);
+  const meta = searchHead(data, page, lang, new URL(canonical.href).origin);
+  canonical.href = meta.canonical;
+  for (const [tag, href] of Object.entries(meta.alternates))
+    document.querySelector(`link[hreflang="${tag}"]`).href = href;
+  for (const [property, value] of Object.entries(meta.properties))
+    document.querySelector(`meta[property="${property}"]`).content = value;
   document.querySelector('meta[name="description"]').content = meta.description;
-  document.querySelector('meta[property="og:title"]').content = meta.title;
-  document.querySelector('meta[property="og:description"]').content = meta.description;
-  document.querySelector('meta[property="og:url"]').content = url;
+  document.querySelector('meta[name="robots"]').content = meta.indexed ? "index,follow" : "noindex,follow";
+  document.getElementById("site-schema")?.remove();
+  if (meta.website) {
+    const schema = document.createElement("script");
+    schema.id = "site-schema";
+    schema.type = "application/ld+json";
+    schema.textContent = JSON.stringify(meta.website);
+    document.head.append(schema);
+  }
 }
+
+function profileAnchor() {
+  const target = document.getElementById(location.hash.slice(1));
+  if (!target?.matches("#forum-settings, #security")) return;
+  if (target.id === "security") target.open = true;
+  target.scrollIntoView({ block: "start" });
+}
+
+function profileMenu(icon) {
+  const name = me.profile?.english?.trim().split(/\s+/)[0] || me.profile?.chinese ||
+    (admin && me.owner ? t("President", "会长") : t("Profile", "个人资料"));
+  const wrap = document.createElement("div");
+  wrap.className = "profile-menu";
+  const path = admin ? "/admin/profile" : "/" + lang + "/account";
+  wrap.innerHTML = `<button class="account-link" aria-expanded="false" aria-controls="profile-options">
+      ${avatar(me)}<span class="first-name"></span><svg width="13" height="8" viewBox="0 0 14 8" fill="none" aria-hidden="true"><path d="M1 1l6 6 6-6" stroke="currentColor" stroke-width="1.8"/></svg>
+    </button>
+    <div id="profile-options" hidden>
+      <a href="${path}">${t("My profile", "我的资料")}</a>
+      ${admin ? `<a href="/admin/dashboard">${t("Admin dashboard", "管理后台")}</a>` :
+        `<a href="${path}#forum-settings">${t("Forum identity", "论坛身份")}</a>`}
+      <a href="${path}#security">${t("Change password", "修改密码")}</a>
+      <button type="button">${t("Sign out", "退出登录")}</button>
+    </div>`;
+  wrap.querySelector(".first-name").textContent = name;
+  const toggle = wrap.querySelector("button");
+  const options = wrap.querySelector("#profile-options");
+  function setOpen(open) {
+    options.hidden = !open;
+    toggle.setAttribute("aria-expanded", String(open));
+    if (open) {
+      document.querySelector("nav").classList.remove("open");
+      document.querySelector("#menu").setAttribute("aria-expanded", "false");
+    }
+  }
+  toggle.onclick = () => setOpen(options.hidden);
+  options.querySelector("button").onclick = logout;
+  options.onclick = () => setOpen(false);
+  wrap.onfocusout = (event) => {
+    if (event.relatedTarget && !wrap.contains(event.relatedTarget)) setOpen(false);
+  };
+  wrap.onkeydown = (event) => {
+    if (event.key === "Escape") {
+      setOpen(false);
+      toggle.focus();
+    }
+  };
+  icon.replaceWith(wrap);
+  return toggle;
+}
+
+document.addEventListener("pointerdown", (event) => {
+  const menu = document.querySelector(".profile-menu");
+  if (menu && !menu.contains(event.target)) menu.querySelector('[aria-expanded="true"]')?.click();
+});
 
 function studentDialog(icon, onLogin) {
   const modal = document.createElement("dialog");
@@ -318,11 +437,8 @@ function studentDialog(icon, onLogin) {
     async ({ token }) => {
       sessionStorage.setItem(sessionKey, token);
       me = await api("me");
-      icon.innerHTML = avatar(me);
-      icon.setAttribute("aria-label", t("My profile", "我的资料"));
-      icon.onclick = null;
       modal.close();
-      icon.focus({ preventScroll: true });
+      profileMenu(icon).focus({ preventScroll: true });
       onLogin?.();
       return true;
     },
