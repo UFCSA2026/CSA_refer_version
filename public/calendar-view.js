@@ -82,6 +82,17 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false) {
 function carousel(root, zh, calendar, gallery = false) {
   const stage = root.querySelector(gallery ? ".event-grid" : ".event-stage");
   const controls = root.querySelector(gallery ? ".gallery-controls" : ".event-controls");
+  function fitPhoto(slide) {
+    const image = slide.querySelector("img");
+    const fit = () => {
+      if (!slide.inert && image.naturalHeight) {
+        stage.style.setProperty("--photo-ratio", image.naturalWidth / image.naturalHeight);
+      }
+    };
+    if (image.naturalHeight) fit();
+    else image.onload = fit;
+  }
+  if (gallery && !controls && stage) fitPhoto(stage.firstElementChild);
   if (!controls) return () => {};
   const originals = [...stage.children];
   const total = originals.length;
@@ -108,6 +119,7 @@ function carousel(root, zh, calendar, gallery = false) {
     slides.forEach((slide, i) => {
       slide.inert = i !== index;
       if (gallery) {
+        if (!slide.inert) fitPhoto(slide);
         slide.style.transform = `translateX(${-100 * index}%)`;
         return;
       }
