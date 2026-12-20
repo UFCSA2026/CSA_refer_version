@@ -341,21 +341,22 @@ export async function directory(root, me, t, mediaType) {
   const accounts = [
     {
       key: "student",
-      name: t("User account", "用户账号"),
+      name: t("All users", "所有用户"),
       allowed: access.students,
     },
     {
       key: "admin",
-      name: t("Admin account", "管理员账号"),
+      name: t("Admin accounts", "管理员账号"),
       allowed: access.admins,
     },
   ];
-  const memberships = ["board", "member"].map((key) => ({
+  const memberships = ["member", "board"].map((key) => ({
     key,
     name: t(...groups[key]),
     allowed: access.students,
   }));
-  const sections = [...accounts, ...memberships].filter((s) => s.allowed);
+  const requests = { key: "requests", name: t("Signup requests", "注册申请"), allowed: access.admins };
+  const sections = [...accounts, ...memberships, requests].filter((s) => s.allowed);
   let [rows, settings, structure] = access.students
     ? await Promise.all([api("accounts"), api("management"), import("./admin-structure.js")])
     : [[], null, null];
@@ -364,35 +365,38 @@ export async function directory(root, me, t, mediaType) {
   const denied = (allowed) =>
     allowed ? "" : `disabled title="${t("Access denied", "无访问权限")}"`;
   const website = `<a href="/${t("en", "zh")}" target="_blank" rel="noopener">${t("View website", "浏览网站")} →</a>`;
-  const menuGroup = (label, items) =>
-    items.length
-      ? `<div class="manage-group" role="group" aria-label="${label}"><h4>${label}</h4>${items.join("")}</div>`
-      : "";
   const menuItem = ({ key, name, allowed }) =>
-    `<button type="button" data-section="${key}" ${denied(allowed)}>${name}${allowed ? "<span></span>" : ""}</button>`;
+    allowed ? `<button type="button" data-section="${key}" aria-pressed="false">${name}</button>` : "";
   const tool = (key, name, allowed) =>
-    `<button type="button" data-tool="${key}" ${denied(allowed)}>${name}</button>`;
-  const menu = [
-    menuGroup(t("Community", "用户与会员"), [menuItem(accounts[0]), menuItem(memberships[1])]),
-    menuGroup(t("UFCSA organization", "UFCSA 组织架构"), [
-      menuItem(memberships[0]), tool("departments", t("Departments", "部门"), access.students),
-    ]),
-    menuGroup(t("Admin portal", "管理后台"), [
+    allowed ? `<button type="button" data-tool="${key}" aria-pressed="false">${name}</button>` : "";
+  const areas = [
+    { key: "people", name: t("People", "人员"), items: [
+      menuItem(accounts[0]), ...memberships.map(menuItem),
+      tool("departments", t("Departments", "部门"), access.students), menuItem(requests),
+    ] },
+    { key: "access", name: t("Website access", "网站权限"), items: [
       menuItem(accounts[1]), tool("roles", t("Role permissions", "角色权限"), access.students),
-    ]),
-    menuGroup(t("Media Library", "媒体库"), [
-      tool("images", t("Images", "图片"), access.edit),
-      tool("videos", t("Videos", "视频"), access.edit),
-    ]),
-  ].join("");
+    ] },
+    { key: "media", name: t("Media Library", "媒体库"), items: [
+      tool("images", t("Images", "图片"), access.edit), tool("videos", t("Videos", "视频"), access.edit),
+    ] },
+    { key: "advanced", name: t("Advanced", "高级"), items: [
+      tool("history", t("Version history", "版本历史"), access.admins),
+      access.admins ? `<button type="button" id="storage">${t("Storage sync", "存储同步")}</button>` : "",
+    ] },
+  ].filter(({ items }) => items.some(Boolean));
+  const menu = areas.map(({ key, name }) =>
+    `<button type="button" data-area="${key}" aria-pressed="false">${name}</button>`).join("");
+  const tabs = areas.map(({ key, name, items }) =>
+    `<div class="area-tabs" data-tabs="${key}" role="group" aria-label="${name}" hidden>${items.join("")}</div>`).join("");
   const editLabel = t("Edit website", "编辑网站") + " →";
-  root.innerHTML = `<div class="console-top wrap"><a href="/admin/dashboard">${t("Admin dashboard", "管理后台")}</a>${access.edit ? `<a class="btn" href="/admin/editor">${editLabel}</a>` : `<button class="btn" ${denied(false)}>${editLabel}</button>`}</div><section class="console wrap">
+  root.innerHTML = `<div class="console-top wrap"><a href="/admin/dashboard">${t("Admin dashboard", "管理后台")}</a>${access.edit ? `<a class="btn" href="/admin/editor">${editLabel}</a>` : ""}</div><section class="console wrap">
     <aside>
       <div class="identity">${avatar(me)}<div><strong>${role(me, t)}</strong><span>${esc(me.user)}</span></div></div>
-      ${menu ? `<h3>${t("Manage", "管理")}</h3><div class="switches">${menu}</div>` : ""}
-      <div class="shortcuts">${tool("history", t("Version history", "版本历史"), access.admins)}<button id="storage" ${denied(access.admins)}>${t("Storage sync", "存储同步")}</button>${website}<a href="/admin/profile">${t("My profile", "我的资料")}</a><button id="exit">${t("Sign out", "退出登录")}</button></div>
+      ${menu ? `<h3 id="manage-title">${t("Manage", "管理")}</h3><nav class="switches" aria-labelledby="manage-title">${menu}</nav>` : ""}
+      <div class="shortcuts">${website}<a href="/admin/profile">${t("My profile", "我的资料")}</a><button id="exit">${t("Sign out", "退出登录")}</button></div>
     </aside>
-    <div class="workspace"><div class="account-panel">
+    <div class="workspace">${tabs}<div class="account-panel">
       <div class="list-heading"><h2></h2></div>
       <div role="status"></div>
       ${access.admins ? '<div class="registration-requests" hidden></div>' : ""}
@@ -464,7 +468,15 @@ export async function directory(root, me, t, mediaType) {
       refresh.click();
     };
   const toolPanel = $(".tool-panel");
-  const tools = [...root.querySelectorAll("[data-tool]:enabled")];
+  const areaButtons = [...root.querySelectorAll("[data-area]")];
+  const tabGroups = [...root.querySelectorAll("[data-tabs]")];
+  const tabButtons = [...root.querySelectorAll("[data-section], [data-tool]")];
+  for (const button of areaButtons) {
+    const group = tabGroups.find(tabs => tabs.dataset.tabs === button.dataset.area);
+    button.onclick = () => {
+      if (group.hidden) group.querySelector("button").click();
+    };
+  }
   let currentTool = null;
   function selectPanel(tool) {
     currentTool = tool;
@@ -472,8 +484,14 @@ export async function directory(root, me, t, mediaType) {
     toolPanel.hidden = !tool;
     toolPanel.firstElementChild?.replaceChildren();
     toolPanel.replaceChildren();
-    for (const tab of tools)
-      tab.setAttribute("aria-pressed", String(tab === tool));
+    const selected = tool || active.button;
+    const area = selected.closest("[data-tabs]").dataset.tabs;
+    for (const button of areaButtons)
+      button.setAttribute("aria-pressed", String(button.dataset.area === area));
+    for (const group of tabGroups)
+      group.hidden = group.dataset.tabs !== area;
+    for (const tab of tabButtons)
+      tab.setAttribute("aria-pressed", String(tab === selected));
     const key = tool ? tool.dataset.tool : active.key;
     history.replaceState(null, "", "/admin/dashboard#" + key);
     document.title = "UFCSA | " + (tool ? tool.textContent : active.name);
@@ -481,7 +499,6 @@ export async function directory(root, me, t, mediaType) {
   async function showTool(tab) {
     if (tab.disabled || currentTool === tab) return;
     selectPanel(tab);
-    for (const s of sections) s.button.setAttribute("aria-pressed", "false");
     const type = tab.dataset.tool;
     const panel = document.createElement("div");
     toolPanel.append(panel);
@@ -512,6 +529,7 @@ export async function directory(root, me, t, mediaType) {
       currentTool = null;
     }
   }
+  const tools = tabButtons.filter(tab => tab.hasAttribute("data-tool"));
   for (const tab of tools) tab.onclick = () => showTool(tab);
   const initialTool = tools.find((tab) => tab.dataset.tool === requested);
   const heading = $(".list-heading"),
@@ -534,8 +552,9 @@ export async function directory(root, me, t, mediaType) {
     dialog = $(".account-action");
   const actions = {
     create: t("Add admin", "添加管理员"),
+    "manage-person": t("Manage", "管理"),
     membership: t("Membership", "会员身份"),
-    "member-access": t("Manage", "管理"),
+    "member-access": t("Board and portal access", "理事会与后台权限"),
     activate: t("Confirm admin access", "确认管理员权限"),
     "cancel-setup": t("Cancel setup", "取消设置"),
     enroll: t("Add existing user", "添加已有用户"),
@@ -665,32 +684,28 @@ export async function directory(root, me, t, mediaType) {
   }
   function show(section) {
     if (active !== section) {
-      search.value = "";
+      if (section.key === "admin" || active.key === "admin") search.value = "";
       status.textContent = "";
     }
     active = section;
     selectPanel(null);
-    for (const s of sections) {
-      s.button.setAttribute("aria-pressed", String(active === s));
-      s.button.querySelector("span").textContent = group(s).length;
-    }
     $("h2").textContent = active.name;
     heading.querySelectorAll("button").forEach((el) => el.remove());
+    const showingRequests = active.key === "requests";
+    search.hidden = list.hidden = showingRequests;
     if (inbox) {
-      inbox.hidden = active.key !== "student";
+      inbox.hidden = !showingRequests;
       if (!inbox.hidden) refreshRequests();
     }
-    if (active.key === "student") {
-      const add = button(actions.enroll, () => open("enroll"), "outlined");
-      add.disabled = !access.admins;
-      heading.append(add);
+    if (showingRequests || (active.key === "student" && !access.admins)) {
       heading.append(button(share, shareLink, "btn"));
     }
     if (active.key === "admin" && access.admins)
       heading.append(
+        button(actions.enroll, () => open("enroll"), "outlined"),
         button("+ " + actions.create, () => open("create"), "btn"),
       );
-    filter();
+    if (!showingRequests) filter();
   }
   for (const s of sections) {
     s.button = $(`[data-section="${s.key}"]`);
@@ -759,25 +774,14 @@ export async function directory(root, me, t, mediaType) {
         const rowButton = (key, style = "") =>
           button(actions[key], () => open(key, row), style);
         if (row.role === "student") {
-          tools.append(
-            rowButton(
-              active.key === "student" ? "membership" : "member-access",
-              "outlined",
-            ),
-          );
-          if (!row.membershipOnly) {
-            tools.append(rowButton("reset"), rowButton("more"));
-          }
+          tools.append(rowButton("manage-person", "outlined"));
         } else if (pending && access.admins) {
           tools.append(
             rowButton("activate", "btn"),
             rowButton("cancel-setup", "remove"),
           );
         } else if (access.admins) {
-          tools.append(
-            rowButton("update", "outlined"),
-            rowButton("change-password"),
-          );
+          tools.append(rowButton("update", "outlined"));
         }
       }
       list.append(card);
@@ -822,12 +826,12 @@ export async function directory(root, me, t, mediaType) {
           )
         : row.pendingAdmin
           ? t(
-              "Confirm this previous request under Admin account, or turn off to cancel.",
-              "请在管理员账号中确认旧申请，或关闭以取消。",
+              "Confirm this previous request under Website access, or turn off to cancel.",
+              "请在网站权限中确认旧申请，或关闭以取消。",
             )
           : t(
-              "Grant Viewer access with this member’s existing login. Change the role under Admin account.",
-              "使用会员原有账号和密码授予只读权限，可在管理员账号中更改角色。",
+              "Grant Viewer access with this member’s existing login. Change the role under Website access.",
+              "使用会员原有账号和密码授予只读权限，可在网站权限中更改角色。",
             ),
     );
     return (
@@ -850,6 +854,21 @@ export async function directory(root, me, t, mediaType) {
       grant = create || enroll || activate || update,
       remove = action === "delete",
       password = action === "change-password";
+    if (action === "manage-person") {
+      dialog.innerHTML = `<button type="button" aria-label="${t("Close", "关闭")}">×</button>
+      <div class="sheet"><h3 id="action-title">${esc(row.profile.english || row.user)}</h3>
+      <strong>${esc(row.user)}</strong><div class="row-actions"></div></div>`;
+      dialog.querySelector("button").onclick = () => dialog.close();
+      const controls = dialog.querySelector(".row-actions");
+      controls.append(button(actions.membership, () => open("membership", row), "outlined"));
+      if (access.admins)
+        controls.append(button(actions["member-access"], () => open("member-access", row), "outlined"));
+      if (!row.membershipOnly)
+        controls.append(button(actions.reset, () => open("reset", row)), button(actions.more, () => open("more", row)));
+      if (!dialog.open) dialog.showModal();
+      controls.querySelector("button").focus();
+      return;
+    }
     if (action === "more") {
       dialog.innerHTML = `<button type="button" aria-label="${t("Close", "关闭")}">×</button>
       <div class="sheet"><h3 id="action-title">${t("Account actions", "账号操作")}</h3>
@@ -870,7 +889,7 @@ export async function directory(root, me, t, mediaType) {
             ),
           );
       }
-      dialog.showModal();
+      if (!dialog.open) dialog.showModal();
       return;
     }
     const note = {
@@ -973,6 +992,7 @@ export async function directory(root, me, t, mediaType) {
       accessFields(form, t, update ? row.individual || row.access : { level: "viewer" }, settings.roles);
     if (update && access.admins) {
       const tools = form.querySelector(".row-actions");
+      tools.append(button(actions["change-password"], () => open("change-password", row)));
       if (row.userLogin)
         tools.append(
           button(actions.revoke, () => open("revoke", row), "remove"),
@@ -1040,7 +1060,6 @@ export async function directory(root, me, t, mediaType) {
         if (currentTool?.dataset.tool === "departments") {
           const tab = currentTool;
           currentTool = null;
-          for (const section of sections) section.button.querySelector("span").textContent = group(section).length;
           return showTool(tab);
         }
         show(active);
@@ -1067,9 +1086,6 @@ export async function directory(root, me, t, mediaType) {
   }
   dialog.onclose = () => dialog.replaceChildren();
   search.oninput = filter;
-  if (initialTool) {
-    for (const s of sections) s.button.querySelector("span").textContent = group(s).length;
-    return showTool(initialTool);
-  }
+  if (initialTool) return showTool(initialTool);
   show(active);
 }
