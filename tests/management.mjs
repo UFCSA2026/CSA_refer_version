@@ -32,7 +32,7 @@ for (const token of [student, editor]) await call("management", token, undefined
 const original = await call("management", owner);
 for (const [name, nameZh] of [
   ["Technology", "技术部"], ["External Relations", "外联部"],
-  ["Events", "活动部"], ["Publicity", "宣传部"],
+  ["Events", "活动部"], ["Publicity", "宣传部"], ["The Boss", "老大"],
 ]) {
   assert(original.departments.some(item => item.name === name && item.nameZh === nameZh));
 }

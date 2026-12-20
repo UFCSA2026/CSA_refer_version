@@ -2,11 +2,14 @@ import { logActivity } from "./editor-activity.js";
 import { queueSync } from "./editor-sync.js";
 
 const permissions = ["edit", "upload", "publish"];
-const defaultDepartments = [
-  { id: "ufcsa-technology", name: "Technology", nameZh: "技术部" },
-  { id: "ufcsa-external-relations", name: "External Relations", nameZh: "外联部" },
-  { id: "ufcsa-events", name: "Events", nameZh: "活动部" },
-  { id: "ufcsa-publicity", name: "Publicity", nameZh: "宣传部" },
+const departmentDefaults = [
+  [
+    { id: "ufcsa-technology", name: "Technology", nameZh: "技术部" },
+    { id: "ufcsa-external-relations", name: "External Relations", nameZh: "外联部" },
+    { id: "ufcsa-events", name: "Events", nameZh: "活动部" },
+    { id: "ufcsa-publicity", name: "Publicity", nameZh: "宣传部" },
+  ],
+  [{ id: "ufcsa-the-boss", name: "The Boss", nameZh: "老大" }],
 ];
 const departmentNames = ({ name, nameZh }) =>
   [name, nameZh].filter(Boolean).map(value => value.trim().toLowerCase());
@@ -16,10 +19,11 @@ export async function management(db) {
   const settings = await db.get("management") ?? {
     revision: 0, departments: [], roles: { manager: { ...defaultLimits }, editor: { ...defaultLimits } },
   };
-  if (settings.departmentDefaultsVersion) return settings;
+  const addedDefaults = departmentDefaults.slice(settings.departmentDefaultsVersion ?? 0).flat();
+  if (!addedDefaults.length) return settings;
 
   const departments = settings.departments.map(item => ({ ...item }));
-  for (const preset of defaultDepartments) {
+  for (const preset of addedDefaults) {
     const names = departmentNames(preset);
     const existing = departments.find(item => departmentNames(item).some(name => names.includes(name)));
     if (existing) {
@@ -31,7 +35,7 @@ export async function management(db) {
   }
   // Stable IDs expose the defaults immediately. The next settings write saves
   // this version so a later rename or removal does not reintroduce a preset.
-  return { ...settings, departments, departmentDefaultsVersion: 1 };
+  return { ...settings, departments, departmentDefaultsVersion: departmentDefaults.length };
 }
 
 // Called inside a transaction after rechecking the administrator's live access.
