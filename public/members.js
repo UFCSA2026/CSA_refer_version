@@ -723,11 +723,13 @@ export async function directory(root, me, t, mediaType) {
     let last;
     for (const row of visible) {
       const p = row.profile;
-      const department = settings.departments.find(item => item.id === row.department)?.name;
-      const boardInfo = row.membership === "board" && row.role === "student"
-        ? [t(...structure.positions[row.position]), department, row.title].filter(Boolean).join(" · ") : "";
+      const department = settings.departments.find(item => item.id === row.department);
+      const position = row.membership === "board" && row.role === "student"
+        ? t(...structure.positions[row.position]) : "";
+      const organization = row.role === "student" &&
+        [position, department && structure.departmentLabel(department, t), row.title].filter(Boolean).join(" · ");
       if (
-        ![row.user, role(row, t), row.title, boardInfo, p.english, p.chinese]
+        ![row.user, role(row, t), row.title, organization, department?.name, department?.nameZh, p.english, p.chinese]
           .join(" ")
           .toLowerCase()
           .includes(q)
@@ -752,7 +754,7 @@ export async function directory(root, me, t, mediaType) {
             ? t("Muted", "已禁言")
             : t("Active", "正常");
       card.innerHTML = `<div class="identity">${avatar(row)}<div><strong>${esc(name)} ${esc(p.chinese)}</strong><span>${esc(row.user)}</span></div></div>
-        <div class="designation">${role(row, t)}<span>${esc(boardInfo || row.title || [p.major, p.year].filter(Boolean).join(" · "))}</span></div>
+        <div class="designation">${role(row, t)}<span>${esc(organization || row.title || [p.major, p.year].filter(Boolean).join(" · "))}</span></div>
         <span class="state ${pending || row.disabled || row.muted ? "limited" : ""}">${state}</span><div class="row-actions"></div>`;
       if (adminView && !pending) {
         const effective = document.createElement("span");
@@ -861,7 +863,7 @@ export async function directory(root, me, t, mediaType) {
       dialog.querySelector("button").onclick = () => dialog.close();
       const controls = dialog.querySelector(".row-actions");
       controls.append(button(actions.membership, () => open("membership", row), "outlined"));
-      if (access.admins)
+      if (access.admins && row.membership !== "student")
         controls.append(button(actions["member-access"], () => open("member-access", row), "outlined"));
       if (!row.membershipOnly)
         controls.append(button(actions.reset, () => open("reset", row)), button(actions.more, () => open("more", row)));

@@ -2,11 +2,36 @@ import { logActivity } from "./editor-activity.js";
 import { queueSync } from "./editor-sync.js";
 
 const permissions = ["edit", "upload", "publish"];
+const defaultDepartments = [
+  { id: "ufcsa-technology", name: "Technology", nameZh: "技术部" },
+  { id: "ufcsa-external-relations", name: "External Relations", nameZh: "外联部" },
+  { id: "ufcsa-events", name: "Events", nameZh: "活动部" },
+  { id: "ufcsa-publicity", name: "Publicity", nameZh: "宣传部" },
+];
+const departmentNames = ({ name, nameZh }) =>
+  [name, nameZh].filter(Boolean).map(value => value.trim().toLowerCase());
+
 export const defaultLimits = { edit: true, upload: true, publish: true };
 export async function management(db) {
-  return await db.get("management") ?? {
+  const settings = await db.get("management") ?? {
     revision: 0, departments: [], roles: { manager: { ...defaultLimits }, editor: { ...defaultLimits } },
   };
+  if (settings.departmentDefaultsVersion) return settings;
+
+  const departments = settings.departments.map(item => ({ ...item }));
+  for (const preset of defaultDepartments) {
+    const names = departmentNames(preset);
+    const existing = departments.find(item => departmentNames(item).some(name => names.includes(name)));
+    if (existing) {
+      if (!existing.nameZh) {
+        if (existing.name === preset.nameZh) existing.name = preset.name;
+        existing.nameZh = preset.nameZh;
+      }
+    } else departments.push({ ...preset });
+  }
+  // Stable IDs expose the defaults immediately. The next settings write saves
+  // this version so a later rename or removal does not reintroduce a preset.
+  return { ...settings, departments, departmentDefaultsVersion: 1 };
 }
 
 // Called inside a transaction after rechecking the administrator's live access.
@@ -39,14 +64,19 @@ export async function changeManagement(tx, actor, access, body) {
       detail = "Removed · " + item.name;
     } else {
       const name = typeof body.name === "string" && body.name.trim();
-      if (!name || name.length > 60) return "invalid";
-      if (departments.some(d => d !== item && d.name.toLowerCase() === name.toLowerCase())) return "duplicate";
+      const nameZh = body.nameZh === undefined ? item?.nameZh || "" :
+        typeof body.nameZh === "string" && body.nameZh.trim();
+      if (!name || name.length > 60 || nameZh === false || nameZh.length > 60) return "invalid";
+      const names = departmentNames({ name, nameZh });
+      if (departments.some(d => d !== item && departmentNames(d).some(label => names.includes(label)))) return "duplicate";
       if (action === "rename" && item) {
-        detail = item.name + " → " + name;
+        detail = [item.name, item.nameZh].filter(Boolean).join(" / ") + " → " +
+          [name, nameZh].filter(Boolean).join(" / ");
         item.name = name;
+        item.nameZh = nameZh;
       } else if (action === "add" && id === undefined && departments.length < 64) {
-        departments.push({ id: crypto.randomUUID(), name });
-        detail = "Created · " + name;
+        departments.push({ id: crypto.randomUUID(), name, nameZh });
+        detail = "Created · " + [name, nameZh].filter(Boolean).join(" / ");
       } else return "invalid";
     }
   }
@@ -58,18 +88,19 @@ export async function changeManagement(tx, actor, access, body) {
 }
 
 // Department IDs stay stable across renames. Old accounts have no assignment.
-export async function assignBoard(tx, record, body) {
-  if (record.membership !== "board") {
+export async function assignMembership(tx, record, body) {
+  if (record.membership === "student") {
     delete record.position;
     delete record.department;
     return true;
   }
-  const position = body.position ?? record.position ?? "officer";
   const department = body.department ?? record.department ?? "";
-  if (!["executive", "lead", "officer"].includes(position)) return false;
   if (department !== "" && !(await management(tx)).departments.some(d => d.id === department)) return false;
-  if (position === "lead" && !department) return false;
-  record.position = position;
+  if (record.membership === "board") {
+    const position = body.position ?? record.position ?? "officer";
+    if (!["executive", "lead", "officer"].includes(position) || (position === "lead" && !department)) return false;
+    record.position = position;
+  } else delete record.position;
   record.department = department;
   return true;
 }

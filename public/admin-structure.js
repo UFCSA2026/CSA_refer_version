@@ -7,6 +7,7 @@ export const positions = {
 
 const esc = value => String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
 const nameOf = row => row.profile.english || row.profile.chinese || row.user;
+export const departmentLabel = (item, t) => t(item.name, item.nameZh || item.name);
 
 export function boardFields(form, row, departments, t) {
   const { membership, board } = form.elements;
@@ -16,14 +17,15 @@ export function boardFields(form, row, departments, t) {
       `<option value="${key}">${t(...label)}</option>`).join("")}</select></label>
     <label>${t("Department","部门")}
     <select name="department"><option value="">${t("No department","未分配部门")}</option>
-      ${departments.map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join("")}</select></label>
-    ${departments.length ? "" : `<small>${t("Create departments under UFCSA → Departments.", "请在 UFCSA → 部门中创建部门。")}</small>`}`;
+      ${departments.map(d => `<option value="${d.id}">${esc(departmentLabel(d, t))}</option>`).join("")}</select></label>`;
   const { position, department } = form.elements;
   position.value = row.position;
   department.value = row.department;
   function update() {
-    fields.hidden = fields.disabled = !(board ? board.checked : membership.value === "board");
-    department.required = position.value === "lead";
+    const isBoard = board ? board.checked : membership.value === "board";
+    fields.hidden = fields.disabled = !board && membership.value === "student";
+    position.disabled = position.closest("label").hidden = !isBoard;
+    department.required = isBoard && position.value === "lead";
   }
   (board || membership).addEventListener("change", update);
   position.onchange = update;
@@ -31,14 +33,14 @@ export function boardFields(form, row, departments, t) {
 }
 
 export function mountStructure(panel, { type, settings, rows, access, t, roles, save, manage }) {
-  const board = rows.filter(row => row.role === "student" && row.membership === "board");
+  const roster = rows.filter(row => row.role === "student" && ["member", "board"].includes(row.membership));
   const departments = type === "departments";
   function paint(message = "") {
     panel.className = "structure";
     panel.innerHTML = `<div class="structure-kicker">${departments ? t("UFCSA Board", "UFCSA 理事会") : t("Admin portal", "管理后台")}</div>
       <h2>${departments ? t("Departments", "部门") : t("Role permissions", "角色权限")}</h2>
       <p>${departments
-        ? t("Assign board members to a department through Manage. Board positions never grant website access.", "点击管理分配理事会成员。社团职务不会授予后台权限。")
+        ? t("Use Manage to assign members and board officers to departments.", "点击管理，为会员及理事会成员分配部门。")
         : t("The President sets role limits. Web Managers can adjust Web Editor permissions within their own access. Individual restrictions still apply.", "会长设置角色权限上限。网站主管可以在自己的权限内调整网站编辑权限。个人权限限制仍生效。")}</p>
       <div role="status">${message}</div>`;
     if (departments) drawDepartments();
@@ -56,7 +58,7 @@ export function mountStructure(panel, { type, settings, rows, access, t, roles, 
     } catch (error) {
       output.textContent = ({
         current: t("Check your current password.", "请检查当前密码。"),
-        assigned: t("Reassign board members before removing this department.", "请先调动该部门的成员。"),
+        assigned: t("Reassign members before removing this department.", "请先调动该部门的成员。"),
         duplicate: t("That department already exists.", "该部门已存在。"),
         stale: t("Settings have changed. Reload before editing.", "设置已更新，请刷新后编辑。"),
         denied: t("You cannot grant these permissions.", "您无法授予这些权限。"),
@@ -70,12 +72,14 @@ export function mountStructure(panel, { type, settings, rows, access, t, roles, 
     function departmentForm(parent, item, remove = false) {
       const form = document.createElement("form");
       const label = remove ? t("Confirm removal", "确认删除") : item ? t("Rename", "重命名") : t("Add department","添加部门");
-      form.innerHTML = `${remove ? "" : `<input aria-label="${t("Department name", "部门名称")}" name="department" maxlength="60" required placeholder="${t("Department name", "部门名称")}" value="${esc(item?.name || "")}">`}
+      form.innerHTML = `${remove ? "" : `<input aria-label="${t("Department name (English)", "部门英文名称")}" name="name" maxlength="60" required placeholder="${t("English name", "英文名称")}" value="${esc(item?.name || "")}">
+        <input aria-label="${t("Department name (Chinese)", "部门中文名称")}" name="nameZh" maxlength="60" placeholder="${t("Chinese name (optional)", "中文名称（选填）")}" value="${esc(item?.nameZh || "")}">`}
         <button type="submit" class="btn">${label}</button>
         ${item ? `<button type="button">${t("Cancel", "取消")}</button>` : ""}<output></output>`;
       form.onsubmit = event => {
         event.preventDefault();
-        submit(form, { action: remove ? "remove" : item ? "rename" : "add", id: item?.id, name: form.elements.department?.value });
+        submit(form, { action: remove ? "remove" : item ? "rename" : "add", id: item?.id,
+          name: form.elements.name?.value, nameZh: form.elements.nameZh?.value });
       };
       if (item) form.querySelector("button[type=button]").onclick = () => paint();
       parent.append(form);
@@ -83,10 +87,10 @@ export function mountStructure(panel, { type, settings, rows, access, t, roles, 
     }
     departmentForm(panel);
     for (const item of [...settings.departments, { id: "", name: t("No department", "未分配部门") }]) {
-      const members = board.filter(row => row.department === item.id);
+      const members = roster.filter(row => row.department === item.id);
       if (!item.id && !members.length && settings.departments.length) continue;
       const section = document.createElement("section");
-      section.innerHTML = `<div class="department-heading"><h3>${esc(item.name)} · ${members.length}</h3>
+      section.innerHTML = `<div class="department-heading"><h3>${esc(departmentLabel(item, t))} · ${members.length}</h3>
         ${item.id ? `<button>${t("Rename", "重命名")}</button><button ${members.length ? "disabled" : ""}>${t("Remove", "删除")}</button>` : ""}</div>`;
       panel.append(section);
       section.querySelectorAll("button").forEach((button, i) => button.onclick = () => {
@@ -94,12 +98,12 @@ export function mountStructure(panel, { type, settings, rows, access, t, roles, 
         heading.replaceChildren();
         departmentForm(heading, item, i === 1);
       });
-      if (!members.length) section.insertAdjacentHTML("beforeend", `<p>${t("No board members assigned.", "暂无理事会成员。")}</p>`);
-      for (const key of Object.keys(positions)) {
-        for (const row of members.filter(member => member.position === key)) {
+      if (!members.length) section.insertAdjacentHTML("beforeend", `<p>${t("No members assigned.", "暂无成员。")}</p>`);
+      for (const [key, label] of Object.entries({ ...positions, member: ["UFCSA Member", "UFCSA 会员"] })) {
+        for (const row of members.filter(member => (member.membership === "board" ? member.position : "member") === key)) {
           const line = document.createElement("div");
           line.className = "department-member";
-          line.innerHTML = `<span>${esc(nameOf(row))}</span><span>${t(...positions[key])}${row.title ? " · " + esc(row.title) : ""}</span>
+          line.innerHTML = `<span>${esc(nameOf(row))}</span><span>${t(...label)}${row.title ? " · " + esc(row.title) : ""}</span>
             <button>${t("Manage", "管理")}</button>`;
           line.querySelector("button").onclick = () => manage(row);
           section.append(line);

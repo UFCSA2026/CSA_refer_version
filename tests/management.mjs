@@ -30,6 +30,13 @@ const { email, token: editor } = await create("editor");
 const student = await login(email, password, "student");
 for (const token of [student, editor]) await call("management", token, undefined, 403);
 const original = await call("management", owner);
+for (const [name, nameZh] of [
+  ["Technology", "技术部"], ["External Relations", "外联部"],
+  ["Events", "活动部"], ["Publicity", "宣传部"],
+]) {
+  assert(original.departments.some(item => item.name === name && item.nameZh === nameZh));
+}
+const technology = original.departments.find(item => item.name === "Technology").id;
 let settings = original;
 async function change(token, data, expected = 200) {
   const result = await call("management", token, { revision: settings.revision, ...data }, expected);
@@ -62,7 +69,9 @@ await call("library", editor, undefined, 403);
 for (const level of ["manager", "editor"])
   await change(owner, { action: "role", level, current, limits: original.roles[level] });
 assert.equal((await call("me", editor)).access.edit, original.roles.editor.edit);
-await call("accounts", manager, { action: "member-access", board: false, previous: "board", email });
-assert.equal((await call("me", student)).department, "");
+await call("accounts", manager, { action: "member-access", board: false, previous: "board", email, department: technology });
+assert.equal((await call("me", student)).department, technology);
+assert.equal((await call("me", student)).position, "officer");
+assert.equal((await call("me", editor)).access.level, "editor");
 await change(manager, { action: "remove", id: department });
 console.log("Department assignments, role boundaries, protected settings and live permission changes passed.");

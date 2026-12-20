@@ -1,4 +1,4 @@
-import { assignBoard, changeManagement, management, defaultLimits } from "./editor-management.js";
+import { assignMembership, changeManagement, management, defaultLimits } from "./editor-management.js";
 import { queueSync } from "./editor-sync.js";
 import { logActivity } from "./editor-activity.js";
 import { profileData, forumByline, publicName } from "./public/member-fields.js";
@@ -452,7 +452,7 @@ async function manageMember(tx, actor, target, account, access, body) {
       return fail("invalid");
     if (next.membership !== body.previous) return fail("stale", 409);
     next.membership = body.board ? "board" : "member";
-    if (!(await assignBoard(tx, next, body))) return fail("invalid");
+    if (!(await assignMembership(tx, next, body))) return fail("invalid");
     if (body.title !== undefined) {
       if (typeof body.title !== "string" || body.title.length > 60) return fail("invalid");
       next[isAdmin(account) ? "memberTitle" : "title"] = body.title.trim();
@@ -660,7 +660,7 @@ export async function accountRequest(request, db, credentials, path) {
           membership: body.membership,
           [admin ? "memberTitle" : "title"]: body.title.trim(),
         };
-        if (!(await assignBoard(tx, next, body))) return fail("invalid");
+        if (!(await assignMembership(tx, next, body))) return fail("invalid");
         await tx.put(account.key, next);
         await queueSync(tx, "profile", target);
         await logActivity(
