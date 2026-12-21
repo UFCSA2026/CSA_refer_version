@@ -397,8 +397,9 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     const item = slides[slide];
     const explore = visible.has("events") ? `<a class="btn" href="${pageUrl(lang, { slug: "events" })}">${t("Explore Events", "浏览活动")} →</a>` : "";
     const about = visible.has("about") ? `<a class="btn outline" href="${pageUrl(lang, { slug: "about" })}">${t("About Us", "关于我们")}</a>` : "";
+    const checkIn = `<button type="button" class="btn outline" data-check-in-preview>${t("New Student Check-In", "新生报到")}</button>`;
     return `${photo(item, true) || photo(data.hero, true)}<div class="wrap intro"><div class="label">${slide ? tr(item.date) : t("University of Florida", "佛罗里达大学")}</div>
-      <h1>${tr(item.title)}</h1><p>${tr(item.body)}</p><div class="actions">${slide ? `<button class="btn" id="more">${t("View details", "查看详情")} →</button>` : explore + about}</div></div>
+      <h1>${tr(item.title)}</h1><p>${tr(item.body)}</p><div class="actions">${slide ? `<button class="btn" id="more">${t("View details", "查看详情")} →</button>` : explore + about + checkIn}</div></div>
       ${slides.length > 1 ? `<div class="wrap controls">${slides.map((_, i) => `<button aria-label="${t("Slide", "幻灯片")} ${i + 1}" class="${i === slide ? "on" : ""}"></button>`).join("")}<button aria-label="${t("Previous", "上一张")}">←</button><button aria-label="${t("Next", "下一张")}">→</button></div>` : ""}`;
   }
 
@@ -406,6 +407,11 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     const root = $('#top[data-builder-section="hero"]');
     if (!root) return;
     if (slide) $("#more").onclick = () => detail(slides[slide]);
+    const checkInButton = root.querySelector("[data-check-in-preview]");
+    if (checkInButton) checkInButton.onclick = async () => {
+      const { showNewStudentPreview } = await import("./new-student-preview.js");
+      if (!document.querySelector(".check-in-preview")) showNewStudentPreview(lang);
+    };
     root.querySelectorAll(".controls button").forEach((button, i) => {
       button.onclick = () => {
         const next = i < slides.length ? i : (slide + (i === slides.length ? -1 : 1) + slides.length) % slides.length;

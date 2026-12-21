@@ -1922,3 +1922,33 @@ main:has(> #top) > :is(.event-calendar, .partner-showcase, #join, #partners, .co
   body:has(.sponsor-page) .ask-launcher img { width: clamp(48px, 10dvh, 72px); }
   .sponsor-ways { padding-bottom: 94px; }
 }
+
+/* New student check-in preview */
+dialog.check-in-preview {
+  width: min(480px, calc(100vw - 28px));
+  max-height: calc(100dvh - 28px);
+  padding: clamp(20px, 5vw, 32px);
+  border-radius: 18px;
+  color: #102c52;
+}
+.check-in-preview .check-in-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.check-in-preview .check-in-badge { background: #eaf1fa; border-radius: 999px; padding: 5px 10px; font-size: 12px; font-weight: 750; }
+.check-in-preview .check-in-close { border: 1px solid #ced7e4; border-radius: 8px; width: 40px; height: 40px; font-size: 24px; cursor: pointer; }
+.check-in-preview h2 { font-size: clamp(24px, 5vw, 34px); line-height: 1.2; margin: 16px 0 8px; }
+.check-in-preview p { font-size: 15px; margin: 8px 0 18px; }
+.check-in-preview label { margin: 12px 0 5px; }
+.check-in-preview input { border-color: #9bacbf; border-radius: 8px; padding: 8px 11px; }
+.check-in-preview .check-in-note { font-size: 13px; color: #51657d; }
+.check-in-preview .check-in-demo-code { padding: 10px 14px; border-radius: 9px; background: #eaf1fa; }
+.check-in-preview .check-in-demo-code strong { margin-inline-start: 8px; letter-spacing: .15em; }
+.check-in-preview .check-in-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
+.check-in-preview .check-in-back { color: #214b82; text-decoration: underline; cursor: pointer; }
+.check-in-preview .check-in-wechat { background: #f3f7fc; border-radius: 12px; margin: 16px 0; padding: 14px; text-align: center; }
+.check-in-preview .check-in-qr { display: grid; place-items: center; margin: 0 auto 10px; width: 134px; aspect-ratio: 1; background: #fff; border: 2px dashed #93a8c4; border-radius: 10px; font-size: 13px; }
+.check-in-preview figcaption { font-weight: 750; }
+.check-in-preview .check-in-wechat p { margin-bottom: 0; }
+.check-in-group-list { display: grid; gap: 8px; }
+.check-in-group-list details { margin: 0; border: 1px solid #dce5ef; border-radius: 10px; }
+.check-in-group-list summary { padding: 10px 12px; cursor: pointer; }
+.check-in-group-list summary span { display: block; margin: 4px 0 0 17px; color: #51657d; font-size: 13px; font-weight: 400; }
+.check-in-group-list .check-in-wechat { margin: 0 8px 8px; }
