@@ -22,6 +22,8 @@ const authRoutes = new Set([
   "/api/verify-request",
   "/api/forgot-password",
   "/api/reset-password",
+  "/api/check-in/send-code",
+  "/api/check-in/verify",
 ]);
 const sender = "accounts@ufcsa.org";
 
@@ -245,6 +247,57 @@ async function startChallenge(db, env, ctx, email, kind, portal) {
   return reply(true);
 }
 
+async function startCheckIn(db, env, ctx, email) {
+  if (!studentEmail(email)) return reply({ error: "email" }, 400);
+  if (!env.ACCOUNT_EMAIL) return reply({ error: "unavailable" }, 503);
+  const key = "check-in-code:" + email;
+  const value = randomHex(4);
+  const hash = await digest(value);
+  const now = Date.now();
+  const created = await db.transaction(async (tx) => {
+    const previous = await tx.get(key);
+    if (previous?.sentAt > now - resendDelay) return false;
+    await tx.put(key, { hash, sentAt: now, expires: now + challengeDuration, attempts: 0 });
+    return true;
+  });
+  if (created) ctx.waitUntil((async () => {
+    try {
+      await env.ACCOUNT_EMAIL.send({
+        from: sender, to: email, subject: "Your UFCSA new student check-in code",
+        text: `UFCSA 新生报到验证码 / UFCSA check-in code: ${value.toUpperCase()}\n\nIt expires in 20 minutes. If you did not request it, ignore this message.`,
+      });
+    } catch {
+      console.error("UFCSA check-in email delivery failed.");
+      await db.transaction(async (tx) => {
+        if ((await tx.get(key))?.hash === hash) await tx.delete(key);
+      });
+    }
+  })());
+  return reply(true, 202);
+}
+
+async function finishCheckIn(db, email, rawCode) {
+  if (!studentEmail(email)) return reply({ error: "email" }, 400);
+  const code = normalize(rawCode);
+  if (!/^[a-f0-9]{8}$/.test(code)) return reply({ error: "code" }, 400);
+  const hash = await digest(code);
+  const key = "check-in-code:" + email;
+  const registration = "check-in-registration:" + email;
+  return db.transaction(async (tx) => {
+    const challenge = await tx.get(key);
+    if (!challenge || challenge.expires <= Date.now() || challenge.attempts >= 5)
+      return reply({ error: "code" }, 400);
+    if (!matches(challenge.hash, hash)) {
+      await tx.put(key, { ...challenge, attempts: challenge.attempts + 1 });
+      return reply({ error: "code" }, 400);
+    }
+    const existing = await tx.get(registration);
+    if (!existing) await tx.put(registration, { verifiedAt: Date.now() });
+    await tx.delete(key);
+    return reply({ checkedIn: true, already: Boolean(existing) });
+  });
+}
+
 async function finishSignup(db, credentials, external = false) {
   const email = normalize(credentials.email);
   const code = normalize(credentials.code);
@@ -328,6 +381,10 @@ export async function handleAuth(request, path, db, env, ctx) {
     if (!success) return reply({ error: "limit" }, 429);
   }
   switch (path) {
+    case "/api/check-in/send-code":
+      return startCheckIn(db, env, ctx, email);
+    case "/api/check-in/verify":
+      return finishCheckIn(db, email, payload.code);
     case "/api/login":
       return login(db, payload);
     case "/api/signup":
