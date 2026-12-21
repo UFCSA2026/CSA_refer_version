@@ -66,7 +66,7 @@ const galleryPhoto = (value) => fields(value, { image: (source) => image(source,
 const calendarEvent = (value) => fields(value, {
   day: validDay, title: pair, details: optionalPair, body: optionalPair, link: optionalLink,
   photos: (photos) => arrayOf(photos, 40, galleryPhoto),
-}, { hidden: bool, linkLabel: optionalPair, start: validTime, end: value => value === "" || validTime(value) });
+}, { hidden: bool, linkLabel: optionalPair, deadline: optionalPair, start: validTime, end: value => value === "" || validTime(value) });
 const calendar = (value) => fields(value, {
   hidden: bool, items: (items) => arrayOf(items, 60, calendarEvent),
 }, {

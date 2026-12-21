@@ -43,7 +43,7 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false) {
         <dt>${zh ? "日期" : "Date"}</dt><dd><time datetime="${when}">${dateFormats[+zh].format(new Date(item.day))}</time></dd>
         <dt>${zh ? "时间" : "Time"}</dt><dd>${time || (zh ? "未公布" : "Not listed")}</dd>
         <dt>${zh ? "地点" : "Location"}</dt><dd>${tr(info.details) || (zh ? "未公布" : "Not listed")}</dd>
-      </dl>${link}</div></article>`;
+      </dl>${item.deadline?.some(Boolean) ? `<p class="registration-deadline"><strong>${zh ? "报名截止：" : "Registration closes: "}</strong>${tr(item.deadline)}</p>` : ""}${link}</div></article>`;
   }
 
   const controls = (count, gallery = false) => count > 1 ? `<div class="${gallery ? "gallery-controls" : "event-controls"}">

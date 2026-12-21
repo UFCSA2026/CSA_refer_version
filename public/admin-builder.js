@@ -809,6 +809,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
           contents.append(urlField(entry));
           if (type === "calendar") contents.append(
             bilingual(entry, "linkLabel", "Link text (optional)"),
+            bilingual(entry, "deadline", "Registration deadline (optional)"),
             collection(entry.photos, "gallery", 40),
           );
         }
