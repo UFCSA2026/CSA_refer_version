@@ -63,10 +63,11 @@ const eventFields = { title: pair, body: optionalPair, date: optionalPair, image
 const event = (value) => fields(value, eventFields, { alt: optionalPair });
 const resource = (value) => fields(value, { title: pair, body: optionalPair, link: optionalLink });
 const galleryPhoto = (value) => fields(value, { image: (source) => image(source, false), alt: optionalPair, caption: optionalPair });
+const uuid = value => typeof value === "string" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value);
 const calendarEvent = (value) => fields(value, {
   day: validDay, title: pair, details: optionalPair, body: optionalPair, link: optionalLink,
   photos: (photos) => arrayOf(photos, 40, galleryPhoto),
-}, { hidden: bool, linkLabel: optionalPair, deadline: optionalPair, start: validTime, end: value => value === "" || validTime(value) });
+}, { eventKey: uuid, mediaFolder: uuid, folderOnly: bool, hidden: bool, linkLabel: optionalPair, deadline: optionalPair, start: validTime, end: value => value === "" || validTime(value) });
 const calendar = (value) => fields(value, {
   hidden: bool, items: (items) => arrayOf(items, 60, calendarEvent),
 }, {

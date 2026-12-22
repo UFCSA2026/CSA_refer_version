@@ -336,3 +336,8 @@ dialog.media-edit {
     font-size: 13px;
   }
 }
+
+.media-library [hidden],
+.media-edit [hidden] {
+  display: none;
+}

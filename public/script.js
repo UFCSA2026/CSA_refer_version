@@ -129,10 +129,9 @@ async function currentViewer() {
   }
 }
 
-async function loadSite(useSeed = true, version) {
+async function loadSite(useSeed = true) {
   try {
-    const headers = version === undefined ? {} : { "If-None-Match": `W/"site-${version}"` };
-    const response = await fetch("/api/site", { cache: "no-store", headers });
+    const response = await fetch(builder ? "/api/site" : "/api/site?event-media=1", { cache: "no-store" });
     if (response.ok) return await response.json();
   } catch {}
   if (!useSeed) return null;
@@ -177,8 +176,9 @@ function watchPublications(site) {
     if (!route || (route.slug && route.slug !== "events")) return;
     checking = true;
     try {
-      const latest = await loadSite(false, site.version);
-      if (!latest || latest.version <= site.version || document.hidden) return;
+      const latest = await loadSite(false);
+      if (!latest || latest.version < site.version || document.hidden) return;
+      if (latest.version === site.version && JSON.stringify(latest.data) === JSON.stringify(site.data)) return;
       if (publicRoute(location.pathname)?.slug !== route.slug || document.querySelector("dialog[open]")) return;
       if (main.querySelector("input:focus, textarea:focus, .entries details[open], .ask-launcher[aria-expanded=true]")) return;
       // Navigation and language switching both hold a reference to this object.
@@ -319,9 +319,7 @@ async function render(data, hydrate = false, site) {
     try {
       const mediaType =
         mediaPage && me.access.edit
-          ? /\/videos\/?$/.test(location.pathname)
-            ? "videos"
-            : "images"
+          ? "library"
           : null;
       if (mediaType)
         document.title = "UFCSA | " + t("Media library", "媒体库");

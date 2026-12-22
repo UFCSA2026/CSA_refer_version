@@ -7,7 +7,7 @@ const https = (value) => /^https:\/\//i.test(value);
 
 function photosFor(item, images) {
   return item.photos.filter(({ image }) =>
-    bundledPhotos.includes(image) || mediaId(image) || https(image)
+    bundledPhotos.includes(image) || mediaId(image) || /^\/media\/[a-z0-9-]+(?:\/[a-z0-9-]+)*$/.test(image) || https(image)
   ).map((photo) => ({ ...photo, src: images[photo.image] || photo.image }));
 }
 const dateFormats = ["en-US", "zh-CN"].map(locale => new Intl.DateTimeFormat(locale, {

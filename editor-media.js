@@ -1,3 +1,4 @@
+import { namedEvent } from "./public/event-calendar.js";
 import { stageVideo, serveVideo } from "./editor-video.js";
 import { queueSync } from "./editor-sync.js";
 import { logActivity } from "./editor-activity.js";
@@ -31,12 +32,14 @@ const card = (id, info) => ({
 
 export async function resolveMedia(db, name) {
   if (isId(name)) return name;
-  if (validSlug(name)) return db.get("media-url:" + name);
+  if (validAlias(name)) return db.get("media-url:" + name);
 }
+
+const validAlias = name => typeof name === "string" && name.length <= 240 && name.split("/").every(validSlug);
 
 // Previous aliases stay reserved for the original file, including after a rename.
 async function setSlug(tx, id, info, slug) {
-  if (!validSlug(slug)) return reply({ error: "invalid" }, 400);
+  if (!validAlias(slug)) return reply({ error: "invalid" }, 400);
   const key = "media-url:" + slug;
   const existing = await tx.get(key);
   if (existing && existing !== id) return reply({ error: "taken" }, 409);
@@ -54,7 +57,7 @@ async function folders(db) {
   return (await db.get("library-folders")) ?? starterFolders;
 }
 async function validFolder(db, id) {
-  return id === "" || (await folders(db)).some((f) => f.id === id);
+  return id === "" || (await folders(db)).some((f) => f.id === id && !f.isCategory);
 }
 
 export async function mediaLibrary(db, request, credentials) {
@@ -87,7 +90,7 @@ export async function mediaLibrary(db, request, credentials) {
   }
   if (request.method !== "POST") return reply(null, 405);
   const body = await request.json().catch(() => null);
-  if (body?.action === "add-folder") {
+  if (["add-folder", "add-category"].includes(body?.action)) {
     const name = typeof body.name === "string" ? body.name.trim().normalize("NFC") : "";
     if (!name || name.length > 60 || /[\\/\x00-\x1f]/.test(name)) return reply({ error: "invalid" }, 400);
     return db.transaction(async (tx) => {
@@ -96,7 +99,12 @@ export async function mediaLibrary(db, request, credentials) {
       const reserved = ["all files", "unfiled", "全部文件", "未归档", "活动", "理事会", "赞助商"];
       if (reserved.includes(name.toLowerCase()) || list.some((f) => f.name.toLowerCase() === name.toLowerCase()))
         return reply({ error: "taken" }, 409);
-      const folder = { id: crypto.randomUUID(), name };
+      const isCategory = body.action === "add-category";
+      const category = body.category || "general";
+      if (!isCategory && !["general", "events"].includes(category) &&
+          !list.some(item => item.id === category && item.isCategory)) return reply(null, 400);
+      const folder = { id: crypto.randomUUID(), name, ...(isCategory ? { isCategory } : { category }) };
+      if (!isCategory && category === "events") folder.segment = uniqueSegment(list, folderSegment(name, folder.id));
       await tx.put("library-folders", [...list, folder]);
       await queueSync(tx, "folders", null);
       await logActivity(tx, user, "Created media folder", name);
@@ -173,8 +181,18 @@ export async function storeMedia(storage, env, request, credentials) {
         created: Date.now(),
         size: bytes?.byteLength ?? Number(request.headers.get("content-length")),
       };
-      if (shared && params.get("slug")) {
-        const error = await setSlug(tx, id, info, params.get("slug"));
+      let slug = params.get("slug");
+      const destination = (await folders(tx)).find(item => item.id === folder);
+      if (shared && !video && destination?.category === "events" && !slug) {
+        const segment = destination.segment || folderSegment(destination.name, destination.id);
+        const counter = "event-photo-counter:" + segment;
+        let index = (await tx.get(counter)) || 0;
+        do slug = "event/" + segment + "/pic" + ++index;
+        while (await tx.get("media-url:" + slug));
+        await tx.put(counter, index);
+      }
+      if (shared && slug) {
+        const error = await setSlug(tx, id, info, slug);
         if (error) return error;
       }
       await queueSync(tx, "media", id);
@@ -223,4 +241,80 @@ export async function publishImages(tx, data, user) {
     await queueSync(tx, "media", key.slice(6));
   }
   return true;
+}
+
+const eventItems = data => data.layout?.pages.find(page => page.slug === "events")?.calendar?.items || [];
+function folderSegment(name, id) {
+  return name.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 56) || "event-" + id;
+}
+
+function uniqueSegment(list, base) {
+  let segment = base;
+  for (let number = 2; list.some(folder => folder.segment === segment); number++)
+    segment = base + "-" + number;
+  return segment;
+}
+
+export async function ensureEventFolders(tx, data, draft = false) {
+  const list = await folders(tx);
+  const used = new Set();
+  for (const event of eventItems(data)) {
+    if (!event.mediaFolder) continue;
+    if (used.has(event.mediaFolder) || !list.some(folder =>
+      folder.id === event.mediaFolder && folder.category === "events")) return false;
+    used.add(event.mediaFolder);
+  }
+  let changed = false;
+  for (const event of eventItems(data)) {
+    if (event.mediaFolder || !namedEvent(event) || (draft && !event.eventKey)) continue;
+    const id = event.eventKey || crypto.randomUUID();
+    const existing = list.find(folder => folder.id === id);
+    if (existing?.category === "events" && !used.has(id)) {
+      event.mediaFolder = id;
+      used.add(id);
+      continue;
+    }
+    if (existing || used.has(id)) return false;
+    used.add(id);
+    const year = event.day.slice(0, 4);
+    const name = (event.title[0].trim() || event.title[1].trim()).slice(0, 60);
+    const base = folderSegment(year + name, id);
+    const segment = uniqueSegment(list, base);
+    list.push({ id, name, category: "events", segment });
+    event.mediaFolder = id;
+    changed = true;
+  }
+  if (changed) {
+    await tx.put("library-folders", list);
+    await queueSync(tx, "folders", null);
+  }
+  return true;
+}
+
+export async function withEventMedia(db, site) {
+  const data = structuredClone(site.data);
+  const events = new Map(eventItems(data).filter(event => event.mediaFolder).map(event => [event.mediaFolder, event]));
+  if (!events.size) return site;
+  const photos = new Map();
+  let startAfter;
+  for (;;) {
+    const records = await db.list({ prefix: "media:", limit: 100, ...(startAfter && { startAfter }) });
+    for (const [key, info] of records) {
+      if (!events.has(info.folder) || !info.published || !info.type.startsWith("image/")) continue;
+      if (!photos.has(info.folder)) photos.set(info.folder, []);
+      photos.get(info.folder).push({ id: key.slice(6), info });
+    }
+    if (records.size < 100) break;
+    startAfter = [...records.keys()].at(-1);
+  }
+  for (const [folder, event] of events) {
+    const files = photos.get(folder);
+    if (!files?.length) {
+      if (event.folderOnly) event.photos = [];
+      continue;
+    }
+    event.photos = files.sort((a, b) => a.info.created - b.info.created || a.id.localeCompare(b.id))
+      .map(({ id, info }) => ({ image: "/media/" + (info.slug || id), alt: ["", ""], caption: ["", ""] }));
+  }
+  return { ...site, data };
 }

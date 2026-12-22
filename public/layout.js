@@ -71,7 +71,7 @@ export const blockId = (prefix) => prefix + "-" + crypto.randomUUID().slice(0, 8
 export function newItem(type) {
   switch (type) {
     case "events": return { title: [...newEventTitle], body: ["", ""], date: ["", ""], image: "", alt: ["", ""], link: "" };
-    case "calendar": return { title: [...newEventTitle], body: ["", ""], day: "", start: "", end: "", details: ["", ""], link: "", linkLabel: ["", ""], deadline: ["", ""], photos: [] };
+    case "calendar": return { eventKey: crypto.randomUUID(), title: [...newEventTitle], body: ["", ""], day: "", start: "", end: "", details: ["", ""], link: "", linkLabel: ["", ""], deadline: ["", ""], photos: [] };
     case "gallery": return { image: "", alt: ["", ""], caption: ["", ""] };
     case "sponsor": return { title: ["", ""], body: ["", ""], image: "", alt: ["", ""], link: "" };
     case "resources": return { title: ["New resource", "新资源"], body: ["", ""], link: "" };

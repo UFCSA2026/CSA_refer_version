@@ -378,7 +378,7 @@ export async function directory(root, me, t, mediaType) {
       menuItem(accounts[1]), tool("roles", t("Role permissions", "角色权限"), access.students),
     ] },
     { key: "media", name: t("Media Library", "媒体库"), items: [
-      tool("images", t("Images", "图片"), access.edit), tool("videos", t("Videos", "视频"), access.edit),
+      tool("library", t("Categories", "分类"), access.edit),
     ] },
     { key: "advanced", name: t("Advanced", "高级"), items: [
       tool("history", t("Version history", "版本历史"), access.admins),

@@ -1,3 +1,4 @@
+import { ensureEventFolders } from "./editor-media.js";
 import { queueSync } from "./editor-sync.js";
 import { logActivity, sectionsChanged } from "./editor-activity.js";
 import { reply, checkSession } from "./editor-auth.js";
@@ -82,6 +83,7 @@ export async function backups(request, db, archive, credentials) {
       const live = (await tx.get("site"))?.version ?? 0;
       const current = await tx.get(key);
       if (live !== body.version || (current?.revision ?? null) !== body.revision) return reply(null, 409);
+      if (!(await ensureEventFolders(tx, body.data, true))) return reply({ error: "event-folder" }, 400);
       await queueSync(tx, "draft", credentials.user);
       const revision = crypto.randomUUID();
       await tx.put(key, { version: live, data: body.data, revision, saved: Date.now() });

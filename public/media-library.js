@@ -69,16 +69,16 @@ function folderSelect(form, folders, current, t) {
   select.value = current === "all" ? "" : current;
   return select;
 }
-function editFolder(row, folders, t, save) {
+function editFolder(row, folders, t, save, category, isCategory = false) {
   const dialog = modal(
-    row ? t("Move to folder", "移动到文件夹") : t("Add folder", "添加文件夹"),
+    row ? t("Move to folder", "移动到文件夹") : isCategory ? t("Add category", "添加分类") : t("Add folder", "添加文件夹"),
     t,
   );
   dialog.classList.add("media-edit");
   const form = el(dialog, "form");
   const control = row
     ? folderSelect(form, folders, row.folder, t)
-    : el(el(form, "label", "", t("Folder name", "文件夹名称")), "input");
+    : el(el(form, "label", "", isCategory ? t("Category name", "分类名称") : t("Folder name", "文件夹名称")), "input");
   if (!row) {
     control.required = true;
     control.maxLength = 60;
@@ -88,7 +88,7 @@ function editFolder(row, folders, t, save) {
     form,
     "button",
     "btn",
-    row ? t("Move", "移动") : t("Create folder", "创建文件夹"),
+    row ? t("Move", "移动") : isCategory ? t("Create category", "创建分类") : t("Create folder", "创建文件夹"),
   );
   control.focus();
   form.onsubmit = async (event) => {
@@ -99,7 +99,7 @@ function editFolder(row, folders, t, save) {
         "library",
         row
           ? { action: "move", id: row.id, folder: control.value }
-          : { action: "add-folder", name: control.value },
+          : { action: isCategory ? "add-category" : "add-folder", name: control.value, category },
       );
       save(data);
       dialog.close();
@@ -138,6 +138,8 @@ function editMedia(row, access, t, onSave, video, folders, current) {
     : "image/jpeg,image/png,image/webp,image/avif";
   file.hidden = !!row;
   file.required = !row;
+  const batch = !row && !video && folders.some(folder => folder.id === current && folder.category === "events");
+  file.multiple = batch;
   if (!row)
     el(
       form,
@@ -151,13 +153,15 @@ function editMedia(row, access, t, onSave, video, folders, current) {
           ),
     );
   const destination = row ? null : folderSelect(form, folders, current, t);
+  if (batch) destination.closest("label").hidden = true;
   const label = el(form, "label", "", t("Custom URL", "自定义网址"));
+  label.hidden = batch;
   const url = el(label, "span", "media-address");
   el(url, "span", "", location.host + "/media/");
   const slug = el(url, "input");
   slug.placeholder = "spring-festival";
-  slug.maxLength = 80;
-  slug.required = true;
+  slug.maxLength = 240;
+  slug.required = !batch;
   slug.value = row?.slug || "";
   slug.oninput = () => {
     slug.value = slug.value.toLowerCase().replace(/ /g, "-");
@@ -167,8 +171,8 @@ function editMedia(row, access, t, onSave, video, folders, current) {
     "p",
     "",
     t(
-      "Use lowercase letters, numbers and hyphens. Previous links keep working.",
-      "仅可使用小写英文字母、数字和短横线。旧链接仍有效。",
+      "Use lowercase letters, numbers and hyphens. Separate path segments with slashes. Previous links keep working.",
+      "请使用小写英文字母、数字和短横线，可用斜杠分隔路径。旧链接仍有效。",
     ),
   );
   let publish;
@@ -229,7 +233,7 @@ function editMedia(row, access, t, onSave, video, folders, current) {
       "Choose a short, unique URL using letters, numbers and single hyphens.",
       "请使用英文字母、数字和单个短横线设置唯一网址。",
     );
-    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(name) || /^[a-f0-9]{32}$/.test(name)) {
+    if (!batch && (name.split("/").some(part => !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(part) || /^[a-f0-9]{32}$/.test(part)))) {
       status.textContent = invalid;
       return;
     }
@@ -251,6 +255,23 @@ function editMedia(row, access, t, onSave, video, folders, current) {
     save.disabled = true;
     dialog.oncancel = (e) => e.preventDefault();
     try {
+      if (batch) {
+        let failed = 0;
+        const files = [...file.files];
+        for (const [index, selected] of files.entries()) {
+          status.textContent = `${index + 1} / ${files.length}`;
+          try {
+            onSave(await upload(await optimizeImage(selected), "", makePublic, current));
+          } catch {
+            failed++;
+          }
+        }
+        file.value = "";
+        if (!failed) dialog.close();
+        else status.textContent = t(`${failed} of ${files.length} uploads failed. Select the failed files to retry.`,
+          `${files.length} 张图片中有 ${failed} 张上传失败，请选择失败的文件重试。`);
+        return;
+      }
       const saved = row
         ? await api("library", { action: "rename", id: row.id, slug: name })
         : await upload(
@@ -284,31 +305,34 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
   const wrap = el(root, "div", "media-library");
   const video = mediaType === "videos";
   let folders = [],
-    current = "all";
+    current = select ? "all" : null,
+    category = null;
   const heading = el(wrap, "div", "media-heading");
   if (!select)
     el(heading, "h1", "", video ? t("Videos", "视频") : t("Images", "图片"));
   const actions = el(heading, "div", "media-actions");
-  {
-    const add = action(
+  const folderList = () => folders.filter(folder => !folder.isCategory);
+  const add = action(
       actions,
       "＋ " + t("Add folder", "添加文件夹"),
-      () =>
-        editFolder(null, folders, t, (folder) => {
-          folders.push(folder);
-          chooseFolder(folder.id);
-        }),
+      () => editFolder(null, folders, t, (folder) => {
+        folders.push(folder);
+        render();
+      }, category, !category && !select),
       "outlined",
     );
-    const uploadButton = action(
+  const uploadButton = action(
       actions,
       "+ " +
         (video ? t("Upload video", "上传视频") : t("Upload photo", "上传图片")),
-      () => editMedia(null, access, t, saved, video, folders, current),
+      () => editMedia(null, access, t, saved, video, folderList(), current),
       "btn",
     );
-    add.disabled = uploadButton.disabled = true;
-  }
+  add.disabled = uploadButton.disabled = true;
+  uploadButton.hidden = !select;
+  const videoUpload = !select && !video ? action(actions, t("Upload video", "上传视频"),
+    () => editMedia(null, access, t, saved, true, folderList(), current), "outlined") : null;
+  if (videoUpload) videoUpload.hidden = true;
   const bar = el(wrap, "div", "folder-bar");
   function chooseFolder(id) {
     current = id;
@@ -319,14 +343,37 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
   }
   function drawFolders() {
     bar.replaceChildren();
+    if (!select) {
+      if (category) action(bar, t("← Categories", "← 分类"), () => {
+        category = null;
+        chooseFolder(null);
+      });
+      if (current !== null) action(bar, t("← Folders", "← 文件夹"), () => chooseFolder(null));
+      if (!category) {
+        const categories = [
+          { id: "events", name: t("Events", "活动") },
+          { id: "general", name: t("General", "常规") },
+          ...folders.filter(folder => folder.isCategory),
+        ];
+        for (const item of categories) action(bar, item.name, () => {
+          category = item.id;
+          chooseFolder(null);
+        });
+        return;
+      }
+      if (current !== null) {
+        el(bar, "strong", "", folders.find(folder => folder.id === current)?.name || t("Unfiled", "未归档"));
+        return;
+      }
+    }
     const counts = new Map();
     for (const row of rows.values())
       counts.set(row.folder, (counts.get(row.folder) || 0) + 1);
-    for (const folder of [
-      { id: "all", name: t("All files", "全部文件") },
-      { id: "", name: t("Unfiled", "未归档") },
-      ...folders,
-    ]) {
+    const options = folderList().filter(folder => select ||
+      (folder.category || (folder.id === "events" ? "events" : "general")) === category);
+    if (select || category === "general") options.unshift({ id: "", name: t("Unfiled", "未归档") });
+    if (select) options.unshift({ id: "all", name: t("All files", "全部文件") });
+    for (const folder of options) {
       const tab = action(bar, folder.name, () => chooseFolder(folder.id));
       tab.setAttribute("aria-pressed", String(current === folder.id));
       el(
@@ -386,7 +433,7 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
       img.src = row.path;
       return;
     }
-    if (video) {
+    if (row.type.startsWith("video/")) {
       img.hidden = true;
       const play = action(
         img.parentElement,
@@ -430,7 +477,7 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
     search.value = "";
     filter.value = "all";
     rows.set(row.id, row);
-    if (current !== "all") current = row.folder;
+    if (select && current !== "all") current = row.folder;
     render();
     status.textContent = t("Saved · ", "已保存 · ") + row.url;
   }
@@ -438,6 +485,16 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
     release();
     grid.replaceChildren();
     drawFolders();
+    const browsing = !select && current === null;
+    toolbar.hidden = grid.hidden = uploadButton.hidden = browsing;
+    if (videoUpload) videoUpload.hidden = browsing;
+    add.hidden = !select && current !== null;
+    add.textContent = !category && !select ? "+ " + t("Add category", "添加分类") : "+ " + t("Add folder", "添加文件夹");
+    if (browsing) {
+      status.textContent = "";
+      more.hidden = true;
+      return;
+    }
     const q = search.value.trim().toLowerCase();
     const items = [...rows.values()]
       .filter(
@@ -448,7 +505,7 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
           (address(row).includes(q) || row.id.includes(q)),
       )
       .sort((a, b) => b.created - a.created);
-    count.textContent = video
+    count.textContent = !select && !video ? t(items.length + " files", items.length + " 个文件") : video
       ? t(
           items.length === 1 ? "1 video" : items.length + " videos",
           items.length + " 个视频",
@@ -466,8 +523,9 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
     for (const row of items.slice(0, limit)) {
       const card = el(grid, "div", "media-card");
       const thumb = el(card, "div", "media-thumb");
-      const img = el(thumb, video ? "video" : "img");
-      if (video) {
+      const isVideo = row.type.startsWith("video/");
+      const img = el(thumb, isVideo ? "video" : "img");
+      if (isVideo) {
         img.controls = true;
         img.preload = "metadata";
         img.playsInline = true;
@@ -545,10 +603,10 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
         }
       });
       action(tools, t("Move", "移动"), () =>
-        editFolder(row, folders, t, saved),
+        editFolder(row, folderList(), t, saved),
       ).disabled = !access.upload;
       action(tools, t("Edit URL", "编辑网址"), () =>
-        editMedia(row, access, t, saved, video, folders, current),
+        editMedia(row, access, t, saved, isVideo, folderList(), current),
       ).disabled = !access.upload || (row.published && !access.publish);
       if (!row.published)
         action(tools, t("Publish URL", "公开网址"), async () => {
@@ -589,7 +647,7 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
         }));
       for (const row of result.items)
         if (
-          row.type.startsWith(video ? "video/" : "image/") &&
+          (!select || row.type.startsWith("image/")) &&
           !rows.has(row.id)
         )
           rows.set(row.id, row);

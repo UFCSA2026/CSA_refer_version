@@ -14,7 +14,7 @@ import {
   reply,
   sessionCredentials,
 } from "./editor-auth.js";
-import { mediaLibrary, resolveMedia, publishImages, serveMedia, storeMedia } from "./editor-media.js";
+import { mediaLibrary, resolveMedia, publishImages, serveMedia, storeMedia, ensureEventFolders, withEventMedia } from "./editor-media.js";
 
 import { enqueue, copyPending, backups, historyPage, validSnapshotId } from "./editor-backups.js";
 import { excludedPage, pageResponse, publicPage, robots, sitemap } from "./site-search.js";
@@ -131,6 +131,7 @@ export class SiteEditor extends DurableObject {
       if (site.data.instagram === legacyInstagram) site.data.instagram = model.instagram;
       if (site.data.directory.gallery?.link === legacyInstagram)
         site.data.directory.gallery.link = site.data.instagram;
+      if (new URL(request.url).searchParams.has("event-media")) return reply(await withEventMedia(db, site));
       const etag = `W/"site-${site.version}"`;
       const response = request.headers.get("If-None-Match") === etag
         ? new Response(null, { status: 304, headers: { "Cache-Control": "no-store" } })
@@ -209,6 +210,7 @@ export class SiteEditor extends DurableObject {
         const draft = await tx.get("draft:" + credentials.user);
         if ((draft?.revision ?? null) !== (payload.revision ?? null)) return reply(null, 409);
       }
+      if (!(await ensureEventFolders(tx, data))) return reply({ error: "event-folder" }, 400);
       if (!(await publishImages(tx, data, credentials.user)))
         return reply({ error: "image-unavailable" }, 400);
       if (!(await tx.get("archive-started"))) {
@@ -230,7 +232,7 @@ export class SiteEditor extends DurableObject {
         changes.join(", ") || "No changes",
       );
       if (!snapshot) await tx.delete("draft:" + credentials.user);
-      return reply({ version: version + 1 });
+      return reply({ version: version + 1, data });
     });
   }
 }
@@ -240,7 +242,7 @@ export default {
     const { pathname } = url;
     if (pathname === "/api/ask-ufcsa") {
       return askUfcsa(request, env, async () => {
-        const site = await env.CMS.getByName("ufcsa").fetch(new Request(new URL("/api/site", url)));
+        const site = await env.CMS.getByName("ufcsa").fetch(new Request(new URL("/api/site?event-media=1", url)));
         if (!site.ok) throw new Error("Published site unavailable");
         return (await site.json()).data;
       });
@@ -249,7 +251,7 @@ export default {
       if (request.method !== "GET" && request.method !== "HEAD") return env.ASSETS.fetch(request);
       const searchOrigin = env.EDITOR_ORIGIN || url.origin;
       const published = async () => {
-        const content = await env.CMS.getByName("ufcsa").fetch(new Request(new URL("/api/site", url)));
+        const content = await env.CMS.getByName("ufcsa").fetch(new Request(new URL("/api/site?event-media=1", url)));
         if (!content.ok) throw new Error("Could not load published content");
         return content.json();
       };

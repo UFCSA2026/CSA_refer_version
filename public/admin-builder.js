@@ -1,3 +1,4 @@
+import { api } from "./members.js";
 import { optimizeImage } from "./photo-upload.js";
 import { pickPhoto, resolvePhoto } from "./media-library.js";
 import { homeBlocks, sponsorDefaults, partnerStats, newSponsors, blockId, bundledPhotos, homeSections, layoutFor, mediaId, mediaReferences, newItem, newSection, pageUrl, previewChannel, sectionTemplates, siteSizeLimit, sharedSection, rednoteUrl } from "./layout.js";
@@ -332,7 +333,12 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
         const result = await response.json().catch(() => null);
         return setStatus(result?.error === "image-unavailable" ? "A draft photo is unavailable. Upload it again or remove it." : "Couldn’t publish this update. Try again.", true);
       }
-      version = (await response.json()).version;
+      const published = await response.json();
+      version = published.version;
+      draft = structuredClone(published.data);
+      draft.layout = layoutFor(draft);
+      drawOutline();
+      drawInspector();
       revision = null;
       dirty = false;
       try { localStorage.removeItem(storageKey); } catch {}
@@ -670,6 +676,39 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     );
   }
 
+  function eventFolderPicker(entry) {
+    const field = node("label", "", "Event photo folder");
+    const select = node("select");
+    field.append(select, node("small", "", "A folder is created when a new event draft saves. Public photos in the linked folder appear in its gallery. Publish to apply a different folder."));
+    select.disabled = true;
+    const addOption = (value, name) => {
+      const option = node("option", "", name);
+      option.value = value;
+      select.append(option);
+    };
+    addOption("", "Create automatically on publish");
+    api("library").then(({ folders }) => {
+      for (const folder of folders.filter(item => item.category === "events" && !item.isCategory)) {
+        const used = eventCalendar().items.some(event => event !== entry && event.mediaFolder === folder.id);
+        if (!used || folder.id === entry.mediaFolder) addOption(folder.id, folder.name);
+      }
+      select.value = entry.mediaFolder || (folders.some(folder => folder.id === entry.eventKey) ? entry.eventKey : "");
+      select.options[0].textContent = "Use automatically created folder";
+      select.disabled = false;
+    }).catch(() => { select.options[0].textContent = "Could not load folders. Reopen this event to retry."; });
+    select.onchange = () => {
+      if (select.value) {
+        entry.mediaFolder = select.value;
+        entry.folderOnly = true;
+      } else {
+        delete entry.mediaFolder;
+        delete entry.folderOnly;
+      }
+      changed();
+    };
+    return field;
+  }
+
   function calendarEditor(container) {
     const calendar = eventCalendar();
     const settings = { ...calendarDefaults, ...calendar };
@@ -810,6 +849,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
           if (type === "calendar") contents.append(
             bilingual(entry, "linkLabel", "Link text (optional)"),
             bilingual(entry, "deadline", "Registration deadline (optional)"),
+            eventFolderPicker(entry),
             collection(entry.photos, "gallery", 40),
           );
         }
@@ -906,7 +946,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
       try {
         const url = new URL(value, location.origin);
         if (url.origin === location.origin || url.origin === "https://ufcsa.org")
-          return /^\/media\/([^/]+)$/.exec(url.pathname)?.[1];
+          return /^\/media\/([a-z0-9-]+(?:\/[a-z0-9-]+)*)$/.exec(url.pathname)?.[1];
       } catch {}
     }
     async function selectLibraryPhoto(photo, current = ++changeId) {
