@@ -95,7 +95,8 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false, aft
   const albums = (settings.showGallery ? galleryEvents(calendar, now) : []).flatMap(item => {
     const { poster, photos } = eventPictures(item);
     const pictures = photosFor(photos.filter(photo => photo.image !== poster?.image), images);
-    const cover = photosFor([poster].filter(Boolean), images)[0] || pictures[0];
+    // The wheel picture: the event's own wheel picture, else its poster, else its first photo.
+    const cover = photosFor([item.wheelPhoto, poster].filter((photo) => photo?.image), images)[0] || pictures[0];
     return cover ? [{ title: tr(item.title), cover: esc(cover.src), crop: galleryCropStyle(item.coverCrop), pictures }] : [];
   });
   // Without a saved gallery list, the newest past event that has photos shows first.

@@ -261,3 +261,23 @@ assert(!valid(data));
   assert(!valid(site), "no duplicates");
   console.log("Gallery list: order, limit of 10 and 10-segment wheel passed.");
 }
+
+// An event's own wheel picture replaces its poster on the wheel, with its crop.
+{
+  const photo = (image) => ({ image, alt: ["", ""], caption: ["", ""] });
+  const item = { day: "2026-03-03", title: ["Wheel", "转盘"], details: ["", ""], body: ["", ""], link: "",
+    poster: photo("/1.jpg"), photos: [], coverCrop: [20, 40, 150] };
+  const now = new Date("2027-01-01T12:00Z");
+  const cover = (entry) => /class="event-album-cover"[^>]*>\s*<img[^>]*src="([^"]+)"[^>]*style="([^"]*)"/.exec(calendarHtml({ items: [entry] }, "en", {}, now, true))?.slice(1);
+  assert.equal(cover(item)?.[0], "/1.jpg");
+  assert.deepEqual(cover({ ...item, wheelPhoto: photo("/campus.jpg") }), ["/campus.jpg", "object-position:20% 40%;transform-origin:20% 40%;scale:1.5"]);
+  assert.equal(cover({ ...item, wheelPhoto: photo("") })?.[0], "/1.jpg", "an empty wheel picture falls back to the poster");
+  const site = structuredClone(seed);
+  site.layout = layoutFor(site);
+  const page = site.layout.pages.find((entry) => entry.slug === "events");
+  page.calendar = { ...page.calendar, items: [{ ...item, wheelPhoto: photo("") }] };
+  assert(valid(site), "empty wheel picture is valid");
+  page.calendar.items[0].wheelPhoto = photo("javascript:alert(1)");
+  assert(!valid(site), "unsafe wheel picture is rejected");
+  console.log("Wheel picture and crop passed.");
+}

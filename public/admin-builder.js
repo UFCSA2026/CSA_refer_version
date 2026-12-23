@@ -693,6 +693,45 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     );
   }
 
+  // The circle crop for an event's picture on the gallery wheel (entry.coverCrop).
+  function wheelCrop(entry) {
+    const crop = node("fieldset", "builder-gallery-crop");
+    const circle = node("div", "builder-gallery-crop-circle");
+    const preview = node("img");
+    preview.alt = t("Gallery circle preview", "相册圆形预览");
+    circle.append(preview);
+    const controls = node("div", "builder-gallery-crop-controls");
+    const position = [...(entry.coverCrop || [50, 50, 100])];
+    preview.style.cssText = galleryCropStyle(position);
+    const labels = [t("Horizontal", "水平"), t("Vertical", "垂直"), t("Zoom", "缩放")];
+    labels.forEach((label, axis) => {
+      const control = field(label, position[axis], value => {
+        position[axis] = Number(value);
+        entry.coverCrop = [...position];
+        preview.style.cssText = galleryCropStyle(position);
+      }, { type: "range" });
+      const range = control.querySelector("input");
+      range.min = axis === 2 ? 100 : 0;
+      range.max = axis === 2 ? 200 : 100;
+      range.value = position[axis];
+      controls.append(control);
+    });
+    crop.append(node("legend", "", t("Gallery circle crop", "相册圆形裁剪")), circle, controls);
+    const show = (source) => {
+      crop.hidden = !source;
+      if (source) preview.src = source;
+      else preview.removeAttribute("src");
+    };
+    return { crop, show };
+  }
+
+  // The picture an event shows on the wheel: its own wheel picture, else the poster, else its first photo.
+  function wheelSource(entry) {
+    const { poster, photos } = eventPictures(entry);
+    const photo = [entry.wheelPhoto, poster, ...(photos || [])].find((item) => item?.image);
+    return photo ? images[photo.image] || photo.image : "";
+  }
+
   function eventFolderPicker(entry) {
     const label = t("Link Event Folder", "关联活动文件夹");
     const field = node("label", "builder-field builder-event-folder", node("span", "", t(label + ":", label + "：")));
@@ -841,6 +880,27 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       changed();
       drawGallery();
     }
+    // Each gallery event can have its own wheel picture and crop. Panels are kept between
+    // redraws so sliders and uploads keep working while the list refreshes.
+    const pictureEditors = new Map();
+    const openEditors = new Set();
+    function pictureEditor(item) {
+      if (pictureEditors.has(item)) return pictureEditors.get(item);
+      const panel = node("div", "builder-wheel-editor");
+      item.wheelPhoto ??= { image: "", alt: ["", ""], caption: ["", ""] };
+      const { crop, show } = wheelCrop(item);
+      const refresh = () => show(wheelSource(item));
+      const picker = photoField(item.wheelPhoto, true, () => refresh());
+      panel.append(
+        node("p", "search-help", "Picture on the wheel. Leave it empty to use the event's poster."),
+        picker, crop,
+      );
+      refresh();
+      // Redraw the list (and its thumbnail) once a slider is released or a picture changes.
+      panel.addEventListener("change", () => setTimeout(drawGallery));
+      pictureEditors.set(item, panel);
+      return panel;
+    }
     let dragging = null;
     function dropIndex(event) {
       const rows = [...chosenList.querySelectorAll(".builder-calendar-row")];
@@ -882,10 +942,33 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
         tools.append(up, down, remove);
         const label = eventLabel(item);
         label.prepend(node("span", "builder-gallery-number", String(index + 1)));
-        row.append(handle, label);
+        const thumb = node("span", "builder-wheel-thumb");
+        const source = wheelSource(item);
+        if (source) {
+          const img = node("img");
+          img.alt = "";
+          img.src = source;
+          img.style.cssText = galleryCropStyle(item.coverCrop);
+          img.onerror = () => img.remove();
+          thumb.append(img);
+        }
+        const open = openEditors.has(item);
+        const edit = button(open ? "Done" : "Edit picture", () => {
+          if (openEditors.has(item)) openEditors.delete(item);
+          else openEditors.add(item);
+          drawGallery();
+        }, "builder-calendar-add builder-wheel-edit");
+        edit.setAttribute("aria-expanded", String(open));
+        tools.prepend(edit);
+        row.append(handle, thumb, label);
         if (!hasPictures(item)) row.append(chip("No photos yet", "warning"));
         if (isUpcoming(item)) row.append(chip("Upcoming"));
         row.append(tools);
+        if (open) {
+          row.draggable = false;
+          row.classList.remove("is-draggable");
+          row.append(pictureEditor(item));
+        }
         chosenList.append(row);
       });
       const full = chosen.length >= galleryLimit;
@@ -944,6 +1027,8 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     };
     refreshCalendarLists = () => {
       if (!upcomingBox.isConnected) return (refreshCalendarLists = null);
+      // Don't move the picture editor while someone is dragging one of its sliders.
+      if ([...pictureEditors.values()].some((panel) => panel.contains(document.activeElement))) return;
       drawUpcoming();
       drawGallery();
     };
@@ -1082,32 +1167,9 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
                 entry.photos = photos;
               }
               const poster = node("fieldset", "builder-event-poster");
-              const crop = node("fieldset", "builder-gallery-crop");
-              const circle = node("div", "builder-gallery-crop-circle");
-              const preview = node("img");
-              preview.alt = t("Gallery circle preview", "相册圆形预览");
-              circle.append(preview);
-              const controls = node("div", "builder-gallery-crop-controls");
-              const position = [...(entry.coverCrop || [50, 50, 100])];
-              preview.style.cssText = galleryCropStyle(position);
-              const labels = [t("Horizontal", "水平"), t("Vertical", "垂直"), t("Zoom", "缩放")];
-              labels.forEach((label, axis) => {
-                const control = field(label, position[axis], value => {
-                  position[axis] = Number(value);
-                  entry.coverCrop = [...position];
-                  preview.style.cssText = galleryCropStyle(position);
-                }, { type: "range" });
-                const range = control.querySelector("input");
-                range.min = axis === 2 ? 100 : 0;
-                range.max = axis === 2 ? 200 : 100;
-                range.value = position[axis];
-                controls.append(control);
-              });
-              crop.append(node("legend", "", t("Gallery circle crop", "相册圆形裁剪")), circle, controls);
+              const { crop, show } = wheelCrop(entry);
               const posterField = photoField(entry.poster, grouped, source => {
-                crop.hidden = !source;
-                if (source) preview.src = source;
-                else preview.removeAttribute("src");
+                show(entry.wheelPhoto?.image ? wheelSource(entry) : source);
               });
               poster.append(node("legend", "", t("Poster", "活动海报")), posterField, crop);
               if (grouped) {

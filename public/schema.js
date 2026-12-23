@@ -67,7 +67,7 @@ const uuid = value => typeof value === "string" && /^[a-f0-9]{8}(?:-[a-f0-9]{4})
 const calendarEvent = (value) => fields(value, {
   day: validDay, title: pair, details: optionalPair, body: optionalPair, link: optionalLink,
   photos: (photos) => arrayOf(photos, 40, galleryPhoto),
-}, { coverCrop: validCoverCrop, poster: value => fields(value, { image: source => image(source, true), alt: optionalPair, caption: optionalPair }), eventKey: uuid, mediaFolder: uuid, folderOnly: bool, hidden: bool, linkLabel: optionalPair, deadline: optionalPair, start: validTime, end: value => value === "" || validTime(value) });
+}, { coverCrop: validCoverCrop, poster: value => fields(value, { image: source => image(source, true), alt: optionalPair, caption: optionalPair }), wheelPhoto: value => fields(value, { image: source => image(source, true), alt: optionalPair, caption: optionalPair }), eventKey: uuid, mediaFolder: uuid, folderOnly: bool, hidden: bool, linkLabel: optionalPair, deadline: optionalPair, start: validTime, end: value => value === "" || validTime(value) });
 const calendar = (value) => fields(value, {
   hidden: bool, items: (items) => arrayOf(items, 60, calendarEvent),
 }, {
