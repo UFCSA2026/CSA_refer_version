@@ -1730,7 +1730,8 @@ button.timeline-item:hover { background: #eff5ff; }
 .event-gallery-layout {
   --gallery-inset: min(calc(var(--wheel-radius) * .6), 24vw, calc(70vw - var(--wheel-radius)));
   --screen-height: var(--hero-height);
-  --display-height: min(var(--screen-height), 72.96vw);
+  /* Photo panel width is 100vw - 1.24 × wheel radius (0.816 × height); 43.2vw keeps it at 3:2. */
+  --display-height: min(var(--screen-height), 43.2vw);
   --wheel-radius: calc(var(--display-height) / 1.52);
   --wheel-diameter: calc(var(--wheel-radius) * 2);
   position: relative;
