@@ -807,7 +807,7 @@
 }
 
 .builder-event-dialog {
-  width: min(560px, calc(100vw - 24px));
+  width: min(720px, calc(100vw - 24px));
   max-height: min(76dvh, 640px);
 }
 .builder-event-dialog .builder-item-fields {
@@ -836,7 +836,7 @@
 .builder-event-dialog[open] {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  width: min(560px, calc(100vw - 24px));
+  width: min(720px, calc(100vw - 24px));
   max-height: min(82dvh, 700px);
   overflow: hidden;
   box-shadow: 0 20px 64px #1027444d;
