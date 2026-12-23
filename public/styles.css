@@ -1969,3 +1969,20 @@ dialog.check-in-preview {
 .check-in-group-list summary { padding: 10px 12px; cursor: pointer; }
 .check-in-group-list summary span { display: block; margin: 4px 0 0 17px; color: #51657d; font-size: 13px; font-weight: 400; }
 .check-in-group-list .check-in-wechat { margin: 0 8px 8px; }
+
+.event-side-select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+.event-side-select:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: -4px;
+}
+.event-stage.is-dragging .event-side-select {
+  cursor: grabbing;
+}

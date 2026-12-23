@@ -116,11 +116,27 @@ function carousel(root, zh, calendar, gallery = false) {
       else move(1);
     }, seconds * 1000);
   }
+  const sideButtons = gallery ? [] : slides.map(slide => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "event-side-select";
+    const title = slide.querySelector("h3").textContent;
+    button.setAttribute("aria-label", (zh ? "显示活动：" : "Show event: ") + title);
+    button.addEventListener("click", event => {
+      const step = Number(slide.dataset.slot);
+      if (Math.abs(step) !== 1) return;
+      if (event.detail === 0) controls.querySelector(`[data-step="${step}"]`).focus({ preventScroll: true });
+      else button.blur();
+      move(step);
+    }, options);
+    slide.append(button);
+    return button;
+  });
   function move(step) {
     index = (index + step + slides.length) % slides.length;
     slides.forEach((slide, i) => {
-      slide.inert = i !== index;
       if (gallery) {
+        slide.inert = i !== index;
         if (!slide.inert) fitPhoto(slide);
         slide.style.transform = `translateX(${-100 * index}%)`;
         return;
@@ -128,6 +144,12 @@ function carousel(root, zh, calendar, gallery = false) {
       let slot = (i - index + slides.length) % slides.length;
       if (slot > slides.length / 2) slot -= slides.length;
       slide.dataset.slot = Math.abs(slot) <= 2 ? String(slot) : "off";
+      slide.inert = Math.abs(slot) > 1;
+      const button = sideButtons[i];
+      button.hidden = Math.abs(slot) !== 1;
+      for (const child of slide.children) {
+        if (child !== button) child.inert = slot !== 0;
+      }
     });
     controls.querySelector("span").textContent = (index % total + 1) + " / " + total;
     arm();
@@ -196,6 +218,7 @@ function carousel(root, zh, calendar, gallery = false) {
   return () => {
     clearTimeout(timer);
     listeners.abort();
+    for (const button of sideButtons) button.remove();
     document.removeEventListener("visibilitychange", arm);
   };
 }
