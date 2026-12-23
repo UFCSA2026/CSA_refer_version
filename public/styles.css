@@ -1729,22 +1729,23 @@ button.timeline-item:hover { background: #eff5ff; }
 
 .event-gallery { text-align: center; }
 .event-gallery-layout {
-  --wheel-radius: clamp(86px, 20vw, 264px);
+  --wheel-radius: clamp(172px, 40vw, 528px);
   --screen-height: calc(var(--wheel-radius) * 1.52);
   position: relative;
   isolation: isolate;
   display: grid;
   grid-template-columns: var(--wheel-radius) minmax(0, 1fr);
-  grid-template-rows: calc(var(--wheel-radius) * 2) auto;
+  grid-template-rows: var(--screen-height) auto;
   align-items: center;
   width: 100%;
   margin: 20px 0 0;
+  padding-bottom: 50px;
 }
 .event-gallery-layout::before {
   content: "";
   position: absolute;
   z-index: -1;
-  top: calc(var(--wheel-radius) * .24);
+  top: 0;
   left: calc(var(--wheel-radius) * .64);
   right: 0;
   height: var(--screen-height);
@@ -1776,10 +1777,12 @@ button.timeline-item:hover { background: #eff5ff; }
 }
 .event-album-wheel {
   position: absolute;
-  inset: 0;
+  top: 50%;
+  left: 0;
   display: block;
   width: 100%;
-  height: 100%;
+  height: calc(var(--wheel-radius) * 2);
+  translate: 0 -50%;
 }
 .event-album-ring {
   transform-box: fill-box;
@@ -1873,7 +1876,7 @@ button.timeline-item:hover { background: #eff5ff; }
 }
 .event-gallery-layout [hidden] { display: none; }
 @media (max-width: 720px) {
-  .event-gallery-layout { padding-bottom: 34px; }
+  .event-gallery-layout { padding-bottom: 76px; }
   .event-album-caption { gap: 3px 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
