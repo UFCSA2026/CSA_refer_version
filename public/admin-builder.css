@@ -15,7 +15,7 @@
   height: 100dvh;
   color: var(--ink);
   background: var(--canvas);
-  font: 14px/1.45 system-ui, "Microsoft YaHei", sans-serif;
+  font: 14px/1.45 "Huiwen ZhengKai", system-ui, "Microsoft YaHei", sans-serif;
 }
 
 .builder :is(button, input, textarea, a, summary):focus-visible {
@@ -412,7 +412,7 @@
 .builder input[type="file"] {
   padding: 0;
   border: 0;
-  font: 12px/1.4 system-ui, sans-serif;
+  font: 12px/1.4 "Huiwen ZhengKai", system-ui, sans-serif;
   margin-bottom: 6px;
 }
 
@@ -806,7 +806,7 @@
 }
 .builder-event-dialog-header h2 {
   margin: 0;
-  font: 750 25px/1.2 system-ui, sans-serif;
+  font: 750 25px/1.2 "Huiwen ZhengKai", system-ui, sans-serif;
   letter-spacing: -.025em;
 }
 .builder-event-dialog-header p {
@@ -980,7 +980,7 @@
 .builder-events-heading h2 {
   margin: 0;
   color: var(--ink);
-  font: 750 clamp(26px, 3vw, 34px)/1.15 system-ui, sans-serif;
+  font: 750 clamp(26px, 3vw, 34px)/1.15 "Huiwen ZhengKai", system-ui, sans-serif;
   letter-spacing: -.035em;
 }
 .builder-events-only .builder-status {

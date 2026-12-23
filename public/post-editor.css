@@ -1,5 +1,5 @@
 /* Admin dashboard → Posts. Article content renders inside its own frame. */
-.posts-admin { --line: #dce3ec; --muted: #53657e; color: #172c48; font: 14px/1.45 system-ui, "Microsoft YaHei", sans-serif; }
+.posts-admin { --line: #dce3ec; --muted: #53657e; color: #172c48; font: 14px/1.45 "Huiwen ZhengKai", system-ui, "Microsoft YaHei", sans-serif; }
 .posts-admin :is(button, input, select, textarea, a):focus-visible { outline: 2px solid #3682d4; outline-offset: 2px; }
 .posts-admin button:disabled { opacity: .55; cursor: not-allowed; }
 .posts-admin :is(button:not(.btn), .post-file) {
@@ -45,7 +45,7 @@
   width: 100%; min-height: 36px; padding: 7px 10px; border: 1px solid #c8d3df; border-radius: 8px; background: #fff; color: inherit; font: 400 14px/1.4 inherit;
 }
 .post-editor [aria-invalid="true"] { border-color: #c0392b !important; box-shadow: 0 0 0 2px #c0392b33; }
-.post-title-field input { font: 700 22px/1.3 Georgia, "Songti SC", serif !important; }
+.post-title-field input { font: 700 22px/1.3 "Huiwen ZhengKai", Georgia, "Songti SC", serif !important; }
 .post-editor small, .post-hint { color: var(--muted); font-weight: 400; font-size: 12px; white-space: normal; margin: 0; text-transform: none; letter-spacing: 0; }
 .post-editor input[type=radio] { width: auto; min-height: 0; margin: 0; flex: none; }
 .post-editor fieldset { display: grid; gap: 10px; margin: 0; padding: 12px 14px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }

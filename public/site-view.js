@@ -10,7 +10,7 @@ const esc = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("
 const logo = `<img src="/csa.svg" alt="" />
   <svg viewBox="0 0 1200 310" aria-hidden="true" fill="#175b9b">
     <path stroke="#d9212b" stroke-width="9" d="M6 0v272"/>
-    <text x="64" y="107" textLength="830" lengthAdjust="spacingAndGlyphs" font-family="Kaiti SC, KaiTi, STKaiti, Noto Serif CJK SC, serif" font-weight="bold" font-size="99" lang="zh-Hans">佛大中国学生会</text>
+    <text x="64" y="107" textLength="830" lengthAdjust="spacingAndGlyphs" font-family="Huiwen ZhengKai, Kaiti SC, KaiTi, STKaiti, Noto Serif CJK SC, serif" font-weight="bold" font-size="99" lang="zh-Hans">佛大中国学生会</text>
     <g transform="skewX(-8)" font-family="Arial, sans-serif">
       <text x="100" y="214" textLength="1100" lengthAdjust="spacingAndGlyphs" font-size="78" font-weight="bold" letter-spacing="3">CHINESE STUDENT ASSOCIATION</text>
       <text x="118" y="289" textLength="720" lengthAdjust="spacingAndGlyphs" font-size="49" letter-spacing="5">UNIVERSITY OF FLORIDA</text>

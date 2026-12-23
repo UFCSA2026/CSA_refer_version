@@ -12,7 +12,7 @@ body {
   color: var(--blue);
   background: var(--paper);
   font:
-    16px/1.55 Arial,
+    16px/1.55 "Huiwen ZhengKai", Arial,
     "Microsoft YaHei",
     sans-serif;
   overflow-wrap: anywhere;
@@ -210,7 +210,7 @@ small {
 }
 h1,
 h2 {
-  font-family: Georgia, "Songti SC", serif;
+  font-family: "Huiwen ZhengKai", Georgia, "Songti SC", serif;
   line-height: 1.02;
   margin: 0;
   letter-spacing: -0.04em;
@@ -281,7 +281,7 @@ p {
   border-radius: 50%;
   width: 44px;
   height: 44px;
-  font: 24px Arial;
+  font: 24px "Huiwen ZhengKai", Arial;
 }
 .controls button:nth-last-child(2) {
   margin-left: auto;
@@ -323,7 +323,7 @@ img {
 .cards strong {
   display: block;
   font:
-    bold 27px Georgia,
+    bold 27px "Huiwen ZhengKai", Georgia,
     serif;
   margin-top: 6px;
 }
@@ -362,7 +362,7 @@ footer { border-top: 4px solid var(--orange); }
 .footer-brand { display: flex; align-items: center; align-self: start; gap: 16px; font-weight: 400; }
 .footer-brand img { width: 54px; height: 54px; object-fit: contain; flex: none; background: white; padding: 9px; border-radius: 12px; }
 .footer-brand strong { display: block; letter-spacing: .04em; font-size: 24px; }
-.footer-grid h2 { font: bold 13px Arial, sans-serif; text-transform: uppercase; letter-spacing: .13em; margin-bottom: 12px; color: #a7c8ef; }
+.footer-grid h2 { font: bold 13px "Huiwen ZhengKai", Arial, sans-serif; text-transform: uppercase; letter-spacing: .13em; margin-bottom: 12px; color: #a7c8ef; }
 .footer-grid section a { display: block; width: fit-content; font-weight: 500; line-height: 2; }
 .footer-grid section .footer-instagram, .social-link {
   display: flex;
@@ -386,7 +386,7 @@ dialog.social-dialog { width: min(94vw, 430px); }
   border-radius: 50%;
 }
 .social-dialog button:hover { background: #edf3fa; }
-.social-dialog h2 { font: bold 21px/1.3 Arial, sans-serif; margin: 0 44px; letter-spacing: normal; }
+.social-dialog h2 { font: bold 21px/1.3 "Huiwen ZhengKai", Arial, sans-serif; margin: 0 44px; letter-spacing: normal; }
 .social-dialog p { margin: 8px 18px; font-size: 15px; }
 .social-dialog img {
   width: min(100%, max(260px, 100dvh - 160px));
@@ -479,7 +479,7 @@ details {
 input,
 textarea {
   display: block;
-  font: 16px/1.6 Arial;
+  font: 16px/1.6 "Huiwen ZhengKai", Arial;
   width: 100%;
   margin-top: 6px;
   border: 1px solid #aaa;
@@ -851,7 +851,7 @@ summary {
   border-radius: 6px;
   width: 60px;
   height: 28px;
-  font: bold 12px Arial, sans-serif;
+  font: bold 12px "Huiwen ZhengKai", Arial, sans-serif;
 }
 :is(.event-controls, .gallery-controls) button:hover { background: var(--blue); color: white; }
 .event-stage {
@@ -924,7 +924,7 @@ summary {
   border-radius: 18px;
 }
 a.calendar-cover:hover { outline: 2px solid var(--orange); }
-.calendar-info h3 { font: bold clamp(30px, 3.4vw, 52px)/1.08 Georgia, "Songti SC", serif; margin: 0; letter-spacing: -.025em; }
+.calendar-info h3 { font: bold clamp(30px, 3.4vw, 52px)/1.08 "Huiwen ZhengKai", Georgia, "Songti SC", serif; margin: 0; letter-spacing: -.025em; }
 .calendar-info p { color: #405571; font-size: 17px; line-height: 1.55; margin: 16px 0; white-space: pre-line; }
 .calendar-info dl {
   display: grid;
@@ -1057,7 +1057,7 @@ a.calendar-cover:hover { outline: 2px solid var(--orange); }
   border: 1px solid #aaa;
   border-radius: 6px;
   padding: 13px 10px;
-  font: 16px Arial;
+  font: 16px "Huiwen ZhengKai", Arial;
   margin-top: 6px;
   color: inherit;
 }
@@ -1203,7 +1203,7 @@ body:has(.student-login[open]) { overflow: hidden; }
 }
 .console aside h3 {
   margin: 22px 10px 10px;
-  font: 700 12px Arial;
+  font: 700 12px "Huiwen ZhengKai", Arial;
   text-transform: uppercase;
   letter-spacing: 1.8px;
   color: #64738a;
@@ -1628,7 +1628,7 @@ button.timeline-item:hover { background: #eff5ff; }
 
 .roster-level, .structure-kicker {
   margin: 20px 0 8px;
-  font: bold 12px/1.4 Arial,sans-serif;
+  font: bold 12px/1.4 "Huiwen ZhengKai", Arial,sans-serif;
   text-transform: uppercase;
   letter-spacing: .12em;
   color: #4d6886;
@@ -1684,7 +1684,7 @@ button.timeline-item:hover { background: #eff5ff; }
 .partner-stats div + div { border-left: 1px solid #09285a35; }
 .partner-stats dt { font-weight: 600; font-size: clamp(14px, 1.5vw, 20px); }
 .partner-stats dd {
-  font: bold clamp(42px, 5.4vw, 82px)/1.05 Arial, sans-serif;
+  font: bold clamp(42px, 5.4vw, 82px)/1.05 "Huiwen ZhengKai", Arial, sans-serif;
   font-variant-numeric: tabular-nums;
   color: #bd3d08;
   letter-spacing: -.055em;
@@ -2183,9 +2183,9 @@ dialog.check-in-preview {
 .post-card:focus-visible { outline: 2px solid var(--orange); outline-offset: 3px; }
 .post-card-image { flex: 1 1 0; min-height: 0; background: var(--blue); display: grid; place-items: center; overflow: hidden; }
 .post-card-image img { width: 100%; height: 100%; object-fit: cover; }
-.post-card-image span { color: #ffffff99; font: bold 22px Georgia, serif; letter-spacing: .08em; }
+.post-card-image span { color: #ffffff99; font: bold 22px "Huiwen ZhengKai", Georgia, serif; letter-spacing: .08em; }
 .post-card-text { flex: none; padding: clamp(12px, 1.4vw, 20px) clamp(14px, 1.6vw, 22px) clamp(14px, 1.6vw, 22px); }
-.post-card-text h3 { margin: 0; color: var(--blue); font: bold clamp(16px, 1.45vw, 21px)/1.35 Georgia, "Songti SC", serif;
+.post-card-text h3 { margin: 0; color: var(--blue); font: bold clamp(16px, 1.45vw, 21px)/1.35 "Huiwen ZhengKai", Georgia, "Songti SC", serif;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .post-card-text p {
   margin: 6px 0 0;

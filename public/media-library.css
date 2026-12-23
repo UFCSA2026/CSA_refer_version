@@ -3,7 +3,7 @@
   --line: #d7e0ec;
   --sub: #4c6280;
   font:
-    15px/1.5 system-ui,
+    15px/1.5 "Huiwen ZhengKai", system-ui,
     "Microsoft YaHei",
     sans-serif;
   color: #112f58;
@@ -23,7 +23,7 @@
 .media-heading h1,
 .media-heading h2 {
   margin: 0;
-  font: 700 clamp(28px, 4vw, 42px)/1.2 system-ui;
+  font: 700 clamp(28px, 4vw, 42px)/1.2 "Huiwen ZhengKai", system-ui;
   letter-spacing: -0.04em;
 }
 .media-heading h2 {
@@ -120,7 +120,7 @@ a.media-path:hover {
   display: block;
   color: var(--sub);
   margin: 5px 0 14px;
-  font: 13px/1.5 system-ui;
+  font: 13px/1.5 "Huiwen ZhengKai", system-ui;
   letter-spacing: 0;
   text-transform: none;
 }
@@ -175,7 +175,7 @@ dialog.media-edit {
 }
 .media-edit p {
   margin: 0;
-  font: 14px/1.5 system-ui;
+  font: 14px/1.5 "Huiwen ZhengKai", system-ui;
   color: var(--sub);
 }
 .media-edit .media-preview {

@@ -86,6 +86,10 @@ Keep the existing Worker, custom domain, DNS, and storage bindings. After deploy
 - **Manage → Media Library** accepts JPEG, PNG, WebP, AVIF, and GIF images up to 25 MB and MP4 or WebM videos up to 90 MB. Images are optimized. Videos are served as uploaded, so use a browser-compatible codec. Choose a shared folder or create one. Moving a file preserves its URL, and a published file keeps its old URL after renaming.
 - Choose an image from the library or paste an HTTPS URL. Draft uploads are private until a publisher uses **Publish URL** or publishes a page referencing them. Public files can remain accessible after a page stops using them. Use descriptive file names and localized alt text, and keep the originals.
 
+## Chinese font · 中文字体
+
+Chinese text uses 汇文正楷 (Huiwen ZhengKai), split into small chunks so pages download only the characters they show. See [docs/fonts.md](docs/fonts.md).
+
 ## Posts · 文章
 
 - **Admin dashboard → Posts** creates articles for the home page's Posts row, which sits below Upcoming Events with the newest post on the left. Each card shows the cover, title and subtitle and opens `/en/posts/<slug>`.
