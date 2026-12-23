@@ -734,6 +734,74 @@
   margin: 0;
   font-size: 16px;
 }
-.builder-event-term > .builder-item > .builder-item-fields > .builder-order button:not(.builder-remove) {
-  display: none;
+
+.builder-event-list {
+  min-width: 0;
+  margin-top: 16px;
+}
+.builder-event-list > h3,
+.builder-event-empty {
+  text-align: center;
+}
+.builder .builder-event-list > h3 {
+  color: var(--ink);
+  font-size: 20px;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.builder-event-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #f5f8fc;
+  overflow-wrap: anywhere;
+}
+.builder-event-row-actions,
+.builder-event-dialog-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.builder-event-row-actions button {
+  min-height: 36px;
+}
+.builder-event-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  box-sizing: border-box;
+  width: min(740px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  color: var(--ink);
+  background: white;
+}
+.builder-event-dialog::backdrop {
+  background: #10274499;
+}
+.builder-event-dialog-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  background: white;
+}
+.builder-event-dialog-header h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.builder-event-dialog :is(fieldset, input, textarea, select) {
+  min-width: 0;
+  max-width: 100%;
 }

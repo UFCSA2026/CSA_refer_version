@@ -105,13 +105,13 @@ const ufClock = new Intl.DateTimeFormat("en-US", {
   hour: "2-digit", minute: "2-digit", hourCycle: "h23",
 });
 
-export function groupEvents(items, now = new Date()) {
+export function groupEvents(items, now = new Date(), includeDrafts = false) {
   const parts = Object.fromEntries(ufClock.formatToParts(now).map(({ type, value }) => [type, value]));
   const today = [parts.year, parts.month, parts.day].join("-");
   const current = today + "T" + parts.hour + ":" + parts.minute;
   const upcoming = [], past = [], keys = new Map();
   for (const item of items) {
-    if (item.hidden || !validDay(item.day) || !namedEvent(item)) continue;
+    if (!validDay(item.day) || (!includeDrafts && (item.hidden || !namedEvent(item)))) continue;
     const { start } = schedule(item);
     // Legacy date-only events stay upcoming through the day.
     const key = item.day + "T" + (validTime(start) ? start : "24:00");

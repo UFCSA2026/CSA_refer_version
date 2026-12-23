@@ -5,7 +5,7 @@ import { homeBlocks, sponsorDefaults, partnerStats, newSponsors, blockId, bundle
 import { valid } from "./schema.js";
 import { canonicalPath, homeName, searchDescriptionLimit, searchSettings, searchTitleLimit } from "./search-settings.js";
 import { resourceGroup, resourceGroups } from "./resource-groups.js";
-import { calendarDefaults, eventTerm, namedEvent, validDay, validTime, validInterval, schedule } from "./event-calendar.js";
+import { calendarDefaults, eventTerm, groupEvents, namedEvent, validDay, validTime, validInterval, schedule } from "./event-calendar.js";
 
 const node = (tag, className = "", content) => {
   const element = document.createElement(tag);
@@ -716,6 +716,10 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
 
   function calendarEditor(container) {
     const calendar = eventCalendar();
+    if (eventsOnly) {
+      container.append(collection(calendar.items, "calendar", 60));
+      return;
+    }
     const settings = { ...calendarDefaults, ...calendar };
     const option = (key, label) => toggle(label, settings[key], value => {
       calendar[key] = value;
@@ -758,17 +762,18 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     const name = itemNames[type];
     const list = node("div", "builder-items");
     const directory = type === "directory";
-    const add = button("+ Add " + name, () => {
+    const grouped = eventsOnly && type === "calendar";
+    const add = button(grouped ? t("+ Add event", "+ 添加活动") : "+ Add " + name, () => {
       if (directory) items[blockId("entry")] = { title: ["New entry", "新项目"], body: ["", ""], link: "" };
       else items.push(newItem(type));
       draw(keys().length - 1);
       list.querySelector("details[open] input")?.focus();
       changed();
     }, "builder-add");
-    group.append(node("h3", "", label || { events: "Event cards", calendar: "Dated events", gallery: "Photos", resources: "Resource links", directory: "Directory entries" }[type]));
-    if (type === "calendar" || type === "events")
+    if (!grouped) group.append(node("h3", "", label || { events: "Event cards", calendar: "Dated events", gallery: "Photos", resources: "Resource links", directory: "Directory entries" }[type]));
+    if (!grouped && (type === "calendar" || type === "events"))
       group.append(node("p", "search-help", "Rename New event / 新活动 to show it on the website."));
-    if (eventsOnly && type === "calendar") group.append(add, list);
+    if (grouped) group.append(add, list);
     else group.append(list, add);
     draw();
     return group;
@@ -779,17 +784,32 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
 
     function draw(open = -1) {
       list.replaceChildren();
-      const entries = keys().map((key, index) => ({ key, entry: items[key], index }));
-      const grouped = eventsOnly && type === "calendar";
-      if (grouped) entries.sort((a, b) => (b.entry.day || "").localeCompare(a.entry.day || ""));
-      const terms = new Map();
+      let entries = keys().map((key, index) => ({ key, entry: items[key], index }));
+      const sections = new Map();
+      if (grouped) {
+        const { upcoming, past } = groupEvents(items, new Date(), true);
+        const undated = items.filter(event => !validDay(event.day));
+        entries = [];
+        for (const [groupKey, heading, events] of [
+          ["upcoming", t("Upcoming Events", "即将举行的活动"), upcoming],
+          ["past", t("Past Events", "往期活动"), past],
+          ["undated", t("Undated Events", "未标注日期的活动"), undated],
+        ]) {
+          if (groupKey === "undated" && !events.length) continue;
+          const section = node("section", "builder-event-list");
+          section.append(node("h3", "", heading));
+          if (!events.length) section.append(node("p", "builder-event-empty", t("No events.", "暂无活动。")));
+          list.append(section);
+          sections.set(groupKey, { section, terms: new Map() });
+          for (const entry of events) entries.push({ entry, index: items.indexOf(entry), groupKey });
+        }
+      }
       add.disabled = Object.keys(items).length >= max;
-      for (const { key, entry, index } of entries) {
-        const details = node("details", "builder-item");
-        details.open = index === open;
+      for (const { key, entry, index, groupKey } of entries) {
+        const details = grouped ? null : node("details", "builder-item");
+        if (details) details.open = index === open;
         const summary = node("summary", "", itemTitle());
-        const contents = node("div", "builder-item-fields");
-        contents.append(orderActions(index, entries.length, (destination) => {
+        const actions = orderActions(index, entries.length, (destination) => {
           if (directory) {
             const all = Object.entries(items);
             const ids = Object.keys(items);
@@ -811,74 +831,105 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
           else items.splice(index, 1);
           draw();
           changed();
-        }));
-        if (type === "gallery") {
-          contents.append(photoField(entry), bilingual(entry, "caption", "Caption", true, undefined, rename));
-        } else {
-          contents.append(bilingual(entry, "title", type === "sponsor" ? "Partner name" : "Title", false, undefined, rename));
-          if (type === "sponsor") {
-            const promote = items === draft.sponsors.more;
-            const target = promote ? draft.sponsors.platinum : draft.sponsors.more;
-            const transfer = button(promote ? "Move to Platinum Sponsors" : "Move to More Partners", () => {
-              if (target.length >= 60) {
-                alert("The destination already has 60 partners. Remove one before moving this partner.");
-                return;
-              }
-              target.push(...items.splice(index, 1));
-              drawInspector();
-              changed();
-            });
-            contents.append(transfer);
-          }
-          if (type === "calendar") {
-            Object.assign(entry, schedule(entry));
-            contents.prepend(toggle("Show this event", !entry.hidden, show => {
-              entry.hidden = !show;
-              rename();
-              changed();
-            }));
-            contents.append(
-              field("Event date (Gainesville)", entry.day, (day) => { entry.day = day; rename(); }, { type: "date" }),
-              field("Start time (Gainesville)", entry.start, value => { entry.start = value; rename(); }, { type: "time" }),
-              field("End time (optional)", entry.end, value => { entry.end = value; }, { type: "time" }),
-              bilingual(entry, "details", "Location"),
+        });
+        function buildFields() {
+          const contents = node("div", "builder-item-fields");
+          if (!grouped) contents.append(actions);
+          if (type === "gallery") {
+            contents.append(photoField(entry), bilingual(entry, "caption", "Caption", true, undefined, rename));
+          } else {
+            contents.append(bilingual(entry, "title", type === "sponsor" ? "Partner name" : "Title", false, undefined, rename));
+            if (type === "sponsor") {
+              const promote = items === draft.sponsors.more;
+              const target = promote ? draft.sponsors.platinum : draft.sponsors.more;
+              const transfer = button(promote ? "Move to Platinum Sponsors" : "Move to More Partners", () => {
+                if (target.length >= 60) {
+                  alert("The destination already has 60 partners. Remove one before moving this partner.");
+                  return;
+                }
+                target.push(...items.splice(index, 1));
+                drawInspector();
+                changed();
+              });
+              contents.append(transfer);
+            }
+            if (type === "calendar") {
+              Object.assign(entry, schedule(entry));
+              contents.prepend(toggle("Show this event", !entry.hidden, show => {
+                entry.hidden = !show;
+                rename();
+                changed();
+              }));
+              contents.append(
+                field("Event date (Gainesville)", entry.day, (day) => { entry.day = day; rename(); }, { type: "date" }),
+                field("Start time (Gainesville)", entry.start, value => { entry.start = value; rename(); }, { type: "time" }),
+                field("End time (optional)", entry.end, value => { entry.end = value; }, { type: "time" }),
+                bilingual(entry, "details", "Location"),
+              );
+            }
+            contents.append(bilingual(entry, "body", "Description", true));
+            if (directory) {
+              const label = node("label", "builder-field", node("span", "", "Resource group"));
+              const select = node("select");
+              for (const [key, group] of Object.entries(resourceGroups)) select.add(new Option(group.title[0], key));
+              select.value = resourceGroup(key, entry);
+              select.onchange = () => {
+                entry.group = select.value;
+                changed();
+              };
+              label.append(select);
+              contents.append(label);
+            }
+            if (type === "events") contents.append(bilingual(entry, "date", "When & where"));
+            if (type !== "resources" && type !== "calendar") contents.append(photoField(entry));
+            contents.append(urlField(entry));
+            if (type === "calendar") contents.append(
+              bilingual(entry, "linkLabel", "Link text (optional)"),
+              bilingual(entry, "deadline", "Registration deadline (optional)"),
+              eventFolderPicker(entry),
+              collection(entry.photos, "gallery", 40),
             );
           }
-          contents.append(bilingual(entry, "body", "Description", true));
-          if (directory) {
-            const label = node("label", "builder-field", node("span", "", "Resource group"));
-            const select = node("select");
-            for (const [key, group] of Object.entries(resourceGroups)) select.add(new Option(group.title[0], key));
-            select.value = resourceGroup(key, entry);
-            select.onchange = () => {
-              entry.group = select.value;
-              changed();
-            };
-            label.append(select);
-            contents.append(label);
-          }
-          if (type === "events") contents.append(bilingual(entry, "date", "When & where"));
-          if (type !== "resources" && type !== "calendar") contents.append(photoField(entry));
-          contents.append(urlField(entry));
-          if (type === "calendar") contents.append(
-            bilingual(entry, "linkLabel", "Link text (optional)"),
-            bilingual(entry, "deadline", "Registration deadline (optional)"),
-            eventFolderPicker(entry),
-            collection(entry.photos, "gallery", 40),
-          );
+          return contents;
         }
-        if (grouped) contents.querySelector('input[type="date"]')?.addEventListener("change", () => draw(index));
-        details.append(summary, contents);
         if (grouped) {
-          const term = eventTerm(entry.day, t) || t("Undated events", "未标注日期的活动");
+          const { section, terms } = sections.get(groupKey);
+          const term = eventTerm(entry.day, t);
           if (!terms.has(term)) {
-            const section = node("section", "builder-event-term");
-            section.append(node("h4", "", term));
-            list.append(section);
-            terms.set(term, section);
+            const termSection = node("section", "builder-event-term");
+            if (term) termSection.append(node("h4", "", term));
+            section.append(termSection);
+            terms.set(term, termSection);
           }
-          terms.get(term).append(details);
-        } else list.append(details);
+          const row = node("div", "builder-event-row");
+          row.append(node("span", "", itemTitle()));
+          const controls = node("div", "builder-event-row-actions");
+          const edit = button(t("Edit", "编辑"), openEditor);
+          const remove = actions.querySelector(".builder-remove");
+          remove.textContent = t("Delete", "删除");
+          controls.append(edit, remove);
+          row.append(controls);
+          terms.get(term).append(row);
+          if (index === open) openEditor();
+
+          function openEditor() {
+            const dialog = node("dialog", "builder-event-dialog");
+            const heading = t("Edit event", "编辑活动");
+            dialog.setAttribute("aria-label", heading);
+            const top = node("header", "builder-event-dialog-header");
+            top.append(node("h2", "", heading), button(t("Done", "完成"), () => dialog.close(), "builder-primary"));
+            dialog.append(top, buildFields());
+            inspector.append(dialog);
+            dialog.addEventListener("close", () => {
+              dialog.remove();
+              draw();
+            }, { once: true });
+            dialog.showModal();
+          }
+        } else {
+          details.append(summary, buildFields());
+          list.append(details);
+        }
 
         function itemTitle() {
           if (type === "events" || type === "calendar") {
