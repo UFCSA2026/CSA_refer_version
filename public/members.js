@@ -360,7 +360,8 @@ export async function directory(root, me, t, mediaType) {
   let [rows, settings, structure] = access.students
     ? await Promise.all([api("accounts"), api("management"), import("./admin-structure.js")])
     : [[], null, null];
-  const requested = location.hash.slice(1) || mediaType;
+  // The media library adds its folder path after a slash (#library/events/…).
+  const requested = location.hash.slice(1).split("/")[0] || mediaType;
   let active = sections.find((s) => s.key === requested) || sections[0];
   const denied = (allowed) =>
     allowed ? "" : `disabled title="${t("Access denied", "无访问权限")}"`;
@@ -502,7 +503,7 @@ export async function directory(root, me, t, mediaType) {
     for (const tab of tabButtons)
       tab.setAttribute("aria-pressed", String(tab === selected));
     const key = tool ? tool.dataset.tool : active.key;
-    history.replaceState(null, "", "/admin/dashboard#" + key);
+    if (location.hash.slice(1).split("/")[0] !== key) history.replaceState(null, "", "/admin/dashboard#" + key);
     document.title = "UFCSA | " + (tool ? tool.textContent : active.name);
   }
   async function showTool(tab) {
