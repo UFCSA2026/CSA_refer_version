@@ -1847,6 +1847,32 @@ button.timeline-item:hover { background: #eff5ff; }
   border-radius: 0;
   background: transparent;
 }
+/* Gallery photos cross-fade: the current photo fades in over the one fading out. */
+.event-album-photos .calendar-cover {
+  opacity: 0;
+  transition: opacity .9s ease;
+}
+.event-album-photos .calendar-cover.is-current {
+  z-index: 1;
+  opacity: 1;
+}
+.event-album-photos .calendar-cover.is-leaving {
+  z-index: 0;
+  opacity: 0;
+}
+/* Switching events fades the new event's photo and cover in. */
+.event-album:not([hidden]) .event-album-photos,
+.event-gallery-cover > :not([hidden]) {
+  animation: gallery-fade .6s ease;
+}
+@keyframes gallery-fade {
+  from { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .event-album-photos .calendar-cover { transition: none; }
+  .event-album:not([hidden]) .event-album-photos,
+  .event-gallery-cover > :not([hidden]) { animation: none; }
+}
 .event-album-photos img {
   width: 100%;
   height: 100%;
@@ -1882,17 +1908,6 @@ button.timeline-item:hover { background: #eff5ff; }
   margin: 0;
   color: var(--blue);
   font-size: clamp(14px, 1.7vw, 20px);
-}
-.event-album-caption .gallery-controls {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  margin: 0;
-}
-.event-album-caption .gallery-controls [data-play] {
-  width: auto;
-  padding: 0 6px;
 }
 .event-gallery-layout [hidden] { display: none; }
 @media (max-width: 720px) {

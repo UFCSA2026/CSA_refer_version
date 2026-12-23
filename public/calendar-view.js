@@ -105,10 +105,10 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false, aft
     <div class="event-album-photos">${album.pictures.map((photo, i) => {
       const alt = tr(photo.alt) || tr(photo.caption) || album.title;
       const src = esc(photo.src);
-      return `<a class="calendar-cover" href="${src}" aria-label="${zh ? "查看图片" : "View photo"} · ${alt}" ${i ? "hidden" : ""}>
+      return `<a class="calendar-cover${i ? "" : " is-current"}" href="${src}" aria-label="${zh ? "查看图片" : "View photo"} · ${alt}" ${i ? "hidden" : ""}>
         <img loading="lazy" decoding="async" src="${src}" alt="${alt}">
       </a>`;
-    }).join("") || `<p class="event-album-empty">${zh ? "此活动暂未发布照片。" : "No photos have been published for this event yet."}</p>`}</div><div class="event-album-caption"><h3>${album.title}</h3>${controls(album.pictures.length, true)}</div>
+    }).join("") || `<p class="event-album-empty">${zh ? "此活动暂未发布照片。" : "No photos have been published for this event yet."}</p>`}</div><div class="event-album-caption"><h3>${album.title}</h3></div>
   </div>`).join("");
   const gallery = `<section class="event-gallery"><h2>${tr(settings.galleryTitle)}</h2>
     ${albums.length ? `<div class="event-gallery-layout">
@@ -277,11 +277,46 @@ function bindEventGallery(root, zh, calendar) {
     }, delay);
   }
 
+  // Photos cross-fade: the next one is decoded first so it never fades in blank,
+  // and the one after it is preloaded.
+  let fadeToken = 0;
   function showPhoto(next) {
     const album = albums[event];
     const frames = [...album.querySelectorAll(".event-album-photos a")];
     photo = frames.length ? (next + frames.length) % frames.length : 0;
-    frames.forEach((frame, index) => { frame.hidden = index !== photo; });
+    const target = frames[photo];
+    const token = ++fadeToken;
+    const reveal = () => {
+      if (token !== fadeToken || !target) return;
+      for (const frame of frames) {
+        if (frame === target) continue;
+        if (frame.classList.contains("is-current") && !album.hidden && !motion.matches) {
+          frame.classList.remove("is-current");
+          frame.classList.add("is-leaving");
+          const done = () => {
+            frame.classList.remove("is-leaving");
+            if (!frame.classList.contains("is-current")) frame.hidden = true;
+          };
+          frame.addEventListener("transitionend", done, { once: true });
+          setTimeout(done, 1200);
+        } else if (!frame.classList.contains("is-leaving")) {
+          frame.classList.remove("is-current");
+          frame.hidden = true;
+        }
+      }
+      target.classList.remove("is-leaving");
+      target.hidden = false;
+      void target.offsetWidth;
+      target.classList.add("is-current");
+      const following = frames[(photo + 1) % frames.length]?.querySelector("img");
+      if (following) following.loading = "eager";
+    };
+    const img = target?.querySelector("img");
+    if (img && !img.complete) {
+      img.loading = "eager";
+      target.hidden = false;
+      Promise.race([img.decode().catch(() => {}), new Promise((resolve) => setTimeout(resolve, 2500))]).then(reveal);
+    } else reveal();
     const count = album.querySelector(".gallery-controls > span");
     if (count) count.textContent = (photo + 1) + " / " + frames.length;
     const play = album.querySelector("[data-play]");
