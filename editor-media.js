@@ -84,7 +84,7 @@ export async function mediaLibrary(db, request, credentials) {
     }
     return reply({
       items,
-      folders: after ? undefined : await folders(db),
+      folders: after ? undefined : await backfillEventFolders(db),
       after: records.size === 100 ? [...records.keys()].at(-1).slice(6) : null,
     });
   }
@@ -101,7 +101,7 @@ export async function mediaLibrary(db, request, credentials) {
         return reply({ error: "taken" }, 409);
       const isCategory = body.action === "add-category";
       const category = body.category || "general";
-      if (!isCategory && !["general", "events"].includes(category) &&
+      if (!isCategory && !["general", "events", "board"].includes(category) &&
           !list.some(item => item.id === category && item.isCategory)) return reply(null, 400);
       const folder = { id: crypto.randomUUID(), name, ...(isCategory ? { isCategory } : { category }) };
       if (!isCategory && category === "events") folder.segment = uniqueSegment(list, folderSegment(name, folder.id));
@@ -255,6 +255,23 @@ function uniqueSegment(list, base) {
   return segment;
 }
 
+async function backfillEventFolders(db) {
+  const site = await db.get("site");
+  if (!site || !hasMissingFolders(site.data)) return folders(db);
+  return db.transaction(async tx => {
+    const current = await tx.get("site");
+    if (current && hasMissingFolders(current.data) && await ensureEventFolders(tx, current.data)) {
+      // Folder IDs are internal metadata. Preserve the published revision and page content.
+      await tx.put("site", current);
+      await queueSync(tx, "site", current);
+    }
+    return folders(tx);
+  });
+}
+
+const hasMissingFolders = data => eventItems(data).some(event => namedEvent(event) && !event.mediaFolder);
+const legacyEventKey = event => JSON.stringify([event.day, event.start || "", event.title]);
+
 export async function ensureEventFolders(tx, data, draft = false) {
   const list = await folders(tx);
   const used = new Set();
@@ -267,7 +284,9 @@ export async function ensureEventFolders(tx, data, draft = false) {
   let changed = false;
   for (const event of eventItems(data)) {
     if (event.mediaFolder || !namedEvent(event) || (draft && !event.eventKey)) continue;
-    const id = event.eventKey || crypto.randomUUID();
+    const legacyKey = !event.eventKey ? legacyEventKey(event) : null;
+    const previous = legacyKey && list.find(folder => folder.legacyKey === legacyKey && !used.has(folder.id));
+    const id = event.eventKey || previous?.id || crypto.randomUUID();
     const existing = list.find(folder => folder.id === id);
     if (existing?.category === "events" && !used.has(id)) {
       event.mediaFolder = id;
@@ -280,7 +299,7 @@ export async function ensureEventFolders(tx, data, draft = false) {
     const name = (event.title[0].trim() || event.title[1].trim()).slice(0, 60);
     const base = folderSegment(year + name, id);
     const segment = uniqueSegment(list, base);
-    list.push({ id, name, category: "events", segment });
+    list.push({ id, name, category: "events", segment, day: event.day, ...(legacyKey && { legacyKey }) });
     event.mediaFolder = id;
     changed = true;
   }

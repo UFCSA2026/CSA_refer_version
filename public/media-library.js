@@ -138,7 +138,9 @@ function editMedia(row, access, t, onSave, video, folders, current) {
     : "image/jpeg,image/png,image/webp,image/avif";
   file.hidden = !!row;
   file.required = !row;
-  const batch = !row && !video && folders.some(folder => folder.id === current && folder.category === "events");
+  const eventUpload = !row && folders.some(folder =>
+    folder.id === current && folder.category === "events");
+  const batch = eventUpload && !video;
   file.multiple = batch;
   if (!row)
     el(
@@ -153,7 +155,7 @@ function editMedia(row, access, t, onSave, video, folders, current) {
           ),
     );
   const destination = row ? null : folderSelect(form, folders, current, t);
-  if (batch) destination.closest("label").hidden = true;
+  if (eventUpload) destination.closest("label").hidden = true;
   const label = el(form, "label", "", t("Custom URL", "自定义网址"));
   label.hidden = batch;
   const url = el(label, "span", "media-address");
@@ -306,10 +308,11 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
   const video = mediaType === "videos";
   let folders = [],
     current = select ? "all" : null,
-    category = null;
+    category = null,
+    eventType = null;
   const heading = el(wrap, "div", "media-heading");
   if (!select)
-    el(heading, "h1", "", video ? t("Videos", "视频") : t("Images", "图片"));
+    el(heading, "h1", "", t("Media Library", "媒体库"));
   const actions = el(heading, "div", "media-actions");
   const folderList = () => folders.filter(folder => !folder.isCategory);
   const add = action(
@@ -336,6 +339,7 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
   const bar = el(wrap, "div", "folder-bar");
   function chooseFolder(id) {
     current = id;
+    eventType = null;
     limit = 24;
     search.value = "";
     filter.value = "all";
@@ -349,13 +353,15 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
         chooseFolder(null);
       });
       if (current !== null) action(bar, t("← Folders", "← 文件夹"), () => chooseFolder(null));
+      if (eventType) action(bar, t("← Event folder", "← 活动文件夹"), () => chooseFolder(current));
       if (!category) {
         const categories = [
           { id: "events", name: t("Events", "活动") },
-          { id: "general", name: t("General", "常规") },
-          ...folders.filter(folder => folder.isCategory),
+          { id: "board", name: t("Board", "理事会") },
+          { id: "general", name: t("Others", "其他") },
         ];
-        for (const item of categories) action(bar, item.name, () => {
+        const cards = el(bar, "div", "media-folder-cards");
+        for (const item of categories) action(cards, item.name, () => {
           category = item.id;
           chooseFolder(null);
         });
@@ -363,18 +369,33 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
       }
       if (current !== null) {
         el(bar, "strong", "", folders.find(folder => folder.id === current)?.name || t("Unfiled", "未归档"));
+        if (category === "events" && !eventType) {
+          const cards = el(bar, "div", "media-folder-cards");
+          for (const [type, label] of [["image", t("Images", "图片")], ["video", t("Videos", "视频")]]) {
+            action(cards, label, () => {
+              eventType = type;
+              render();
+            });
+          }
+        } else if (eventType) {
+          el(bar, "span", "", eventType === "image" ? t("Images", "图片") : t("Videos", "视频"));
+        }
         return;
       }
     }
     const counts = new Map();
     for (const row of rows.values())
       counts.set(row.folder, (counts.get(row.folder) || 0) + 1);
-    const options = folderList().filter(folder => select ||
-      (folder.category || (folder.id === "events" ? "events" : "general")) === category);
+    const options = folderList().filter(folder => {
+      if (select) return true;
+      const parent = folder.category || (folder.id === "board" ? "board" : "general");
+      return (["events", "board"].includes(parent) ? parent : "general") === category;
+    });
+    const container = select ? bar : el(bar, "div", "media-folder-cards");
     if (select || category === "general") options.unshift({ id: "", name: t("Unfiled", "未归档") });
     if (select) options.unshift({ id: "all", name: t("All files", "全部文件") });
     for (const folder of options) {
-      const tab = action(bar, folder.name, () => chooseFolder(folder.id));
+      const tab = action(container, folder.day ? folder.name + " · " + folder.day : folder.name, () => chooseFolder(folder.id));
       tab.setAttribute("aria-pressed", String(current === folder.id));
       el(
         tab,
@@ -485,10 +506,11 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
     release();
     grid.replaceChildren();
     drawFolders();
-    const browsing = !select && current === null;
-    toolbar.hidden = grid.hidden = uploadButton.hidden = browsing;
-    if (videoUpload) videoUpload.hidden = browsing;
-    add.hidden = !select && current !== null;
+    const browsing = !select && (current === null || (category === "events" && !eventType));
+    toolbar.hidden = grid.hidden = browsing;
+    uploadButton.hidden = browsing || eventType === "video";
+    if (videoUpload) videoUpload.hidden = browsing || eventType === "image";
+    add.hidden = !select && (current !== null || !category);
     add.textContent = !category && !select ? "+ " + t("Add category", "添加分类") : "+ " + t("Add folder", "添加文件夹");
     if (browsing) {
       status.textContent = "";
@@ -500,6 +522,7 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
       .filter(
         (row) =>
           (current === "all" || row.folder === current) &&
+          (!eventType || row.type.startsWith(eventType + "/")) &&
           (filter.value === "all" ||
             filter.value === (row.published ? "public" : "draft")) &&
           (address(row).includes(q) || row.id.includes(q)),
@@ -640,7 +663,7 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
           ...folder,
           name:
             {
-              events: t("Events", "活动"),
+              events: t("Legacy event files", "旧活动文件"),
               board: t("Board", "理事会"),
               sponsors: t("Sponsors", "赞助商"),
             }[folder.id] || folder.name,
