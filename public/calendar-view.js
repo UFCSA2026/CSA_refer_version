@@ -238,6 +238,17 @@ function carousel(root, zh, calendar) {
 function bindEventGallery(root, zh, calendar) {
   const gallery = root.querySelector(".event-gallery-layout");
   if (!gallery) return () => {};
+  const hero = root.closest("main")?.querySelector('#top[data-builder-section="hero"]');
+  let heroSize;
+  if (hero) {
+    const matchHero = () => {
+      const height = hero.getBoundingClientRect().height;
+      if (height > 0) gallery.style.setProperty("--screen-height", height + "px");
+    };
+    matchHero();
+    heroSize = new ResizeObserver(matchHero);
+    heroSize.observe(hero);
+  }
   const albums = [...gallery.querySelectorAll(".event-album")];
   const covers = [...gallery.querySelectorAll(".event-album-cover")];
   const ring = gallery.querySelector(".event-album-ring");
@@ -307,6 +318,7 @@ function bindEventGallery(root, zh, calendar) {
   showPhoto(0);
   return () => {
     clearTimeout(timer);
+    heroSize?.disconnect();
     listeners.abort();
   };
 }

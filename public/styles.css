@@ -5,6 +5,7 @@
   --blue: #09285a;
   --orange: #f05418;
   --paper: #fcfaf5;
+  --hero-height: clamp(535px, 42vw, 705px);
 }
 body {
   margin: 0;
@@ -159,7 +160,7 @@ summary:hover {
   color: white;
   display: flex;
   flex-direction: column;
-  min-height: clamp(535px, 42vw, 705px);
+  min-height: var(--hero-height);
 }
 #top img,
 #top:after {
@@ -529,9 +530,7 @@ summary {
     gap: 14px;
     font-size: 14px;
   }
-  #top {
-    min-height: 590px;
-  }
+  :root { --hero-height: 590px; }
   #top img {
     object-position: 77% center;
   }
@@ -1729,12 +1728,13 @@ button.timeline-item:hover { background: #eff5ff; }
 
 .event-gallery { text-align: center; }
 .event-gallery-layout {
-  --wheel-radius: clamp(172px, 40vw, 528px);
-  --screen-height: calc(var(--wheel-radius) * 1.52);
+  --screen-height: var(--hero-height);
+  --wheel-radius: calc(var(--screen-height) / 1.52);
+  --wheel-width: min(var(--wheel-radius), 48vw);
   position: relative;
   isolation: isolate;
   display: grid;
-  grid-template-columns: var(--wheel-radius) minmax(0, 1fr);
+  grid-template-columns: var(--wheel-width) minmax(0, 1fr);
   grid-template-rows: var(--screen-height) auto;
   align-items: center;
   width: 100%;
@@ -1746,7 +1746,7 @@ button.timeline-item:hover { background: #eff5ff; }
   position: absolute;
   z-index: -1;
   top: 0;
-  left: calc(var(--wheel-radius) * .64);
+  left: max(0px, calc(var(--wheel-width) - var(--wheel-radius) * .36));
   right: 0;
   height: var(--screen-height);
   border-radius: 0 14px 14px 0;
@@ -1761,7 +1761,7 @@ button.timeline-item:hover { background: #eff5ff; }
   position: absolute;
   z-index: 1;
   top: 50%;
-  left: 0;
+  left: calc(100% - var(--wheel-radius));
   width: var(--screen-height);
   aspect-ratio: 1;
   translate: -50% -50%;
@@ -1778,9 +1778,9 @@ button.timeline-item:hover { background: #eff5ff; }
 .event-album-wheel {
   position: absolute;
   top: 50%;
-  left: 0;
+  right: 0;
   display: block;
-  width: 100%;
+  width: var(--wheel-radius);
   height: calc(var(--wheel-radius) * 2);
   translate: 0 -50%;
 }
