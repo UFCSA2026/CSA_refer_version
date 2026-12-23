@@ -98,6 +98,12 @@ export async function renderArticle(host, html) {
     table.replaceWith(scroll);
     scroll.append(table);
   }
+  // Xiumi stacks layers (curtains, lanterns, sparkles) in one grid cell. Their images have no
+  // height until they load, so the browser's lazy loading never starts them. Load those now.
+  requestAnimationFrame(() => {
+    for (const img of root.querySelectorAll('img[loading="lazy"]'))
+      if (!img.complete && img.getBoundingClientRect().height < 1) img.loading = "eager";
+  });
   return root;
 }
 
