@@ -92,9 +92,10 @@ for (const lang of ["en", "zh"]) {
       { ...entry, photos: [] },
     ] }, lang, {}, afterStart, home);
     const gallery = view.split('class="wrap event-gallery"')[1].split("</section>")[0];
-    assert.equal((gallery.match(/<img /g) || []).length, 2);
+    const slideshow = gallery.split('class="event-album-photos"')[1];
+    assert.equal((slideshow.match(/<img /g) || []).length, 2);
     assert(gallery.includes("/1.jpg") && gallery.includes("/2.jpg"));
-    assert.doesNotMatch(gallery, /calendar-info|<time|<h3|<dl|calendar-link|Private body|活动介绍|campus.jpg|\/media\//);
+    assert.doesNotMatch(slideshow, /calendar-info|<time|<h3|<dl|calendar-link|Private body|活动介绍|campus.jpg|\/media\//);
   }
 }
 for (const patch of [{ start: "25:01" }, { end: "12:61" }, { day: "2026-02-30" }, { link: "http://example.org" }, { title: ["Name", ""] },
@@ -211,7 +212,7 @@ assert.match(calendarOnly, /Board Game Night/);
 assert(!calendarOnly.includes(seed.events[0].title[0]));
 console.log("Event calendar, Gainesville dates, gallery data and bilingual rendering passed.");
 
-assert.doesNotMatch(home, /event-grid/);
+assert.doesNotMatch(home, /event-album-photos/);
 const sponsor = { title: ["Community & friends", "社区伙伴"], body: ["Partner profile", "合作伙伴简介"],
   alt: ["Logo", "标志"], image: "/media/" + id, link: "https://example.org" };
 data.sponsors = { platinum: [sponsor], more: [{ ...sponsor, image: "/1.jpg" }], email: "partners@example.org" };

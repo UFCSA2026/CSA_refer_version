@@ -58,57 +58,61 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false) {
         : `<p class="wrap">${tr(settings.upcomingEmpty)}</p>`}
       ${controls(upcoming.length)}
     </section>`;
-  const tiles = (settings.showGallery ? past : []).flatMap(item => {
+  const albums = (settings.showGallery ? past : []).flatMap(item => {
     const { poster, photos } = eventPictures(item);
-    return photosFor(photos.filter(photo => photo.image !== poster?.image), images).map(photo => {
-      const alt = tr(photo.alt) || tr(photo.caption) || tr(item.title);
+    const pictures = photosFor(photos.filter(photo => photo.image !== poster?.image), images);
+    if (!pictures.length) return [];
+    const cover = photosFor([poster].filter(Boolean), images)[0] || pictures[0];
+    return [{ title: tr(item.title), cover: esc(cover.src), pictures }];
+  });
+  const cover = album => `<img src="${album.cover}" alt="" loading="lazy" decoding="async">`;
+  const wheel = albums.length > 1 ? `<div role="group" class="event-album-wheel" aria-label="${zh ? "切换活动" : "Switch event"}">
+    <button type="button" data-album-step="-1" aria-label="${zh ? "上一场活动" : "Previous event gallery"}"><span aria-hidden="true">↑</span>${cover(albums.at(-1))}</button>
+    <span class="event-album-current" aria-hidden="true">${cover(albums[0])}</span>
+    <button type="button" data-album-step="1" aria-label="${zh ? "下一场活动" : "Next event gallery"}">${cover(albums[1])}<span aria-hidden="true">↓</span></button>
+  </div>` : "";
+  const panels = albums.map((album, index) => `<div class="event-album" aria-label="${album.title}" ${index ? "hidden" : ""}>
+    <div class="event-album-photos">${album.pictures.map((photo, i) => {
+      const alt = tr(photo.alt) || tr(photo.caption) || album.title;
       const src = esc(photo.src);
-      return `<a class="calendar-cover" href="${src}" aria-label="${zh ? "查看图片" : "View photo"} · ${alt}">
+      return `<a class="calendar-cover" href="${src}" aria-label="${zh ? "查看图片" : "View photo"} · ${alt}" ${i ? "hidden" : ""}>
         <img loading="lazy" decoding="async" src="${src}" alt="${alt}">
       </a>`;
-    });
-  });
+    }).join("")}</div>${controls(album.pictures.length, true)}
+  </div>`).join("");
   const gallery = `<section class="wrap event-gallery"><h2>${tr(settings.galleryTitle)}</h2>
-      ${tiles.length ? `<div class="event-grid">${tiles.join("")}</div>${controls(tiles.length, true)}` : `<p>${tr(settings.galleryEmpty)}</p>`}
-    </section>`;
+    ${albums.length ? `<div class="event-gallery-layout">
+      <div class="event-gallery-cover">${albums.map((album, i) =>
+        `<div class="event-album-cover" ${i ? "hidden" : ""}>${cover(album)}<h3>${album.title}</h3></div>`).join("")}
+        ${wheel}
+      </div>
+      <div class="event-gallery-panels">${panels}</div>
+    </div>` : `<p>${tr(settings.galleryEmpty)}</p>`}
+  </section>`;
   return `<div class="event-calendar" ${marker}${settings.compact ? " data-compact" : ""}>
     ${settings.showUpcoming ? slider : ""}
     ${settings.showGallery ? gallery : ""}
   </div>`;
 }
 
-function carousel(root, zh, calendar, gallery = false) {
-  const stage = root.querySelector(gallery ? ".event-grid" : ".event-stage");
-  const controls = root.querySelector(gallery ? ".gallery-controls" : ".event-controls");
-  function fitPhoto(slide) {
-    const image = slide.querySelector("img");
-    const fit = () => {
-      if (!slide.inert && image.naturalHeight) {
-        stage.style.setProperty("--photo-ratio", image.naturalWidth / image.naturalHeight);
-      }
-    };
-    if (image.naturalHeight) fit();
-    else image.onload = fit;
-  }
-  if (gallery && !controls && stage) fitPhoto(stage.firstElementChild);
+function carousel(root, zh, calendar) {
+  const stage = root.querySelector(".event-stage");
+  const controls = root.querySelector(".event-controls");
   if (!controls) return () => {};
   const originals = [...stage.children];
   const total = originals.length;
   // Complete cycles give the transition a spare slide beyond each visible neighbor.
-  while (!gallery && stage.children.length < 5) stage.append(...originals.map(node => node.cloneNode(true)));
+  while (stage.children.length < 5) stage.append(...originals.map(node => node.cloneNode(true)));
   const slides = [...stage.children];
-  const play = controls.querySelector("[data-play]");
   const seconds = validInterval(calendar.seconds) ? calendar.seconds : calendarDefaults.seconds;
-  let paused = calendar.autoplay === false || matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let index = 0, timer, touch, pointer;
+  const paused = calendar.autoplay === false || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let index = 0, timer, pointer;
   let suppressClick = false;
   const listeners = new AbortController();
   const options = { signal: listeners.signal };
   function arm() {
     clearTimeout(timer);
-    if (play) play.textContent = paused ? (zh ? "播放" : "Play") : (zh ? "暂停" : "Pause");
-    if (paused || pointer || document.hidden || stage.matches(":focus-within") ||
-        (gallery && stage.matches(":hover") && matchMedia("(hover:hover)").matches)) return;
+    if (paused || pointer || document.hidden || stage.matches(":focus-within")) return;
     timer = setTimeout(() => {
       if (!stage.isConnected) return;
       if (stage.matches(":focus-within")) return;
@@ -116,7 +120,7 @@ function carousel(root, zh, calendar, gallery = false) {
       else move(1);
     }, seconds * 1000);
   }
-  const sideButtons = gallery ? [] : slides.map(slide => {
+  const sideButtons = slides.map(slide => {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "event-side-select";
@@ -135,12 +139,6 @@ function carousel(root, zh, calendar, gallery = false) {
   function move(step) {
     index = (index + step + slides.length) % slides.length;
     slides.forEach((slide, i) => {
-      if (gallery) {
-        slide.inert = i !== index;
-        if (!slide.inert) fitPhoto(slide);
-        slide.style.transform = `translateX(${-100 * index}%)`;
-        return;
-      }
       let slot = (i - index + slides.length) % slides.length;
       if (slot > slides.length / 2) slot -= slides.length;
       slide.dataset.slot = Math.abs(slot) <= 2 ? String(slot) : "off";
@@ -155,62 +153,50 @@ function carousel(root, zh, calendar, gallery = false) {
     arm();
   }
   for (const button of controls.querySelectorAll("[data-step]")) button.onclick = () => move(Number(button.dataset.step));
-  if (play) play.onclick = () => { paused = !paused; arm(); };
-  if (gallery) {
-    stage.ontouchstart = e => { touch = e.touches[0]; };
-    stage.ontouchend = e => {
-      if (!touch) return;
-      const dx = e.changedTouches[0].clientX - touch.clientX;
-      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(e.changedTouches[0].clientY - touch.clientY)) move(dx < 0 ? 1 : -1);
-      touch = null;
-    };
-    stage.onmouseenter = stage.onmouseleave = arm;
-  } else {
-    stage.classList.add("event-draggable");
-    stage.addEventListener("dragstart", event => event.preventDefault(), options);
-    stage.addEventListener("pointerdown", event => {
-      if (!event.isPrimary || event.button !== 0 || pointer) return;
-      suppressClick = false;
-      pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, dragging: false };
-      arm();
-    }, options);
-    stage.addEventListener("pointermove", event => {
-      if (pointer?.id !== event.pointerId) return;
-      const dx = event.clientX - pointer.x;
-      if (!pointer.dragging) {
-        if (Math.abs(dx) < 9 || Math.abs(dx) <= Math.abs(event.clientY - pointer.y)) return;
-        pointer.dragging = true;
-        stage.classList.add("is-dragging");
-        stage.setPointerCapture(event.pointerId);
-        if (stage.contains(document.activeElement)) document.activeElement.blur();
-      }
-      const limit = stage.clientWidth * .4;
-      stage.style.setProperty("--drag-x", Math.max(-limit, Math.min(dx, limit)) + "px");
-    }, options);
-    function release(event) {
-      if (event.type === "lostpointercapture" && event.target !== stage) return;
-      if (pointer?.id !== event.pointerId) return;
-      const dx = event.clientX - pointer.x;
-      const dragged = pointer.dragging;
-      pointer = null;
-      stage.classList.remove("is-dragging");
-      stage.style.removeProperty("--drag-x");
-      suppressClick = dragged;
-      if (event.type === "pointerup" && dragged && Math.abs(dx) > 40) move(dx < 0 ? 1 : -1);
-      else arm();
+  stage.classList.add("event-draggable");
+  stage.addEventListener("dragstart", event => event.preventDefault(), options);
+  stage.addEventListener("pointerdown", event => {
+    if (!event.isPrimary || event.button !== 0 || pointer) return;
+    suppressClick = false;
+    pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, dragging: false };
+    arm();
+  }, options);
+  stage.addEventListener("pointermove", event => {
+    if (pointer?.id !== event.pointerId) return;
+    const dx = event.clientX - pointer.x;
+    if (!pointer.dragging) {
+      if (Math.abs(dx) < 9 || Math.abs(dx) <= Math.abs(event.clientY - pointer.y)) return;
+      pointer.dragging = true;
+      stage.classList.add("is-dragging");
+      stage.setPointerCapture(event.pointerId);
+      if (stage.contains(document.activeElement)) document.activeElement.blur();
     }
-    for (const type of ["pointerup", "pointercancel", "lostpointercapture"])
-      stage.addEventListener(type, release, options);
-    stage.addEventListener("pointerleave", event => {
-      if (!pointer?.dragging && !stage.hasPointerCapture(event.pointerId)) release(event);
-    }, options);
-    stage.addEventListener("click", event => {
-      if (!suppressClick || event.detail === 0) return;
-      suppressClick = false;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-    }, { ...options, capture: true });
+    const limit = stage.clientWidth * .4;
+    stage.style.setProperty("--drag-x", Math.max(-limit, Math.min(dx, limit)) + "px");
+  }, options);
+  function release(event) {
+    if (event.type === "lostpointercapture" && event.target !== stage) return;
+    if (pointer?.id !== event.pointerId) return;
+    const dx = event.clientX - pointer.x;
+    const dragged = pointer.dragging;
+    pointer = null;
+    stage.classList.remove("is-dragging");
+    stage.style.removeProperty("--drag-x");
+    suppressClick = dragged;
+    if (event.type === "pointerup" && dragged && Math.abs(dx) > 40) move(dx < 0 ? 1 : -1);
+    else arm();
   }
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"])
+    stage.addEventListener(type, release, options);
+  stage.addEventListener("pointerleave", event => {
+    if (!pointer?.dragging && !stage.hasPointerCapture(event.pointerId)) release(event);
+  }, options);
+  stage.addEventListener("click", event => {
+    if (!suppressClick || event.detail === 0) return;
+    suppressClick = false;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, { ...options, capture: true });
   stage.addEventListener("focusin", arm, options);
   stage.addEventListener("focusout", () => queueMicrotask(arm), options);
   document.addEventListener("visibilitychange", arm);
@@ -220,6 +206,79 @@ function carousel(root, zh, calendar, gallery = false) {
     listeners.abort();
     for (const button of sideButtons) button.remove();
     document.removeEventListener("visibilitychange", arm);
+  };
+}
+
+function bindEventGallery(root, zh, calendar) {
+  const gallery = root.querySelector(".event-gallery-layout");
+  if (!gallery) return () => {};
+  const albums = [...gallery.querySelectorAll(".event-album")];
+  const covers = [...gallery.querySelectorAll(".event-album-cover")];
+  const wheel = gallery.querySelector(".event-album-wheel");
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const delay = (validInterval(calendar.seconds) ? calendar.seconds : calendarDefaults.seconds) * 1000;
+  const listeners = new AbortController();
+  const options = { signal: listeners.signal };
+  let event = 0, photo = 0, timer;
+  let paused = calendar.autoplay === false || motion.matches;
+
+  function schedulePhoto() {
+    clearTimeout(timer);
+    const count = albums[event].querySelectorAll(".event-album-photos a").length;
+    if (paused || motion.matches || document.hidden || count < 2) return;
+    timer = setTimeout(() => {
+      if (!gallery.isConnected) return;
+      if (gallery.querySelector(".event-album:not([hidden]) .event-album-photos :focus") ||
+          document.querySelector("dialog[open]")) schedulePhoto();
+      else showPhoto(photo + 1);
+    }, delay);
+  }
+
+  function showPhoto(next) {
+    const album = albums[event];
+    const frames = [...album.querySelectorAll(".event-album-photos a")];
+    photo = (next + frames.length) % frames.length;
+    frames.forEach((frame, index) => { frame.hidden = index !== photo; });
+    const count = album.querySelector(".gallery-controls > span");
+    if (count) count.textContent = (photo + 1) + " / " + frames.length;
+    const play = album.querySelector("[data-play]");
+    if (play) play.textContent = paused || motion.matches ? (zh ? "播放" : "Play") : (zh ? "暂停" : "Pause");
+    schedulePhoto();
+  }
+
+  function selectAlbum(step) {
+    event = (event + step + albums.length) % albums.length;
+    albums.forEach((album, index) => { album.hidden = covers[index].hidden = index !== event; });
+    if (wheel) {
+      const slots = [...wheel.querySelectorAll("img")];
+      for (const [index, offset] of [-1, 0, 1].entries()) {
+        const neighbor = (event + offset + albums.length) % albums.length;
+        slots[index].src = covers[neighbor].querySelector("img").src;
+        if (!motion.matches) slots[index].animate(
+          [{ transform: `translateY(${step * 16}px)`, opacity: .45 }, { transform: "none", opacity: 1 }],
+          { duration: 230, easing: "ease-out" },
+        );
+      }
+    }
+    showPhoto(0);
+  }
+
+  gallery.addEventListener("click", e => {
+    const button = e.target.closest("button");
+    if (!button) return;
+    if (button.hasAttribute("data-album-step")) selectAlbum(Number(button.dataset.albumStep));
+    else if (button.hasAttribute("data-step")) showPhoto(photo + Number(button.dataset.step));
+    else if (button.hasAttribute("data-play")) {
+      paused = !paused;
+      showPhoto(photo);
+    }
+  }, options);
+  document.addEventListener("visibilitychange", schedulePhoto, options);
+  motion.addEventListener("change", () => showPhoto(photo), options);
+  showPhoto(0);
+  return () => {
+    clearTimeout(timer);
+    listeners.abort();
   };
 }
 
@@ -243,7 +302,7 @@ export function bindCalendar(root, calendar, lang, images) {
       }
       key = current;
       const stopEvents = carousel(container, lang === "zh", calendar);
-      const stopGallery = carousel(container, lang === "zh", calendar, true);
+      const stopGallery = bindEventGallery(container, lang === "zh", calendar);
       stop = () => { stopEvents(); stopGallery(); };
       bindPhotos(container, calendar, lang, images);
     }
@@ -262,9 +321,10 @@ export function bindCalendar(root, calendar, lang, images) {
 }
 export function bindPhotos(root, calendar, lang, images) {
   const zh = lang === "zh";
-  const gallery = [...root.querySelectorAll(".event-grid img")];
   for (const cover of root.querySelectorAll("a.calendar-cover")) {
-    const inGallery = !!cover.closest(".event-grid");
+    const album = cover.closest(".event-album");
+    const inGallery = Boolean(album);
+    const gallery = album ? [...album.querySelectorAll(".event-album-photos img")] : [];
     const start = inGallery ? gallery.indexOf(cover.querySelector("img")) : 0;
     cover.onclick = (event) => {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
@@ -274,7 +334,7 @@ export function bindPhotos(root, calendar, lang, images) {
       event.preventDefault();
       const dialog = document.createElement("dialog");
       dialog.className = "calendar-viewer";
-      dialog.setAttribute("aria-label", inGallery ? root.querySelector(".event-gallery h2").textContent : item.title[+zh]);
+      dialog.setAttribute("aria-label", inGallery ? album.getAttribute("aria-label") : item.title[+zh]);
       dialog.innerHTML = `<button type="button" aria-label="${zh ? "关闭" : "Close"}">×</button>
         <figure><img alt=""><figcaption aria-live="polite"></figcaption></figure>
         ${photos.length > 1 ? `<div>
