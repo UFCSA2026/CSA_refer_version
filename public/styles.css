@@ -1847,7 +1847,11 @@ button.timeline-item:hover { background: #eff5ff; }
   border-radius: 0;
   background: transparent;
 }
-/* Gallery photos cross-fade: the current photo fades in over the one fading out. */
+/* Gallery photos cross-fade: the current photo fades in over the one fading out.
+   isolation keeps that stacking inside the photo box, so the wheel stays on top. */
+.event-album-photos {
+  isolation: isolate;
+}
 .event-album-photos .calendar-cover {
   opacity: 0;
   transition: opacity .9s ease;
