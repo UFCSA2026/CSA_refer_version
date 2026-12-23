@@ -1751,7 +1751,7 @@ button.timeline-item:hover { background: #eff5ff; }
   right: 0;
   height: var(--display-height);
   border-radius: 0 14px 14px 0;
-  background: #eaf0f7;
+  background: var(--blue);
 }
 .event-gallery-cover {
   position: relative;
@@ -1818,7 +1818,7 @@ button.timeline-item:hover { background: #eff5ff; }
   height: var(--display-height);
   overflow: hidden;
   border-radius: 0 14px 14px 0;
-  background: #eaf0f7;
+  background: var(--blue);
 }
 .event-album-photos .calendar-cover {
   position: absolute;
@@ -1831,7 +1831,15 @@ button.timeline-item:hover { background: #eff5ff; }
 .event-album-photos img {
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
+  object-position: center;
+}
+.event-album-photos .calendar-cover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, var(--blue), #09285a66 11%, transparent 30%);
 }
 .event-album-caption {
   position: absolute;
