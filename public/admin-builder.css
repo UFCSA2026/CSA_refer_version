@@ -832,3 +832,76 @@
   letter-spacing: normal;
   text-transform: none;
 }
+
+.builder-event-dialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(560px, calc(100vw - 24px));
+  max-height: min(82dvh, 700px);
+  overflow: hidden;
+  box-shadow: 0 20px 64px #1027444d;
+}
+.builder-event-dialog-header,
+.builder-event-dialog-footer {
+  padding: 14px clamp(14px, 4vw, 24px);
+  background: #fff;
+}
+.builder-event-dialog-header {
+  position: static;
+  display: block;
+}
+.builder-event-dialog-header p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.builder-event-dialog .builder-event-dialog-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px clamp(14px, 4vw, 24px) 20px;
+  gap: 16px;
+  background: #f6f8fc;
+}
+.builder-event-dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  border-top: 1px solid var(--line);
+}
+.builder-event-section,
+.builder-event-dialog-body > .builder-collection {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: white;
+}
+.builder-event-section h3 {
+  margin: 0;
+}
+.builder-event-section :is(.builder-field, .builder-language, .builder-check),
+.builder-event-media .builder-photo {
+  margin: 0;
+}
+.builder-event-poster .builder-photo {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.builder-event-dialog .builder-event-poster {
+  padding: 0;
+  border: 0;
+}
+.builder-event-timing {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr));
+}
+.builder-event-registration {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+}

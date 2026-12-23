@@ -757,7 +757,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     );
   }
 
-  function collection(items, type, max, label) {
+  function collection(items, type, max, label, eventPhotos = false) {
     const group = node("div", "builder-collection");
     const name = itemNames[type];
     const list = node("div", "builder-items");
@@ -836,9 +836,12 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
           const contents = node("div", "builder-item-fields");
           if (!grouped) contents.append(actions);
           if (type === "gallery") {
-            contents.append(photoField(entry), bilingual(entry, "caption", "Caption", true, undefined, rename));
+            contents.append(photoField(entry, eventPhotos), bilingual(entry, "caption", "Caption", true, undefined, rename));
           } else {
-            contents.append(bilingual(entry, "title", type === "sponsor" ? "Partner name" : "Title", false, undefined, rename));
+            const titleField = bilingual(entry, "title", type === "sponsor" ? "Partner name" : "Title", false, undefined, rename);
+            const details = grouped ? node("section", "builder-event-section") : contents;
+            if (grouped) details.append(node("h3", "", t("Event details", "活动详情")));
+            details.append(titleField);
             if (type === "sponsor") {
               const promote = items === draft.sponsors.more;
               const target = promote ? draft.sponsors.platinum : draft.sponsors.more;
@@ -861,21 +864,27 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
                 entry.photos = photos;
               }
               const poster = node("fieldset", "builder-event-poster");
-              poster.append(node("legend", "", t("Poster", "活动海报")), photoField(entry.poster));
-              contents.prepend(poster, eventFolderPicker(entry));
-              contents.append(toggle("Show this event", !entry.hidden, show => {
+              poster.append(node("legend", "", t("Poster", "活动海报")), photoField(entry.poster, grouped));
+              if (grouped) {
+                const media = node("section", "builder-event-section builder-event-media");
+                media.append(poster, eventFolderPicker(entry));
+                contents.append(media, details);
+              } else contents.prepend(poster, eventFolderPicker(entry));
+              details.append(toggle("Show this event", !entry.hidden, show => {
                 entry.hidden = !show;
                 rename();
                 changed();
               }));
-              contents.append(
+              const timing = grouped ? node("div", "builder-event-timing") : details;
+              timing.append(
                 field("Event date (Gainesville)", entry.day, (day) => { entry.day = day; rename(); }, { type: "date" }),
                 field("Start time (Gainesville)", entry.start, value => { entry.start = value; rename(); }, { type: "time" }),
                 field("End time (optional)", entry.end, value => { entry.end = value; }, { type: "time" }),
-                bilingual(entry, "details", "Location"),
               );
+              if (grouped) details.append(timing);
+              details.append(bilingual(entry, "details", "Location"));
             }
-            contents.append(bilingual(entry, "body", "Description", true));
+            details.append(bilingual(entry, "body", "Description", true));
             if (directory) {
               const label = node("label", "builder-field", node("span", "", "Resource group"));
               const select = node("select");
@@ -890,11 +899,19 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
             }
             if (type === "events") contents.append(bilingual(entry, "date", "When & where"));
             if (type !== "resources" && type !== "calendar") contents.append(photoField(entry));
-            contents.append(urlField(entry));
-            if (type === "calendar") contents.append(
+            const registration = grouped ? node("details", "builder-item builder-event-optional") : contents;
+            const links = grouped ? node("div", "builder-event-registration") : registration;
+            links.append(urlField(entry));
+            if (type === "calendar") links.append(
               bilingual(entry, "linkLabel", "Link text (optional)"),
               bilingual(entry, "deadline", "Registration deadline (optional)"),
-              collection(entry.photos, "gallery", 40, t("Gallery photos", "相册照片")),
+            );
+            if (grouped) {
+              registration.append(node("summary", "", t("Registration and links", "报名与链接")), links);
+              contents.append(registration);
+            }
+            if (type === "calendar") contents.append(
+              collection(entry.photos, "gallery", 40, t("Gallery photos", "相册照片"), grouped),
             );
           }
           return contents;
@@ -924,8 +941,13 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
             const heading = t("Edit event", "编辑活动");
             dialog.setAttribute("aria-label", heading);
             const top = node("header", "builder-event-dialog-header");
-            top.append(node("h2", "", heading), button(t("Done", "完成"), () => dialog.close(), "builder-primary"));
-            dialog.append(top, buildFields());
+            top.append(node("h2", "", heading));
+            if (namedEvent(entry)) top.append(node("p", "", title(entry.title)));
+            const footer = node("footer", "builder-event-dialog-footer");
+            footer.append(button(t("Done", "完成"), () => dialog.close(), "builder-primary"));
+            const body = buildFields();
+            body.classList.add("builder-event-dialog-body");
+            dialog.append(top, body, footer);
             inspector.append(dialog);
             dialog.addEventListener("close", () => {
               dialog.remove();
@@ -954,7 +976,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     return field("Link URL (optional)", item.link, (value) => { item.link = value.trim(); }, { type: "url" });
   }
 
-  function photoField(item) {
+  function photoField(item, compact = false) {
     const group = node("div", "builder-photo");
     const preview = node("img", "builder-photo-preview");
     preview.alt = "";
@@ -1050,8 +1072,8 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       label,
       remove,
       note,
-      bilingual(item, "alt", "Image description (optional)"),
     );
+    if (!compact) group.append(bilingual(item, "alt", "Image description (optional)"));
     syncPhoto();
     upload.onchange = async () => {
       const file = upload.files[0];
