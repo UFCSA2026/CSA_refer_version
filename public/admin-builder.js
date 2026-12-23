@@ -993,6 +993,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
               dialog.close(result);
             }
             footer.append(
+              node("span", "builder-event-save-note", t("Changes save to the website draft.", "更改将保存到网站草稿。")),
               message,
               button(t("Cancel", "取消"), () => closeEditor("cancel"), "builder-event-cancel"),
               button(t("Save", "保存"), () => closeEditor("save"), "builder-primary"),
@@ -1129,15 +1130,17 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       applyPhoto(photo.path, location.origin + photo.url);
       if (!photo.published) note.textContent = t("Private until published.", "发布前仅限后台查看。");
     }
-    group.append(
-      preview,
-      choose,
-      urlLabel,
-      label,
-      remove,
-      note,
-    );
-    if (!compact) group.append(bilingual(item, "alt", "Image description (optional)"));
+    if (compact) {
+      group.classList.add("builder-photo-compact");
+      const controls = node("div", "builder-photo-controls");
+      const actions = node("div", "builder-photo-actions");
+      actions.append(choose, remove);
+      controls.append(actions, label, urlLabel, note);
+      group.append(preview, controls);
+    } else {
+      group.append(preview, choose, urlLabel, label, remove, note,
+        bilingual(item, "alt", "Image description (optional)"));
+    }
     syncPhoto();
     upload.onchange = async () => {
       const file = upload.files[0];
