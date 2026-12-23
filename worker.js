@@ -1,4 +1,5 @@
 import { askUfcsa } from "./ask-ufcsa.js";
+import { localizedPost } from "./public/post-language.js";
 import { forum, prepareForum } from "./forum.js";
 import { posts, preparePosts } from "./posts.js";
 import { postRequestLimit } from "./public/post-policy.js";
@@ -256,7 +257,7 @@ async function postPage(request, env, slug) {
     env.CMS.getByName("ufcsa").fetch(new Request(new URL("/api/posts/" + slug, request.url))),
   ]);
   if (!template.ok) return template;
-  const post = response.ok ? await response.json() : null;
+  let post = response.ok ? await response.json() : null;
   const headers = new Headers(template.headers);
   for (const name of ["Content-Length", "Content-Encoding", "ETag", "Last-Modified"]) headers.delete(name);
   headers.set("Cache-Control", "no-cache");
@@ -265,6 +266,8 @@ async function postPage(request, env, slug) {
   let html = await template.text();
   html = html.replace(/    <link rel="stylesheet" href="\/(?:admin-builder|media-library)\.css" \/>\n/g, "");
   if (post) {
+    const lang = new URL(request.url).pathname.startsWith("/zh/") ? "zh" : "en";
+    post = localizedPost(post, lang);
     const description = escapeHtml(post.summary || post.subtitle || post.title);
     const image = post.cover ? new URL(post.cover, request.url).href : "";
     html = html.replace(/<title>[^<]*<\/title>/, () => `<title>UFCSA | ${escapeHtml(post.title)}</title>`)

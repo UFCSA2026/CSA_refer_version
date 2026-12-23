@@ -1,6 +1,7 @@
 import {
   allowedAttributes, allowedTags, cleanAttribute, droppedTags, mediaUrl, requiredAttributes,
 } from "./post-policy.js";
+import { localizedPost } from "./post-language.js";
 
 const esc = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
 export const postUrl = (lang, slug) => `/${lang}/posts/${slug}`;
@@ -108,6 +109,7 @@ export async function renderArticle(host, html) {
 }
 
 export function postCard(post, lang) {
+  post = localizedPost(post, lang);
   const image = post.cover && mediaUrl(post.cover);
   return `<a class="post-card" href="${postUrl(lang, esc(post.slug))}">
     ${post.pinned ? `<span class="post-card-pin">${lang === "zh" ? "📌 置顶" : "📌 Pinned"}</span>` : ""}
@@ -187,6 +189,7 @@ export async function mountArticle(main, slug, lang) {
     return fail(zh ? "文章加载失败，请刷新。" : "Unable to load this post. Please reload.");
   }
   if (!article.isConnected) return;
+  post = localizedPost(post, lang);
   document.title = "UFCSA | " + post.title;
   article.innerHTML = `<header class="post-head wrap">
       <h1>${esc(post.title)}</h1>${post.subtitle ? `<p class="post-subtitle">${esc(post.subtitle)}</p>` : ""}

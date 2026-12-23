@@ -39,9 +39,29 @@ export async function preparePosts(db) {
   await db.prepare("ALTER TABLE ufcsa_posts ADD COLUMN pinned INTEGER").run().catch((error) => {
     if (!/duplicate column/i.test(error.message)) throw error;
   });
+  // The column and translations are committed together, once, for older sites.
+  const translations = [
+    ["【邀请函】佛罗里达大学 UFCSA 2027届官方学生群来啦！还有同学没找到组织吗？",
+      "Join UFCSA’s Official 2027 Student Group",
+      "Get ready for UF with campus resources, advice from current students, and a community of fellow Gators."],
+    ["【邀请函】羊年春晚节目招募正式开始！1/24 截止",
+      "Perform at the Lunar New Year Gala — Apply by January 24",
+      "Bring your talent to the stage. We look forward to your performance!"],
+    ["【荣耀时刻】冠军揭晓！让我们一起见证属于他们的巅峰荣耀！",
+      "Meet the 2026 CSA × CASA Esports Champions",
+      "Celebrate the winners of the 2026 CSA × CASA esports tournament."],
+  ];
+  await db.batch([
+    db.prepare("ALTER TABLE ufcsa_posts ADD COLUMN english TEXT NOT NULL DEFAULT '{}'"),
+    ...translations.map(([title, englishTitle, subtitle]) => db.prepare(
+      "UPDATE ufcsa_posts SET english=? WHERE title=?",
+    ).bind(JSON.stringify({ title: englishTitle, subtitle, summary: subtitle }), title)),
+  ]).catch(error => {
+    if (!/duplicate column/i.test(error.message)) throw error;
+  });
 }
 
-const listColumns = "id, slug, title, subtitle, summary, cover, cover_alt, embed_url, status, publish_at, author, created, updated, external_images, pinned";
+const listColumns = "id, slug, title, subtitle, summary, english, cover, cover_alt, embed_url, status, publish_at, author, created, updated, external_images, pinned";
 const uuid = (value) => typeof value === "string" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value);
 const limited = (value, max) => typeof value === "string" && value.length <= max && !value.includes("\0");
 const imageField = (value) => value === "" || Boolean(mediaId(value)) || /^\/[\w\-./]+$/.test(value) || /^https:\/\/[^\s"]+$/.test(value);
@@ -50,6 +70,7 @@ function view(row, full = false) {
   if (!row) return null;
   const post = {
     id: row.id, slug: row.slug, title: row.title, subtitle: row.subtitle, summary: row.summary,
+    english: JSON.parse(row.english || "{}"),
     cover: row.cover, coverAlt: row.cover_alt, embedUrl: row.embed_url, status: row.status,
     publishAt: row.publish_at, created: row.created, updated: row.updated,
     externalImages: row.external_images, pinned: Boolean(row.pinned),
@@ -136,9 +157,9 @@ export async function posts(request, storage, db, ready) {
     const now = Date.now();
     const slug = (row.slug.slice(0, postFieldLimits.slug - 14) + "-copy-" + id.slice(0, 8)).replace(/^-/, "");
     await db.prepare(`INSERT INTO ufcsa_posts (id, slug, title, subtitle, summary, cover, cover_alt, body, embed_url,
-      status, publish_at, author, created, updated, external_images) VALUES (?,?,?,?,?,?,?,?,?,'draft',NULL,?,?,?,?)`)
+      status, publish_at, author, created, updated, external_images, english) VALUES (?,?,?,?,?,?,?,?,?,'draft',NULL,?,?,?,?,?)`)
       .bind(id, slug, (row.title + " (copy)").slice(0, postFieldLimits.title), row.subtitle, row.summary, row.cover,
-        row.cover_alt, row.body, row.embed_url, credentials.user, now, now, row.external_images).run();
+        row.cover_alt, row.body, row.embed_url, credentials.user, now, now, row.external_images, row.english || "{}").run();
     await storage.transaction((tx) => logActivity(tx, credentials.user, "Duplicated post", row.title));
     return reply(view(await db.prepare("SELECT * FROM ufcsa_posts WHERE id=?").bind(id).first(), true), 201);
   }
@@ -167,10 +188,18 @@ async function save(body, { storage, db, credentials, access }) {
 
   const { html, removed } = await sanitizePostHtml(body.body);
   const external = externalImages(html);
-  const existing = id ? await db.prepare("SELECT status, updated FROM ufcsa_posts WHERE id=?").bind(id).first() : null;
+  const existing = id ? await db.prepare("SELECT status, updated, english FROM ufcsa_posts WHERE id=?").bind(id).first() : null;
   if (id && !existing) return reply({ error: "missing" }, 404);
   if (existing && existing.updated !== body.updated) return reply({ error: "stale" }, 409);
   if (existing?.status === "published" && !access.publish) return reply({ error: "publish" }, 403);
+  const english = body.english === undefined ? JSON.parse(existing?.english || "{}") : body.english;
+  if (!english || typeof english !== "object" || Array.isArray(english)) return invalid("english");
+  for (const field of ["title", "subtitle", "summary", "coverAlt"])
+    if (english[field] !== undefined && !limited(english[field], postFieldLimits[field]))
+      return invalid("english." + field);
+  if (Object.keys(english).some(field => !["title", "subtitle", "summary", "coverAlt"].includes(field))) return invalid("english");
+  if (status === "published" && /\p{Script=Han}/u.test(title) && !english.title?.trim())
+    return invalid("englishTitle");
 
   // Publish the post's own uploads, as publishing the site does for its photos.
   const references = [...new Set([...mediaIds(html), ...mediaIds(cover)])];
@@ -194,16 +223,16 @@ async function save(body, { storage, db, credentials, access }) {
   if (!ok) return reply(null, 403);
 
   const now = Math.max(Date.now(), (existing?.updated ?? 0) + 1);
-  const values = [slug, title.trim(), subtitle, summary, cover, coverAlt, html, embedUrl, status, publishAt, now, external.length];
+  const values = [slug, title.trim(), subtitle, summary, cover, coverAlt, html, embedUrl, status, publishAt, now, external.length, JSON.stringify(english)];
   try {
     if (existing) {
       const result = await db.prepare(`UPDATE ufcsa_posts SET slug=?, title=?, subtitle=?, summary=?, cover=?, cover_alt=?,
-        body=?, embed_url=?, status=?, publish_at=?, updated=?, external_images=? WHERE id=? AND updated=?`)
+        body=?, embed_url=?, status=?, publish_at=?, updated=?, external_images=?, english=? WHERE id=? AND updated=?`)
         .bind(...values, id, existing.updated).run();
       if (!result.meta.changes) return reply({ error: "stale" }, 409);
     } else {
       await db.prepare(`INSERT INTO ufcsa_posts (slug, title, subtitle, summary, cover, cover_alt, body, embed_url, status,
-        publish_at, updated, external_images, id, author, created) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+        publish_at, updated, external_images, english, id, author, created) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
         .bind(...values, postId, credentials.user, now).run();
     }
   } catch (error) {

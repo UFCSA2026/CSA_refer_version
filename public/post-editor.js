@@ -1,6 +1,7 @@
 import { auth } from "./members.js";
 import { mediaSizeLimit } from "./layout.js";
 import { optimizeImage, reviewImage } from "./photo-upload.js";
+import { localizedPost } from "./post-language.js";
 import { externalUrl, postBodyLimit, postFieldLimits } from "./post-policy.js";
 import { articleCss, embedFrame, postCard, postDate, postUrl, renderArticle, sanitizeHtml } from "./post-render.js";
 
@@ -235,8 +236,14 @@ export function mountPosts(panel, { access, t, lang }) {
       </div>
       <div class="post-editor-grid">
         <div class="post-editor-main">
-          <label class="post-title-field">${t("Title", "标题")}<input name="title" required maxlength="${postFieldLimits.title}" value="${esc(post.title)}" placeholder="${t("Post title", "文章标题")}"></label>
-          <label>${t("Subtitle", "副标题")}<input name="subtitle" maxlength="${postFieldLimits.subtitle}" value="${esc(post.subtitle)}" placeholder="${t("Shown under the title on the card", "显示在卡片标题下方")}"></label>
+          <label class="post-title-field">${t("Chinese / original title", "中文／原文标题")}<input name="title" required maxlength="${postFieldLimits.title}" value="${esc(post.title)}" placeholder="${t("Post title", "文章标题")}"></label>
+          <label>${t("Chinese / original subtitle", "中文／原文副标题")}<input name="subtitle" maxlength="${postFieldLimits.subtitle}" value="${esc(post.subtitle)}" placeholder="${t("Shown under the title on the card", "显示在卡片标题下方")}"></label>
+          <fieldset><legend>${t("English appearance", "英文展示")}</legend>
+            <label>${t("English title", "英文标题")}<input name="englishTitle" maxlength="${postFieldLimits.title}" value="${esc(post.english?.title)}"></label>
+            <label>${t("English card description", "英文卡片简介")}<input name="englishSubtitle" maxlength="${postFieldLimits.subtitle}" value="${esc(post.english?.subtitle)}"></label>
+            <label>${t("English link preview summary", "英文链接预览摘要")}<textarea name="englishSummary" rows="2" maxlength="${postFieldLimits.summary}">${esc(post.english?.summary)}</textarea></label>
+            <label>${t("English image description", "英文图片描述")}<input name="englishCoverAlt" maxlength="${postFieldLimits.coverAlt}" value="${esc(post.english?.coverAlt)}"></label>
+          </fieldset>
           <div class="post-editor-side">
             <fieldset><legend>${t("Publishing", "发布")}</legend>
               <label><input type="radio" name="mode" value="draft"> ${t("Draft (not public)", "草稿（不公开）")}</label>
@@ -679,6 +686,8 @@ export function mountPosts(panel, { access, t, lang }) {
       return {
         action: "save", id: post.id, updated: post.updated, body,
         title: field("title").value.trim(), subtitle: field("subtitle").value.trim(), summary: field("summary").value.trim(),
+        english: { title: field("englishTitle").value.trim(), subtitle: field("englishSubtitle").value.trim(),
+          summary: field("englishSummary").value.trim(), coverAlt: field("englishCoverAlt").value.trim() },
         cover: field("cover").value.trim(), coverAlt: field("coverAlt").value.trim(),
         slug: field("slug").value.trim().toLowerCase(), embedUrl: field("embedUrl").value.trim(),
         status: mode === "draft" ? "draft" : "published",
@@ -693,12 +702,14 @@ export function mountPosts(panel, { access, t, lang }) {
       const body = await currentBody();
       const payload = values(body);
       const problem = !payload.title ? "title"
+        : payload.status === "published" && /\p{Script=Han}/u.test(payload.title) && !payload.english.title ? "englishTitle"
         : payload.slug && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(payload.slug) ? "slug"
         : field("mode").value === "schedule" && !(payload.publishAt > Date.now()) ? "publishAt" : null;
       if (problem) {
         field(problem).setAttribute("aria-invalid", "true");
         field(problem).focus();
         state.textContent = ({ title: t("Add a title.", "请填写标题。"),
+          englishTitle: t("Add an English title before publishing.", "发布前请填写英文标题。"),
           slug: t("Use lowercase letters, numbers and single hyphens in the web address.", "网址只能使用小写字母、数字和单个连字符。"),
           publishAt: t("Choose a future time for scheduled posts.", "定时发布请选择将来的时间。") })[problem];
         return;
@@ -750,7 +761,7 @@ export function mountPosts(panel, { access, t, lang }) {
     $("[data-preview]").onclick = async () => {
       const dialog = $(".post-preview");
       const body = await currentBody();
-      const value = values(body);
+      const value = localizedPost(values(body), lang);
       dialog.innerHTML = `<div class="post-preview-bar">
           <div role="group" aria-label="${t("Device", "设备")}">
             <button type="button" data-device="desktop" aria-pressed="true">${t("Desktop", "电脑")}</button>
