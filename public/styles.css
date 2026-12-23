@@ -2156,7 +2156,7 @@ dialog.check-in-preview {
   display: grid;
   grid-auto-flow: column;
   /* Cards are 3:4 portraits that scale with the screen. */
-  grid-auto-columns: clamp(220px, 27vw, 380px);
+  grid-auto-columns: clamp(220px, 23vw, 320px);
   gap: clamp(16px, 2vw, 28px);
   justify-content: start;
   width: min(90%, 1200px);
