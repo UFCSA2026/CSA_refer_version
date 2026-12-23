@@ -1,11 +1,11 @@
 import { api } from "./members.js";
 import { optimizeImage } from "./photo-upload.js";
-import { pickPhoto, resolvePhoto } from "./media-library.js";
+import { confirmDeletion, pickPhoto, resolvePhoto } from "./media-library.js";
 import { homeBlocks, sponsorDefaults, partnerStats, newSponsors, blockId, bundledPhotos, homeSections, layoutFor, mediaId, mediaReferences, newItem, newSection, pageUrl, previewChannel, sectionTemplates, siteSizeLimit, sharedSection, rednoteUrl } from "./layout.js";
 import { valid } from "./schema.js";
 import { canonicalPath, homeName, searchDescriptionLimit, searchSettings, searchTitleLimit } from "./search-settings.js";
 import { resourceGroup, resourceGroups } from "./resource-groups.js";
-import { calendarDefaults, namedEvent, validDay, validTime, validInterval, schedule } from "./event-calendar.js";
+import { calendarDefaults, eventTerm, namedEvent, validDay, validTime, validInterval, schedule } from "./event-calendar.js";
 
 const node = (tag, className = "", content) => {
   const element = document.createElement(tag);
@@ -115,6 +115,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
   const shared = () => draft.layout.home.find((item) => item.id === sharedSection(page()?.slug));
   const block = () => selected === shared()?.id ? shared() : blocks().find((entry) => entry.id === selected);
   const liveImages = mediaReferences(site.data);
+  const t = (en, zh) => lang === "zh" ? zh : en;
   const title = (pair) => pair?.[0] || pair?.[1] || "Untitled";
 
   setStatus(restored ? "Draft restored" : cloud ? "An older cloud draft is available in Backups." : saved ? "A newer version is live. Your older draft is still saved on this device." : "Live version");
@@ -778,9 +779,12 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
 
     function draw(open = -1) {
       list.replaceChildren();
-      const entries = keys().map(key => [key, items[key]]);
+      const entries = keys().map((key, index) => ({ key, entry: items[key], index }));
+      const grouped = eventsOnly && type === "calendar";
+      if (grouped) entries.sort((a, b) => (b.entry.day || "").localeCompare(a.entry.day || ""));
+      const terms = new Map();
       add.disabled = Object.keys(items).length >= max;
-      for (const [index, [key, entry]] of entries.entries()) {
+      for (const { key, entry, index } of entries) {
         const details = node("details", "builder-item");
         details.open = index === open;
         const summary = node("summary", "", itemTitle());
@@ -789,7 +793,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
           if (directory) {
             const all = Object.entries(items);
             const ids = Object.keys(items);
-            move(all, ids.indexOf(key), ids.indexOf(entries[destination][0]));
+            move(all, ids.indexOf(key), ids.indexOf(entries[destination].key));
             for (const id of Object.keys(items)) delete items[id];
             for (const [id, value] of all) items[id] = value;
           } else {
@@ -797,7 +801,12 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
           }
           draw(destination);
           changed();
-        }, () => {
+        }, async () => {
+          if (type === "calendar" && !await confirmDeletion(
+            t(`Delete “${title(entry.title)}”?`, `删除“${title(entry.title)}”？`),
+            t("The event will be removed from the website when you publish.", "发布后，该活动将从网站移除。"),
+            t,
+          )) return;
           if (directory) delete items[key];
           else items.splice(index, 1);
           draw();
@@ -858,8 +867,18 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
             collection(entry.photos, "gallery", 40),
           );
         }
+        if (grouped) contents.querySelector('input[type="date"]')?.addEventListener("change", () => draw(index));
         details.append(summary, contents);
-        list.append(details);
+        if (grouped) {
+          const term = eventTerm(entry.day, t) || t("Undated events", "未标注日期的活动");
+          if (!terms.has(term)) {
+            const section = node("section", "builder-event-term");
+            section.append(node("h4", "", term));
+            list.append(section);
+            terms.set(term, section);
+          }
+          terms.get(term).append(details);
+        } else list.append(details);
 
         function itemTitle() {
           if (type === "events" || type === "calendar") {

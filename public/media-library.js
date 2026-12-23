@@ -1,3 +1,4 @@
+import { eventTerm } from "./event-calendar.js";
 import { videoSizeLimit } from "./layout.js";
 import { api, auth } from "./members.js";
 import { optimizeImage } from "./photo-upload.js";
@@ -31,6 +32,25 @@ function modal(title, t) {
   dialog.addEventListener("close", () => dialog.remove());
   dialog.showModal();
   return dialog;
+}
+
+export function confirmDeletion(title, message, t) {
+  const dialog = el(document.body, "dialog", "media-delete-dialog");
+  dialog.setAttribute("aria-label", title);
+  el(dialog, "h2", "", title);
+  el(dialog, "p", "", message);
+  const controls = el(dialog, "div", "media-delete-actions");
+  const cancel = action(controls, t("Cancel", "取消"), () => dialog.close());
+  cancel.autofocus = true;
+  action(controls, t("Delete", "删除"), () => dialog.close("delete"), "media-delete-confirm");
+  return new Promise(resolve => {
+    dialog.addEventListener("close", () => {
+      const confirmed = dialog.returnValue === "delete";
+      dialog.remove();
+      resolve(confirmed);
+    }, { once: true });
+    dialog.showModal();
+  });
 }
 
 export function pickPhoto(access, t, onSelect) {
@@ -405,9 +425,12 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
       }
       el(tab, "span", "", String(folder.id === "all" ? rows.size : counts.get(folder.id) || 0));
       if (!select && folder.id && access.upload) {
-        const remove = action(cell, t("Delete", "删除"), async () => {
-          if (!confirm(t(`Delete “${folder.name}”? Its files will move to Unfiled and keep their URLs.`,
-            `删除“${folder.name}”？其中的文件将移到“未归档”，网址保持有效。`))) return;
+        const remove = action(cell, "×", async () => {
+          if (!await confirmDeletion(
+            t(`Delete “${folder.name}”?`, `删除“${folder.name}”？`),
+            t("Its files will move to Unfiled and keep their URLs.", "其中的文件将移到“未归档”，网址保持有效。"),
+            t,
+          )) return;
           remove.disabled = true;
           try {
             await api("library", { action: "delete-folder", id: folder.id });
@@ -436,12 +459,7 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
     const semesters = new Map();
     options.sort((a, b) => (b.day || "").localeCompare(a.day || "") || a.name.localeCompare(b.name));
     for (const folder of options) {
-      const year = folder.day?.slice(0, 4);
-      const month = Number(folder.day?.slice(5, 7));
-      const label = !year || !month ? t("Undated folders", "未标注日期的文件夹")
-        : month <= 6 ? t(`Spring ${year} (Jan–June)`, `${year} 年春季（1–6 月）`)
-        : month === 7 ? t(`Summer ${year} (July)`, `${year} 年夏季（7 月）`)
-        : t(`Fall ${year} (Aug–Dec)`, `${year} 年秋季（8–12 月）`);
+      const label = eventTerm(folder.day, t) || t("Undated folders", "未标注日期的文件夹");
       if (!semesters.has(label)) {
         const section = el(bar, "section", "media-semester");
         el(section, "h2", "", label);

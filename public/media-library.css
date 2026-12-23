@@ -400,13 +400,17 @@ dialog.media-edit {
   max-width: 780px;
 }
 .media-folder-cell {
+  position: relative;
   min-width: 0;
 }
 .media-folder-cell > button:first-child {
   min-height: 76px;
-  padding: 12px;
+  padding: 12px 34px 12px 12px;
 }
 .folder-bar .media-folder-delete {
+  position: absolute;
+  top: 4px;
+  right: 4px;
   width: auto;
   min-height: 32px;
   margin-top: 4px;
@@ -422,4 +426,39 @@ dialog.media-edit {
 }
 .folder-bar .media-folder-delete::before {
   content: none;
+}
+
+.media-delete-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(440px, calc(100vw - 32px));
+  padding: 24px;
+  border: 1px solid #d7e0ec;
+  border-radius: 16px;
+  color: #112f58;
+  background: #fff;
+}
+.media-delete-dialog::backdrop {
+  background: #10274499;
+}
+.media-delete-dialog h2 {
+  margin: 0;
+  font-size: 22px;
+}
+.media-delete-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.media-delete-actions button {
+  padding: 8px 16px;
+  border: 1px solid #d7e0ec;
+  border-radius: 8px;
+  background: #fff;
+}
+.media-delete-actions .media-delete-confirm {
+  color: #fff;
+  background: #a12631;
+  border-color: #a12631;
 }

@@ -122,3 +122,13 @@ export function groupEvents(items, now = new Date()) {
   past.sort((a, b) => keys.get(b).localeCompare(keys.get(a)));
   return { today, upcoming, past };
 }
+
+
+export function eventTerm(day, t) {
+  if (!validDay(day)) return "";
+  const year = day.slice(0, 4);
+  const month = Number(day.slice(5, 7));
+  if (month <= 6) return t(`Spring ${year} (Jan–June)`, `${year} 年春季（1–6 月）`);
+  if (month === 7) return t(`Summer ${year} (July)`, `${year} 年夏季（7 月）`);
+  return t(`Fall ${year} (Aug–Dec)`, `${year} 年秋季（8–12 月）`);
+}

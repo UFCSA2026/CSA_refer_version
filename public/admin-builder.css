@@ -724,3 +724,16 @@
 .builder-events-only .builder-actions :is(a, [data-signout]) {
   display: none;
 }
+
+.builder-event-term {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.builder-event-term h4 {
+  margin: 0;
+  font-size: 16px;
+}
+.builder-event-term > .builder-item > .builder-item-fields > .builder-order button:not(.builder-remove) {
+  display: none;
+}
