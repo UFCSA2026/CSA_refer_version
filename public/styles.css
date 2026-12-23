@@ -614,6 +614,19 @@ summary {
 :lang(zh) .intro h1 {
   max-width: min(6em, 100%);
 }
+@media (min-width: 721px) {
+  .intro h1 {
+    max-width: min(670px, 60%);
+    font-size: clamp(44px, 5vw, 79px);
+    text-wrap: balance;
+  }
+  :lang(zh) .intro h1 {
+    max-width: min(6em, 60%);
+  }
+  .intro .actions {
+    max-width: min(680px, 70%);
+  }
+}
 @media (max-width: 720px) {
   #top img {
     height: 77%;
