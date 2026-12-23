@@ -1111,3 +1111,13 @@
 .builder .builder-event-dialog-footer .builder-primary:hover {
   background: #0c3263;
 }
+
+.builder .builder-event-folder {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.builder-event-folder select {
+  width: 100%;
+  min-width: 0;
+}

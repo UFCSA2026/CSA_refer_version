@@ -691,25 +691,34 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
   }
 
   function eventFolderPicker(entry) {
-    const field = node("label", "builder-field builder-event-folder", t("Event photo folder", "活动相册文件夹"));
+    const label = t("Link Event Folder", "关联活动文件夹");
+    const field = node("label", "builder-field builder-event-folder", node("span", "", t(label + ":", label + "：")));
     const select = node("select");
+    select.setAttribute("aria-label", label);
     field.append(select, node("span", "builder-event-note", t("Published images in this folder appear in the event gallery.", "此文件夹中已公开的图片会显示在活动相册中。")));
     select.disabled = true;
-    const addOption = (value, name) => {
+    const addOption = (value, name, disabled = false) => {
       const option = node("option", "", name);
       option.value = value;
+      option.disabled = disabled;
       select.append(option);
     };
-    addOption("", "Create automatically on publish");
+    addOption("", t("Loading event folders…", "正在加载活动文件夹…"));
     api("library").then(({ folders }) => {
-      for (const folder of folders.filter(item => item.category === "events" && !item.isCategory)) {
-        const used = eventCalendar().items.some(event => event !== entry && event.mediaFolder === folder.id);
-        if (!used || folder.id === entry.mediaFolder) addOption(folder.id, folder.name);
+      const eventFolders = folders.filter(folder => folder.category === "events" && !folder.isCategory);
+      eventFolders.sort((a, b) => (b.day || "").localeCompare(a.day || "") || a.name.localeCompare(b.name));
+      const selectedFolder = entry.mediaFolder || eventFolders.find(folder => folder.id === entry.eventKey)?.id || "";
+      const linked = new Set(eventCalendar().items.map(event => event.mediaFolder || event.eventKey).filter(Boolean));
+      for (const folder of eventFolders) {
+        const used = linked.has(folder.id) && folder.id !== selectedFolder;
+        const date = folder.day ? " · " + folder.day : "";
+        const suffix = used ? t(" (linked)", "（已关联）") : "";
+        addOption(folder.id, folder.name + date + suffix, used);
       }
-      select.value = entry.mediaFolder || (folders.some(folder => folder.id === entry.eventKey) ? entry.eventKey : "");
-      select.options[0].textContent = "Use automatically created folder";
+      select.value = eventFolders.some(folder => folder.id === selectedFolder) ? selectedFolder : "";
+      select.options[0].textContent = t("Use automatically created folder", "使用自动创建的文件夹");
       select.disabled = false;
-    }).catch(() => { select.options[0].textContent = "Could not load folders. Reopen this event to retry."; });
+    }).catch(() => { select.options[0].textContent = t("Could not load folders. Reopen this event to retry.", "无法加载文件夹，请重新打开此活动重试。"); });
     select.onchange = () => {
       if (select.value) {
         entry.mediaFolder = select.value;
