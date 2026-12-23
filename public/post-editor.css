@@ -32,7 +32,7 @@
 }
 
 .post-editor-bar {
-  position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  position: sticky; top: var(--header-h, 0px); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
   margin: -4px 0 14px; padding: 10px 0; background: #fff; border-bottom: 1px solid var(--line);
 }
 .post-save-state { flex: 1; min-width: 160px; color: var(--muted); }
@@ -52,7 +52,7 @@
 .post-editor legend { padding: 0 6px; font-weight: 700; }
 .post-editor fieldset > label:has(> input[type=radio]) { display: flex; align-items: center; gap: 8px; font-weight: 500; }
 .post-toolbar {
-  position: sticky; top: 58px; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px;
+  position: sticky; top: calc(var(--header-h, 0px) + 58px); z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px;
   border: 1px solid var(--line); border-radius: 10px; background: #f8fafc;
 }
 .post-toolbar :is(button, select, .post-color) { min-height: 32px; min-width: 32px; padding: 4px 8px; font-size: 14px; }

@@ -34,11 +34,24 @@ button {
   background: none;
   padding: 0;
 }
+/* The header stays at the top of the screen while scrolling, on every page and size. */
+:root { --header-h: 86px; }
+@media (max-width: 720px) { :root { --header-h: 70px; } }
+html { scroll-padding-top: var(--header-h); }
 header {
   background: white;
   position: relative;
   z-index: 2;
 }
+body > header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  box-shadow: 0 1px 0 #11274014;
+}
+/* Chinese characters read smaller than Latin letters at the same size. */
+html[lang="zh-Hans"] .bar { font-size: 19px; }
+@media (max-width: 720px) { html[lang="zh-Hans"] .bar { font-size: 16px; } }
 .bar,
 .brand,
 nav,
@@ -1188,7 +1201,7 @@ body:has(.student-login[open]) { overflow: hidden; }
 }
 .console aside {
   position: sticky;
-  top: 20px;
+  top: calc(var(--header-h) + 20px);
   padding: 20px 14px;
 }
 @media (min-width: 801px) {
