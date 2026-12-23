@@ -51,6 +51,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
   let dead = false;
   let publishing = false;
   let pendingUploads = 0;
+  let eventEditorOpen = false;
   let frameRequest;
   let frameFocus = "top";
   let draftTimer;
@@ -270,6 +271,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
   }
 
   function changed() {
+    if (eventEditorOpen) return;
     dirty = true;
     setStatus("Saving draft…");
     clearTimeout(draftTimer);
@@ -764,6 +766,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     const directory = type === "directory";
     const grouped = eventsOnly && type === "calendar";
     const add = button(grouped ? t("+ Add event", "+ 添加活动") : "+ Add " + name, () => {
+      if (grouped) return draw(items.length, newItem(type));
       if (directory) items[blockId("entry")] = { title: ["New entry", "新项目"], body: ["", ""], link: "" };
       else items.push(newItem(type));
       draw(keys().length - 1);
@@ -782,13 +785,14 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       return Object.keys(items);
     }
 
-    function draw(open = -1) {
+    function draw(open = -1, newEvent) {
       list.replaceChildren();
       let entries = keys().map((key, index) => ({ key, entry: items[key], index }));
       const sections = new Map();
       if (grouped) {
         const { upcoming, past } = groupEvents(items, new Date(), true);
         const undated = items.filter(event => !validDay(event.day));
+        if (newEvent) undated.push(newEvent);
         entries = [];
         for (const [groupKey, heading, events] of [
           ["upcoming", t("Upcoming Events", "即将举行的活动"), upcoming],
@@ -801,7 +805,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
           if (!events.length) section.append(node("p", "builder-event-empty", t("No events.", "暂无活动。")));
           list.append(section);
           sections.set(groupKey, { section, terms: new Map() });
-          for (const entry of events) entries.push({ entry, index: items.indexOf(entry), groupKey });
+          for (const entry of events) entries.push({ entry, index: entry === newEvent ? items.length : items.indexOf(entry), groupKey });
         }
       }
       add.disabled = Object.keys(items).length >= max;
@@ -832,7 +836,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
           draw();
           changed();
         });
-        function buildFields() {
+        function buildFields(entry) {
           const contents = node("div", "builder-item-fields");
           if (!grouped) contents.append(actions);
           if (type === "gallery") {
@@ -926,6 +930,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
             terms.set(term, termSection);
           }
           const row = node("div", "builder-event-row");
+          row.dataset.eventIndex = index;
           row.append(node("span", "", itemTitle()));
           const controls = node("div", "builder-event-row-actions");
           const edit = button(t("Edit", "编辑"), openEditor);
@@ -943,20 +948,46 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
             const top = node("header", "builder-event-dialog-header");
             top.append(node("h2", "", heading));
             if (namedEvent(entry)) top.append(node("p", "", title(entry.title)));
-            const footer = node("footer", "builder-event-dialog-footer");
-            footer.append(button(t("Done", "完成"), () => dialog.close(), "builder-primary"));
-            const body = buildFields();
+            const editing = structuredClone(entry);
+            const footer = node("div", "builder-event-dialog-footer");
+            const message = node("span", "builder-event-dialog-status");
+            message.setAttribute("role", "status");
+            function closeEditor(result) {
+              if (pendingUploads) {
+                message.textContent = t("Wait for the upload to finish.", "请等待上传完成。");
+                return;
+              }
+              dialog.close(result);
+            }
+            footer.append(
+              message,
+              button(t("Cancel", "取消"), () => closeEditor("cancel"), "builder-event-cancel"),
+              button(t("Save", "保存"), () => closeEditor("save"), "builder-primary"),
+            );
+            eventEditorOpen = true;
+            const body = buildFields(editing);
             body.classList.add("builder-event-dialog-body");
             dialog.append(top, body, footer);
             inspector.append(dialog);
+            dialog.addEventListener("cancel", event => {
+              event.preventDefault();
+              closeEditor("cancel");
+            });
             dialog.addEventListener("close", () => {
+              eventEditorOpen = false;
+              if (dialog.returnValue === "save") {
+                items[index] = editing;
+                changed();
+              }
               dialog.remove();
               draw();
+              const trigger = list.querySelector(`[data-event-index="${index}"] .builder-event-row-actions button`) || add;
+              trigger.focus({ preventScroll: true });
             }, { once: true });
             dialog.showModal();
           }
         } else {
-          details.append(summary, buildFields());
+          details.append(summary, buildFields(entry));
           list.append(details);
         }
 

@@ -905,3 +905,39 @@
   gap: 10px;
   padding: 12px;
 }
+
+.builder-event-dialog {
+  font-size: 16px;
+}
+.builder-event-dialog-header h2 {
+  font-size: 25px;
+}
+.builder .builder-event-dialog :is(input, select, textarea, button, summary, legend) {
+  font-size: 16px;
+}
+.builder .builder-event-dialog .builder-field > span,
+.builder .builder-event-dialog .builder-event-folder .builder-event-note {
+  font-size: 14px;
+}
+.builder-event-dialog-footer {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.builder-event-dialog-footer button {
+  min-height: 42px;
+}
+.builder-event-dialog-status {
+  margin-right: auto;
+  color: var(--muted);
+}
+.builder-event-dialog-status:empty {
+  display: none;
+}
+.builder-event-dialog .builder-event-cancel {
+  padding: 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--ink);
+}
