@@ -19,6 +19,10 @@ Posts are articles, such as recaps and announcements, that are often first writt
 
 In **All posts**, use **Duplicate** to copy a post as a new draft, or **Delete** to remove one. Deleting a published post requires publish permission. Editors without publish permission can save drafts only.
 
+### Pinned posts · 置顶
+
+In **All posts**, choose **Pin (置顶)** to put a post at the front of the home Posts row, ahead of newer posts. It gets a 📌 badge on its card. Up to **2** posts can be pinned. When two are pinned, the other **Pin** buttons turn grey until you **Unpin** one. If both are pinned, the one pinned most recently comes first. Pinning needs publish permission, because it changes the public home page. Draft and scheduled posts can be pinned too. They only show on the home page once published, and until then they still use one of the two slots. Deleting a pinned post frees its slot.
+
 The editor shows the article in the same 677px column as the published post, so what you see while editing matches the post page. Publishing, cover and detail settings sit above the editor. Images you upload or import stay private until the post is published or scheduled. The editor, cover box and preview show them through your admin sign-in, and the saved post keeps the normal `/media/…` address.
 
 The toolbar has paragraph styles, bold, italic, underline, strikethrough, text and highlight colors, alignment, lists, links, images, a divider, clear formatting, and undo and redo. **</>** switches to HTML source mode, with **Copy HTML** and **Download .html** for export. Source changes are cleaned when you switch back to the visual editor or save.

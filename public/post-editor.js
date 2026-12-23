@@ -108,6 +108,7 @@ export function mountPosts(panel, { access, t, lang }) {
     "too-large": t("This post is too large to save. Remove some content or split it into two posts.", "文章内容过大，请删减内容或拆分为两篇。"),
     missing: t("This post no longer exists.", "该文章已不存在。"),
     invalid: t("Check the highlighted field.", "请检查标出的字段。"),
+    "pin-limit": t("Two posts are already pinned. Unpin one first.", "已有两篇置顶文章，请先取消一篇置顶。"),
   };
   const message = (error) => errors[error.message] || t("Could not save. Please try again.", "保存失败，请重试。");
 
@@ -122,7 +123,7 @@ export function mountPosts(panel, { access, t, lang }) {
     leave = () => true;
     panel.className = "posts-admin";
     panel.innerHTML = `<div class="posts-heading"><div><h2>${t("Posts", "文章")}</h2>
-      <p>${t("Newest posts appear first on the home page, below Upcoming Events.", "最新文章会显示在首页“近期活动”下方，最新的在最左边。")}</p></div>
+      <p>${t("Posts appear on the home page below Upcoming Events: pinned posts first (up to 2), then the newest.", "文章显示在首页“近期活动”下方：置顶文章（最多 2 篇）在最左边，其余按最新排列。")}</p></div>
       <button type="button" class="btn" data-new>${t("New post", "新建文章")}</button></div>
       <p role="status" class="posts-notice">${esc(notice)}</p>
       <div class="posts-list" aria-busy="true">${t("Loading posts…", "正在加载文章…")}</div>`;
@@ -140,17 +141,22 @@ export function mountPosts(panel, { access, t, lang }) {
       list.innerHTML = `<p class="posts-empty">${t("No posts yet. Create one, or paste an article from Xiumi or a WeChat Official Account.", "还没有文章。新建一篇，或从秀米、微信公众号粘贴文章。")}</p>`;
       return;
     }
+    const pinnedCount = data.items.filter((item) => item.pinned).length;
     list.innerHTML = data.items.map((post) => {
       const state = statusLabel(post, data.now);
+      const pinBlocked = !access.publish || (!post.pinned && pinnedCount >= 2);
       const live = state.key === "published";
       return `<article class="posts-row" data-id="${post.id}">
         <div class="posts-thumb">${post.cover ? `<img src="${esc(post.cover)}" alt="" loading="lazy">` : ""}</div>
-        <div class="posts-info"><h3>${esc(post.title)}</h3>${post.subtitle ? `<p>${esc(post.subtitle)}</p>` : ""}
+        <div class="posts-info"><h3>${post.pinned ? `<span class="posts-pin" title="${t("Pinned", "置顶")}">📌</span> ` : ""}${esc(post.title)}</h3>${post.subtitle ? `<p>${esc(post.subtitle)}</p>` : ""}
+          ${post.pinned ? `<span class="posts-chip pinned">${t("Pinned", "置顶")}${live ? "" : t(" · not shown until published", " · 发布后才显示")}</span>` : ""}
           <span class="posts-chip ${state.key}">${esc(state.text)}</span>
           ${post.externalImages ? `<span class="posts-chip warning">${t(`${post.externalImages} external images`, `${post.externalImages} 张外链图片`)}</span>` : ""}
           ${post.embedUrl ? `<span class="posts-chip">H5</span>` : ""}</div>
         <div class="posts-actions">
           <button type="button" data-edit>${t("Edit", "编辑")}</button>
+          <button type="button" data-pin aria-pressed="${post.pinned}" ${pinBlocked ? "disabled" : ""}
+            title="${!access.publish ? t("Needs publish permission", "需要发布权限") : pinBlocked ? t("Two posts are already pinned", "已有两篇置顶文章") : ""}">${post.pinned ? t("Unpin", "取消置顶") : t("Pin", "置顶")}</button>
           <button type="button" data-copy>${t("Duplicate", "复制")}</button>
           ${live ? `<a href="${postUrl(lang, post.slug)}" target="_blank" rel="noopener">${t("View", "查看")} ↗</a>` : ""}
           <button type="button" data-delete ${post.status === "published" && !access.publish ? "disabled" : ""}>${t("Delete", "删除")}</button>
@@ -160,6 +166,16 @@ export function mountPosts(panel, { access, t, lang }) {
       const post = data.items.find((item) => item.id === row.dataset.id);
       const status = panel.querySelector(".posts-notice");
       row.querySelector("[data-edit]").onclick = () => showEditor(post.id);
+      row.querySelector("[data-pin]").onclick = async (event) => {
+        event.target.disabled = true;
+        try {
+          await request("posts", { action: "pin", id: post.id, pinned: !post.pinned });
+          showList(post.pinned ? t("Post unpinned.", "已取消置顶。") : t("Post pinned to the front of the home page.", "文章已置顶到首页最前面。"));
+        } catch (error) {
+          status.textContent = message(error);
+          event.target.disabled = false;
+        }
+      };
       row.querySelector("[data-copy]").onclick = async (event) => {
         event.target.disabled = true;
         status.textContent = t("Duplicating…", "正在复制…");

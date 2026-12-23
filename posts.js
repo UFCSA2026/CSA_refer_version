@@ -23,17 +23,25 @@ export const postsSchema = `CREATE TABLE IF NOT EXISTS ufcsa_posts (
   author TEXT NOT NULL,
   created INTEGER NOT NULL,
   updated INTEGER NOT NULL,
-  external_images INTEGER NOT NULL DEFAULT 0
+  external_images INTEGER NOT NULL DEFAULT 0,
+  pinned INTEGER
 )`;
+
+// Up to this many posts can be pinned to the front of the home Posts row.
+export const pinLimit = 2;
 
 export async function preparePosts(db) {
   await db.batch([
     db.prepare(postsSchema),
     db.prepare("CREATE INDEX IF NOT EXISTS posts_public ON ufcsa_posts(status, publish_at DESC)"),
   ]);
+  // Tables made before pinning existed get the column here.
+  await db.prepare("ALTER TABLE ufcsa_posts ADD COLUMN pinned INTEGER").run().catch((error) => {
+    if (!/duplicate column/i.test(error.message)) throw error;
+  });
 }
 
-const listColumns = "id, slug, title, subtitle, summary, cover, cover_alt, embed_url, status, publish_at, author, created, updated, external_images";
+const listColumns = "id, slug, title, subtitle, summary, cover, cover_alt, embed_url, status, publish_at, author, created, updated, external_images, pinned";
 const uuid = (value) => typeof value === "string" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value);
 const limited = (value, max) => typeof value === "string" && value.length <= max && !value.includes("\0");
 const imageField = (value) => value === "" || Boolean(mediaId(value)) || /^\/[\w\-./]+$/.test(value) || /^https:\/\/[^\s"]+$/.test(value);
@@ -44,7 +52,7 @@ function view(row, full = false) {
     id: row.id, slug: row.slug, title: row.title, subtitle: row.subtitle, summary: row.summary,
     cover: row.cover, coverAlt: row.cover_alt, embedUrl: row.embed_url, status: row.status,
     publishAt: row.publish_at, created: row.created, updated: row.updated,
-    externalImages: row.external_images,
+    externalImages: row.external_images, pinned: Boolean(row.pinned),
   };
   if (full) post.body = row.body;
   return post;
@@ -66,7 +74,7 @@ export async function posts(request, storage, db, ready) {
     if (path === "/api/posts") {
       const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || 12, 1), 50);
       const { results } = await db.prepare(`SELECT ${listColumns} FROM ufcsa_posts
-        WHERE status='published' AND publish_at<=? ORDER BY publish_at DESC, created DESC LIMIT ?`).bind(now, limit).all();
+        WHERE status='published' AND publish_at<=? ORDER BY pinned IS NULL, pinned DESC, publish_at DESC, created DESC LIMIT ?`).bind(now, limit).all();
       return reply({ items: results.map((row) => publicView(row)) });
     }
     const slug = decodeURIComponent(path.slice("/api/posts/".length));
@@ -84,7 +92,7 @@ export async function posts(request, storage, db, ready) {
   await ready();
   if (request.method === "GET") {
     if (path === "/api/posts") {
-      const { results } = await db.prepare(`SELECT ${listColumns} FROM ufcsa_posts ORDER BY COALESCE(publish_at, updated) DESC LIMIT 500`).all();
+      const { results } = await db.prepare(`SELECT ${listColumns} FROM ufcsa_posts ORDER BY pinned IS NULL, pinned DESC, COALESCE(publish_at, updated) DESC LIMIT 500`).all();
       return reply({ items: results.map((row) => view(row)), now: Date.now() });
     }
     const id = path.slice("/api/posts/".length);
@@ -95,6 +103,25 @@ export async function posts(request, storage, db, ready) {
   if (request.method !== "POST" || path !== "/api/posts") return reply(null, 405);
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") return reply({ error: "invalid" }, 400);
+  if (body.action === "pin") {
+    if (!uuid(body.id) || typeof body.pinned !== "boolean") return reply({ error: "invalid" }, 400);
+    // Pinning changes the public home page, so it needs publish rights.
+    if (!access.publish) return reply({ error: "publish" }, 403);
+    const row = await db.prepare("SELECT id, title, pinned FROM ufcsa_posts WHERE id=?").bind(body.id).first();
+    if (!row) return reply({ error: "missing" }, 404);
+    if (body.pinned && !row.pinned) {
+      // The count and the update run as one statement, so two editors can't pass the limit together.
+      const result = await db.prepare(`UPDATE ufcsa_posts SET pinned=? WHERE id=? AND pinned IS NULL
+        AND (SELECT COUNT(*) FROM ufcsa_posts WHERE pinned IS NOT NULL) < ?`).bind(Date.now(), row.id, pinLimit).run();
+      if (!result.meta.changes) return reply({ error: "pin-limit" }, 409);
+    } else if (!body.pinned && row.pinned) {
+      await db.prepare("UPDATE ufcsa_posts SET pinned=NULL WHERE id=?").bind(row.id).run();
+    }
+    if (body.pinned !== Boolean(row.pinned)) {
+      await storage.transaction((tx) => logActivity(tx, credentials.user, body.pinned ? "Pinned post" : "Unpinned post", row.title));
+    }
+    return reply({ pinned: body.pinned });
+  }
   if (body.action === "delete" || body.action === "duplicate") {
     if (!uuid(body.id)) return reply({ error: "invalid" }, 400);
     const row = await db.prepare("SELECT * FROM ufcsa_posts WHERE id=?").bind(body.id).first();

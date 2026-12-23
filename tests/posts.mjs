@@ -76,6 +76,25 @@ const page = await request("/en/posts/" + slug);
 assert.match(page, /<title>UFCSA \| Mid-Autumn Gala/);
 await request("/en/posts/missing-" + slug, null, null, 404);
 
+// Up to two posts can be pinned; pinned posts lead the list. Clear pins left by earlier runs first.
+const pinsBefore = (await request("/api/posts?admin=1", owner)).items.filter((post) => post.pinned);
+for (const post of pinsBefore) await request("/api/posts", owner, { action: "pin", id: post.id, pinned: false });
+await request("/api/posts", null, { action: "pin", id: live.post.id, pinned: true }, 401);
+const older = (await request("/api/posts")).items.find((post) => post.slug !== slug);
+const olderId = (await request("/api/posts?admin=1", owner)).items.find((post) => post.slug === older.slug).id;
+await request("/api/posts", owner, { action: "pin", id: olderId, pinned: true });
+let pinned = (await request("/api/posts")).items;
+assert.equal(pinned[0].slug, older.slug, "pinned post leads the list");
+assert.equal(pinned[0].pinned, true);
+await request("/api/posts", owner, { action: "pin", id: live.post.id, pinned: true });
+assert.equal((await request("/api/posts")).items[0].slug, slug, "latest pin first");
+const spare = (await request("/api/posts", owner, { ...draft, slug: slug + "-spare" }, 201)).post;
+assert.equal((await request("/api/posts", owner, { action: "pin", id: spare.id, pinned: true }, 409)).error, "pin-limit");
+await request("/api/posts", owner, { action: "delete", id: spare.id });
+for (const id of [olderId, live.post.id]) await request("/api/posts", owner, { action: "pin", id, pinned: false });
+assert.equal((await request("/api/posts")).items[0].slug, slug, "unpinned posts go back to newest first");
+for (const post of pinsBefore) await request("/api/posts", owner, { action: "pin", id: post.id, pinned: true });
+
 // Duplicates start as drafts.
 const copy = await request("/api/posts", owner, { action: "duplicate", id: live.post.id }, 201);
 assert.equal(copy.status, "draft");

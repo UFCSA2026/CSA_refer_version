@@ -106,3 +106,6 @@
 .post-preview-card { display: none; width: 300px; margin: 20px auto; }
 .post-preview-stage.card .post-preview-page { display: none; }
 .post-preview-stage.card .post-preview-card { display: block; }
+.posts-chip.pinned { background: #fff1e6; color: #a63c0a; }
+.posts-pin { font-size: .9em; }
+.posts-actions button[aria-pressed="true"] { border-color: #e7a37c; color: #a63c0a; }

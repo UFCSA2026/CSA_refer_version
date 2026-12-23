@@ -110,6 +110,7 @@ export async function renderArticle(host, html) {
 export function postCard(post, lang) {
   const image = post.cover && mediaUrl(post.cover);
   return `<a class="post-card" href="${postUrl(lang, esc(post.slug))}">
+    ${post.pinned ? `<span class="post-card-pin">${lang === "zh" ? "📌 置顶" : "📌 Pinned"}</span>` : ""}
     <div class="post-card-image">${image ? `<img src="${esc(image)}" alt="${esc(post.coverAlt)}" loading="lazy" decoding="async">`
       : `<span aria-hidden="true">UFCSA</span>`}</div>
     <div class="post-card-text"><h3>${esc(post.title)}</h3>${post.subtitle ? `<p>${esc(post.subtitle)}</p>` : ""}</div>
