@@ -396,13 +396,20 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     if (!dialog.open) dialog.showModal();
   }
 
+  // The Chinese name always reads 佛罗里达大学 / 中国学生会, one part per line.
+  function heroTitle(title) {
+    const school = "佛罗里达大学";
+    if (!zh || !title.startsWith(school) || title.length === school.length) return title;
+    return `<span class="hero-line">${school}</span><span class="hero-line">${title.slice(school.length)}</span>`;
+  }
+
   function hero(slide) {
     const item = slides[slide];
     const explore = visible.has("events") ? `<a class="btn" href="${pageUrl(lang, { slug: "events" })}">${t("Explore Events", "浏览活动")} →</a>` : "";
     const about = visible.has("about") ? `<a class="btn outline" href="${pageUrl(lang, { slug: "about" })}">${t("About Us", "关于我们")}</a>` : "";
     const checkIn = `<button type="button" class="btn outline" data-check-in-preview>${t("New Student Check-In", "新生报到")}</button>`;
     return `${photo(item, true) || photo(data.hero, true)}<div class="wrap intro"><div class="label">${slide ? tr(item.date) : t("University of Florida", "佛罗里达大学")}</div>
-      <h1>${tr(item.title)}</h1><p>${tr(item.body)}</p><div class="actions">${slide ? `<button class="btn" id="more">${t("View details", "查看详情")} →</button>` : explore + about + checkIn}</div></div>
+      <h1>${heroTitle(tr(item.title))}</h1><p>${tr(item.body)}</p><div class="actions">${slide ? `<button class="btn" id="more">${t("View details", "查看详情")} →</button>` : explore + about + checkIn}</div></div>
       ${slides.length > 1 ? `<div class="wrap controls">${slides.map((_, i) => `<button aria-label="${t("Slide", "幻灯片")} ${i + 1}" class="${i === slide ? "on" : ""}"></button>`).join("")}<button aria-label="${t("Previous", "上一张")}">←</button><button aria-label="${t("Next", "下一张")}">→</button></div>` : ""}`;
   }
 

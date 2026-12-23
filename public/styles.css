@@ -630,6 +630,10 @@ summary {
 :lang(zh) .intro h1 {
   max-width: min(6em, 100%);
 }
+/* Two fixed lines: the box is as wide as the longer line, never wider. */
+:lang(zh) .intro h1:has(.hero-line) { max-width: none; width: fit-content; letter-spacing: 0; }
+.hero-line { display: block; white-space: nowrap; }
+@media (max-width: 720px) { :lang(zh) .intro h1:has(.hero-line) { font-size: min(12.5vw, 52px); } }
 @media (min-width: 721px) {
   .intro h1 {
     max-width: min(670px, 60%);
@@ -639,6 +643,7 @@ summary {
   :lang(zh) .intro h1 {
     max-width: min(6em, 60%);
   }
+  :lang(zh) .intro h1:has(.hero-line) { font-size: clamp(52px, 5.4vw, 88px); }
   .intro .actions {
     max-width: min(680px, 70%);
   }
