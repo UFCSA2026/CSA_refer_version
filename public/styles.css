@@ -182,6 +182,10 @@ summary:hover {
 .intro {
   padding: 68px 0 40px;
 }
+/* Sit a little left of the header's column on wide screens. */
+@media (min-width: 1151px) {
+  .wrap.intro { width: min(90%, 1340px); }
+}
 .label,
 small {
   text-transform: uppercase;
