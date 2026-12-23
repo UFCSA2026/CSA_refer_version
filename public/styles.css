@@ -2155,10 +2155,10 @@ dialog.check-in-preview {
 .post-feed-row {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: clamp(220px, 26%, 300px);
-  gap: clamp(14px, 2vw, 24px);
+  grid-auto-columns: clamp(280px, 38%, 440px);
+  gap: clamp(16px, 2vw, 28px);
   justify-content: start;
-  width: min(86%, 1060px);
+  width: min(90%, 1200px);
   margin: auto;
   padding: 6px 2px 18px;
   overflow-x: auto;
@@ -2183,12 +2183,12 @@ dialog.check-in-preview {
 .post-card-image { aspect-ratio: 16 / 9; background: var(--blue); display: grid; place-items: center; overflow: hidden; }
 .post-card-image img { width: 100%; height: 100%; object-fit: cover; }
 .post-card-image span { color: #ffffff99; font: bold 22px Georgia, serif; letter-spacing: .08em; }
-.post-card-text { padding: 14px 16px 18px; }
-.post-card-text h3 { margin: 0; color: var(--blue); font: bold 18px/1.3 Georgia, "Songti SC", serif; }
+.post-card-text { padding: 18px 22px 22px; }
+.post-card-text h3 { margin: 0; color: var(--blue); font: bold 21px/1.35 Georgia, "Songti SC", serif; }
 .post-card-text p {
   margin: 6px 0 0;
   color: #405571;
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.45;
   white-space: normal;
   display: -webkit-box;
@@ -2197,8 +2197,9 @@ dialog.check-in-preview {
   overflow: hidden;
 }
 @media (max-width: 700px) {
-  .post-feed-row { grid-auto-columns: min(72%, 260px); width: 92%; }
-  .post-card-text h3 { font-size: 16px; }
+  .post-feed-row { grid-auto-columns: min(84%, 340px); width: 92%; }
+  .post-card-text { padding: 14px 16px 18px; }
+  .post-card-text h3 { font-size: 17px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .post-card { transition: none; }
