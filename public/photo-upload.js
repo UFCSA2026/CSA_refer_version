@@ -11,17 +11,16 @@ export async function reviewImage(file, { aspect = null, t = translate } = {}) {
   dialog.setAttribute("aria-label", t("Preview and crop photo", "预览与裁剪图片"));
   dialog.innerHTML = `<div class="photo-review-heading"><h2>${t("Preview and crop photo", "预览与裁剪图片")}</h2>
     <button type="button" data-cancel aria-label="${t("Cancel", "取消")}">×</button></div>
-    <p>${t("Drag to position the photo, then adjust the crop and zoom.", "拖动图片调整位置，选择裁剪比例并调整缩放。")}</p>
-    <div class="photo-review-frame"><canvas></canvas></div>
+    <p>${t("Drag to move. Pinch or scroll over the photo to zoom.", "拖动图片调整位置，双指捏合或滚动鼠标滚轮缩放。")}</p>
+    <div class="photo-review-frame"><canvas tabindex="0" role="img" aria-label="${t("Crop preview. Arrow keys move the photo. Plus and minus zoom.", "裁剪预览。方向键移动图片，加减键缩放。")}"></canvas><div class="photo-review-grid" aria-hidden="true"></div></div>
+    <div class="photo-review-zoom"><button type="button" data-zoom-out aria-label="${t("Zoom out", "缩小")}">−</button>
+      <output data-zoom-level>100%</output><button type="button" data-zoom-in aria-label="${t("Zoom in", "放大")}">+</button></div>
     <div class="photo-review-controls">
       <label>${t("Crop shape", "裁剪比例")}<select data-aspect>
         <option value="original">${t("Original ratio", "原图比例")}</option>
         <option value="1">1:1</option><option value="1.3333333333333333">4:3</option>
         <option value="1.7777777777777777">16:9</option><option value="0.75">3:4</option>
       </select></label>
-      <label>${t("Horizontal position", "水平位置")}<input data-x type="range" min="0" max="100" value="50"></label>
-      <label>${t("Vertical position", "垂直位置")}<input data-y type="range" min="0" max="100" value="50"></label>
-      <label>${t("Zoom", "缩放")}<input data-zoom type="range" min="100" max="300" value="100"></label>
     </div>
     <p>${t("Your original file stays on your computer. The edited copy will be uploaded.", "电脑中的原文件会保留，上传的是编辑后的副本。")}</p>
     ${file.type === "image/gif" ? `<p>${t("Cropping a GIF saves a still image. Choose Use original to keep the animation.", "裁剪 GIF 会保存为静态图片。选择使用原图可保留动画。")}</p>` : ""}
@@ -33,9 +32,10 @@ export async function reviewImage(file, { aspect = null, t = translate } = {}) {
   const canvas = dialog.querySelector("canvas");
   const frame = dialog.querySelector(".photo-review-frame");
   const shape = dialog.querySelector("[data-aspect]");
-  const x = dialog.querySelector("[data-x]");
-  const y = dialog.querySelector("[data-y]");
-  const zoom = dialog.querySelector("[data-zoom]");
+  const view = { x: bitmap.width / 2, y: bitmap.height / 2, zoom: 1 };
+  const zoomOut = dialog.querySelector("[data-zoom-out]");
+  const zoomIn = dialog.querySelector("[data-zoom-in]");
+  const zoomLevel = dialog.querySelector("[data-zoom-level]");
   if (aspect) {
     shape.innerHTML = `<option value="${aspect}">${t("Fit this image area", "适合当前图片区域")}</option>`;
     shape.disabled = true;
@@ -45,32 +45,91 @@ export async function reviewImage(file, { aspect = null, t = translate } = {}) {
     const ratio = shape.value === "original" ? bitmap.width / bitmap.height : Number(shape.value);
     let width = bitmap.width, height = width / ratio;
     if (height > bitmap.height) { height = bitmap.height; width = height * ratio; }
-    width /= Number(zoom.value) / 100;
-    height /= Number(zoom.value) / 100;
-    rectangle = [(bitmap.width - width) * Number(x.value) / 100,
-      (bitmap.height - height) * Number(y.value) / 100, width, height];
     const scale = Math.min(1, 1000 / width, 650 / height);
     canvas.width = Math.max(1, Math.round(width * scale));
     canvas.height = Math.max(1, Math.round(height * scale));
+    width /= view.zoom;
+    height /= view.zoom;
+    view.x = Math.max(width / 2, Math.min(bitmap.width - width / 2, view.x));
+    view.y = Math.max(height / 2, Math.min(bitmap.height - height / 2, view.y));
+    rectangle = [view.x - width / 2, view.y - height / 2, width, height];
     frame.style.aspectRatio = ratio;
     canvas.getContext("2d").drawImage(bitmap, ...rectangle, 0, 0, canvas.width, canvas.height);
+    zoomLevel.textContent = Math.round(view.zoom * 100) + "%";
+    zoomOut.disabled = view.zoom <= 1;
+    zoomIn.disabled = view.zoom >= 3;
   }
-  for (const control of [shape, x, y, zoom]) control.oninput = draw;
-  let pointer;
+  const pointers = new Map();
+  let gesture;
+  function pointerGeometry() {
+    const points = [...pointers.values()].slice(0, 2);
+    const first = points[0], second = points[1] || first;
+    return { x: (first.x + second.x) / 2, y: (first.y + second.y) / 2,
+      distance: Math.hypot(second.x - first.x, second.y - first.y) };
+  }
+  function beginGesture() {
+    gesture = pointers.size ? { ...pointerGeometry(), rectangle: [...rectangle],
+      zoom: view.zoom, bounds: canvas.getBoundingClientRect() } : null;
+    frame.classList.toggle("is-adjusting", pointers.size > 0);
+  }
+  function zoomAt(factor, clientX, clientY) {
+    const bounds = canvas.getBoundingClientRect();
+    const x = clientX === undefined ? .5 : (clientX - bounds.left) / bounds.width;
+    const y = clientY === undefined ? .5 : (clientY - bounds.top) / bounds.height;
+    const previous = view.zoom;
+    view.zoom = Math.max(1, Math.min(3, previous * factor));
+    const scale = previous / view.zoom;
+    view.x += (x - .5) * rectangle[2] * (1 - scale);
+    view.y += (y - .5) * rectangle[3] * (1 - scale);
+    draw();
+    beginGesture();
+  }
+  shape.oninput = () => { draw(); beginGesture(); };
   canvas.onpointerdown = event => {
-    pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, originalX: Number(x.value), originalY: Number(y.value) };
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    event.preventDefault();
+    canvas.focus({ preventScroll: true });
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     canvas.setPointerCapture(event.pointerId);
+    beginGesture();
   };
   canvas.onpointermove = event => {
-    if (pointer?.id !== event.pointerId) return;
-    const horizontalRoom = bitmap.width - rectangle[2], verticalRoom = bitmap.height - rectangle[3];
-    if (horizontalRoom > 0) x.value = Math.max(0, Math.min(100, pointer.originalX -
-      (event.clientX - pointer.x) * rectangle[2] / canvas.clientWidth / horizontalRoom * 100));
-    if (verticalRoom > 0) y.value = Math.max(0, Math.min(100, pointer.originalY -
-      (event.clientY - pointer.y) * rectangle[3] / canvas.clientHeight / verticalRoom * 100));
+    if (!pointers.has(event.pointerId) || !gesture) return;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const current = pointerGeometry();
+    view.zoom = gesture.distance > 0 ?
+      Math.max(1, Math.min(3, gesture.zoom * current.distance / gesture.distance)) : gesture.zoom;
+    const [left, top, width, height] = gesture.rectangle;
+    const anchorX = left + (gesture.x - gesture.bounds.left) / gesture.bounds.width * width;
+    const anchorY = top + (gesture.y - gesture.bounds.top) / gesture.bounds.height * height;
+    const scale = gesture.zoom / view.zoom;
+    view.x = anchorX + (.5 - (current.x - gesture.bounds.left) / gesture.bounds.width) * width * scale;
+    view.y = anchorY + (.5 - (current.y - gesture.bounds.top) / gesture.bounds.height) * height * scale;
     draw();
   };
-  canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = () => { pointer = null; };
+  canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = event => {
+    pointers.delete(event.pointerId);
+    beginGesture();
+  };
+  canvas.addEventListener("wheel", event => {
+    event.preventDefault();
+    const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? canvas.clientHeight : 1);
+    zoomAt(Math.exp(-Math.max(-200, Math.min(200, delta)) * .003), event.clientX, event.clientY);
+  }, { passive: false });
+  canvas.onkeydown = event => {
+    const moves = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
+    if (moves[event.key]) {
+      event.preventDefault();
+      view.x += moves[event.key][0] * rectangle[2] * .04;
+      view.y += moves[event.key][1] * rectangle[3] * .04;
+      draw();
+    } else if (["+", "=", "-"].includes(event.key)) {
+      event.preventDefault();
+      zoomAt(event.key === "-" ? 1 / 1.15 : 1.15);
+    }
+  };
+  zoomOut.onclick = () => zoomAt(1 / 1.15);
+  zoomIn.onclick = () => zoomAt(1.15);
   document.body.append(dialog);
   draw();
   return new Promise((resolve, reject) => {
@@ -89,9 +148,10 @@ export async function reviewImage(file, { aspect = null, t = translate } = {}) {
     dialog.querySelectorAll("[data-cancel]").forEach(button => button.onclick = () => finish(null));
     dialog.querySelector("[data-original]").onclick = () => finish(file);
     dialog.querySelector("[data-reset]").onclick = () => {
-      x.value = y.value = 50; zoom.value = 100;
+      Object.assign(view, { x: bitmap.width / 2, y: bitmap.height / 2, zoom: 1 });
       if (!aspect) shape.value = "original";
       draw();
+      beginGesture();
     };
     dialog.querySelector("[data-apply]").onclick = async event => {
       event.currentTarget.disabled = true;
