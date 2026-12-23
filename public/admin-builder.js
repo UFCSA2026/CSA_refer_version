@@ -28,7 +28,7 @@ function move(items, from, to) {
 const itemNames = { sponsor: "partner", events: "event", calendar: "event", gallery: "photo", resources: "resource", directory: "entry" };
 const icons = { story: "¶", events: "◇", gallery: "▧", resources: "↗", builtin: "▤" };
 
-export async function mountBuilder(root, { site, token, lang, signOut, access }) {
+export async function mountBuilder(root, { site, token, lang, signOut, access, eventsOnly = false }) {
   const auth = { Authorization: "Bearer " + token };
   const storageKey = "ufcsa-editor-draft:" + token.slice(0, token.lastIndexOf("."));
   let saved;
@@ -45,8 +45,8 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
   let draft = structuredClone(restored || site.data);
   draft.layout = layoutFor(draft);
   let version = site.version;
-  let pageId = "";
-  let selected = "page";
+  let pageId = eventsOnly ? draft.layout.pages.find(page => page.slug === "events").id : "";
+  let selected = eventsOnly ? "calendar" : "page";
   let dirty = Boolean(local);
   let dead = false;
   let publishing = false;
@@ -58,7 +58,8 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
   const photoControls = new WeakMap();
   const photoNames = new Map();
   const studio = node("div", "builder");
-  studio.dataset.pane = "preview";
+  studio.dataset.pane = eventsOnly ? "inspector" : "preview";
+  studio.classList.toggle("builder-events-only", eventsOnly);
   studio.innerHTML = `
     <div class="builder-bar">
       <div class="builder-brand"><img src="/csa.svg" alt=""><div><strong>UFCSA</strong><span>Website editor</span></div></div>
@@ -131,8 +132,8 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     historyDialog(studio, auth, access.admins, (data) => {
       draft = structuredClone(data);
       draft.layout = layoutFor(draft);
-      pageId = "";
-      selected = "page";
+      pageId = eventsOnly ? draft.layout.pages.find(page => page.slug === "events").id : "";
+      selected = eventsOnly ? "calendar" : "page";
       refresh("top","preview");
       loadPhotos();
       changed();
@@ -164,11 +165,11 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     control.onclick = () => { stage.dataset.device = control.dataset.device; resizePreview(); updatePreviewBar(); };
 
   const stageSize = new ResizeObserver(resizePreview);
-  stageSize.observe(stage);
+  if (!eventsOnly) stageSize.observe(stage);
   const observerEvents = new AbortController();
   window.addEventListener("message", receiveFrame, { signal: observerEvents.signal });
   window.addEventListener("pagehide", saveDraft, { signal: observerEvents.signal });
-  frame.src = pageUrl(lang) + "?builder-preview=1";
+  if (!eventsOnly) frame.src = pageUrl(lang) + "?builder-preview=1";
   refresh("top");
   loadPhotos();
   function loadPhotos() {
@@ -256,6 +257,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
   }
 
   function queueFrame(focus) {
+    if (eventsOnly) return;
     if (focus) frameFocus = focus;
     cancelAnimationFrame(frameRequest);
     frameRequest = requestAnimationFrame(() => {
@@ -379,6 +381,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
   }
 
   function refresh(focus, pane = studio.dataset.pane) {
+    if (eventsOnly) return drawInspector();
     drawOutline();
     drawInspector();
     choosePane(pane);
@@ -448,7 +451,8 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     const entry = block();
     inspector.replaceChildren();
     if (selected === "calendar" && page()?.calendar) {
-      heading("Event calendar", "Home & Events");
+      heading(eventsOnly ? (lang === "zh" ? "活动" : "Events") : "Event calendar",
+        eventsOnly ? (lang === "zh" ? "编辑活动并发布到网站。" : "Edit events here. Publish site applies the shared website draft.") : "Home & Events");
       calendarEditor(inspector);
       return;
     }
@@ -763,7 +767,8 @@ export async function mountBuilder(root, { site, token, lang, signOut, access })
     group.append(node("h3", "", label || { events: "Event cards", calendar: "Dated events", gallery: "Photos", resources: "Resource links", directory: "Directory entries" }[type]));
     if (type === "calendar" || type === "events")
       group.append(node("p", "search-help", "Rename New event / 新活动 to show it on the website."));
-    group.append(list, add);
+    if (eventsOnly && type === "calendar") group.append(add, list);
+    else group.append(list, add);
     draw();
     return group;
 

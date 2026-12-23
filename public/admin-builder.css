@@ -706,3 +706,21 @@
   padding-top: 12px;
 }
 .builder .search-sharing summary { font-size: 14px; }
+
+.builder.builder-events-only {
+  min-height: 0;
+  height: auto;
+  display: block;
+}
+.builder-events-only .builder-workspace {
+  display: block;
+}
+.builder-events-only .builder-inspector {
+  display: block;
+  overflow: visible;
+  border: 0;
+}
+.builder-events-only :is(.builder-outline, .builder-canvas, .builder-panels, .builder-brand),
+.builder-events-only .builder-actions :is(a, [data-signout]) {
+  display: none;
+}

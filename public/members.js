@@ -377,6 +377,9 @@ export async function directory(root, me, t, mediaType) {
     { key: "access", name: t("Website access", "网站权限"), items: [
       menuItem(accounts[1]), tool("roles", t("Role permissions", "角色权限"), access.students),
     ] },
+    { key: "events", name: t("Events", "活动"), items: [
+      tool("events", t("All events", "所有活动"), access.edit),
+    ] },
     { key: "media", name: t("Media Library", "媒体库"), items: [
       tool("library", t("Categories", "分类"), access.edit),
     ] },
@@ -478,7 +481,10 @@ export async function directory(root, me, t, mediaType) {
     };
   }
   let currentTool = null;
+  let closeEditor;
   function selectPanel(tool) {
+    closeEditor?.();
+    closeEditor = undefined;
     currentTool = tool;
     $(".account-panel").hidden = !!tool;
     toolPanel.hidden = !tool;
@@ -514,6 +520,19 @@ export async function directory(root, me, t, mediaType) {
             return settings;
           },
         });
+      } else if (type === "events") {
+        const [{ mountBuilder }, response] = await Promise.all([
+          import("./admin-builder.js"),
+          fetch("/api/site", { cache: "no-store" }),
+        ]);
+        if (!response.ok) throw Error("Could not load events");
+        const site = await response.json();
+        if (!panel.isConnected) return;
+        const dispose = await mountBuilder(panel, {
+          site, access, lang: t("en", "zh"), token: sessionStorage.getItem(sessionKey), eventsOnly: true,
+        });
+        if (panel.isConnected) closeEditor = dispose;
+        else dispose();
       } else if (type === "history") {
         const { mountHistory } = await import("./dashboard-history.js");
         if (panel.isConnected) await mountHistory(panel, t);
