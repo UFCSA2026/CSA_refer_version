@@ -93,7 +93,7 @@ export function showSite(data, options) {
   view.bind?.(main);
 }
 
-export function siteMarkup(data, { lang, page, missing, admin, images = {}, selected, post }) {
+export function siteMarkup(data, { lang, page, missing, admin, images = {}, selected, post, posts }) {
   const zh = lang === "zh";
   const t = (en, cn) => zh ? cn : en;
   const tr = (pair) => esc(pair?.[+zh]);
@@ -224,7 +224,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     const id = block.id;
     const marker = `data-builder-section="${id}"`;
     if (id === "hero") return `<section id="top" ${marker}>${hero(0)}</section>`;
-    if (!page && id === "events") return calendarHtml(calendar, lang, images, undefined, true, postFeedHtml(lang)) || postFeedHtml(lang);
+    if (!page && id === "events") return calendarHtml(calendar, lang, images, undefined, true, postFeedHtml(lang, posts)) || postFeedHtml(lang, posts);
     if (id === "events") return `<section class="wrap block" id="events" ${marker}>
       <div class="label">${t("Campus life", "校园生活")}</div>
       <div class="row"><h2>${block.title ? tr(block.title) : t("Signature Events", "特色活动")}</h2><a href="${page ? csaEventsUrl : pageUrl(lang, { slug: "events" })}">${t("Event updates", "活动动态")} <span class="arrow" aria-hidden="true">→</span></a></div>${imageCards(id, signature)}</section>`;

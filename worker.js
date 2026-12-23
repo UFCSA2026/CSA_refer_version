@@ -312,7 +312,10 @@ export default {
       if (!route)
         return pageResponse(request, env.ASSETS, { searchOrigin, route, excluded });
       try {
-        return await pageResponse(request, env.ASSETS, { searchOrigin, site: published(), route, excluded });
+        // The home page carries its post list so the Posts row doesn't appear after loading.
+        const posts = route.slug ? undefined : env.CMS.getByName("ufcsa").fetch(new Request(new URL("/api/posts?limit=12", url)))
+          .then((response) => (response.ok ? response.json() : null)).catch(() => null);
+        return await pageResponse(request, env.ASSETS, { searchOrigin, site: published(), route, excluded, posts });
       } catch (error) {
         console.error("Public search response failed:", error.message);
         return env.ASSETS.fetch(request);

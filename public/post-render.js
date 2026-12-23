@@ -116,15 +116,30 @@ export function postCard(post, lang) {
   </a>`;
 }
 
-export function postFeedHtml(lang) {
+// The Worker puts the current list in the home page (#post-feed-state), so the row is
+// there on first paint. Later renders reuse the last list while it refreshes.
+let feedItems;
+function knownPosts() {
+  if (feedItems === undefined && typeof document !== "undefined") {
+    try {
+      feedItems = JSON.parse(document.getElementById("post-feed-state")?.textContent || "null")?.items;
+    } catch {
+      feedItems = undefined;
+    }
+  }
+  return feedItems;
+}
+const feedCards = (items, lang) => items.map((post) => `<div role="listitem">${postCard(post, lang)}</div>`).join("");
+
+export function postFeedHtml(lang, items = knownPosts()) {
   const zh = lang === "zh";
-  return `<section class="post-feed" aria-labelledby="post-feed-title" hidden>
+  return `<section class="post-feed" aria-labelledby="post-feed-title"${items?.length ? "" : " hidden"}>
     <div class="wrap post-feed-heading"><h2 id="post-feed-title">${zh ? "最新文章" : "Posts"}</h2></div>
-    <div class="post-feed-row" role="list"></div>
+    <div class="post-feed-row" role="list">${items?.length ? feedCards(items, lang) : ""}</div>
   </section>`;
 }
 
-// Newest posts first, left to right.
+// Newest posts first, left to right. Only touches the row when the list changed.
 export async function mountPostFeed(main, lang) {
   const feed = main.querySelector(".post-feed");
   if (!feed) return;
@@ -132,10 +147,11 @@ export async function mountPostFeed(main, lang) {
     const response = await fetch("/api/posts?limit=12", { cache: "no-store" });
     if (!response.ok) return;
     const { items } = await response.json();
-    if (!feed.isConnected || !items.length) return;
-    feed.querySelector(".post-feed-row").innerHTML = items.map((post) =>
-      `<div role="listitem">${postCard(post, lang)}</div>`).join("");
-    feed.hidden = false;
+    const changed = JSON.stringify(items) !== JSON.stringify(knownPosts());
+    feedItems = items;
+    if (!feed.isConnected || !changed) return;
+    feed.querySelector(".post-feed-row").innerHTML = feedCards(items, lang);
+    feed.hidden = !items.length;
   } catch {
     // The rest of the home page works without posts.
   }

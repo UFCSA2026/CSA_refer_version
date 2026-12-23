@@ -36,9 +36,9 @@ export function excludedPage(pathname) {
   return /^\/(?:(?:en|zh)\/)?(?:admin|account)(?:\/|$)/.test(pathname);
 }
 
-export async function pageResponse(request, assets, { searchOrigin, site, route, excluded }) {
-  const [template, published] = await Promise.all([
-    assets.fetch(new Request(new URL("/", request.url))), site,
+export async function pageResponse(request, assets, { searchOrigin, site, route, excluded, posts }) {
+  const [template, published, feed] = await Promise.all([
+    assets.fetch(new Request(new URL("/", request.url))), site, posts,
   ]);
   if (!template.ok) return template;
   const headOnly = request.method === "HEAD";
@@ -64,13 +64,14 @@ export async function pageResponse(request, assets, { searchOrigin, site, route,
     ${Object.entries(meta.properties).map(([property, value]) =>
       `<meta property="${property}" content="${xml(value)}">`).join("\n    ")}
     ${meta.website ? `<script id="site-schema" type="application/ld+json">${scriptJson(meta.website)}</script>` : ""}`;
-  const view = siteMarkup(data, { lang, page });
+  const view = siteMarkup(data, { lang, page, posts: feed?.items });
   const html = (await template.text())
     .replace(/    <link rel="stylesheet" href="\/(?:admin-builder|media-library)\.css" \/>\n/g, "")
     .replace('<html lang="en">', `<html lang="${lang === "zh" ? "zh-Hans" : "en"}">`)
     .replace(/<title>[^<]*<\/title>/, () => `<title>${xml(meta.title)}</title>`)
     .replace("</head>", () => tags + "</head>")
     .replace(/<(header|main|footer)><\/\1>/g, (_, tag) => `<${tag}>${view[tag]}</${tag}>`)
-    .replace("</body>", () => `<script type="application/json" id="site-state">${scriptJson(published)}</script></body>`);
+    .replace("</body>", () => `<script type="application/json" id="site-state">${scriptJson(published)}</script>${
+      feed ? `<script type="application/json" id="post-feed-state">${scriptJson(feed)}</script>` : ""}</body>`);
   return new Response(html, { status, headers });
 }
