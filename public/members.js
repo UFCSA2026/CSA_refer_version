@@ -45,7 +45,7 @@ export async function api(route, payload) {
     body: JSON.stringify(payload),
   });
   const result = await res.json();
-  if (!res.ok) throw new Error(result?.error || "request");
+  if (!res.ok) throw Object.assign(new Error(result?.error || "request"), { result });
   return result;
 }
 export async function logout() {

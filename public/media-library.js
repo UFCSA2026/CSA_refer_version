@@ -634,6 +634,40 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
       img.alt = t("Preview unavailable", "预览不可用");
     }
   }
+  // Removes a file for good. The server refuses while the website, a draft or a post still uses it.
+  async function removeMedia(row, button, feedback) {
+    const video = row.type.startsWith("video/");
+    const confirmed = await confirmDeletion(
+      video ? t("Remove this video?", "删除此视频？") : t("Remove this photo?", "删除此图片？"),
+      t(
+        `${row.url} will stop working and disappear from the website, including any event gallery. This can't be undone here.`,
+        `${row.url} 将失效并从网站上消失（包括活动相册）。此操作无法在这里撤销。`,
+      ),
+      t,
+    );
+    if (!confirmed) return;
+    button.disabled = true;
+    feedback.textContent = t("Removing…", "正在删除…");
+    try {
+      await api("library", { action: "delete", id: row.id });
+      rows.delete(row.id);
+      render();
+      status.textContent = t("Removed · ", "已删除 · ") + row.url;
+    } catch (error) {
+      button.disabled = false;
+      const where = error.result?.where || [];
+      if (error.message === "media-in-use") {
+        const places = where.map((place) =>
+          place === "live" ? t("the published website", "已发布的网站")
+            : place === "draft" ? t("the website draft", "网站草稿")
+              : t("the post “", "文章“") + place.slice(5) + t("”", "”"));
+        feedback.textContent = t(
+          "Still used on " + places.join(", ") + ". Remove it there first (and publish), then try again.",
+          "仍在" + places.join("、") + "中使用。请先在那里移除（并发布），再删除。",
+        );
+      } else feedback.textContent = t("Could not remove this file. Try again.", "无法删除此文件，请重试。");
+    }
+  }
   function saved(row) {
     search.value = "";
     filter.value = "all";
@@ -710,6 +744,13 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
             ? t("Unpublished", "未公开")
             : t("My draft", "我的草稿"),
       );
+      const canDelete = !select && access.upload && (!row.published || access.publish);
+      if (canDelete) {
+        const remove = action(thumb, "×", () => removeMedia(row, remove, feedback), "media-delete");
+        const name = row.slug || t("this file", "此文件");
+        remove.setAttribute("aria-label", t("Remove from the website: ", "从网站删除：") + name);
+        remove.title = t("Remove from the website", "从网站删除");
+      }
       const info = el(card, "div", "media-info");
       const link = el(
         info,

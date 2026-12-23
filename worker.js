@@ -113,7 +113,7 @@ export class SiteEditor extends DurableObject {
     }
     if (path === "/api/library") {
       const credentials = await sessionCredentials(request);
-      return credentials ? mediaLibrary(db, request, credentials) : reply(null, 401);
+      return credentials ? mediaLibrary(db, request, credentials, this.env) : reply(null, 401);
     }
     if (path === "/api/site" && request.method === "GET") {
       const state = await db.get([

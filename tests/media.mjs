@@ -171,8 +171,26 @@ try {
       "video/" + ext,
     );
   }
+  // Removing a file: unused files go for good; files still used on the site are kept.
+  {
+    const spare = await request("/api/media?library=1&publish=1", owner, photo, 201);
+    assert.equal((await fetch(base + spare.url)).status, 200);
+    await request("/api/library", null, { action: "delete", id: spare.id }, 401);
+    await request("/api/library", owner, { action: "delete", id: spare.id });
+    assert.equal((await fetch(base + spare.url)).status, 404);
+    assert.equal((await fetch(base + spare.url + "?again")).status, 404);
+    await request("/api/library", owner, { action: "delete", id: spare.id }, 403);
+    const used = await request("/api/media?library=1&publish=1", owner, photo, 201);
+    const post = await request("/api/posts", owner, {
+      action: "save", title: "Media delete test", status: "draft", body: `<p><img src="${used.path}" alt=""></p>`,
+    }, 201);
+    const refused = await request("/api/library", owner, { action: "delete", id: used.id }, 409);
+    assert.deepEqual(refused, { error: "media-in-use", where: ["post:Media delete test"] });
+    await request("/api/posts", owner, { action: "delete", id: post.post.id });
+    await request("/api/library", owner, { action: "delete", id: used.id });
+  }
   console.log(
-    "Media permissions, drafts, publication, URL collision and durable aliases passed",
+    "Media permissions, drafts, publication, URL collision, durable aliases and removal passed",
   );
 } finally {
   await account("delete", "viewer");

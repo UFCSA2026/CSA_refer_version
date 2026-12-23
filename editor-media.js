@@ -61,7 +61,7 @@ async function validFolder(db, id) {
   return id === "" || (await folders(db)).some((f) => f.id === id && !f.isCategory);
 }
 
-export async function mediaLibrary(db, request, credentials) {
+export async function mediaLibrary(db, request, credentials, env) {
   const user = credentials.user;
   const access = await checkSession(db, credentials);
   if (!access?.edit) return reply(null, 403);
@@ -145,6 +145,7 @@ export async function mediaLibrary(db, request, credentials) {
     });
   }
   if (!isId(body?.id)) return reply(null, 400);
+  if (body.action === "delete") return deleteMedia(db, env, body.id, credentials);
   return db.transaction(async (tx) => {
     const live = await checkSession(tx, credentials);
     const key = "media:" + body.id;
@@ -177,6 +178,55 @@ export async function mediaLibrary(db, request, credentials) {
     } else return reply(null, 400);
     await tx.put(key, info);
     return reply(card(body.id, info));
+  });
+}
+
+// Where a file is still used: the live site, a current draft, or a post. A file in an
+// event's linked folder is not listed here: removing it just takes it out of the gallery.
+const usesName = (text, names) => names.some((name) => new RegExp("/media/" + name.replace(/[/]/g, "\\/") + "(?![a-z0-9/-])").test(text));
+async function mediaUses(tx, env, id, info) {
+  const names = [id, info.slug, ...(info.names || [])].filter(Boolean);
+  const where = [];
+  const site = await tx.get("site");
+  if (site && usesName(JSON.stringify(site.data), names)) where.push("live");
+  for (const [key, draft] of await tx.list({ prefix: "draft:" }))
+    if (draft.version === (site?.version || 0) && usesName(JSON.stringify(draft.data), names)) {
+      where.push("draft");
+      break;
+    }
+  if (env?.DB) {
+    try {
+      const patterns = names.map((name) => "%/media/" + name + "%");
+      const sql = "SELECT title, cover, body FROM ufcsa_posts WHERE " +
+        patterns.map(() => "cover LIKE ? OR body LIKE ?").join(" OR ") + " LIMIT 50";
+      const { results } = await env.DB.prepare(sql).bind(...patterns.flatMap((pattern) => [pattern, pattern])).all();
+      // LIKE also matches longer names (pic1 inside pic10), so check each row exactly.
+      for (const row of results) if (usesName(row.cover + " " + row.body, names)) where.push("post:" + row.title);
+    } catch (error) {
+      if (!/no such table/i.test(String(error?.message))) throw error;
+    }
+  }
+  return where;
+}
+
+async function deleteMedia(db, env, id, credentials) {
+  const user = credentials.user;
+  return db.transaction(async (tx) => {
+    const live = await checkSession(tx, credentials);
+    const key = "media:" + id;
+    const info = await tx.get(key);
+    if (!live?.edit || !visible(info, user)) return reply(null, 403);
+    if (!live.upload || (info.published && !live.publish) || (!info.shared && info.owner !== user && !live.publish))
+      return reply(null, 403);
+    const where = await mediaUses(tx, env, id, info);
+    if (where.length) return reply({ error: "media-in-use", where }, 409);
+    await tx.delete(key);
+    await tx.delete("media-bytes:" + id);
+    // Kept so an administrator can still recover the file from backups.
+    await tx.put("deleted-media:" + id, { ...info, deleted: Date.now(), deletedBy: user });
+    await queueSync(tx, "media-delete", id);
+    await logActivity(tx, user, "Deleted media", id + (info.slug ? " · " + info.slug : ""));
+    return reply({ id });
   });
 }
 

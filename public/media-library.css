@@ -636,3 +636,40 @@ dialog.media-edit {
   background: #a12631;
   border-color: #a12631;
 }
+
+/* Remove button on each file */
+.media-thumb .media-delete {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid #ffffffb3;
+  border-radius: 50%;
+  background: #102744c7;
+  color: #fff;
+  font-size: 19px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 2px 8px #10274440;
+  transition: background .15s, transform .15s;
+}
+.media-thumb .media-delete:hover,
+.media-thumb .media-delete:focus-visible {
+  background: #b42318;
+  transform: scale(1.06);
+}
+.media-thumb .media-delete:disabled {
+  opacity: .5;
+  cursor: wait;
+}
+.media-card output:not(:empty) {
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #40556d;
+}

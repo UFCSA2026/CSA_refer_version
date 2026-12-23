@@ -73,6 +73,7 @@ async function media(db, env, id) {
   const info = await db.get("media:" + id);
   const bytes = await db.get("media-bytes:" + id);
   const video = info?.type.startsWith("video/");
+  if (!info && (await db.get("deleted-media:" + id))) return;
   if (!info || (!video && !bytes)) throw Error("Media unavailable");
   if (info.folder) await mirrorLibrary(env, id, { folder: info.folder });
   await syncURL(env, id, info);
@@ -151,8 +152,19 @@ async function syncOne(db, env, { kind, value, id, at }) {
     });
   }
   if (kind === "folders") return mirrorLibrary(env, "folders", await db.get("library-folders"));
-  if (kind === "placement")
-    return mirrorLibrary(env, value, { folder: (await db.get("media:" + value)).folder });
+  if (kind === "placement") {
+    const info = await db.get("media:" + value);
+    return info && mirrorLibrary(env, value, { folder: info.folder });
+  }
+  if (kind === "media-delete") {
+    // The public and private copies go; the backup copy stays for recovery.
+    const key = "media/" + value;
+    await Promise.all([env.MEDIA.delete(key), env.PRIVATE_STORAGE.delete(key)]);
+    return env.DB.batch([
+      env.DB.prepare("DELETE FROM ufcsa_media WHERE id=?").bind(value),
+      env.DB.prepare("DELETE FROM ufcsa_library WHERE entry=?").bind(value),
+    ]);
+  }
   if (kind === "scan") return scan(db, value);
   if (kind === "url") return syncURL(env, value, await db.get("media:" + value));
   if (kind === "media") return media(db, env, value);
