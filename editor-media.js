@@ -111,6 +111,38 @@ export async function mediaLibrary(db, request, credentials) {
       return reply(folder, 201);
     });
   }
+  if (body?.action === "delete-folder") {
+    return db.transaction(async tx => {
+      if (!(await checkSession(tx, credentials))?.upload) return reply(null, 403);
+      const list = await folders(tx);
+      const folder = list.find(item => item.id === body.id && !item.isCategory);
+      if (!folder) return reply(null, 404);
+      const site = await tx.get("site");
+      if (eventItems(site?.data || {}).some(event => event.mediaFolder === folder.id))
+        return reply({ error: "folder-linked" }, 409);
+      for (const draft of (await tx.list({ prefix: "draft:" })).values()) {
+        if (draft.version === (site?.version || 0) && eventItems(draft.data).some(event =>
+          event.mediaFolder === folder.id || (!event.mediaFolder && event.eventKey === folder.id)))
+          return reply({ error: "folder-linked" }, 409);
+      }
+      let startAfter;
+      for (;;) {
+        const records = await tx.list({ prefix: "media:", limit: 100, ...(startAfter && { startAfter }) });
+        for (const [key, info] of records) {
+          if (info.folder !== folder.id) continue;
+          await tx.put(key, { ...info, folder: "" });
+          await queueSync(tx, "placement", key.slice(6));
+        }
+        if (records.size < 100) break;
+        startAfter = [...records.keys()].at(-1);
+      }
+      await tx.put("library-folders", list.filter(item => item.id !== folder.id));
+      await tx.put("deleted-folder:" + folder.id, folder);
+      await queueSync(tx, "folders", null);
+      await logActivity(tx, user, "Deleted media folder", folder.name);
+      return reply({ id: folder.id });
+    });
+  }
   if (!isId(body?.id)) return reply(null, 400);
   return db.transaction(async (tx) => {
     const live = await checkSession(tx, credentials);
@@ -280,16 +312,23 @@ async function backfillEventFolders(db) {
 const hasMissingFolders = data => eventItems(data).some(event => namedEvent(event) && !event.mediaFolder);
 const legacyEventKey = event => JSON.stringify([event.day, event.start || "", event.title]);
 
-export async function ensureEventFolders(tx, data, draft = false) {
+export async function ensureEventFolders(tx, data, draft = false, restore = false) {
   const list = await folders(tx);
   const used = new Set();
+  let changed = false;
   for (const event of eventItems(data)) {
     if (!event.mediaFolder) continue;
+    if (restore && !list.some(folder => folder.id === event.mediaFolder)) {
+      const deleted = await tx.get("deleted-folder:" + event.mediaFolder);
+      if (deleted?.category === "events") {
+        list.push(deleted);
+        changed = true;
+      }
+    }
     if (used.has(event.mediaFolder) || !list.some(folder =>
       folder.id === event.mediaFolder && folder.category === "events")) return false;
     used.add(event.mediaFolder);
   }
-  let changed = false;
   for (const event of eventItems(data)) {
     if (event.mediaFolder || !namedEvent(event) || (draft && !event.eventKey)) continue;
     const legacyKey = !event.eventKey ? legacyEventKey(event) : null;

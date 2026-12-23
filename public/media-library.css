@@ -395,3 +395,31 @@ dialog.media-edit {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.media-semester .media-folder-cards {
+  max-width: 780px;
+}
+.media-folder-cell {
+  min-width: 0;
+}
+.media-folder-cell > button:first-child {
+  min-height: 76px;
+  padding: 12px;
+}
+.folder-bar .media-folder-delete {
+  width: auto;
+  min-height: 32px;
+  margin-top: 4px;
+  padding: 4px 8px;
+  border: 0;
+  background: transparent;
+  color: #9e2733;
+  font-size: 13px;
+}
+.folder-bar .media-folder-delete:hover {
+  background: #fff0f1;
+  text-decoration: underline;
+}
+.folder-bar .media-folder-delete::before {
+  content: none;
+}

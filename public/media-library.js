@@ -395,7 +395,8 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
     if (select) options.unshift({ id: "all", name: t("All files", "全部文件") });
 
     function addCard(container, folder) {
-      const tab = action(container, select ? folder.name : "", () => chooseFolder(folder.id));
+      const cell = select ? container : el(container, "div", "media-folder-cell");
+      const tab = action(cell, select ? folder.name : "", () => chooseFolder(folder.id));
       tab.setAttribute("aria-pressed", String(current === folder.id));
       if (!select) {
         const label = el(tab, "span", "media-folder-label");
@@ -403,6 +404,27 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
         if (folder.day) el(label, "time", "", folder.day).dateTime = folder.day;
       }
       el(tab, "span", "", String(folder.id === "all" ? rows.size : counts.get(folder.id) || 0));
+      if (!select && folder.id && access.upload) {
+        const remove = action(cell, t("Delete", "删除"), async () => {
+          if (!confirm(t(`Delete “${folder.name}”? Its files will move to Unfiled and keep their URLs.`,
+            `删除“${folder.name}”？其中的文件将移到“未归档”，网址保持有效。`))) return;
+          remove.disabled = true;
+          try {
+            await api("library", { action: "delete-folder", id: folder.id });
+            folders = folders.filter(item => item.id !== folder.id);
+            for (const row of rows.values()) if (row.folder === folder.id) row.folder = "";
+            render();
+            status.textContent = t("Folder deleted. Files moved to Unfiled.", "文件夹已删除，文件已移到未归档。");
+          } catch (error) {
+            status.textContent = error.message === "folder-linked"
+              ? t("This folder is linked to an event. Choose a different folder in the event editor and save or publish before deleting.",
+                "该文件夹已关联活动。请在活动编辑器选择其他文件夹，保存或发布后再删除。")
+              : t("Could not delete this folder. Try again.", "无法删除文件夹，请重试。");
+            remove.disabled = false;
+          }
+        }, "media-folder-delete");
+        remove.setAttribute("aria-label", t("Delete folder: ", "删除文件夹：") + folder.name);
+      }
     }
 
     if (select || category !== "events") {

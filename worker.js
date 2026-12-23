@@ -210,7 +210,7 @@ export class SiteEditor extends DurableObject {
         const draft = await tx.get("draft:" + credentials.user);
         if ((draft?.revision ?? null) !== (payload.revision ?? null)) return reply(null, 409);
       }
-      if (!(await ensureEventFolders(tx, data))) return reply({ error: "event-folder" }, 400);
+      if (!(await ensureEventFolders(tx, data, false, Boolean(snapshot)))) return reply({ error: "event-folder" }, 400);
       if (!(await publishImages(tx, data, credentials.user)))
         return reply({ error: "image-unavailable" }, 400);
       if (!(await tx.get("archive-started"))) {
