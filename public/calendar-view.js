@@ -1,4 +1,4 @@
-import { calendarDefaults, eventPictures, groupEvents, schedule, eventTime, validInterval } from "./event-calendar.js";
+import { calendarDefaults, eventPictures, galleryCropStyle, groupEvents, schedule, eventTime, validInterval } from "./event-calendar.js";
 import { bundledPhotos, mediaId } from "./layout.js";
 
 const esc = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;")
@@ -36,9 +36,11 @@ function albumWheel(albums) {
     const visible = Math.cos(angle * Math.PI / 180) >= 0;
     return `<g class="event-album-segment${index === 0 ? " is-selected" : ""}" data-album-index="${index}"
       role="button" aria-label="${album.title}" aria-pressed="${index === 0}" tabindex="${visible ? 0 : -1}" ${visible ? "" : 'aria-hidden="true"'}>
-      <title>${album.title}</title><path d="${path}"/>
+      <path d="${path}"/>
       <circle cx="${x}" cy="${y}" r="${thumb + 2}"/>
-      <image href="${album.cover}" x="${x - thumb}" y="${y - thumb}" width="${thumb * 2}" height="${thumb * 2}" preserveAspectRatio="xMidYMid slice"/>
+      <g class="event-album-thumbnail"><foreignObject x="${x - thumb}" y="${y - thumb}" width="${thumb * 2}" height="${thumb * 2}">
+        <img src="${album.cover}" alt="" loading="lazy" decoding="async" style="${album.crop}">
+      </foreignObject></g>
     </g>`;
   }).join("");
   return `<svg class="event-album-wheel" viewBox="0 0 400 400" role="group">
@@ -94,11 +96,11 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false) {
     const { poster, photos } = eventPictures(item);
     const pictures = photosFor(photos.filter(photo => photo.image !== poster?.image), images);
     const cover = photosFor([poster].filter(Boolean), images)[0] || pictures[0];
-    return cover ? [{ title: tr(item.title), cover: esc(cover.src), pictures }] : [];
+    return cover ? [{ title: tr(item.title), cover: esc(cover.src), crop: galleryCropStyle(item.coverCrop), pictures }] : [];
   });
   const firstWithPhotos = albums.findIndex(album => album.pictures.length);
   if (firstWithPhotos > 0) albums.push(...albums.splice(0, firstWithPhotos));
-  const cover = album => `<img src="${album.cover}" alt="" loading="lazy" decoding="async">`;
+  const cover = album => `<img src="${album.cover}" alt="" loading="lazy" decoding="async" style="${album.crop}">`;
   const albumControls = albums.length > 1 ? `<div class="event-album-controls" role="group" aria-label="${zh ? "切换活动" : "Switch event"}">
     <button type="button" data-album-step="-1" aria-label="${zh ? "上一场活动" : "Previous event gallery"}">↶</button>
     <span data-album-count>1 / ${albums.length}</span>
@@ -320,6 +322,52 @@ function bindEventGallery(root, zh, calendar) {
     if (step) selectAlbum(step);
   }
 
+  const wheel = ring.ownerSVGElement;
+  let drag;
+  let ignorePointerClick = false;
+  const sectorAngle = 360 / segments.length;
+  const angleAt = (event, center) =>
+    Math.atan2(event.clientY - center.y, event.clientX - center.x) * 180 / Math.PI;
+
+  wheel.addEventListener("pointerdown", e => {
+    if (albums.length < 2 || !e.isPrimary || e.button !== 0 ||
+        !e.target.closest("[data-album-index]")) return;
+    const box = wheel.getBoundingClientRect();
+    const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    drag = { id: e.pointerId, center, last: angleAt(e, center), angle: 0, moved: false };
+    ignorePointerClick = false;
+  }, options);
+  wheel.addEventListener("pointermove", e => {
+    if (drag?.id !== e.pointerId) return;
+    const angle = angleAt(e, drag.center);
+    drag.angle += (angle - drag.last + 540) % 360 - 180;
+    drag.last = angle;
+    if (!drag.moved && Math.abs(drag.angle) >= 4) {
+      drag.moved = true;
+      wheel.setPointerCapture(e.pointerId);
+      wheel.classList.add("is-spinning");
+    }
+    if (drag.moved) ring.style.setProperty("--album-angle", rotation + drag.angle + "deg");
+  }, options);
+  function finishDrag(e) {
+    if (drag?.id !== e.pointerId || (e.type === "lostpointercapture" && e.target !== wheel)) return;
+    const { moved, angle } = drag;
+    drag = undefined;
+    if (!moved) return;
+    ignorePointerClick = true;
+    wheel.classList.remove("is-spinning");
+    const step = e.type === "pointerup" && Math.abs(angle) >= 12
+      ? -Math.sign(angle) * Math.max(1, Math.round(Math.abs(angle) / sectorAngle))
+      : 0;
+    if (step) selectAlbum(step);
+    else ring.style.setProperty("--album-angle", rotation + "deg");
+  }
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"])
+    wheel.addEventListener(type, finishDrag, options);
+  wheel.addEventListener("pointerleave", e => {
+    if (!drag?.moved && !wheel.hasPointerCapture(e.pointerId)) finishDrag(e);
+  }, options);
+
   ring.addEventListener("keydown", e => {
     const segment = e.target.closest("[data-album-index]");
     if (!segment || !["Enter", " "].includes(e.key)) return;
@@ -330,6 +378,7 @@ function bindEventGallery(root, zh, calendar) {
   gallery.addEventListener("click", e => {
     const segment = e.target.closest("[data-album-index]");
     if (segment) {
+      if (ignorePointerClick && e.detail !== 0) return;
       selectSegment(segment);
       return;
     }

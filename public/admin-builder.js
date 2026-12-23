@@ -5,7 +5,7 @@ import { homeBlocks, sponsorDefaults, partnerStats, newSponsors, blockId, bundle
 import { valid } from "./schema.js";
 import { canonicalPath, homeName, searchDescriptionLimit, searchSettings, searchTitleLimit } from "./search-settings.js";
 import { resourceGroup, resourceGroups } from "./resource-groups.js";
-import { calendarDefaults, eventPictures, eventTerm, eventTime, groupEvents, namedEvent, validDay, validTime, validInterval, schedule } from "./event-calendar.js";
+import { calendarDefaults, eventPictures, eventTerm, galleryCropStyle, eventTime, groupEvents, namedEvent, validDay, validTime, validInterval, schedule } from "./event-calendar.js";
 
 const node = (tag, className = "", content) => {
   const element = document.createElement(tag);
@@ -893,7 +893,34 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
                 entry.photos = photos;
               }
               const poster = node("fieldset", "builder-event-poster");
-              poster.append(node("legend", "", t("Poster", "活动海报")), photoField(entry.poster, grouped));
+              const crop = node("fieldset", "builder-gallery-crop");
+              const circle = node("div", "builder-gallery-crop-circle");
+              const preview = node("img");
+              preview.alt = t("Gallery circle preview", "相册圆形预览");
+              circle.append(preview);
+              const controls = node("div", "builder-gallery-crop-controls");
+              const position = [...(entry.coverCrop || [50, 50, 100])];
+              preview.style.cssText = galleryCropStyle(position);
+              const labels = [t("Horizontal", "水平"), t("Vertical", "垂直"), t("Zoom", "缩放")];
+              labels.forEach((label, axis) => {
+                const control = field(label, position[axis], value => {
+                  position[axis] = Number(value);
+                  entry.coverCrop = [...position];
+                  preview.style.cssText = galleryCropStyle(position);
+                }, { type: "range" });
+                const range = control.querySelector("input");
+                range.min = axis === 2 ? 100 : 0;
+                range.max = axis === 2 ? 200 : 100;
+                range.value = position[axis];
+                controls.append(control);
+              });
+              crop.append(node("legend", "", t("Gallery circle crop", "相册圆形裁剪")), circle, controls);
+              const posterField = photoField(entry.poster, grouped, source => {
+                crop.hidden = !source;
+                if (source) preview.src = source;
+                else preview.removeAttribute("src");
+              });
+              poster.append(node("legend", "", t("Poster", "活动海报")), posterField, crop);
               if (grouped) {
                 const media = node("section", "builder-event-section builder-event-media");
                 media.append(poster, eventFolderPicker(entry));
@@ -1050,7 +1077,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     return field("Link URL (optional)", item.link, (value) => { item.link = value.trim(); }, { type: "url" });
   }
 
-  function photoField(item, compact = false) {
+  function photoField(item, compact = false, previewChanged) {
     const group = node("div", "builder-photo");
     const preview = node("img", "builder-photo-preview");
     preview.alt = "";
@@ -1203,6 +1230,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       if (source) preview.src = source;
       else preview.removeAttribute("src");
       remove.hidden = !source;
+      previewChanged?.(source);
     }
   }
 }

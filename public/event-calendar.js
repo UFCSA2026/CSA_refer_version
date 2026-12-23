@@ -139,3 +139,13 @@ export function eventTerm(day, t) {
   if (month === 7) return t(`Summer ${year} (July)`, `${year} 年夏季（7 月）`);
   return t(`Fall ${year} (Aug–Dec)`, `${year} 年秋季（8–12 月）`);
 }
+
+export function validCoverCrop(value) {
+  return Array.isArray(value) && value.length === 3 && value.every((part, index) =>
+    Number.isInteger(part) && part >= (index === 2 ? 100 : 0) && part <= (index === 2 ? 200 : 100));
+}
+
+export function galleryCropStyle(crop) {
+  const [x, y, zoom] = validCoverCrop(crop) ? crop : [50, 50, 100];
+  return `object-position:${x}% ${y}%;transform-origin:${x}% ${y}%;scale:${zoom / 100}`;
+}

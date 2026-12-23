@@ -2132,3 +2132,29 @@ dialog.check-in-preview {
 .event-stage.is-dragging .event-side-select {
   cursor: grabbing;
 }
+
+.event-album-wheel { touch-action: none; }
+.event-album-segment:focus { outline: none; }
+.event-album-segment:focus-visible path {
+  stroke: #112f58;
+  stroke-width: 3px;
+}
+.event-album-wheel.is-spinning .event-album-segment { cursor: grabbing; }
+.event-album-thumbnail {
+  pointer-events: none;
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: rotate(calc(-1 * var(--album-angle, 0deg)));
+  transition: transform 450ms cubic-bezier(.22,.75,.2,1);
+}
+.event-album-thumbnail foreignObject { clip-path: circle(50%); overflow: hidden; }
+.event-album-thumbnail img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.event-album-wheel.is-spinning :is(.event-album-ring, .event-album-thumbnail) { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .event-album-thumbnail { transition: none; }
+}
