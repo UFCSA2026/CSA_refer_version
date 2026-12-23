@@ -1439,7 +1439,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       publishButton.disabled = true;
       note.textContent = "Uploading…";
       try {
-        const converted = await optimizeImage(file);
+        const converted = await optimizeImage(file, { t });
         const response = await fetch("/api/media", {
           method: "POST",
           headers: { ...auth, "Content-Type": converted.type },

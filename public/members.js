@@ -1,4 +1,5 @@
 import { choices, forumByline, publicName } from "./member-fields.js";
+import { reviewImage } from "./photo-upload.js";
 const esc = (v) =>
   String(v ?? "")
     .replaceAll("&", "&amp;")
@@ -178,12 +179,13 @@ function bind(form, t, fn) {
     }
   };
 }
-async function compress(file, banner) {
+async function compress(file, banner, t) {
   if (
     !["image/png", "image/jpeg", "image/webp"].includes(file.type) ||
     file.size > 10000000
   )
     throw Error("image");
+  if (adminPortal) file = await reviewImage(file, { aspect: banner ? 1080 / 324 : 1, t });
   const img = await createImageBitmap(file);
   const canvas = document.createElement("canvas");
   canvas.width = banner ? 1080 : 360;
@@ -306,11 +308,11 @@ export function profile(root, me, t) {
       pending++;
       form.querySelector(".btn").disabled = true;
       try {
-        images[key] = await compress(file.files[0], key === "banner");
+        images[key] = await compress(file.files[0], key === "banner", t);
         paint();
         output.textContent = t("Save to apply photos.", "保存后图片生效。");
-      } catch {
-        output.textContent = t(
+      } catch (error) {
+        output.textContent = error.name === "AbortError" ? "" : t(
           "Choose JPG, PNG or WebP under 10 MB.",
           "请选择小于 10 MB 的 JPG、PNG 或 WebP。",
         );

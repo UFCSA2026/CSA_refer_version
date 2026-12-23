@@ -1,6 +1,6 @@
 import { auth } from "./members.js";
 import { mediaSizeLimit } from "./layout.js";
-import { optimizeImage } from "./photo-upload.js";
+import { optimizeImage, reviewImage } from "./photo-upload.js";
 import { externalUrl, postBodyLimit, postFieldLimits } from "./post-policy.js";
 import { articleCss, embedFrame, postCard, postDate, postUrl, renderArticle, sanitizeHtml } from "./post-render.js";
 
@@ -32,8 +32,10 @@ async function request(path, payload) {
   return result;
 }
 
-async function uploadImage(blob) {
-  const file = blob.type === "image/gif" && blob.size <= mediaSizeLimit ? blob : await optimizeImage(blob);
+async function uploadImage(blob, t) {
+  const reviewed = await reviewImage(blob, { t });
+  const file = reviewed.type === "image/gif" && reviewed.size <= mediaSizeLimit ? reviewed :
+    await optimizeImage(reviewed, { review: false });
   const response = await fetch("/api/media?library=1&publish=0", {
     method: "POST",
     headers: { ...auth(), "Content-Type": file.type },
@@ -536,7 +538,7 @@ export function mountPosts(panel, { access, t, lang }) {
         try {
           if (!access.upload) throw new Error();
           const blob = await (await fetch(img.src)).blob();
-          img.src = await uploadImage(blob);
+          img.src = await uploadImage(blob, t);
           uploaded++;
         } catch {
           img.remove();
@@ -558,9 +560,16 @@ export function mountPosts(panel, { access, t, lang }) {
       if (!access.upload) return showReport(t("You don’t have permission to upload images.", "您没有上传图片的权限。"));
       editable.focus();
       for (const [index, file] of files.entries()) {
+        const selection = doc.getSelection();
+        const range = selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : null;
         showReport(t(`Uploading image ${index + 1} of ${files.length}…`, `正在上传第 ${index + 1}/${files.length} 张图片…`));
         try {
-          const path = await uploadImage(file);
+          const path = await uploadImage(file, t);
+          editable.focus();
+          if (range && editable.contains(range.commonAncestorContainer)) {
+            selection.removeAllRanges();
+            selection.addRange(range);
+          }
           doc.execCommand("insertHTML", false, `<p><img src="${esc(path)}" alt="" style="width: 100%;"></p>`);
         } catch (error) {
           return showReport(esc(error.message.startsWith("Choose") || error.message.startsWith("This photo") ? error.message
@@ -609,7 +618,7 @@ export function mountPosts(panel, { access, t, lang }) {
         try {
           const response = await fetch("/api/posts/image?url=" + encodeURIComponent(url), { headers: auth() });
           if (!response.ok) throw new Error();
-          const path = await uploadImage(await response.blob());
+          const path = await uploadImage(await response.blob(), t);
           replaceImage(url, path);
           done++;
         } catch {
@@ -643,7 +652,7 @@ export function mountPosts(panel, { access, t, lang }) {
       if (!file) return;
       state.textContent = t("Uploading cover…", "正在上传封面…");
       try {
-        field("cover").value = await uploadImage(file);
+        field("cover").value = await uploadImage(file, t);
         coverPreview();
         markDirty();
       } catch (error) {
