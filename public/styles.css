@@ -184,7 +184,7 @@ summary:hover {
 }
 /* Sit a little left of the header's column on wide screens. */
 @media (min-width: 1151px) {
-  .wrap.intro { width: min(90%, 1340px); }
+  #top :is(.wrap.intro, .wrap.controls) { width: min(90%, 1340px); }
 }
 .label,
 small {
