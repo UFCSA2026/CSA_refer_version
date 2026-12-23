@@ -262,10 +262,9 @@ function bindEventGallery(root, zh, calendar) {
   const segments = [...ring.children];
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const delay = (validInterval(calendar.seconds) ? calendar.seconds : calendarDefaults.seconds) * 1000;
-  const wheelDelay = 15000;
   const listeners = new AbortController();
   const options = { signal: listeners.signal };
-  let event = 0, slot = 0, rotation = 0, photo = 0, timer, spinTimer;
+  let event = 0, slot = 0, rotation = 0, photo = 0, timer;
   let paused = calendar.autoplay === false || motion.matches;
 
   function schedulePhoto() {
@@ -344,18 +343,6 @@ function bindEventGallery(root, zh, calendar) {
       else segment.setAttribute("aria-hidden", "true");
     });
     showPhoto(0);
-    scheduleSpin();
-  }
-
-  // The wheel turns to the next event every 15 seconds. Turning it by hand restarts the count.
-  function scheduleSpin() {
-    clearTimeout(spinTimer);
-    if (paused || motion.matches || document.hidden || albums.length < 2) return;
-    spinTimer = setTimeout(() => {
-      if (!gallery.isConnected) return;
-      if (drag || document.querySelector("dialog[open]") || gallery.querySelector(":focus-visible")) scheduleSpin();
-      else selectAlbum(1);
-    }, wheelDelay);
   }
 
   function selectSegment(segment) {
@@ -433,13 +420,11 @@ function bindEventGallery(root, zh, calendar) {
       showPhoto(photo);
     }
   }, options);
-  document.addEventListener("visibilitychange", () => { schedulePhoto(); scheduleSpin(); }, options);
-  motion.addEventListener("change", () => { showPhoto(photo); scheduleSpin(); }, options);
+  document.addEventListener("visibilitychange", schedulePhoto, options);
+  motion.addEventListener("change", () => showPhoto(photo), options);
   showPhoto(0);
-  scheduleSpin();
   return () => {
     clearTimeout(timer);
-    clearTimeout(spinTimer);
     heroSize?.disconnect();
     listeners.abort();
   };
