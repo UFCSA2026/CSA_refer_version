@@ -1,4 +1,5 @@
 import { mediaSizeLimit } from "./layout.js";
+import { nextZoom } from "./crop-gestures.js";
 const translate = (en, zh) => document.documentElement.lang.startsWith("zh") ? zh : en;
 
 export async function reviewImage(file, { aspect = null, t = translate } = {}) {
@@ -50,14 +51,11 @@ export async function reviewImage(file, { aspect = null, t = translate } = {}) {
     canvas.height = Math.max(1, Math.round(height * scale));
     width /= view.zoom;
     height /= view.zoom;
-    view.x = Math.max(width / 2, Math.min(bitmap.width - width / 2, view.x));
-    view.y = Math.max(height / 2, Math.min(bitmap.height - height / 2, view.y));
     rectangle = [view.x - width / 2, view.y - height / 2, width, height];
     frame.style.aspectRatio = ratio;
     canvas.getContext("2d").drawImage(bitmap, ...rectangle, 0, 0, canvas.width, canvas.height);
-    zoomLevel.textContent = Math.round(view.zoom * 100) + "%";
-    zoomOut.disabled = view.zoom <= 1;
-    zoomIn.disabled = view.zoom >= 3;
+    zoomLevel.textContent = view.zoom >= 10000 || view.zoom < .001 ?
+      view.zoom.toExponential(2) + "×" : Number((view.zoom * 100).toPrecision(4)) + "%";
   }
   const pointers = new Map();
   let gesture;
@@ -77,7 +75,9 @@ export async function reviewImage(file, { aspect = null, t = translate } = {}) {
     const x = clientX === undefined ? .5 : (clientX - bounds.left) / bounds.width;
     const y = clientY === undefined ? .5 : (clientY - bounds.top) / bounds.height;
     const previous = view.zoom;
-    view.zoom = Math.max(1, Math.min(3, previous * factor));
+    const zoom = nextZoom(previous, factor);
+    if (!Number.isFinite(Math.max(bitmap.width, bitmap.height) / zoom)) return;
+    view.zoom = zoom;
     const scale = previous / view.zoom;
     view.x += (x - .5) * rectangle[2] * (1 - scale);
     view.y += (y - .5) * rectangle[3] * (1 - scale);
@@ -97,8 +97,9 @@ export async function reviewImage(file, { aspect = null, t = translate } = {}) {
     if (!pointers.has(event.pointerId) || !gesture) return;
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     const current = pointerGeometry();
-    view.zoom = gesture.distance > 0 ?
-      Math.max(1, Math.min(3, gesture.zoom * current.distance / gesture.distance)) : gesture.zoom;
+    const zoom = gesture.distance > 0 ? nextZoom(gesture.zoom, current.distance / gesture.distance) : gesture.zoom;
+    if (!Number.isFinite(Math.max(bitmap.width, bitmap.height) / zoom)) return;
+    view.zoom = zoom;
     const [left, top, width, height] = gesture.rectangle;
     const anchorX = left + (gesture.x - gesture.bounds.left) / gesture.bounds.width * width;
     const anchorY = top + (gesture.y - gesture.bounds.top) / gesture.bounds.height * height;
