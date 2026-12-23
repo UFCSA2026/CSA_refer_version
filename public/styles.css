@@ -1728,6 +1728,7 @@ button.timeline-item:hover { background: #eff5ff; }
 
 .event-gallery { text-align: center; }
 .event-gallery-layout {
+  --gallery-inset: clamp(12px, 2.5vw, 36px);
   --screen-height: var(--hero-height);
   --display-height: min(var(--screen-height), 72.96vw);
   --wheel-radius: calc(var(--display-height) / 1.52);
@@ -1740,6 +1741,7 @@ button.timeline-item:hover { background: #eff5ff; }
   align-items: center;
   width: 100%;
   margin: 20px 0 0;
+  padding-left: var(--gallery-inset);
   padding-bottom: 50px;
 }
 .event-gallery-layout::before {
@@ -1747,7 +1749,7 @@ button.timeline-item:hover { background: #eff5ff; }
   position: absolute;
   z-index: -1;
   top: calc((var(--wheel-diameter) - var(--display-height)) / 2);
-  left: calc(var(--wheel-radius) * .64);
+  left: calc(var(--gallery-inset) + var(--wheel-radius) * .64);
   right: 0;
   height: var(--display-height);
   border-radius: 0 14px 14px 0;
