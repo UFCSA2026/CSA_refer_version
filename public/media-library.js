@@ -398,7 +398,7 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
       const tab = action(container, select ? folder.name : "", () => chooseFolder(folder.id));
       tab.setAttribute("aria-pressed", String(current === folder.id));
       if (!select) {
-        const label = el(tab, "div", "media-folder-label");
+        const label = el(tab, "span", "media-folder-label");
         el(label, "strong", "", folder.name);
         if (folder.day) el(label, "time", "", folder.day).dateTime = folder.day;
       }

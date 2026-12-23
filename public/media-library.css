@@ -370,7 +370,9 @@ dialog.media-edit {
 .media-semester .media-folder-cards {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.media-folder-label {
+.folder-bar .media-folder-label {
+  font-size: inherit;
+  opacity: 1;
   flex: 1;
   min-width: 0;
   line-height: 1.35;
