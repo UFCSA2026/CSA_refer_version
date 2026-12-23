@@ -5,7 +5,7 @@ import { homeBlocks, sponsorDefaults, partnerStats, newSponsors, blockId, bundle
 import { valid } from "./schema.js";
 import { canonicalPath, homeName, searchDescriptionLimit, searchSettings, searchTitleLimit } from "./search-settings.js";
 import { resourceGroup, resourceGroups } from "./resource-groups.js";
-import { calendarDefaults, eventPictures, eventTerm, groupEvents, namedEvent, validDay, validTime, validInterval, schedule } from "./event-calendar.js";
+import { calendarDefaults, eventPictures, eventTerm, eventTime, groupEvents, namedEvent, validDay, validTime, validInterval, schedule } from "./event-calendar.js";
 
 const node = (tag, className = "", content) => {
   const element = document.createElement(tag);
@@ -118,6 +118,14 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
   const liveImages = mediaReferences(site.data);
   const t = (en, zh) => lang === "zh" ? zh : en;
   const title = (pair) => pair?.[0] || pair?.[1] || "Untitled";
+
+  if (eventsOnly) {
+    const header = node("div", "builder-events-heading");
+    header.append(node("h2", "", t("Events", "活动")));
+    find(".builder-bar").prepend(header);
+    find("[data-history]").textContent = t("Backups", "备份");
+    publishButton.textContent = t("Publish site", "发布网站");
+  }
 
   setStatus(restored ? "Draft restored" : cloud ? "An older cloud draft is available in Backups." : saved ? "A newer version is live. Your older draft is still saved on this device." : "Live version");
   find("[data-signout]").onclick = signOut;
@@ -454,8 +462,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     const entry = block();
     inspector.replaceChildren();
     if (selected === "calendar" && page()?.calendar) {
-      heading(eventsOnly ? (lang === "zh" ? "活动" : "Events") : "Event calendar",
-        eventsOnly ? (lang === "zh" ? "编辑活动并发布到网站。" : "Edit events here. Publish site applies the shared website draft.") : "Home & Events");
+      if (!eventsOnly) heading("Event calendar", "Home & Events");
       calendarEditor(inspector);
       return;
     }
@@ -776,7 +783,11 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     if (!grouped) group.append(node("h3", "", label || { events: "Event cards", calendar: "Dated events", gallery: "Photos", resources: "Resource links", directory: "Directory entries" }[type]));
     if (!grouped && (type === "calendar" || type === "events"))
       group.append(node("p", "search-help", "Rename New event / 新活动 to show it on the website."));
-    if (grouped) group.append(add, list);
+    if (grouped) {
+      const toolbar = node("div", "builder-events-toolbar");
+      toolbar.append(node("p", "", t("Publish site applies all changes in the shared website draft.", "发布网站会应用共享草稿中的所有更改。")), add);
+      group.append(toolbar, list);
+    }
     else group.append(list, add);
     draw();
     return group;
@@ -801,7 +812,12 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
         ]) {
           if (groupKey === "undated" && !events.length) continue;
           const section = node("section", "builder-event-list");
-          section.append(node("h3", "", heading));
+          const header = node("div", "builder-event-list-heading");
+          header.append(node("h3", "", heading), node("span", "", t(
+            events.length + (events.length === 1 ? " event" : " events"),
+            events.length + " 场活动",
+          )));
+          section.append(header);
           if (!events.length) section.append(node("p", "builder-event-empty", t("No events.", "暂无活动。")));
           list.append(section);
           sections.set(groupKey, { section, terms: new Map() });
@@ -931,7 +947,24 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
           }
           const row = node("div", "builder-event-row");
           row.dataset.eventIndex = index;
-          row.append(node("span", "", itemTitle()));
+          const metadata = node("div", "builder-event-row-meta");
+          if (validDay(entry.day)) {
+            const date = node("time", "builder-event-date");
+            date.dateTime = entry.day;
+            const parts = new Intl.DateTimeFormat(t("en-US", "zh-CN"), {
+              timeZone: "UTC", month: "short",
+            }).format(new Date(entry.day + "T12:00:00Z"));
+            date.append(node("span", "", parts), node("strong", "", entry.day.slice(-2)));
+            date.setAttribute("aria-label", entry.day);
+            metadata.append(date);
+          }
+          const info = node("div", "builder-event-row-info");
+          info.append(node("strong", "", entry.title[lang === "zh" ? 1 : 0] || title(entry.title)));
+          const details = [eventTime(entry, lang === "zh"), schedule(entry).details[lang === "zh" ? 1 : 0]].filter(Boolean);
+          if (details.length) info.append(node("span", "", details.join(" · ")));
+          if (entry.hidden || !namedEvent(entry)) info.append(node("small", "", t("Not shown", "未显示")));
+          metadata.append(info);
+          row.append(metadata);
           const controls = node("div", "builder-event-row-actions");
           const edit = button(t("Edit", "编辑"), openEditor);
           const remove = actions.querySelector(".builder-remove");
