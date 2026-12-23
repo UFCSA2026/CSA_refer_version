@@ -69,7 +69,8 @@ const entry = event("2027-01-29", 'Board games & "cards" <3');
 entry.start = "18:30";
 const id = "a".repeat(32);
 const photo = { ...newItem("gallery"), image: "/media/" + id };
-entry.photos.push(photo, { ...photo, image: "/1.jpg" });
+entry.poster = photo;
+entry.photos.push({ ...photo, image: "/1.jpg" });
 saved.items = [entry];
 assert(valid(data));
 assert(mediaReferences(data).has(id));
@@ -77,7 +78,10 @@ const rendered = calendarHtml(saved, "en", { [photo.image]: "blob:preview" }, ne
 assert.match(rendered, /Upcoming Events/);
 assert.match(rendered, /Board games &amp; &quot;cards&quot; &lt;3/);
 assert.match(rendered, /src="blob:preview"/);
-assert.match(rendered, /2 photos/);
+assert.match(rendered, /View poster/);
+assert.doesNotMatch(rendered, /\/1.jpg/);
+const { poster, ...legacyPictures } = entry;
+assert.match(calendarHtml({ items: [{ ...legacyPictures, photos: [poster, ...entry.photos] }] }, "en", {}, new Date("2027-01-29T12:00Z")), /View poster/);
 assert.doesNotMatch(rendered, /calendar-past/);
 const afterStart = new Date("2027-01-30T12:00Z");
 for (const lang of ["en", "zh"]) {
@@ -119,10 +123,10 @@ async function markup(path) {
 }
 const en = await markup("/en/events");
 assert.equal((en.match(/<time datetime=/g) || []).length, 1);
-assert(en.includes(orientationPoster));
+assert(!en.includes(orientationPoster));
 assert.match(en, /Board Game Night/);
 assert.doesNotMatch(en, /New event|2345678/);
-assert.match(await markup("/zh/events"), /阿卡贝拉招新/);
+assert.match(await markup("/zh/events"), /活动相册/);
 const home = await markup("/en");
 const launch = newSponsors();
 assert(valid({ ...seed, sponsors: launch }));
@@ -206,7 +210,7 @@ assert.match(calendarOnly, /Board Game Night/);
 assert(!calendarOnly.includes(seed.events[0].title[0]));
 console.log("Event calendar, Gainesville dates, gallery data and bilingual rendering passed.");
 
-assert.match(home, /event-grid.*gallery-controls.*Next photo/s);
+assert.doesNotMatch(home, /event-grid/);
 const sponsor = { title: ["Community & friends", "社区伙伴"], body: ["Partner profile", "合作伙伴简介"],
   alt: ["Logo", "标志"], image: "/media/" + id, link: "https://example.org" };
 data.sponsors = { platinum: [sponsor], more: [{ ...sponsor, image: "/1.jpg" }], email: "partners@example.org" };

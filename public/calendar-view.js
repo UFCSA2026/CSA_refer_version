@@ -1,12 +1,12 @@
-import { calendarDefaults, groupEvents, schedule, eventTime, validInterval } from "./event-calendar.js";
+import { calendarDefaults, eventPictures, groupEvents, schedule, eventTime, validInterval } from "./event-calendar.js";
 import { bundledPhotos, mediaId } from "./layout.js";
 
 const esc = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;")
   .replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 const https = (value) => /^https:\/\//i.test(value);
 
-function photosFor(item, images) {
-  return item.photos.filter(({ image }) =>
+function photosFor(photos, images) {
+  return photos.filter(({ image }) =>
     bundledPhotos.includes(image) || mediaId(image) || /^\/media\/[a-z0-9-]+(?:\/[a-z0-9-]+)*$/.test(image) || https(image)
   ).map((photo) => ({ ...photo, src: images[photo.image] || photo.image }));
 }
@@ -25,11 +25,10 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false) {
 
   function card(item, index) {
     const title = tr(item.title);
-    const photos = photosFor(item, images);
+    const photos = photosFor([eventPictures(item).poster].filter(Boolean), images);
     const src = esc(photos[0]?.src || "/campus.jpg");
     const image = `<img loading="lazy" decoding="async" src="${src}" alt="${photos.length ? tr(photos[0].alt) || title : ""}">`;
-    const count = photos.length > 1 ? (zh ? photos.length + " 张" : photos.length + " photos") : "⤢";
-    const poster = photos.length ? `<a class="calendar-cover" data-photo-index="${calendar.items.indexOf(item)}" href="${src}" aria-label="${zh ? "查看图片" : "View photos"} · ${title} (${photos.length})">${image}<span aria-hidden="true">${count}</span></a>`
+    const poster = photos.length ? `<a class="calendar-cover" data-photo-index="${calendar.items.indexOf(item)}" href="${src}" aria-label="${zh ? "查看海报" : "View poster"} · ${title}">${image}<span aria-hidden="true">⤢</span></a>`
       : `<div class="calendar-cover fallback">${image}<strong>UFCSA</strong></div>`;
     const label = /^https:\/\/gatorconnect\.ufl\.edu\//i.test(item.link) ? "GatorConnect" : zh ? "活动详情" : "Event details";
     const link = https(item.link) ? `<a class="calendar-link" href="${esc(item.link)}" target="_blank" rel="noopener noreferrer">${tr(item.linkLabel || ["", ""]) || label} ↗</a>` : "";
@@ -59,13 +58,12 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false) {
         : `<p class="wrap">${tr(settings.upcomingEmpty)}</p>`}
       ${controls(upcoming.length)}
     </section>`;
-  // The first image is the promotional poster. Prefer event photos when available.
   const tiles = (settings.showGallery ? past : []).flatMap(item => {
-    const photos = photosFor(item, images);
-    return (photos.length > 1 ? photos.slice(1) : photos).map(photo => {
+    const { poster, photos } = eventPictures(item);
+    return photosFor(photos.filter(photo => photo.image !== poster?.image), images).map(photo => {
       const alt = tr(photo.alt) || tr(photo.caption) || tr(item.title);
       const src = esc(photo.src);
-      return `<a class="calendar-cover${photos.length === 1 ? " poster-only" : ""}" href="${src}" aria-label="${zh ? "查看图片" : "View photo"} · ${alt}">
+      return `<a class="calendar-cover" href="${src}" aria-label="${zh ? "查看图片" : "View photo"} · ${alt}">
         <img loading="lazy" decoding="async" src="${src}" alt="${alt}">
       </a>`;
     });
@@ -196,7 +194,7 @@ export function bindPhotos(root, calendar, lang, images) {
     cover.onclick = (event) => {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       const item = inGallery ? null : calendar.items[Number(cover.dataset.photoIndex)];
-      const photos = inGallery ? gallery : item && photosFor(item, images);
+      const photos = inGallery ? gallery : item && photosFor([eventPictures(item).poster].filter(Boolean), images);
       if (!photos?.length) return;
       event.preventDefault();
       const dialog = document.createElement("dialog");

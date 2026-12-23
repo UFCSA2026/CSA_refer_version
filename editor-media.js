@@ -1,4 +1,4 @@
-import { namedEvent } from "./public/event-calendar.js";
+import { eventPictures, namedEvent } from "./public/event-calendar.js";
 import { stageVideo, serveVideo } from "./editor-video.js";
 import { queueSync } from "./editor-sync.js";
 import { logActivity } from "./editor-activity.js";
@@ -375,11 +375,12 @@ export async function withEventMedia(db, site) {
   }
   for (const [folder, event] of events) {
     const files = photos.get(folder);
-    if (!files?.length) {
-      if (event.folderOnly) event.photos = [];
-      continue;
-    }
-    event.photos = files.sort((a, b) => a.info.created - b.info.created || a.id.localeCompare(b.id))
+    if (!files?.length && !event.folderOnly) continue;
+    const { poster } = eventPictures(event);
+    event.poster = poster || { image: "", alt: ["", ""], caption: ["", ""] };
+    const gallery = (files || []).filter(({ id, info }) =>
+      ![id, info.slug, ...(info.names || [])].filter(Boolean).some(name => poster?.image === "/media/" + name));
+    event.photos = gallery.sort((a, b) => a.info.created - b.info.created || a.id.localeCompare(b.id))
       .map(({ id, info }) => ({ image: "/media/" + (info.slug || id), alt: ["", ""], caption: ["", ""] }));
   }
   return { ...site, data };

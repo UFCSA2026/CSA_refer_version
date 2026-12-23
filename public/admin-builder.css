@@ -805,3 +805,30 @@
   min-width: 0;
   max-width: 100%;
 }
+
+.builder-event-dialog {
+  width: min(560px, calc(100vw - 24px));
+  max-height: min(76dvh, 640px);
+}
+.builder-event-dialog .builder-item-fields {
+  gap: 10px;
+}
+.builder-event-poster {
+  min-width: 0;
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.builder-event-poster .builder-photo-preview {
+  width: 100%;
+  max-height: 140px;
+  object-fit: contain;
+}
+.builder .builder-event-folder .builder-event-note {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+}

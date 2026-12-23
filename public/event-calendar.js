@@ -124,6 +124,13 @@ export function groupEvents(items, now = new Date(), includeDrafts = false) {
 }
 
 
+// Older events stored the poster as the first image.
+export function eventPictures(item) {
+  return item.poster !== undefined
+    ? { poster: item.poster, photos: item.photos }
+    : { poster: item.photos[0], photos: item.photos.slice(1) };
+}
+
 export function eventTerm(day, t) {
   if (!validDay(day)) return "";
   const year = day.slice(0, 4);

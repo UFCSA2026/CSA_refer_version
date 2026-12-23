@@ -5,7 +5,7 @@ import { homeBlocks, sponsorDefaults, partnerStats, newSponsors, blockId, bundle
 import { valid } from "./schema.js";
 import { canonicalPath, homeName, searchDescriptionLimit, searchSettings, searchTitleLimit } from "./search-settings.js";
 import { resourceGroup, resourceGroups } from "./resource-groups.js";
-import { calendarDefaults, eventTerm, groupEvents, namedEvent, validDay, validTime, validInterval, schedule } from "./event-calendar.js";
+import { calendarDefaults, eventPictures, eventTerm, groupEvents, namedEvent, validDay, validTime, validInterval, schedule } from "./event-calendar.js";
 
 const node = (tag, className = "", content) => {
   const element = document.createElement(tag);
@@ -682,9 +682,9 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
   }
 
   function eventFolderPicker(entry) {
-    const field = node("label", "", "Event photo folder");
+    const field = node("label", "builder-field builder-event-folder", t("Event photo folder", "活动相册文件夹"));
     const select = node("select");
-    field.append(select, node("small", "", "A folder is created when a new event draft saves. Public photos in the linked folder appear in its gallery. Publish to apply a different folder."));
+    field.append(select, node("span", "builder-event-note", t("Published images in this folder appear in the event gallery.", "此文件夹中已公开的图片会显示在活动相册中。")));
     select.disabled = true;
     const addOption = (value, name) => {
       const option = node("option", "", name);
@@ -752,7 +752,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
         changed();
       }),
       display,
-      node("p", "search-help", "Publish once to update Home and Events. The first image is the poster. At the Gainesville start time, Gallery shows the remaining photos, or the poster if it’s the only image."),
+      node("p", "search-help", "Publish once to update Home and Events. Posters appear on event cards. Gallery photos appear after the event starts."),
       collection(calendar.items, "calendar", 60),
     );
   }
@@ -855,7 +855,15 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
             }
             if (type === "calendar") {
               Object.assign(entry, schedule(entry));
-              contents.prepend(toggle("Show this event", !entry.hidden, show => {
+              if (entry.poster === undefined) {
+                const { poster, photos } = eventPictures(entry);
+                entry.poster = poster || newItem("gallery");
+                entry.photos = photos;
+              }
+              const poster = node("fieldset", "builder-event-poster");
+              poster.append(node("legend", "", t("Poster", "活动海报")), photoField(entry.poster));
+              contents.prepend(poster, eventFolderPicker(entry));
+              contents.append(toggle("Show this event", !entry.hidden, show => {
                 entry.hidden = !show;
                 rename();
                 changed();
@@ -886,8 +894,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
             if (type === "calendar") contents.append(
               bilingual(entry, "linkLabel", "Link text (optional)"),
               bilingual(entry, "deadline", "Registration deadline (optional)"),
-              eventFolderPicker(entry),
-              collection(entry.photos, "gallery", 40),
+              collection(entry.photos, "gallery", 40, t("Gallery photos", "相册照片")),
             );
           }
           return contents;
