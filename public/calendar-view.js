@@ -49,7 +49,7 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false) {
     <button type="button" data-step="-1" aria-label="${gallery ? (zh ? "上一张" : "Previous photo") : (zh ? "上一场" : "Previous event")}">←</button>
     <span>1 / ${count}</span>
     <button type="button" data-step="1" aria-label="${gallery ? (zh ? "下一张" : "Next photo") : (zh ? "下一场" : "Next event")}">→</button>
-    <button type="button" data-play>${zh ? "暂停" : "Pause"}</button>
+    ${gallery ? `<button type="button" data-play>${zh ? "暂停" : "Pause"}</button>` : ""}
   </div>` : "";
   const marker = home ? 'id="events" data-builder-section="events"' : 'data-builder-section="calendar"';
   const slider = `<section class="calendar-upcoming" aria-labelledby="next-events">
@@ -100,11 +100,15 @@ function carousel(root, zh, calendar, gallery = false) {
   const play = controls.querySelector("[data-play]");
   const seconds = validInterval(calendar.seconds) ? calendar.seconds : calendarDefaults.seconds;
   let paused = calendar.autoplay === false || matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let index = 0, timer, touch;
+  let index = 0, timer, touch, pointer;
+  let suppressClick = false;
+  const listeners = new AbortController();
+  const options = { signal: listeners.signal };
   function arm() {
     clearTimeout(timer);
-    play.textContent = paused ? (zh ? "播放" : "Play") : (zh ? "暂停" : "Pause");
-    if (paused || document.hidden || stage.matches(":focus-within") || stage.matches(":hover") && matchMedia("(hover:hover)").matches) return;
+    if (play) play.textContent = paused ? (zh ? "播放" : "Play") : (zh ? "暂停" : "Pause");
+    if (paused || pointer || document.hidden || stage.matches(":focus-within") ||
+        (gallery && stage.matches(":hover") && matchMedia("(hover:hover)").matches)) return;
     timer = setTimeout(() => {
       if (!stage.isConnected) return;
       if (stage.matches(":focus-within")) return;
@@ -129,21 +133,69 @@ function carousel(root, zh, calendar, gallery = false) {
     arm();
   }
   for (const button of controls.querySelectorAll("[data-step]")) button.onclick = () => move(Number(button.dataset.step));
-  play.onclick = () => { paused = !paused; arm(); };
-  stage.ontouchstart = e => { touch = e.touches[0]; };
-  stage.ontouchend = e => {
-    if (!touch) return;
-    const dx = e.changedTouches[0].clientX - touch.clientX;
-    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(e.changedTouches[0].clientY - touch.clientY)) move(dx < 0 ? 1 : -1);
-    touch = null;
-  };
-  stage.onmouseenter = stage.onmouseleave = arm;
-  stage.addEventListener("focusin", arm);
-  stage.addEventListener("focusout", () => queueMicrotask(arm));
+  if (play) play.onclick = () => { paused = !paused; arm(); };
+  if (gallery) {
+    stage.ontouchstart = e => { touch = e.touches[0]; };
+    stage.ontouchend = e => {
+      if (!touch) return;
+      const dx = e.changedTouches[0].clientX - touch.clientX;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(e.changedTouches[0].clientY - touch.clientY)) move(dx < 0 ? 1 : -1);
+      touch = null;
+    };
+    stage.onmouseenter = stage.onmouseleave = arm;
+  } else {
+    stage.classList.add("event-draggable");
+    stage.addEventListener("dragstart", event => event.preventDefault(), options);
+    stage.addEventListener("pointerdown", event => {
+      if (!event.isPrimary || event.button !== 0 || pointer) return;
+      suppressClick = false;
+      pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, dragging: false };
+      arm();
+    }, options);
+    stage.addEventListener("pointermove", event => {
+      if (pointer?.id !== event.pointerId) return;
+      const dx = event.clientX - pointer.x;
+      if (!pointer.dragging) {
+        if (Math.abs(dx) < 9 || Math.abs(dx) <= Math.abs(event.clientY - pointer.y)) return;
+        pointer.dragging = true;
+        stage.classList.add("is-dragging");
+        stage.setPointerCapture(event.pointerId);
+        if (stage.contains(document.activeElement)) document.activeElement.blur();
+      }
+      const limit = stage.clientWidth * .4;
+      stage.style.setProperty("--drag-x", Math.max(-limit, Math.min(dx, limit)) + "px");
+    }, options);
+    function release(event) {
+      if (event.type === "lostpointercapture" && event.target !== stage) return;
+      if (pointer?.id !== event.pointerId) return;
+      const dx = event.clientX - pointer.x;
+      const dragged = pointer.dragging;
+      pointer = null;
+      stage.classList.remove("is-dragging");
+      stage.style.removeProperty("--drag-x");
+      suppressClick = dragged;
+      if (event.type === "pointerup" && dragged && Math.abs(dx) > 40) move(dx < 0 ? 1 : -1);
+      else arm();
+    }
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"])
+      stage.addEventListener(type, release, options);
+    stage.addEventListener("pointerleave", event => {
+      if (!pointer?.dragging && !stage.hasPointerCapture(event.pointerId)) release(event);
+    }, options);
+    stage.addEventListener("click", event => {
+      if (!suppressClick || event.detail === 0) return;
+      suppressClick = false;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, { ...options, capture: true });
+  }
+  stage.addEventListener("focusin", arm, options);
+  stage.addEventListener("focusout", () => queueMicrotask(arm), options);
   document.addEventListener("visibilitychange", arm);
   move(0);
   return () => {
     clearTimeout(timer);
+    listeners.abort();
     document.removeEventListener("visibilitychange", arm);
   };
 }
