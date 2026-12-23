@@ -91,8 +91,8 @@ for (const lang of ["en", "zh"]) {
       { ...entry, body: ["Private body", "活动介绍"], photos: [...entry.photos, { ...photo, image: "/2.jpg" }] },
       { ...entry, photos: [] },
     ] }, lang, {}, afterStart, home);
-    const gallery = view.split('class="wrap event-gallery"')[1].split("</section>")[0];
-    const slideshow = gallery.split('class="event-album-photos"')[1];
+    const gallery = view.split('class="event-gallery"')[1].split("</section>")[0];
+    const slideshow = gallery.split('class="event-album-photos"')[1].split('</div>')[0];
     assert.equal((slideshow.match(/<img /g) || []).length, 2);
     assert(gallery.includes("/1.jpg") && gallery.includes("/2.jpg"));
     assert.doesNotMatch(slideshow, /calendar-info|<time|<h3|<dl|calendar-link|Private body|活动介绍|campus.jpg|\/media\//);
