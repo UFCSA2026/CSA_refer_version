@@ -1729,13 +1729,14 @@ button.timeline-item:hover { background: #eff5ff; }
 .event-gallery { text-align: center; }
 .event-gallery-layout {
   --screen-height: var(--hero-height);
-  --wheel-size: min(calc(var(--screen-height) / .76), 60vw);
-  --cover-size: calc(var(--wheel-size) * .76);
+  --display-height: min(var(--screen-height), 72.96vw);
+  --wheel-radius: calc(var(--display-height) / 1.52);
+  --wheel-diameter: calc(var(--wheel-radius) * 2);
   position: relative;
   isolation: isolate;
   display: grid;
-  grid-template-columns: var(--wheel-size) minmax(0, 1fr);
-  grid-template-rows: max(var(--wheel-size), var(--screen-height)) auto;
+  grid-template-columns: var(--wheel-radius) minmax(0, 1fr);
+  grid-template-rows: var(--wheel-diameter) auto;
   align-items: center;
   width: 100%;
   margin: 20px 0 0;
@@ -1745,24 +1746,24 @@ button.timeline-item:hover { background: #eff5ff; }
   content: "";
   position: absolute;
   z-index: -1;
-  top: max(0px, calc((var(--wheel-size) - var(--screen-height)) / 2));
-  left: calc(var(--wheel-size) * .82);
+  top: calc((var(--wheel-diameter) - var(--display-height)) / 2);
+  left: calc(var(--wheel-radius) * .64);
   right: 0;
-  height: var(--screen-height);
+  height: var(--display-height);
   border-radius: 0 14px 14px 0;
   background: #eaf0f7;
 }
 .event-gallery-cover {
   position: relative;
-  aspect-ratio: 1;
-  overflow: visible;
+  height: 100%;
+  overflow: hidden;
 }
 .event-album-cover {
   position: absolute;
   z-index: 1;
   top: 50%;
-  left: 50%;
-  width: var(--cover-size);
+  left: 0;
+  width: var(--display-height);
   aspect-ratio: 1;
   translate: -50% -50%;
   overflow: hidden;
@@ -1777,10 +1778,12 @@ button.timeline-item:hover { background: #eff5ff; }
 }
 .event-album-wheel {
   position: absolute;
-  inset: 0;
+  top: 50%;
+  right: 0;
   display: block;
-  width: 100%;
-  height: 100%;
+  width: var(--wheel-radius);
+  height: var(--wheel-diameter);
+  translate: 0 -50%;
 }
 .event-album-ring {
   transform-box: fill-box;
@@ -1812,7 +1815,7 @@ button.timeline-item:hover { background: #eff5ff; }
 }
 .event-album-photos {
   position: relative;
-  height: var(--screen-height);
+  height: var(--display-height);
   overflow: hidden;
   border-radius: 0 14px 14px 0;
   background: #eaf0f7;
@@ -1874,23 +1877,7 @@ button.timeline-item:hover { background: #eff5ff; }
 }
 .event-gallery-layout [hidden] { display: none; }
 @media (max-width: 720px) {
-  .event-gallery-layout {
-    --wheel-size: min(80vw, 420px);
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto;
-    gap: 10px;
-    padding-bottom: 76px;
-  }
-  .event-gallery-layout::before { display: none; }
-  .event-gallery-cover {
-    width: var(--wheel-size);
-    justify-self: center;
-  }
-  .event-album-controls {
-    grid-row: 2;
-    margin: 0;
-  }
-  .event-album-photos { border-radius: 0; }
+  .event-gallery-layout { padding-bottom: 76px; }
   .event-album-caption { gap: 3px 8px; }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -34,7 +34,7 @@ function albumWheel(albums) {
       <image href="${album.cover}" x="${x - 13}" y="${y - 13}" width="26" height="26" preserveAspectRatio="xMidYMid slice"/>
     </g>`;
   }).join("");
-  return `<svg class="event-album-wheel" viewBox="0 0 400 400" aria-hidden="true">
+  return `<svg class="event-album-wheel" viewBox="200 0 200 400" aria-hidden="true">
     <g class="event-album-ring"${albums.length === 2 ? ' style="--album-angle: -45deg"' : ""}>${segments}</g>
   </svg>`;
 }
