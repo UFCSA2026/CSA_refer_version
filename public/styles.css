@@ -1196,7 +1196,7 @@ body:has(.student-login[open]) { overflow: hidden; }
   margin-block: 44px;
   min-height: 60vh;
 }
-.console aside,
+.console > aside,
 .console .workspace {
   background: white;
   border: 1px solid var(--line);
@@ -1204,22 +1204,22 @@ body:has(.student-login[open]) { overflow: hidden; }
   padding: 24px;
   box-shadow: 0 8px 26px #11274008;
 }
-.console aside {
+.console > aside {
   position: sticky;
   top: calc(var(--header-h) + 20px);
   padding: 20px 14px;
 }
 @media (min-width: 801px) {
-  .console aside {
+  .console > aside {
     max-height: calc(100dvh - 40px);
     overflow-y: auto;
   }
 }
-.console aside .identity {
+.console > aside .identity {
   padding: 4px 8px 20px;
   border-bottom: 1px solid var(--line);
 }
-.console aside h3 {
+.console > aside h3 {
   margin: 22px 10px 10px;
   font: 700 12px "Huiwen ZhengKai", Arial;
   text-transform: uppercase;
@@ -1415,7 +1415,7 @@ body:has(.account-action[open]) {
     margin-block: 20px;
     gap: 16px;
   }
-  .console aside {
+  .console > aside {
     position: static;
   }
   .console .workspace {

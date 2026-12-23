@@ -1232,7 +1232,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
             section.append(termSection);
             terms.set(term, termSection);
           }
-          const row = node("div", "builder-event-row");
+          const row = node("div", "builder-event-row" + (groupKey === "past" ? " is-past" : ""));
           row.dataset.eventIndex = index;
           const metadata = node("div", "builder-event-row-meta");
           if (validDay(entry.day)) {
@@ -1249,7 +1249,9 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
           info.append(node("strong", "", entry.title[lang === "zh" ? 1 : 0] || title(entry.title)));
           const details = [eventTime(entry, lang === "zh"), schedule(entry).details[lang === "zh" ? 1 : 0]].filter(Boolean);
           if (details.length) info.append(node("span", "", details.join(" · ")));
-          if (entry.hidden || !namedEvent(entry)) info.append(node("small", "", t("Not shown", "未显示")));
+          if (!namedEvent(entry)) info.append(node("small", "builder-event-tag", t("Rename to show", "改名后显示")));
+          else if (entry.hidden) info.append(node("small", "builder-event-tag", t("Hidden on website", "网站上已隐藏")));
+          if (!namedEvent(entry) || entry.hidden) row.classList.add("is-hidden");
           metadata.append(info);
           row.append(metadata);
           const controls = node("div", "builder-event-row-actions");
