@@ -233,3 +233,51 @@ assert(!valid(data));
 sponsor.link = "";
 sponsor.image = "";
 assert(!valid(data));
+
+// A saved gallery list picks the events and their order, up to 10, and the wheel has 10 segments.
+{
+  const key = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const photo = (image) => ({ image, alt: ["", ""], caption: ["", ""] });
+  const items = Array.from({ length: 12 }, (_, n) => ({
+    eventKey: key(n), day: `2026-0${1 + (n % 9)}-1${n % 9}`, title: [`Event ${n}`, `活动 ${n}`], details: ["", ""], body: ["", ""], link: "",
+    poster: photo("/1.jpg"), photos: [photo("/2.jpg")], ...(n === 4 && { hidden: true }),
+  }));
+  const now = new Date("2027-01-01T12:00Z");
+  const html = (gallery) => calendarHtml({ items, ...(gallery && { gallery }) }, "en", {}, now, true);
+  const albums = (markup) => [...markup.matchAll(/class="event-album" aria-label="([^"]+)"/g)].map((match) => match[1]);
+  const chosen = [key(7), key(4), key(2)];
+  assert.deepEqual(albums(html(chosen)), ["Event 7", "Event 4", "Event 2"], "saved order, hidden events allowed");
+  assert.equal(html(chosen).match(/data-album-index=/g).length, 10, "wheel has 10 segments");
+  assert.equal(albums(html()).length, 10, "without a list, up to 10 newest past events");
+  assert(!albums(html()).includes("Event 4"), "without a list, hidden events stay out");
+  const site = structuredClone(seed);
+  site.layout = layoutFor(site);
+  const page = site.layout.pages.find((entry) => entry.slug === "events");
+  page.calendar = { ...page.calendar, items, gallery: chosen };
+  assert(valid(site));
+  page.calendar.gallery = items.slice(0, 11).map((item) => item.eventKey);
+  assert(!valid(site), "at most 10 gallery events");
+  page.calendar.gallery = [key(1), key(1)];
+  assert(!valid(site), "no duplicates");
+  console.log("Gallery list: order, limit of 10 and 10-segment wheel passed.");
+}
+
+// An event's own wheel picture replaces its poster on the wheel, with its crop.
+{
+  const photo = (image) => ({ image, alt: ["", ""], caption: ["", ""] });
+  const item = { day: "2026-03-03", title: ["Wheel", "转盘"], details: ["", ""], body: ["", ""], link: "",
+    poster: photo("/1.jpg"), photos: [], coverCrop: [20, 40, 150] };
+  const now = new Date("2027-01-01T12:00Z");
+  const cover = (entry) => /class="event-album-cover"[^>]*>\s*<img[^>]*src="([^"]+)"[^>]*style="([^"]*)"/.exec(calendarHtml({ items: [entry] }, "en", {}, now, true))?.slice(1);
+  assert.equal(cover(item)?.[0], "/1.jpg");
+  assert.deepEqual(cover({ ...item, wheelPhoto: photo("/campus.jpg") }), ["/campus.jpg", "object-position:20% 40%;transform-origin:20% 40%;scale:1.5"]);
+  assert.equal(cover({ ...item, wheelPhoto: photo("") })?.[0], "/1.jpg", "an empty wheel picture falls back to the poster");
+  const site = structuredClone(seed);
+  site.layout = layoutFor(site);
+  const page = site.layout.pages.find((entry) => entry.slug === "events");
+  page.calendar = { ...page.calendar, items: [{ ...item, wheelPhoto: photo("") }] };
+  assert(valid(site), "empty wheel picture is valid");
+  page.calendar.items[0].wheelPhoto = photo("javascript:alert(1)");
+  assert(!valid(site), "unsafe wheel picture is rejected");
+  console.log("Wheel picture and crop passed.");
+}

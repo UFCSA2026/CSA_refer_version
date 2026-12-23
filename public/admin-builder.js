@@ -5,7 +5,7 @@ import { homeBlocks, sponsorDefaults, partnerStats, newSponsors, blockId, bundle
 import { valid } from "./schema.js";
 import { canonicalPath, homeName, searchDescriptionLimit, searchSettings, searchTitleLimit } from "./search-settings.js";
 import { resourceGroup, resourceGroups } from "./resource-groups.js";
-import { calendarDefaults, eventPictures, eventTerm, galleryCropStyle, eventTime, groupEvents, namedEvent, validDay, validTime, validInterval, schedule } from "./event-calendar.js";
+import { calendarDefaults, eventPictures, eventRef, eventTerm, galleryCropStyle, galleryEvents, galleryLimit, eventTime, groupEvents, namedEvent, validDay, validTime, validInterval, schedule } from "./event-calendar.js";
 
 const node = (tag, className = "", content) => {
   const element = document.createElement(tag);
@@ -45,6 +45,8 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
   let draft = structuredClone(restored || site.data);
   draft.layout = layoutFor(draft);
   let version = site.version;
+  // Redraws the Upcoming and Gallery lists in the calendar panel after any change.
+  let refreshCalendarLists = null;
   let pageId = eventsOnly ? draft.layout.pages.find(page => page.slug === "events").id : "";
   let selected = eventsOnly ? "calendar" : "page";
   let dirty = Boolean(local);
@@ -279,6 +281,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
   }
 
   function changed() {
+    refreshCalendarLists?.();
     if (eventEditorOpen) return;
     dirty = true;
     setStatus("Saving draft…");
@@ -690,6 +693,45 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     );
   }
 
+  // The circle crop for an event's picture on the gallery wheel (entry.coverCrop).
+  function wheelCrop(entry) {
+    const crop = node("fieldset", "builder-gallery-crop");
+    const circle = node("div", "builder-gallery-crop-circle");
+    const preview = node("img");
+    preview.alt = t("Gallery circle preview", "相册圆形预览");
+    circle.append(preview);
+    const controls = node("div", "builder-gallery-crop-controls");
+    const position = [...(entry.coverCrop || [50, 50, 100])];
+    preview.style.cssText = galleryCropStyle(position);
+    const labels = [t("Horizontal", "水平"), t("Vertical", "垂直"), t("Zoom", "缩放")];
+    labels.forEach((label, axis) => {
+      const control = field(label, position[axis], value => {
+        position[axis] = Number(value);
+        entry.coverCrop = [...position];
+        preview.style.cssText = galleryCropStyle(position);
+      }, { type: "range" });
+      const range = control.querySelector("input");
+      range.min = axis === 2 ? 100 : 0;
+      range.max = axis === 2 ? 200 : 100;
+      range.value = position[axis];
+      controls.append(control);
+    });
+    crop.append(node("legend", "", t("Gallery circle crop", "相册圆形裁剪")), circle, controls);
+    const show = (source) => {
+      crop.hidden = !source;
+      if (source) preview.src = source;
+      else preview.removeAttribute("src");
+    };
+    return { crop, show };
+  }
+
+  // The picture an event shows on the wheel: its own wheel picture, else the poster, else its first photo.
+  function wheelSource(entry) {
+    const { poster, photos } = eventPictures(entry);
+    const photo = [entry.wheelPhoto, poster, ...(photos || [])].find((item) => item?.image);
+    return photo ? images[photo.image] || photo.image : "";
+  }
+
   function eventFolderPicker(entry) {
     const label = t("Link Event Folder", "关联活动文件夹");
     const field = node("label", "builder-field builder-event-folder", node("span", "", t(label + ":", label + "：")));
@@ -749,28 +791,260 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     const input = interval.querySelector("input");
     input.min = 2;
     input.max = 60;
-    const display = node("details", "builder-item");
-    const controls = node("div", "builder-item-fields");
-    display.append(node("summary", "", "Display, timing & bilingual headings"), controls);
-    controls.append(
-      option("compact", "Compact layout"),
+    const section = (title, open = false) => {
+      const box = node("details", "builder-item builder-calendar-part");
+      box.open = open;
+      const fields = node("div", "builder-item-fields");
+      box.append(node("summary", "", title), fields);
+      return [box, fields];
+    };
+    const [display, controls] = section("Display & timing");
+    controls.append(option("compact", "Compact layout"), option("autoplay", "Play slides automatically"), interval);
+
+    // Upcoming events: every upcoming event, each with its own switch for the website.
+    const [upcomingBox, upcomingFields] = section("Upcoming events", true);
+    const upcomingList = node("ul", "builder-upcoming-list");
+    const texts = (...fields) => {
+      const box = node("details", "builder-calendar-texts");
+      box.append(node("summary", "", "Headings & messages"), ...fields);
+      return box;
+    };
+    upcomingFields.append(
       option("showUpcoming", "Show upcoming events"),
-      option("autoplay", "Play slides automatically"),
-      interval,
-      bilingual(calendar, "upcomingTitle", "Upcoming heading", false, calendarDefaults.upcomingTitle),
-      bilingual(calendar, "upcomingEmpty", "No upcoming events message", false, calendarDefaults.upcomingEmpty),
-      option("showGallery", "Show gallery"),
-      bilingual(calendar, "galleryTitle", "Gallery heading", false, calendarDefaults.galleryTitle),
-      bilingual(calendar, "galleryEmpty", "Empty gallery message", false, calendarDefaults.galleryEmpty),
+      node("h4", "builder-calendar-subhead", "Upcoming events on the website"),
+      upcomingList,
+      texts(
+        bilingual(calendar, "upcomingTitle", "Upcoming heading", false, calendarDefaults.upcomingTitle),
+        bilingual(calendar, "upcomingEmpty", "No upcoming events message", false, calendarDefaults.upcomingEmpty),
+      ),
     );
+
+    // Gallery: an ordered list of up to 10 events, chosen from all events.
+    const [galleryBox, galleryFields] = section("Gallery", true);
+    const chosenHead = node("h4", "builder-calendar-subhead");
+    const chosenList = node("ol", "builder-gallery-chosen");
+    const poolList = node("ul", "builder-gallery-pool");
+    galleryFields.append(
+      option("showGallery", "Show gallery"),
+      chosenHead,
+      node("p", "search-help", `Drag events here, or use + Add. Drag to reorder: the first one shows first. Up to ${galleryLimit}.`),
+      chosenList,
+      node("h4", "builder-calendar-subhead", "All events"),
+      poolList,
+      texts(
+        bilingual(calendar, "galleryTitle", "Gallery heading", false, calendarDefaults.galleryTitle),
+        bilingual(calendar, "galleryEmpty", "Empty gallery message", false, calendarDefaults.galleryEmpty),
+      ),
+    );
+
+    const eventLabel = (item) => {
+      const info = schedule(item);
+      const label = node("span", "builder-calendar-event");
+      label.append(node("strong", "", (item.title[0] || item.title[1] || "Untitled").trim()));
+      const meta = [item.day || "No date", validTime(info.start) ? info.start : ""].filter(Boolean).join(" · ");
+      label.append(node("small", "", meta));
+      return label;
+    };
+    const chip = (text, kind = "") => node("span", "builder-calendar-chip " + kind, text);
+    const now = () => new Date();
+    const isUpcoming = (item) => groupEvents([item], now(), true).upcoming.length > 0;
+    const hasPictures = (item) => Boolean(item.mediaFolder || eventPictures(item).poster?.image || item.photos?.some(photo => photo.image));
+
+    function drawUpcoming() {
+      upcomingList.replaceChildren();
+      const { upcoming } = groupEvents(calendar.items, now(), true);
+      if (!upcoming.length) upcomingList.append(node("li", "builder-calendar-empty", "No upcoming events. Add one under Dated events below."));
+      for (const item of upcoming) {
+        const row = node("li", "builder-calendar-row");
+        const named = namedEvent(item);
+        const show = toggle("Show on website", named && !item.hidden, (value) => {
+          item.hidden = !value;
+          drawOutline();
+          changed();
+        });
+        show.querySelector("input").disabled = !named;
+        row.append(eventLabel(item), named ? show : chip("Rename it to show", "muted"));
+        upcomingList.append(row);
+      }
+    }
+
+    // The saved list, or (before anyone has edited it) what the site shows today.
+    const currentRefs = () => Array.isArray(calendar.gallery)
+      ? calendar.gallery.filter((ref) => calendar.items.some((item) => eventRef(item) === ref))
+      : galleryEvents(calendar).map((item) => eventRef(item) || item);
+    const findRef = (ref) => typeof ref === "string" ? calendar.items.find((item) => eventRef(item) === ref) : ref;
+    // Gives an event a lasting id. Reusing its folder id keeps its media folder linked.
+    const ensureRef = (item) => eventRef(item) || (item.eventKey = item.mediaFolder || crypto.randomUUID());
+    function setGallery(items) {
+      calendar.gallery = [...new Set(items.map(ensureRef))].slice(0, galleryLimit);
+      changed();
+      drawGallery();
+    }
+    // Each gallery event can have its own wheel picture and crop. Panels are kept between
+    // redraws so sliders and uploads keep working while the list refreshes.
+    const pictureEditors = new Map();
+    const openEditors = new Set();
+    function pictureEditor(item) {
+      if (pictureEditors.has(item)) return pictureEditors.get(item);
+      const panel = node("div", "builder-wheel-editor");
+      item.wheelPhoto ??= { image: "", alt: ["", ""], caption: ["", ""] };
+      const { crop, show } = wheelCrop(item);
+      const refresh = () => show(wheelSource(item));
+      const picker = photoField(item.wheelPhoto, true, () => refresh());
+      panel.append(
+        node("p", "search-help", "Picture on the wheel. Leave it empty to use the event's poster."),
+        picker, crop,
+      );
+      refresh();
+      // Redraw the list (and its thumbnail) once a slider is released or a picture changes.
+      panel.addEventListener("change", () => setTimeout(drawGallery));
+      pictureEditors.set(item, panel);
+      return panel;
+    }
+    let dragging = null;
+    function dropIndex(event) {
+      const rows = [...chosenList.querySelectorAll(".builder-calendar-row")];
+      const after = rows.findIndex((row) => event.clientY < row.getBoundingClientRect().top + row.offsetHeight / 2);
+      return after === -1 ? rows.length : after;
+    }
+    function drawGallery() {
+      const chosen = currentRefs().map(findRef).filter(Boolean);
+      chosenHead.textContent = `In the gallery (${chosen.length} / ${galleryLimit})`;
+      chosenList.replaceChildren();
+      poolList.replaceChildren();
+      if (!chosen.length) chosenList.append(node("li", "builder-calendar-empty", "No events in the gallery yet."));
+      chosen.forEach((item, index) => {
+        const row = node("li", "builder-calendar-row is-draggable");
+        row.draggable = true;
+        row.ondragstart = (event) => {
+          dragging = { item, from: index };
+          event.dataTransfer.effectAllowed = "move";
+          event.dataTransfer.setData("text/plain", item.title[0] || "event");
+          row.classList.add("is-dragging");
+        };
+        row.ondragend = () => row.classList.remove("is-dragging");
+        const handle = node("span", "builder-drag-handle", "⠿");
+        handle.setAttribute("aria-hidden", "true");
+        const tools = node("span", "builder-calendar-tools");
+        const step = (by) => () => {
+          const next = [...chosen];
+          next.splice(index + by, 0, next.splice(index, 1)[0]);
+          setGallery(next);
+        };
+        const up = button("↑", step(-1));
+        up.disabled = index === 0;
+        up.setAttribute("aria-label", "Move up");
+        const down = button("↓", step(1));
+        down.disabled = index === chosen.length - 1;
+        down.setAttribute("aria-label", "Move down");
+        const remove = button("✕", () => setGallery(chosen.filter((other) => other !== item)));
+        remove.setAttribute("aria-label", "Remove from gallery");
+        tools.append(up, down, remove);
+        const label = eventLabel(item);
+        label.prepend(node("span", "builder-gallery-number", String(index + 1)));
+        const thumb = node("span", "builder-wheel-thumb");
+        const source = wheelSource(item);
+        if (source) {
+          const img = node("img");
+          img.alt = "";
+          img.src = source;
+          img.style.cssText = galleryCropStyle(item.coverCrop);
+          img.onerror = () => img.remove();
+          thumb.append(img);
+        }
+        const open = openEditors.has(item);
+        const edit = button(open ? "Done" : "Edit picture", () => {
+          if (openEditors.has(item)) openEditors.delete(item);
+          else openEditors.add(item);
+          drawGallery();
+        }, "builder-calendar-add builder-wheel-edit");
+        edit.setAttribute("aria-expanded", String(open));
+        tools.prepend(edit);
+        row.append(handle, thumb, label);
+        if (!hasPictures(item)) row.append(chip("No photos yet", "warning"));
+        if (isUpcoming(item)) row.append(chip("Upcoming"));
+        row.append(tools);
+        if (open) {
+          row.draggable = false;
+          row.classList.remove("is-draggable");
+          row.append(pictureEditor(item));
+        }
+        chosenList.append(row);
+      });
+      const full = chosen.length >= galleryLimit;
+      const pool = [...calendar.items].filter((item) => namedEvent(item) && validDay(item.day))
+        .sort((a, b) => (b.day + (b.start || "")).localeCompare(a.day + (a.start || "")));
+      for (const item of pool) {
+        const inGallery = chosen.includes(item);
+        const row = node("li", "builder-calendar-row" + (inGallery ? " is-chosen" : " is-draggable"));
+        row.draggable = !inGallery && !full;
+        row.ondragstart = (event) => {
+          dragging = { item, from: -1 };
+          event.dataTransfer.effectAllowed = "copy";
+          event.dataTransfer.setData("text/plain", item.title[0] || "event");
+        };
+        row.append(eventLabel(item));
+        if (isUpcoming(item)) row.append(chip("Upcoming"));
+        if (inGallery) row.append(chip("In gallery", "done"));
+        else {
+          const add = button("+ Add", () => setGallery([...chosen, item]), "builder-calendar-add");
+          add.disabled = full;
+          if (full) add.title = `The gallery holds up to ${galleryLimit} events`;
+          row.append(add);
+        }
+        poolList.append(row);
+      }
+      if (!pool.length) poolList.append(node("li", "builder-calendar-empty", "Name an event under Dated events to add it here."));
+    }
+    chosenList.ondragover = (event) => {
+      if (!dragging || (dragging.from === -1 && currentRefs().length >= galleryLimit)) return;
+      event.preventDefault();
+      chosenList.classList.add("is-drop-target");
+    };
+    chosenList.ondragleave = () => chosenList.classList.remove("is-drop-target");
+    chosenList.ondrop = (event) => {
+      event.preventDefault();
+      chosenList.classList.remove("is-drop-target");
+      if (!dragging) return;
+      const chosen = currentRefs().map(findRef).filter(Boolean);
+      let at = dropIndex(event);
+      if (dragging.from !== -1) {
+        chosen.splice(dragging.from, 1);
+        if (at > dragging.from) at--;
+      }
+      chosen.splice(at, 0, dragging.item);
+      dragging = null;
+      setGallery(chosen);
+    };
+    // Dragging an event back to All events takes it out of the gallery.
+    poolList.ondragover = (event) => {
+      if (dragging?.from >= 0) event.preventDefault();
+    };
+    poolList.ondrop = (event) => {
+      event.preventDefault();
+      if (dragging?.from >= 0) setGallery(currentRefs().map(findRef).filter((item) => item && item !== dragging.item));
+      dragging = null;
+    };
+    refreshCalendarLists = () => {
+      if (!upcomingBox.isConnected) return (refreshCalendarLists = null);
+      // Don't move the picture editor while someone is dragging one of its sliders.
+      if ([...pictureEditors.values()].some((panel) => panel.contains(document.activeElement))) return;
+      drawUpcoming();
+      drawGallery();
+    };
+    drawUpcoming();
+    drawGallery();
+
     container.append(
       toggle("Show calendar on Home and Events", !calendar.hidden, show => {
         calendar.hidden = !show;
         drawOutline();
         changed();
       }),
+      upcomingBox,
+      galleryBox,
       display,
-      node("p", "search-help", "Publish once to update Home and Events. Posters appear on event cards. Gallery photos appear after the event starts."),
+      node("p", "search-help", "Publish once to update Home and Events. Posters appear on event cards. Edit dates, posters and photos under Dated events."),
       collection(calendar.items, "calendar", 60),
     );
   }
@@ -893,32 +1167,9 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
                 entry.photos = photos;
               }
               const poster = node("fieldset", "builder-event-poster");
-              const crop = node("fieldset", "builder-gallery-crop");
-              const circle = node("div", "builder-gallery-crop-circle");
-              const preview = node("img");
-              preview.alt = t("Gallery circle preview", "相册圆形预览");
-              circle.append(preview);
-              const controls = node("div", "builder-gallery-crop-controls");
-              const position = [...(entry.coverCrop || [50, 50, 100])];
-              preview.style.cssText = galleryCropStyle(position);
-              const labels = [t("Horizontal", "水平"), t("Vertical", "垂直"), t("Zoom", "缩放")];
-              labels.forEach((label, axis) => {
-                const control = field(label, position[axis], value => {
-                  position[axis] = Number(value);
-                  entry.coverCrop = [...position];
-                  preview.style.cssText = galleryCropStyle(position);
-                }, { type: "range" });
-                const range = control.querySelector("input");
-                range.min = axis === 2 ? 100 : 0;
-                range.max = axis === 2 ? 200 : 100;
-                range.value = position[axis];
-                controls.append(control);
-              });
-              crop.append(node("legend", "", t("Gallery circle crop", "相册圆形裁剪")), circle, controls);
+              const { crop, show } = wheelCrop(entry);
               const posterField = photoField(entry.poster, grouped, source => {
-                crop.hidden = !source;
-                if (source) preview.src = source;
-                else preview.removeAttribute("src");
+                show(entry.wheelPhoto?.image ? wheelSource(entry) : source);
               });
               poster.append(node("legend", "", t("Poster", "活动海报")), posterField, crop);
               if (grouped) {
@@ -981,7 +1232,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
             section.append(termSection);
             terms.set(term, termSection);
           }
-          const row = node("div", "builder-event-row");
+          const row = node("div", "builder-event-row" + (groupKey === "past" ? " is-past" : ""));
           row.dataset.eventIndex = index;
           const metadata = node("div", "builder-event-row-meta");
           if (validDay(entry.day)) {
@@ -998,7 +1249,9 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
           info.append(node("strong", "", entry.title[lang === "zh" ? 1 : 0] || title(entry.title)));
           const details = [eventTime(entry, lang === "zh"), schedule(entry).details[lang === "zh" ? 1 : 0]].filter(Boolean);
           if (details.length) info.append(node("span", "", details.join(" · ")));
-          if (entry.hidden || !namedEvent(entry)) info.append(node("small", "", t("Not shown", "未显示")));
+          if (!namedEvent(entry)) info.append(node("small", "builder-event-tag", t("Rename to show", "改名后显示")));
+          else if (entry.hidden) info.append(node("small", "builder-event-tag", t("Hidden on website", "网站上已隐藏")));
+          if (!namedEvent(entry) || entry.hidden) row.classList.add("is-hidden");
           metadata.append(info);
           row.append(metadata);
           const controls = node("div", "builder-event-row-actions");

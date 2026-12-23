@@ -45,7 +45,7 @@ export async function api(route, payload) {
     body: JSON.stringify(payload),
   });
   const result = await res.json();
-  if (!res.ok) throw new Error(result?.error || "request");
+  if (!res.ok) throw Object.assign(new Error(result?.error || "request"), { result });
   return result;
 }
 export async function logout() {
@@ -360,7 +360,8 @@ export async function directory(root, me, t, mediaType) {
   let [rows, settings, structure] = access.students
     ? await Promise.all([api("accounts"), api("management"), import("./admin-structure.js")])
     : [[], null, null];
-  const requested = location.hash.slice(1) || mediaType;
+  // The media library adds its folder path after a slash (#library/events/…).
+  const requested = location.hash.slice(1).split("/")[0] || mediaType;
   let active = sections.find((s) => s.key === requested) || sections[0];
   const denied = (allowed) =>
     allowed ? "" : `disabled title="${t("Access denied", "无访问权限")}"`;
@@ -379,6 +380,9 @@ export async function directory(root, me, t, mediaType) {
     ] },
     { key: "events", name: t("Events", "活动"), items: [
       tool("events", t("All events", "所有活动"), access.edit),
+    ] },
+    { key: "posts", name: t("Posts", "文章"), items: [
+      tool("posts", t("All posts", "所有文章"), access.edit),
     ] },
     { key: "media", name: t("Media Library", "媒体库"), items: [
       tool("library", t("Categories", "分类"), access.edit),
@@ -499,7 +503,7 @@ export async function directory(root, me, t, mediaType) {
     for (const tab of tabButtons)
       tab.setAttribute("aria-pressed", String(tab === selected));
     const key = tool ? tool.dataset.tool : active.key;
-    history.replaceState(null, "", "/admin/dashboard#" + key);
+    if (location.hash.slice(1).split("/")[0] !== key) history.replaceState(null, "", "/admin/dashboard#" + key);
     document.title = "UFCSA | " + (tool ? tool.textContent : active.name);
   }
   async function showTool(tab) {
@@ -533,6 +537,9 @@ export async function directory(root, me, t, mediaType) {
         });
         if (panel.isConnected) closeEditor = dispose;
         else dispose();
+      } else if (type === "posts") {
+        const { mountPosts } = await import("./post-editor.js");
+        if (panel.isConnected) closeEditor = mountPosts(panel, { access, t, lang: t("en", "zh") });
       } else if (type === "history") {
         const { mountHistory } = await import("./dashboard-history.js");
         if (panel.isConnected) await mountHistory(panel, t);

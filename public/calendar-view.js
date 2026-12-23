@@ -1,4 +1,4 @@
-import { calendarDefaults, eventPictures, galleryCropStyle, groupEvents, schedule, eventTime, validInterval } from "./event-calendar.js";
+import { calendarDefaults, eventPictures, galleryCropStyle, galleryEvents, galleryLimit, groupEvents, schedule, eventTime, validInterval } from "./event-calendar.js";
 import { bundledPhotos, mediaId } from "./layout.js";
 
 const esc = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;")
@@ -16,7 +16,7 @@ const dateFormats = ["en-US", "zh-CN"].map(locale => new Intl.DateTimeFormat(loc
 
 function albumWheel(albums) {
   // Repeat short album lists around the wheel so neighboring covers stay on the visible arc.
-  const slots = albums.length > 1 ? albums.length * Math.ceil(6 / albums.length) : 1;
+  const slots = albums.length > 1 ? galleryLimit : 1;
   const step = 360 / slots;
   const thumb = Math.min(16, 400 / slots);
   const point = (radius, angle) => {
@@ -48,7 +48,7 @@ function albumWheel(albums) {
   </svg>`;
 }
 
-export function calendarHtml(calendar, lang, images = {}, now, home = false) {
+export function calendarHtml(calendar, lang, images = {}, now, home = false, afterUpcoming = "") {
   if (!calendar || calendar.hidden) return "";
   const zh = lang === "zh";
   const tr = pair => esc(pair[+zh]);
@@ -92,28 +92,25 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false) {
         : `<p class="wrap">${tr(settings.upcomingEmpty)}</p>`}
       ${controls(upcoming.length)}
     </section>`;
-  const albums = (settings.showGallery ? past : []).flatMap(item => {
+  const albums = (settings.showGallery ? galleryEvents(calendar, now) : []).flatMap(item => {
     const { poster, photos } = eventPictures(item);
     const pictures = photosFor(photos.filter(photo => photo.image !== poster?.image), images);
-    const cover = photosFor([poster].filter(Boolean), images)[0] || pictures[0];
+    // The wheel picture: the event's own wheel picture, else its poster, else its first photo.
+    const cover = photosFor([item.wheelPhoto, poster].filter((photo) => photo?.image), images)[0] || pictures[0];
     return cover ? [{ title: tr(item.title), cover: esc(cover.src), crop: galleryCropStyle(item.coverCrop), pictures }] : [];
   });
-  const firstWithPhotos = albums.findIndex(album => album.pictures.length);
+  // Without a saved gallery list, the newest past event that has photos shows first.
+  const firstWithPhotos = Array.isArray(calendar.gallery) ? 0 : albums.findIndex(album => album.pictures.length);
   if (firstWithPhotos > 0) albums.push(...albums.splice(0, firstWithPhotos));
   const cover = album => `<img src="${album.cover}" alt="" loading="lazy" decoding="async" style="${album.crop}">`;
-  const albumControls = albums.length > 1 ? `<div class="event-album-controls" role="group" aria-label="${zh ? "切换活动" : "Switch event"}">
-    <button type="button" data-album-step="-1" aria-label="${zh ? "上一场活动" : "Previous event gallery"}">↶</button>
-    <span data-album-count>1 / ${albums.length}</span>
-    <button type="button" data-album-step="1" aria-label="${zh ? "下一场活动" : "Next event gallery"}">↷</button>
-  </div>` : "";
   const panels = albums.map((album, index) => `<div class="event-album" aria-label="${album.title}" ${index ? "hidden" : ""}>
     <div class="event-album-photos">${album.pictures.map((photo, i) => {
       const alt = tr(photo.alt) || tr(photo.caption) || album.title;
       const src = esc(photo.src);
-      return `<a class="calendar-cover" href="${src}" aria-label="${zh ? "查看图片" : "View photo"} · ${alt}" ${i ? "hidden" : ""}>
+      return `<a class="calendar-cover${i ? "" : " is-current"}" href="${src}" aria-label="${zh ? "查看图片" : "View photo"} · ${alt}" ${i ? "hidden" : ""}>
         <img loading="lazy" decoding="async" src="${src}" alt="${alt}">
       </a>`;
-    }).join("") || `<p class="event-album-empty">${zh ? "此活动暂未发布照片。" : "No photos have been published for this event yet."}</p>`}</div><div class="event-album-caption"><h3>${album.title}</h3>${controls(album.pictures.length, true)}</div>
+    }).join("") || `<p class="event-album-empty">${zh ? "此活动暂未发布照片。" : "No photos have been published for this event yet."}</p>`}</div><div class="event-album-caption"><h3>${album.title}</h3></div>
   </div>`).join("");
   const gallery = `<section class="event-gallery"><h2>${tr(settings.galleryTitle)}</h2>
     ${albums.length ? `<div class="event-gallery-layout">
@@ -122,11 +119,11 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false) {
         ${albumWheel(albums)}
       </div>
       <div class="event-gallery-panels">${panels}</div>
-      ${albumControls}
     </div>` : `<p>${tr(settings.galleryEmpty)}</p>`}
   </section>`;
   return `<div class="event-calendar" ${marker}${settings.compact ? " data-compact" : ""}>
     ${settings.showUpcoming ? slider : ""}
+    ${afterUpcoming}
     ${settings.showGallery ? gallery : ""}
   </div>`;
 }
@@ -263,7 +260,6 @@ function bindEventGallery(root, zh, calendar) {
   const covers = [...gallery.querySelectorAll(".event-album-cover")];
   const ring = gallery.querySelector(".event-album-ring");
   const segments = [...ring.children];
-  const albumCount = gallery.querySelector("[data-album-count]");
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const delay = (validInterval(calendar.seconds) ? calendar.seconds : calendarDefaults.seconds) * 1000;
   const listeners = new AbortController();
@@ -283,11 +279,46 @@ function bindEventGallery(root, zh, calendar) {
     }, delay);
   }
 
+  // Photos cross-fade: the next one is decoded first so it never fades in blank,
+  // and the one after it is preloaded.
+  let fadeToken = 0;
   function showPhoto(next) {
     const album = albums[event];
     const frames = [...album.querySelectorAll(".event-album-photos a")];
     photo = frames.length ? (next + frames.length) % frames.length : 0;
-    frames.forEach((frame, index) => { frame.hidden = index !== photo; });
+    const target = frames[photo];
+    const token = ++fadeToken;
+    const reveal = () => {
+      if (token !== fadeToken || !target) return;
+      for (const frame of frames) {
+        if (frame === target) continue;
+        if (frame.classList.contains("is-current") && !album.hidden && !motion.matches) {
+          frame.classList.remove("is-current");
+          frame.classList.add("is-leaving");
+          const done = () => {
+            frame.classList.remove("is-leaving");
+            if (!frame.classList.contains("is-current")) frame.hidden = true;
+          };
+          frame.addEventListener("transitionend", done, { once: true });
+          setTimeout(done, 1200);
+        } else if (!frame.classList.contains("is-leaving")) {
+          frame.classList.remove("is-current");
+          frame.hidden = true;
+        }
+      }
+      target.classList.remove("is-leaving");
+      target.hidden = false;
+      void target.offsetWidth;
+      target.classList.add("is-current");
+      const following = frames[(photo + 1) % frames.length]?.querySelector("img");
+      if (following) following.loading = "eager";
+    };
+    const img = target?.querySelector("img");
+    if (img && !img.complete) {
+      img.loading = "eager";
+      target.hidden = false;
+      Promise.race([img.decode().catch(() => {}), new Promise((resolve) => setTimeout(resolve, 2500))]).then(reveal);
+    } else reveal();
     const count = album.querySelector(".gallery-controls > span");
     if (count) count.textContent = (photo + 1) + " / " + frames.length;
     const play = album.querySelector("[data-play]");
@@ -311,7 +342,6 @@ function bindEventGallery(root, zh, calendar) {
       if (visible) segment.removeAttribute("aria-hidden");
       else segment.setAttribute("aria-hidden", "true");
     });
-    if (albumCount) albumCount.textContent = (event + 1) + " / " + albums.length;
     showPhoto(0);
   }
 
@@ -384,8 +414,7 @@ function bindEventGallery(root, zh, calendar) {
     }
     const button = e.target.closest("button");
     if (!button) return;
-    if (button.hasAttribute("data-album-step")) selectAlbum(Number(button.dataset.albumStep));
-    else if (button.hasAttribute("data-step")) showPhoto(photo + Number(button.dataset.step));
+    if (button.hasAttribute("data-step")) showPhoto(photo + Number(button.dataset.step));
     else if (button.hasAttribute("data-play")) {
       paused = !paused;
       showPhoto(photo);

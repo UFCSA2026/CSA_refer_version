@@ -3,13 +3,14 @@ import { groupedResources } from "./resource-groups.js";
 import { searchSettings, siteName } from "./search-settings.js";
 import { csaEventsUrl, namedEvent } from "./event-calendar.js";
 import { bindCalendar, calendarHtml } from "./calendar-view.js";
+import { articleShell, mountArticle, mountPostFeed, postFeedHtml } from "./post-render.js";
 
 const $ = (selector) => document.querySelector(selector);
 const esc = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
 const logo = `<img src="/csa.svg" alt="" />
   <svg viewBox="0 0 1200 310" aria-hidden="true" fill="#175b9b">
     <path stroke="#d9212b" stroke-width="9" d="M6 0v272"/>
-    <text x="64" y="107" textLength="830" lengthAdjust="spacingAndGlyphs" font-family="Kaiti SC, KaiTi, STKaiti, Noto Serif CJK SC, serif" font-weight="bold" font-size="99" lang="zh-Hans">佛大中国学生会</text>
+    <text x="64" y="107" textLength="830" lengthAdjust="spacingAndGlyphs" font-family="Huiwen ZhengKai, Kaiti SC, KaiTi, STKaiti, Noto Serif CJK SC, serif" font-weight="bold" font-size="99" lang="zh-Hans">佛大中国学生会</text>
     <g transform="skewX(-8)" font-family="Arial, sans-serif">
       <text x="100" y="214" textLength="1100" lengthAdjust="spacingAndGlyphs" font-size="78" font-weight="bold" letter-spacing="3">CHINESE STUDENT ASSOCIATION</text>
       <text x="118" y="289" textLength="720" lengthAdjust="spacingAndGlyphs" font-size="49" letter-spacing="5">UNIVERSITY OF FLORIDA</text>
@@ -92,7 +93,7 @@ export function showSite(data, options) {
   view.bind?.(main);
 }
 
-export function siteMarkup(data, { lang, page, missing, admin, images = {}, selected }) {
+export function siteMarkup(data, { lang, page, missing, admin, images = {}, selected, post, posts }) {
   const zh = lang === "zh";
   const t = (en, cn) => zh ? cn : en;
   const tr = (pair) => esc(pair?.[+zh]);
@@ -156,6 +157,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   </div>`;
   if (admin) return { header, footer };
   if (missing) return { header, footer, main: `<section class="wrap block"><h1>${t("Page not found", "页面不存在")}</h1><a class="btn" href="${home}">${t("Go to homepage", "返回首页")}</a></section>` };
+  if (post) return { header, footer, main: articleShell(lang), bind: (main) => mountArticle(main, post, lang) };
   const eventLists = new Map();
   const signature = data.events.filter(namedEvent);
   const builtIn = layout.home.find((item) => item.id === sharedSection(page?.slug));
@@ -188,6 +190,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
 
   function bind(main) {
     bindCalendar(main, calendar, lang, images);
+    mountPostFeed(main, lang);
     animateStats(main);
     const showcase = main.querySelector(".sponsor-page, .partner-showcase");
     if (showcase) bindPartners(showcase);
@@ -221,7 +224,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     const id = block.id;
     const marker = `data-builder-section="${id}"`;
     if (id === "hero") return `<section id="top" ${marker}>${hero(0)}</section>`;
-    if (!page && id === "events") return calendarHtml(calendar, lang, images, undefined, true);
+    if (!page && id === "events") return calendarHtml(calendar, lang, images, undefined, true, postFeedHtml(lang, posts)) || postFeedHtml(lang, posts);
     if (id === "events") return `<section class="wrap block" id="events" ${marker}>
       <div class="label">${t("Campus life", "校园生活")}</div>
       <div class="row"><h2>${block.title ? tr(block.title) : t("Signature Events", "特色活动")}</h2><a href="${page ? csaEventsUrl : pageUrl(lang, { slug: "events" })}">${t("Event updates", "活动动态")} <span class="arrow" aria-hidden="true">→</span></a></div>${imageCards(id, signature)}</section>`;
@@ -393,13 +396,20 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     if (!dialog.open) dialog.showModal();
   }
 
+  // The Chinese name always reads 佛罗里达大学 / 中国学生会, one part per line.
+  function heroTitle(title) {
+    const school = "佛罗里达大学";
+    if (!zh || !title.startsWith(school) || title.length === school.length) return title;
+    return `<span class="hero-line">${school}</span><span class="hero-line">${title.slice(school.length)}</span>`;
+  }
+
   function hero(slide) {
     const item = slides[slide];
     const explore = visible.has("events") ? `<a class="btn" href="${pageUrl(lang, { slug: "events" })}">${t("Explore Events", "浏览活动")} →</a>` : "";
     const about = visible.has("about") ? `<a class="btn outline" href="${pageUrl(lang, { slug: "about" })}">${t("About Us", "关于我们")}</a>` : "";
     const checkIn = `<button type="button" class="btn outline" data-check-in-preview>${t("New Student Check-In", "新生报到")}</button>`;
     return `${photo(item, true) || photo(data.hero, true)}<div class="wrap intro"><div class="label">${slide ? tr(item.date) : t("University of Florida", "佛罗里达大学")}</div>
-      <h1>${tr(item.title)}</h1><p>${tr(item.body)}</p><div class="actions">${slide ? `<button class="btn" id="more">${t("View details", "查看详情")} →</button>` : explore + about + checkIn}</div></div>
+      <h1>${heroTitle(tr(item.title))}</h1><p>${tr(item.body)}</p><div class="actions">${slide ? `<button class="btn" id="more">${t("View details", "查看详情")} →</button>` : explore + about + checkIn}</div></div>
       ${slides.length > 1 ? `<div class="wrap controls">${slides.map((_, i) => `<button aria-label="${t("Slide", "幻灯片")} ${i + 1}" class="${i === slide ? "on" : ""}"></button>`).join("")}<button aria-label="${t("Previous", "上一张")}">←</button><button aria-label="${t("Next", "下一张")}">→</button></div>` : ""}`;
   }
 
