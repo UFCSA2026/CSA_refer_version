@@ -1728,7 +1728,7 @@ button.timeline-item:hover { background: #eff5ff; }
 
 .event-gallery { text-align: center; }
 .event-gallery-layout {
-  --gallery-inset: clamp(12px, 2.5vw, 36px);
+  --gallery-inset: clamp(20px, 6vw, 96px);
   --screen-height: var(--hero-height);
   --display-height: min(var(--screen-height), 72.96vw);
   --wheel-radius: calc(var(--display-height) / 1.52);
@@ -1736,27 +1736,17 @@ button.timeline-item:hover { background: #eff5ff; }
   position: relative;
   isolation: isolate;
   display: grid;
-  grid-template-columns: var(--wheel-radius) minmax(0, 1fr);
+  grid-template-columns: calc(var(--wheel-radius) + var(--gallery-inset)) minmax(0, 1fr);
   grid-template-rows: var(--wheel-diameter) auto;
   align-items: center;
   width: 100%;
   margin: 20px 0 0;
-  padding-left: var(--gallery-inset);
   padding-bottom: 50px;
-}
-.event-gallery-layout::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  top: calc((var(--wheel-diameter) - var(--display-height)) / 2);
-  left: calc(var(--gallery-inset) + var(--wheel-radius) * .64);
-  right: 0;
-  height: var(--display-height);
-  border-radius: 0 14px 14px 0;
-  background: var(--blue);
 }
 .event-gallery-cover {
   position: relative;
+  z-index: 1;
+  pointer-events: none;
   height: 100%;
   overflow: hidden;
 }
@@ -1764,7 +1754,7 @@ button.timeline-item:hover { background: #eff5ff; }
   position: absolute;
   z-index: 1;
   top: 50%;
-  left: 0;
+  left: var(--gallery-inset);
   width: var(--display-height);
   aspect-ratio: 1;
   translate: -50% -50%;
@@ -1783,7 +1773,7 @@ button.timeline-item:hover { background: #eff5ff; }
   top: 50%;
   right: 0;
   display: block;
-  width: var(--wheel-radius);
+  width: var(--wheel-diameter);
   height: var(--wheel-diameter);
   translate: 0 -50%;
 }
@@ -1797,6 +1787,7 @@ button.timeline-item:hover { background: #eff5ff; }
   cursor: pointer;
 }
 .event-album-segment path {
+  pointer-events: visiblePainted;
   fill: #dbe5ef;
   stroke: #f9f7f1;
   stroke-width: 1.1px;
@@ -1811,6 +1802,7 @@ button.timeline-item:hover { background: #eff5ff; }
 .event-gallery-panels {
   align-self: center;
   min-width: 0;
+  margin-left: calc(var(--wheel-radius) * -.36);
 }
 .event-album {
   position: relative;
@@ -1819,7 +1811,7 @@ button.timeline-item:hover { background: #eff5ff; }
   position: relative;
   height: var(--display-height);
   overflow: hidden;
-  border-radius: 0 14px 14px 0;
+  border-radius: 0;
   background: var(--blue);
 }
 .event-album-photos .calendar-cover {
@@ -1828,6 +1820,7 @@ button.timeline-item:hover { background: #eff5ff; }
   width: 100%;
   height: 100%;
   aspect-ratio: auto;
+  border-radius: 0;
   background: transparent;
 }
 .event-album-photos img {
