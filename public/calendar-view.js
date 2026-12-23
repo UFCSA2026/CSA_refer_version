@@ -15,12 +15,16 @@ const dateFormats = ["en-US", "zh-CN"].map(locale => new Intl.DateTimeFormat(loc
 }));
 
 function albumWheel(albums) {
-  const step = 360 / albums.length;
+  // Repeat short album lists around the wheel so neighboring covers stay on the visible arc.
+  const slots = albums.length > 1 ? albums.length * Math.ceil(6 / albums.length) : 1;
+  const step = 360 / slots;
+  const thumb = Math.min(16, 400 / slots);
   const point = (radius, angle) => {
     const radians = angle * Math.PI / 180;
     return [200 + radius * Math.cos(radians), 200 + radius * Math.sin(radians)].join(" ");
   };
-  const segments = albums.map((album, index) => {
+  const segments = Array.from({ length: slots }, (_, index) => {
+    const album = albums[index % albums.length];
     const angle = index * step;
     const span = Math.min(step, 359.99);
     const start = angle - span / 2;
@@ -29,13 +33,16 @@ function albumWheel(albums) {
     const path = `M ${point(200, start)} A 200 200 0 ${arc} 1 ${point(200, end)}
       L ${point(152, end)} A 152 152 0 ${arc} 0 ${point(152, start)} Z`;
     const [x, y] = point(176, angle).split(" ").map(Number);
-    return `<g class="event-album-segment${index === 0 ? " is-selected" : ""}" data-album-index="${index}">
+    const visible = Math.cos(angle * Math.PI / 180) >= 0;
+    return `<g class="event-album-segment${index === 0 ? " is-selected" : ""}" data-album-index="${index}"
+      role="button" aria-label="${album.title}" aria-pressed="${index === 0}" tabindex="${visible ? 0 : -1}" ${visible ? "" : 'aria-hidden="true"'}>
       <title>${album.title}</title><path d="${path}"/>
-      <image href="${album.cover}" x="${x - 13}" y="${y - 13}" width="26" height="26" preserveAspectRatio="xMidYMid slice"/>
+      <circle cx="${x}" cy="${y}" r="${thumb + 2}"/>
+      <image href="${album.cover}" x="${x - thumb}" y="${y - thumb}" width="${thumb * 2}" height="${thumb * 2}" preserveAspectRatio="xMidYMid slice"/>
     </g>`;
   }).join("");
-  return `<svg class="event-album-wheel" viewBox="0 0 400 400" aria-hidden="true">
-    <g class="event-album-ring"${albums.length === 2 ? ' style="--album-angle: -45deg"' : ""}>${segments}</g>
+  return `<svg class="event-album-wheel" viewBox="0 0 400 400" role="group">
+    <g class="event-album-ring">${segments}</g>
   </svg>`;
 }
 
@@ -86,10 +93,11 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false) {
   const albums = (settings.showGallery ? past : []).flatMap(item => {
     const { poster, photos } = eventPictures(item);
     const pictures = photosFor(photos.filter(photo => photo.image !== poster?.image), images);
-    if (!pictures.length) return [];
     const cover = photosFor([poster].filter(Boolean), images)[0] || pictures[0];
-    return [{ title: tr(item.title), cover: esc(cover.src), pictures }];
+    return cover ? [{ title: tr(item.title), cover: esc(cover.src), pictures }] : [];
   });
+  const firstWithPhotos = albums.findIndex(album => album.pictures.length);
+  if (firstWithPhotos > 0) albums.push(...albums.splice(0, firstWithPhotos));
   const cover = album => `<img src="${album.cover}" alt="" loading="lazy" decoding="async">`;
   const albumControls = albums.length > 1 ? `<div class="event-album-controls" role="group" aria-label="${zh ? "切换活动" : "Switch event"}">
     <button type="button" data-album-step="-1" aria-label="${zh ? "上一场活动" : "Previous event gallery"}">↶</button>
@@ -103,7 +111,7 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false) {
       return `<a class="calendar-cover" href="${src}" aria-label="${zh ? "查看图片" : "View photo"} · ${alt}" ${i ? "hidden" : ""}>
         <img loading="lazy" decoding="async" src="${src}" alt="${alt}">
       </a>`;
-    }).join("")}</div><div class="event-album-caption"><h3>${album.title}</h3>${controls(album.pictures.length, true)}</div>
+    }).join("") || `<p class="event-album-empty">${zh ? "此活动暂未发布照片。" : "No photos have been published for this event yet."}</p>`}</div><div class="event-album-caption"><h3>${album.title}</h3>${controls(album.pictures.length, true)}</div>
   </div>`).join("");
   const gallery = `<section class="event-gallery"><h2>${tr(settings.galleryTitle)}</h2>
     ${albums.length ? `<div class="event-gallery-layout">
@@ -258,7 +266,7 @@ function bindEventGallery(root, zh, calendar) {
   const delay = (validInterval(calendar.seconds) ? calendar.seconds : calendarDefaults.seconds) * 1000;
   const listeners = new AbortController();
   const options = { signal: listeners.signal };
-  let event = 0, rotation = 0, photo = 0, timer;
+  let event = 0, slot = 0, rotation = 0, photo = 0, timer;
   let paused = calendar.autoplay === false || motion.matches;
 
   function schedulePhoto() {
@@ -276,7 +284,7 @@ function bindEventGallery(root, zh, calendar) {
   function showPhoto(next) {
     const album = albums[event];
     const frames = [...album.querySelectorAll(".event-album-photos a")];
-    photo = (next + frames.length) % frames.length;
+    photo = frames.length ? (next + frames.length) % frames.length : 0;
     frames.forEach((frame, index) => { frame.hidden = index !== photo; });
     const count = album.querySelector(".gallery-controls > span");
     if (count) count.textContent = (photo + 1) + " / " + frames.length;
@@ -286,22 +294,43 @@ function bindEventGallery(root, zh, calendar) {
   }
 
   function selectAlbum(step) {
-    event = (event + step + albums.length) % albums.length;
+    slot = (slot + step + segments.length) % segments.length;
+    event = slot % albums.length;
     albums.forEach((album, index) => { album.hidden = covers[index].hidden = index !== event; });
-    rotation -= step * 360 / albums.length;
-    ring.style.setProperty("--album-angle", (rotation + (albums.length === 2 ? -45 : 0)) + "deg");
-    segments.forEach((segment, index) => segment.classList.toggle("is-selected", index === event));
+    rotation -= step * 360 / segments.length;
+    ring.style.setProperty("--album-angle", rotation + "deg");
+    segments.forEach((segment, index) => {
+      const selected = index === slot;
+      const angle = (index - slot) * 2 * Math.PI / segments.length;
+      const visible = Math.cos(angle) >= 0 || selected;
+      segment.classList.toggle("is-selected", selected);
+      segment.setAttribute("aria-pressed", String(selected));
+      segment.setAttribute("tabindex", visible ? "0" : "-1");
+      if (visible) segment.removeAttribute("aria-hidden");
+      else segment.setAttribute("aria-hidden", "true");
+    });
     if (albumCount) albumCount.textContent = (event + 1) + " / " + albums.length;
     showPhoto(0);
   }
 
+  function selectSegment(segment) {
+    let step = Number(segment.dataset.albumIndex) - slot;
+    if (step > segments.length / 2) step -= segments.length;
+    if (step < -segments.length / 2) step += segments.length;
+    if (step) selectAlbum(step);
+  }
+
+  ring.addEventListener("keydown", e => {
+    const segment = e.target.closest("[data-album-index]");
+    if (!segment || !["Enter", " "].includes(e.key)) return;
+    e.preventDefault();
+    selectSegment(segment);
+  }, options);
+
   gallery.addEventListener("click", e => {
     const segment = e.target.closest("[data-album-index]");
     if (segment) {
-      let step = Number(segment.dataset.albumIndex) - event;
-      if (step > albums.length / 2) step -= albums.length;
-      if (step < -albums.length / 2) step += albums.length;
-      if (step) selectAlbum(step);
+      selectSegment(segment);
       return;
     }
     const button = e.target.closest("button");

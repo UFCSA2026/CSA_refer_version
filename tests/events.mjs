@@ -125,7 +125,7 @@ async function markup(path) {
 }
 const en = await markup("/en/events");
 assert.equal((en.match(/<time datetime=/g) || []).length, 1);
-assert(!en.includes(orientationPoster));
+assert(en.includes(orientationPoster));
 assert.match(en, /Board Game Night/);
 assert.doesNotMatch(en, /New event|2345678/);
 assert.match(await markup("/zh/events"), /活动相册/);
@@ -212,7 +212,8 @@ assert.match(calendarOnly, /Board Game Night/);
 assert(!calendarOnly.includes(seed.events[0].title[0]));
 console.log("Event calendar, Gainesville dates, gallery data and bilingual rendering passed.");
 
-assert.doesNotMatch(home, /event-album-photos/);
+assert.match(home, /event-album-empty/);
+assert.match(home, /data-album-index="1"/);
 const sponsor = { title: ["Community & friends", "社区伙伴"], body: ["Partner profile", "合作伙伴简介"],
   alt: ["Logo", "标志"], image: "/media/" + id, link: "https://example.org" };
 data.sponsors = { platinum: [sponsor], more: [{ ...sponsor, image: "/1.jpg" }], email: "partners@example.org" };

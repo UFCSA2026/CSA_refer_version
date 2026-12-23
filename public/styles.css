@@ -1788,13 +1788,14 @@ button.timeline-item:hover { background: #eff5ff; }
 }
 .event-album-segment path {
   pointer-events: visiblePainted;
-  fill: #dbe5ef;
+  fill: #f49751;
   stroke: #f9f7f1;
-  stroke-width: 1.1px;
+  stroke-width: 1.6px;
 }
-.event-album-segment:nth-child(even) path { fill: #c8d8ea; }
-.event-album-segment:hover path { fill: #a9c1da; }
+.event-album-segment:nth-child(even) path { fill: #f6aa63; }
+.event-album-segment:is(:hover, :focus-visible) path { fill: #ffc078; }
 .event-album-segment.is-selected path { fill: #ef602a; }
+.event-album-segment circle { fill: #fff; pointer-events: none; }
 .event-album-segment image {
   clip-path: circle(46%);
   pointer-events: none;
@@ -1835,6 +1836,14 @@ button.timeline-item:hover { background: #eff5ff; }
   inset: 0;
   pointer-events: none;
   background: linear-gradient(90deg, var(--blue), #09285a66 11%, transparent 30%);
+}
+.event-album-empty {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  margin: 0;
+  padding: 16px;
+  color: white;
 }
 .event-album-caption {
   position: absolute;
