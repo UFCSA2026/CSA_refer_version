@@ -1728,7 +1728,7 @@ button.timeline-item:hover { background: #eff5ff; }
 
 .event-gallery { text-align: center; }
 .event-gallery-layout {
-  --gallery-inset: min(calc(var(--wheel-radius) * .44), 18vw, calc(64vw - var(--wheel-radius)));
+  --gallery-inset: min(calc(var(--wheel-radius) * .72), 28vw, calc(74vw - var(--wheel-radius)));
   --screen-height: var(--hero-height);
   --display-height: min(var(--screen-height), 72.96vw);
   --wheel-radius: calc(var(--display-height) / 1.52);
