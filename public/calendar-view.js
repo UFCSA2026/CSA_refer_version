@@ -101,11 +101,6 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false, aft
   const firstWithPhotos = albums.findIndex(album => album.pictures.length);
   if (firstWithPhotos > 0) albums.push(...albums.splice(0, firstWithPhotos));
   const cover = album => `<img src="${album.cover}" alt="" loading="lazy" decoding="async" style="${album.crop}">`;
-  const albumControls = albums.length > 1 ? `<div class="event-album-controls" role="group" aria-label="${zh ? "切换活动" : "Switch event"}">
-    <button type="button" data-album-step="-1" aria-label="${zh ? "上一场活动" : "Previous event gallery"}">↶</button>
-    <span data-album-count>1 / ${albums.length}</span>
-    <button type="button" data-album-step="1" aria-label="${zh ? "下一场活动" : "Next event gallery"}">↷</button>
-  </div>` : "";
   const panels = albums.map((album, index) => `<div class="event-album" aria-label="${album.title}" ${index ? "hidden" : ""}>
     <div class="event-album-photos">${album.pictures.map((photo, i) => {
       const alt = tr(photo.alt) || tr(photo.caption) || album.title;
@@ -122,7 +117,6 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false, aft
         ${albumWheel(albums)}
       </div>
       <div class="event-gallery-panels">${panels}</div>
-      ${albumControls}
     </div>` : `<p>${tr(settings.galleryEmpty)}</p>`}
   </section>`;
   return `<div class="event-calendar" ${marker}${settings.compact ? " data-compact" : ""}>
@@ -264,7 +258,6 @@ function bindEventGallery(root, zh, calendar) {
   const covers = [...gallery.querySelectorAll(".event-album-cover")];
   const ring = gallery.querySelector(".event-album-ring");
   const segments = [...ring.children];
-  const albumCount = gallery.querySelector("[data-album-count]");
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const delay = (validInterval(calendar.seconds) ? calendar.seconds : calendarDefaults.seconds) * 1000;
   const listeners = new AbortController();
@@ -312,7 +305,6 @@ function bindEventGallery(root, zh, calendar) {
       if (visible) segment.removeAttribute("aria-hidden");
       else segment.setAttribute("aria-hidden", "true");
     });
-    if (albumCount) albumCount.textContent = (event + 1) + " / " + albums.length;
     showPhoto(0);
   }
 
@@ -385,8 +377,7 @@ function bindEventGallery(root, zh, calendar) {
     }
     const button = e.target.closest("button");
     if (!button) return;
-    if (button.hasAttribute("data-album-step")) selectAlbum(Number(button.dataset.albumStep));
-    else if (button.hasAttribute("data-step")) showPhoto(photo + Number(button.dataset.step));
+    if (button.hasAttribute("data-step")) showPhoto(photo + Number(button.dataset.step));
     else if (button.hasAttribute("data-play")) {
       paused = !paused;
       showPhoto(photo);

@@ -1876,22 +1876,6 @@ button.timeline-item:hover { background: #eff5ff; }
   width: auto;
   padding: 0 6px;
 }
-.event-album-controls {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  grid-column: 1;
-  margin-top: 8px;
-  color: var(--blue);
-}
-.event-album-controls button {
-  width: 32px;
-  height: 32px;
-  border: 1px solid #09285a40;
-  border-radius: 50%;
-  background: #fff;
-}
 .event-gallery-layout [hidden] { display: none; }
 @media (max-width: 720px) {
   .event-gallery-layout { padding-bottom: 76px; }
