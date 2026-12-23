@@ -37,7 +37,7 @@
 }
 .post-save-state { flex: 1; min-width: 160px; color: var(--muted); }
 .post-save-state a { color: #175b9b; font-weight: 600; }
-.post-editor-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
+.post-editor-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
 .post-editor-main, .post-editor-side { display: grid; gap: 12px; min-width: 0; }
 .post-editor label { display: grid; gap: 4px; margin: 0; font-weight: 600; font-size: 13px; }
 .post-editor :is(input, textarea, select) { margin: 0; }
@@ -76,7 +76,8 @@
 .post-source textarea { min-height: 520px; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace !important; white-space: pre-wrap; }
 .post-source div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .post-source span { color: var(--muted); font-size: 12px; }
-.post-editor-side { position: sticky; top: 70px; }
+/* Settings sit above the editor so the editor can use the published 677px article width. */
+.post-editor-side { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); align-items: start; }
 .post-cover-preview { aspect-ratio: 16 / 9; display: grid; place-items: center; border-radius: 8px; overflow: hidden; background: #e7eaf0; color: var(--muted); }
 .post-cover-preview img { width: 100%; height: 100%; object-fit: cover; }
 .post-cover-actions { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -86,9 +87,10 @@
 .post-slug input { flex: 1; min-width: 0; }
 .post-warning { margin: 0; color: #8a4b00; font-size: 13px; white-space: normal; }
 .post-image-report p { margin: 0 0 8px; font-size: 13px; white-space: normal; }
-@media (max-width: 1100px) {
-  .post-editor-grid { grid-template-columns: minmax(0, 1fr); }
-  .post-editor-side { position: static; }
+/* The canvas never gets narrower than the published desktop column (677px + padding). */
+@media (min-width: 761px) {
+  .post-surface { overflow-x: auto; }
+  .post-frame { min-width: 741px; }
 }
 
 .post-preview { width: min(1180px, 96vw); height: 92vh; max-height: none; padding: 0; border: 0; border-radius: 14px; background: #e9eef4; }

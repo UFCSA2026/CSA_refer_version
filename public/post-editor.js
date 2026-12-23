@@ -43,6 +43,50 @@ async function uploadImage(blob) {
   return (await response.json()).path;
 }
 
+// New uploads stay private until the post is published, so a plain <img> can't load them.
+// For display only, the editor fetches them with the admin session and shows a blob URL.
+// Saved HTML always keeps the /media/<id> path: see storedHtml().
+const privateMedia = new Map();
+const blobPaths = new Map();
+const mediaPattern = /\/media\/([0-9a-f]{32})(?![0-9a-f])/g;
+function displayUrl(id) {
+  if (!privateMedia.has(id)) privateMedia.set(id, fetch("/api/media/" + id, { headers: auth() })
+    .then((response) => (response.ok ? response.blob() : null))
+    .then((blob) => {
+      if (!blob) return null;
+      const url = URL.createObjectURL(blob);
+      blobPaths.set(url, "/media/" + id);
+      return url;
+    })
+    .catch(() => null));
+  return privateMedia.get(id);
+}
+async function displayHtml(value) {
+  const ids = [...new Set([...String(value).matchAll(mediaPattern)].map((match) => match[1]))];
+  let html = String(value);
+  for (const id of ids) {
+    const url = await displayUrl(id);
+    if (url) html = html.replace(new RegExp("/media/" + id + "(?![0-9a-f])", "g"), url);
+  }
+  return html;
+}
+function storedHtml(value) {
+  let html = String(value);
+  for (const [url, path] of blobPaths) if (html.includes(url)) html = html.split(url).join(path);
+  return html;
+}
+// Swap /media/ paths in src, href and style attributes for displayable URLs.
+async function showMedia(root) {
+  for (const node of root.querySelectorAll("[src*='/media/'], [href*='/media/'], [style*='/media/']")) {
+    for (const name of ["src", "href", "style"]) {
+      const value = node.getAttribute(name);
+      if (!value || !value.includes("/media/")) continue;
+      const shown = await displayHtml(value);
+      if (shown !== value && node.getAttribute(name) === value) node.setAttribute(name, shown);
+    }
+  }
+}
+
 function ensureStyles() {
   if (document.querySelector('link[href="/post-editor.css"]')) return;
   const link = document.createElement("link");
@@ -175,6 +219,32 @@ export function mountPosts(panel, { access, t, lang }) {
         <div class="post-editor-main">
           <label class="post-title-field">${t("Title", "标题")}<input name="title" required maxlength="${postFieldLimits.title}" value="${esc(post.title)}" placeholder="${t("Post title", "文章标题")}"></label>
           <label>${t("Subtitle", "副标题")}<input name="subtitle" maxlength="${postFieldLimits.subtitle}" value="${esc(post.subtitle)}" placeholder="${t("Shown under the title on the card", "显示在卡片标题下方")}"></label>
+          <div class="post-editor-side">
+            <fieldset><legend>${t("Publishing", "发布")}</legend>
+              <label><input type="radio" name="mode" value="draft"> ${t("Draft (not public)", "草稿（不公开）")}</label>
+              <label><input type="radio" name="mode" value="published"> ${t("Published", "已发布")}</label>
+              <label><input type="radio" name="mode" value="schedule"> ${t("Schedule", "定时发布")}</label>
+              <label class="post-schedule" hidden>${t("Publish at", "发布时间")}<input type="datetime-local" name="publishAt">
+                <small>${t("Your computer’s time zone", "您电脑的时区")}: ${esc(zone)}</small></label>
+              ${access.publish ? "" : `<p class="post-hint">${t("You can save drafts. Someone with publish permission must publish them.", "您可以保存草稿，需由有发布权限的人发布。")}</p>`}
+            </fieldset>
+            <fieldset><legend>${t("Cover image", "封面图片")}</legend>
+              <div class="post-cover-preview"></div>
+              <div class="post-cover-actions">
+                <label class="post-file">${t("Upload", "上传")}<input type="file" accept="image/*" data-cover-file ${access.upload ? "" : "disabled"}></label>
+                <button type="button" data-first-image>${t("Use first article image", "使用文章第一张图")}</button>
+              </div>
+              <label>${t("Image address", "图片地址")}<input name="cover" value="${esc(post.cover)}" placeholder="/media/… or https://…"></label>
+              <label>${t("Alt text", "替代文字")}<input name="coverAlt" maxlength="${postFieldLimits.coverAlt}" value="${esc(post.coverAlt)}"></label>
+            </fieldset>
+            <fieldset><legend>${t("Details", "详细信息")}</legend>
+              <label>${t("Summary for link previews", "链接预览摘要")}<textarea name="summary" rows="3" maxlength="${postFieldLimits.summary}">${esc(post.summary)}</textarea></label>
+              <label>${t("Web address", "网址")}<span class="post-slug"><span>/${lang}/posts/</span><input name="slug" maxlength="${postFieldLimits.slug}" value="${esc(post.slug)}" placeholder="${t("automatic", "自动生成")}" pattern="[a-z0-9]+(-[a-z0-9]+)*"></span></label>
+              <label>${t("Xiumi H5 page (optional)", "秀米 H5 页面（可选）")}<input name="embedUrl" type="url" value="${esc(post.embedUrl)}" placeholder="https://…xiumi.us/…">
+                <small>${t("For animated H5 pages. The post page embeds it above the article body.", "用于带动画的 H5 页面，文章页会在正文上方嵌入该页面。")}</small></label>
+            </fieldset>
+            <fieldset class="post-images"><legend>${t("Images", "图片")}</legend><div class="post-image-report"></div></fieldset>
+          </div>
           <div class="post-toolbar" role="toolbar" aria-label="${t("Formatting", "格式")}"></div>
           <div class="post-paste-help">${t("Paste from Xiumi: in Xiumi choose “Copy” (复制) on the finished article, click in the box below and press Ctrl/⌘+V. Layout, colors and images are kept.",
             "从秀米粘贴：在秀米中对排版好的文章点击“复制”，再点击下方编辑区按 Ctrl/⌘+V。排版、颜色和图片会被保留。")}</div>
@@ -189,32 +259,6 @@ export function mountPosts(panel, { access, t, lang }) {
             </div>
           </div>
         </div>
-        <aside class="post-editor-side">
-          <fieldset><legend>${t("Publishing", "发布")}</legend>
-            <label><input type="radio" name="mode" value="draft"> ${t("Draft (not public)", "草稿（不公开）")}</label>
-            <label><input type="radio" name="mode" value="published"> ${t("Published", "已发布")}</label>
-            <label><input type="radio" name="mode" value="schedule"> ${t("Schedule", "定时发布")}</label>
-            <label class="post-schedule" hidden>${t("Publish at", "发布时间")}<input type="datetime-local" name="publishAt">
-              <small>${t("Your computer’s time zone", "您电脑的时区")}: ${esc(zone)}</small></label>
-            ${access.publish ? "" : `<p class="post-hint">${t("You can save drafts. Someone with publish permission must publish them.", "您可以保存草稿，需由有发布权限的人发布。")}</p>`}
-          </fieldset>
-          <fieldset><legend>${t("Cover image", "封面图片")}</legend>
-            <div class="post-cover-preview"></div>
-            <div class="post-cover-actions">
-              <label class="post-file">${t("Upload", "上传")}<input type="file" accept="image/*" data-cover-file ${access.upload ? "" : "disabled"}></label>
-              <button type="button" data-first-image>${t("Use first article image", "使用文章第一张图")}</button>
-            </div>
-            <label>${t("Image address", "图片地址")}<input name="cover" value="${esc(post.cover)}" placeholder="/media/… or https://…"></label>
-            <label>${t("Alt text", "替代文字")}<input name="coverAlt" maxlength="${postFieldLimits.coverAlt}" value="${esc(post.coverAlt)}"></label>
-          </fieldset>
-          <fieldset><legend>${t("Details", "详细信息")}</legend>
-            <label>${t("Summary for link previews", "链接预览摘要")}<textarea name="summary" rows="3" maxlength="${postFieldLimits.summary}">${esc(post.summary)}</textarea></label>
-            <label>${t("Web address", "网址")}<span class="post-slug"><span>/${lang}/posts/</span><input name="slug" maxlength="${postFieldLimits.slug}" value="${esc(post.slug)}" placeholder="${t("automatic", "自动生成")}" pattern="[a-z0-9]+(-[a-z0-9]+)*"></span></label>
-            <label>${t("Xiumi H5 page (optional)", "秀米 H5 页面（可选）")}<input name="embedUrl" type="url" value="${esc(post.embedUrl)}" placeholder="https://…xiumi.us/…">
-              <small>${t("For animated H5 pages. The post page embeds it above the article body.", "用于带动画的 H5 页面，文章页会在正文上方嵌入该页面。")}</small></label>
-          </fieldset>
-          <fieldset class="post-images"><legend>${t("Images", "图片")}</legend><div class="post-image-report"></div></fieldset>
-        </aside>
       </div>
       <dialog class="post-preview" aria-label="${t("Preview", "预览")}"></dialog>
     </form>`;
@@ -263,20 +307,25 @@ export function mountPosts(panel, { access, t, lang }) {
 
     function coverPreview() {
       const value = field("cover").value.trim();
-      $(".post-cover-preview").innerHTML = value ? `<img src="${esc(value)}" alt="">` : `<span>${t("No cover", "无封面")}</span>`;
+      const box = $(".post-cover-preview");
+      box.innerHTML = value ? `<img src="${esc(value)}" alt="">` : `<span>${t("No cover", "无封面")}</span>`;
+      showMedia(box);
     }
     coverPreview();
 
     // The article edits in an isolated document with the same styles visitors see.
     frame.srcdoc = `<!doctype html><html><head><meta charset="utf-8"><style>${articleCss("body")}
-      html{background:#fff}body{margin:0;padding:22px 16px 60px;min-height:calc(100vh - 82px)}
-      .post-body{min-height:360px;outline:none}.post-body:empty::before{content:attr(data-placeholder);color:#9aa5b4}
+      html{background:#f1f3f7}body{margin:0;padding:22px 16px 60px;min-height:calc(100vh - 82px)}
+      .post-body{min-height:360px;outline:none;background:#fff;box-shadow:0 0 0 16px #fff,0 0 0 17px #dde2ea}.post-body:empty::before{content:attr(data-placeholder);color:#9aa5b4}
       .post-body img.post-uploading{opacity:.5}</style></head><body><div class="post-body" contenteditable="true"></div></body></html>`;
     frame.onload = () => {
       doc = frame.contentDocument;
       editable = doc.querySelector(".post-body");
       editable.dataset.placeholder = t("Write here, or paste an article from Xiumi or WeChat…", "在这里输入，或粘贴秀米/微信公众号文章…");
       editable.innerHTML = post.body;
+      showMedia(editable);
+      // Paste, import, upload and source mode all add /media/ paths; show each one as it appears.
+      new MutationObserver(() => showMedia(editable)).observe(editable, { subtree: true, childList: true, attributes: true, attributeFilter: ["src", "href", "style"] });
       doc.execCommand("styleWithCSS", false, true);
       doc.execCommand("defaultParagraphSeparator", false, "p");
       editable.addEventListener("input", markDirty);
@@ -367,7 +416,7 @@ export function mountPosts(panel, { access, t, lang }) {
       });
       toolbar.querySelector('[data-command="source"]').setAttribute("aria-pressed", String(sourceMode));
       if (sourceMode) {
-        source.value = editable.innerHTML;
+        source.value = storedHtml(editable.innerHTML);
         frame.hidden = true;
         $(".post-source").hidden = false;
         source.focus();
@@ -589,14 +638,14 @@ export function mountPosts(panel, { access, t, lang }) {
     $("[data-first-image]").onclick = () => {
       const first = editable?.querySelector("img[src]");
       if (!first) return (state.textContent = t("The article has no images yet.", "文章中还没有图片。"));
-      field("cover").value = first.getAttribute("src");
+      field("cover").value = storedHtml(first.getAttribute("src"));
       coverPreview();
       markDirty();
     };
 
     async function currentBody() {
       if (sourceMode) await toggleSource();
-      return editable ? editable.innerHTML : post.body;
+      return editable ? storedHtml(editable.innerHTML) : post.body;
     }
 
     function values(body) {
@@ -697,7 +746,8 @@ export function mountPosts(panel, { access, t, lang }) {
       };
       dialog.querySelector(".post-preview-card a").onclick = (event) => event.preventDefault();
       dialog.showModal();
-      await renderArticle(dialog.querySelector(".post-content"), body);
+      const article = await renderArticle(dialog.querySelector(".post-content"), body);
+      await Promise.all([showMedia(article), showMedia(dialog.querySelector(".post-preview-card"))]);
       stage.removeAttribute("aria-busy");
     };
   }
