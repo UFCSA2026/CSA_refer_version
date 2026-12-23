@@ -391,18 +391,41 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
       const parent = folder.category || (folder.id === "board" ? "board" : "general");
       return (["events", "board"].includes(parent) ? parent : "general") === category;
     });
-    const container = select ? bar : el(bar, "div", "media-folder-cards");
     if (select || category === "general") options.unshift({ id: "", name: t("Unfiled", "未归档") });
     if (select) options.unshift({ id: "all", name: t("All files", "全部文件") });
-    for (const folder of options) {
-      const tab = action(container, folder.day ? folder.name + " · " + folder.day : folder.name, () => chooseFolder(folder.id));
+
+    function addCard(container, folder) {
+      const tab = action(container, select ? folder.name : "", () => chooseFolder(folder.id));
       tab.setAttribute("aria-pressed", String(current === folder.id));
-      el(
-        tab,
-        "span",
-        "",
-        String(folder.id === "all" ? rows.size : counts.get(folder.id) || 0),
-      );
+      if (!select) {
+        const label = el(tab, "div", "media-folder-label");
+        el(label, "strong", "", folder.name);
+        if (folder.day) el(label, "time", "", folder.day).dateTime = folder.day;
+      }
+      el(tab, "span", "", String(folder.id === "all" ? rows.size : counts.get(folder.id) || 0));
+    }
+
+    if (select || category !== "events") {
+      const container = select ? bar : el(bar, "div", "media-folder-cards");
+      for (const folder of options) addCard(container, folder);
+      return;
+    }
+
+    const semesters = new Map();
+    options.sort((a, b) => (b.day || "").localeCompare(a.day || "") || a.name.localeCompare(b.name));
+    for (const folder of options) {
+      const year = folder.day?.slice(0, 4);
+      const month = Number(folder.day?.slice(5, 7));
+      const label = !year || !month ? t("Undated folders", "未标注日期的文件夹")
+        : month <= 6 ? t(`Spring ${year} (Jan–June)`, `${year} 年春季（1–6 月）`)
+        : month === 7 ? t(`Summer ${year} (July)`, `${year} 年夏季（7 月）`)
+        : t(`Fall ${year} (Aug–Dec)`, `${year} 年秋季（8–12 月）`);
+      if (!semesters.has(label)) {
+        const section = el(bar, "section", "media-semester");
+        el(section, "h2", "", label);
+        semesters.set(label, el(section, "div", "media-folder-cards"));
+      }
+      addCard(semesters.get(label), folder);
     }
   }
   const toolbar = el(wrap, "div", "media-toolbar");

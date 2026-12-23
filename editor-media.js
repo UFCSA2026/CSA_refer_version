@@ -84,7 +84,7 @@ export async function mediaLibrary(db, request, credentials) {
     }
     return reply({
       items,
-      folders: after ? undefined : await backfillEventFolders(db),
+      folders: after ? undefined : await datedLibraryFolders(db),
       after: records.size === 100 ? [...records.keys()].at(-1).slice(6) : null,
     });
   }
@@ -253,6 +253,14 @@ function uniqueSegment(list, base) {
   for (let number = 2; list.some(folder => folder.segment === segment); number++)
     segment = base + "-" + number;
   return segment;
+}
+
+async function datedLibraryFolders(db) {
+  const list = await backfillEventFolders(db);
+  const site = await db.get("site");
+  const dates = new Map(eventItems(site?.data || {}).filter(event => event.mediaFolder)
+    .map(event => [event.mediaFolder, event.day]));
+  return list.map(folder => dates.has(folder.id) ? { ...folder, day: dates.get(folder.id) } : folder);
 }
 
 async function backfillEventFolders(db) {
