@@ -3,6 +3,7 @@ import { groupedResources } from "./resource-groups.js";
 import { searchSettings, siteName } from "./search-settings.js";
 import { csaEventsUrl, namedEvent } from "./event-calendar.js";
 import { bindCalendar, calendarHtml } from "./calendar-view.js";
+import { articleShell, mountArticle, mountPostFeed, postFeedHtml } from "./post-render.js";
 
 const $ = (selector) => document.querySelector(selector);
 const esc = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
@@ -92,7 +93,7 @@ export function showSite(data, options) {
   view.bind?.(main);
 }
 
-export function siteMarkup(data, { lang, page, missing, admin, images = {}, selected }) {
+export function siteMarkup(data, { lang, page, missing, admin, images = {}, selected, post }) {
   const zh = lang === "zh";
   const t = (en, cn) => zh ? cn : en;
   const tr = (pair) => esc(pair?.[+zh]);
@@ -156,6 +157,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   </div>`;
   if (admin) return { header, footer };
   if (missing) return { header, footer, main: `<section class="wrap block"><h1>${t("Page not found", "页面不存在")}</h1><a class="btn" href="${home}">${t("Go to homepage", "返回首页")}</a></section>` };
+  if (post) return { header, footer, main: articleShell(lang), bind: (main) => mountArticle(main, post, lang) };
   const eventLists = new Map();
   const signature = data.events.filter(namedEvent);
   const builtIn = layout.home.find((item) => item.id === sharedSection(page?.slug));
@@ -188,6 +190,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
 
   function bind(main) {
     bindCalendar(main, calendar, lang, images);
+    mountPostFeed(main, lang);
     animateStats(main);
     const showcase = main.querySelector(".sponsor-page, .partner-showcase");
     if (showcase) bindPartners(showcase);
@@ -221,7 +224,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     const id = block.id;
     const marker = `data-builder-section="${id}"`;
     if (id === "hero") return `<section id="top" ${marker}>${hero(0)}</section>`;
-    if (!page && id === "events") return calendarHtml(calendar, lang, images, undefined, true);
+    if (!page && id === "events") return calendarHtml(calendar, lang, images, undefined, true, postFeedHtml(lang)) || postFeedHtml(lang);
     if (id === "events") return `<section class="wrap block" id="events" ${marker}>
       <div class="label">${t("Campus life", "校园生活")}</div>
       <div class="row"><h2>${block.title ? tr(block.title) : t("Signature Events", "特色活动")}</h2><a href="${page ? csaEventsUrl : pageUrl(lang, { slug: "events" })}">${t("Event updates", "活动动态")} <span class="arrow" aria-hidden="true">→</span></a></div>${imageCards(id, signature)}</section>`;

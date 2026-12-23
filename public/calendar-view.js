@@ -48,7 +48,7 @@ function albumWheel(albums) {
   </svg>`;
 }
 
-export function calendarHtml(calendar, lang, images = {}, now, home = false) {
+export function calendarHtml(calendar, lang, images = {}, now, home = false, afterUpcoming = "") {
   if (!calendar || calendar.hidden) return "";
   const zh = lang === "zh";
   const tr = pair => esc(pair[+zh]);
@@ -127,6 +127,7 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false) {
   </section>`;
   return `<div class="event-calendar" ${marker}${settings.compact ? " data-compact" : ""}>
     ${settings.showUpcoming ? slider : ""}
+    ${afterUpcoming}
     ${settings.showGallery ? gallery : ""}
   </div>`;
 }

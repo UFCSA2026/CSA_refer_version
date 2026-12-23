@@ -1,5 +1,7 @@
 import { askUfcsa } from "./ask-ufcsa.js";
 import { forum, prepareForum } from "./forum.js";
+import { posts, preparePosts } from "./posts.js";
+import { postRequestLimit } from "./public/post-policy.js";
 import { queueSync, initializeSync, runSync, syncStatus } from "./editor-sync.js";
 import { logActivity, sectionsChanged } from "./editor-activity.js";
 import { DurableObject } from "cloudflare:workers";
@@ -98,6 +100,15 @@ export class SiteEditor extends DurableObject {
           throw error;
         });
         return this.forumReady;
+      });
+    }
+    if (path === "/api/posts" || path.startsWith("/api/posts/")) {
+      return posts(request, db, this.env.DB, () => {
+        this.postsReady ??= preparePosts(this.env.DB).catch((error) => {
+          this.postsReady = null;
+          throw error;
+        });
+        return this.postsReady;
       });
     }
     if (path === "/api/library") {
@@ -236,6 +247,37 @@ export class SiteEditor extends DurableObject {
     });
   }
 }
+const escapeHtml = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
+
+// Post pages use the site shell. The browser renders the article; the head carries its title and preview.
+async function postPage(request, env, slug) {
+  const [template, response] = await Promise.all([
+    env.ASSETS.fetch(new Request(new URL("/", request.url))),
+    env.CMS.getByName("ufcsa").fetch(new Request(new URL("/api/posts/" + slug, request.url))),
+  ]);
+  if (!template.ok) return template;
+  const post = response.ok ? await response.json() : null;
+  const headers = new Headers(template.headers);
+  for (const name of ["Content-Length", "Content-Encoding", "ETag", "Last-Modified"]) headers.delete(name);
+  headers.set("Cache-Control", "no-cache");
+  if (!post) headers.set("X-Robots-Tag", "noindex");
+  if (request.method === "HEAD") return new Response(null, { status: post ? 200 : 404, headers });
+  let html = await template.text();
+  html = html.replace(/    <link rel="stylesheet" href="\/(?:admin-builder|media-library)\.css" \/>\n/g, "");
+  if (post) {
+    const description = escapeHtml(post.summary || post.subtitle || post.title);
+    const image = post.cover ? new URL(post.cover, request.url).href : "";
+    html = html.replace(/<title>[^<]*<\/title>/, () => `<title>UFCSA | ${escapeHtml(post.title)}</title>`)
+      .replace("</head>", () => `<meta name="description" content="${description}">
+    <meta property="og:type" content="article">
+    <meta property="og:title" content="${escapeHtml(post.title)}">
+    <meta property="og:description" content="${description}">${image ? `
+    <meta property="og:image" content="${escapeHtml(image)}">` : ""}
+  </head>`);
+  }
+  return new Response(html, { status: post ? 200 : 404, headers });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -263,6 +305,8 @@ export default {
         }
       }
       if (pathname === "/robots.txt") return robots(request, searchOrigin);
+      const article = /^\/(?:(en|zh)\/)?posts\/([a-z0-9-]{1,80})\/?$/.exec(pathname);
+      if (article) return postPage(request, env, article[2]);
       const excluded = excludedPage(pathname) || url.searchParams.has("builder-preview");
       const route = excluded ? null : publicPage(pathname);
       if (!route)
@@ -277,7 +321,7 @@ export default {
     if (request.method === "POST" || request.method === "PUT") {
       const size = Number(request.headers.get("content-length") ?? -1);
       const limit =
-        pathname === "/api/forum" ? 20000 : pathname === "/api/me"
+        pathname === "/api/forum" ? 20000 : pathname === "/api/posts" ? postRequestLimit : pathname === "/api/me"
           ? 230000
           : pathname === "/api/media"
             ? request.headers.get("content-type")?.startsWith("video/")

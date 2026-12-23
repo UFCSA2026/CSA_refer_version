@@ -21,6 +21,7 @@ const adminProfile = /\/admin\/profile\/?$/.test(location.pathname);
 const requestPage = /^\/(?:(?:en|zh)\/)?account\/request\/?$/.test(
   location.pathname,
 );
+const postMatch = /^\/(?:(en|zh)\/)?posts\/([a-z0-9-]{1,80})\/?$/.exec(location.pathname);
 const accountPage =
   admin ||
   requestPage ||
@@ -238,12 +239,14 @@ async function render(data, hydrate = false, site) {
   const route = publicRoute(location.pathname);
   const slug = route?.slug;
   const page = accountPage ? undefined : findPage(data, slug);
-  const missing = !accountPage && (!route || Boolean(slug && !page));
+  const post = !accountPage && !isPreview ? postMatch?.[2] : undefined;
+  const missing = !accountPage && !post && (!route || Boolean(slug && !page));
   showSite(data, {
     lang,
     page,
     missing,
     admin: accountPage,
+    post,
     hydrate,
     onLanguage: () => {
       lang = t("zh", "en");
@@ -253,6 +256,7 @@ async function render(data, hydrate = false, site) {
         "",
         (accountPage
           ? location.pathname.replace(/^\/(en|zh)\//, "/" + lang + "/")
+          : post ? `/${lang}/posts/${post}`
           : pageUrl(lang, page || (slug && { slug }))) + location.search + location.hash,
       );
       if (accountPage) render(data, false, site);
@@ -263,7 +267,7 @@ async function render(data, hydrate = false, site) {
     },
   });
   if (!accountPage && !missing) {
-    if (!hydrate) updateSearchHead(data, page);
+    if (!hydrate && !post) updateSearchHead(data, page);
     if (!isPreview) mountAskUfcsa(main, lang);
   }
   const icon = document.querySelector(".account-link");

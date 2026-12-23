@@ -10,6 +10,7 @@ function imageType(bytes) {
   if (starts([0xff, 0xd8, 0xff])) return "image/jpeg";
   if (starts([137, 80, 78, 71, 13, 10, 26, 10]) && starts([73, 72, 68, 82], 12)) return "image/png";
   if (starts([82, 73, 70, 70]) && starts([87, 69, 66, 80], 8)) return "image/webp";
+  if (starts([71, 73, 70, 56]) && (starts([55, 97], 4) || starts([57, 97], 4))) return "image/gif";
   return "";
 }
 

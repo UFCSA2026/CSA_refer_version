@@ -1,12 +1,12 @@
 import { mediaSizeLimit } from "./layout.js";
 export async function optimizeImage(file) {
   if (
-    !["image/jpeg", "image/png", "image/webp", "image/avif"].includes(
+    !["image/jpeg", "image/png", "image/webp", "image/avif", "image/gif"].includes(
       file.type,
     ) ||
     file.size > 25_000_000
   )
-    throw new Error("Choose a JPEG, PNG, WebP or AVIF image under 25 MB.");
+    throw new Error("Choose a JPEG, PNG, WebP, AVIF or GIF image under 25 MB.");
   const image = await createImageBitmap(file).catch(() => null);
   if (!image)
     throw new Error("This photo couldn’t be opened. Try another file.");

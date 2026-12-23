@@ -83,14 +83,20 @@ Keep the existing Worker, custom domain, DNS, and storage bindings. After deploy
 ## Forum and media · 论坛与媒体
 
 - The English and Chinese forums share four boards. Anyone can read. An active, unmuted member account can post and delete its own threads or replies. At `/account#forum-settings`, members choose a web name or localized real name. An empty web name gets a Gator nickname. Changes apply to past posts. Email stays private, and deleted accounts leave posts under a nickname. The forum lives in D1 independently of site version history.
-- **Manage → Media Library** accepts JPEG, PNG, WebP, and AVIF images up to 25 MB and MP4 or WebM videos up to 90 MB. Images are optimized. Videos are served as uploaded, so use a browser-compatible codec. Choose a shared folder or create one. Moving a file preserves its URL, and a published file keeps its old URL after renaming.
+- **Manage → Media Library** accepts JPEG, PNG, WebP, AVIF, and GIF images up to 25 MB and MP4 or WebM videos up to 90 MB. Images are optimized. Videos are served as uploaded, so use a browser-compatible codec. Choose a shared folder or create one. Moving a file preserves its URL, and a published file keeps its old URL after renaming.
 - Choose an image from the library or paste an HTTPS URL. Draft uploads are private until a publisher uses **Publish URL** or publishes a page referencing them. Public files can remain accessible after a page stops using them. Use descriptive file names and localized alt text, and keep the originals.
+
+## Posts · 文章
+
+- **Admin dashboard → Posts** creates articles for the home page's Posts row, which sits below Upcoming Events with the newest post on the left. Each card shows the cover, title and subtitle and opens `/en/posts/<slug>`.
+- Paste articles straight from Xiumi (秀米) or WeChat. The editor keeps their inline layout, lets you import external images to the media library, previews desktop and mobile, and saves drafts, publishes, or schedules for a later time. Animated Xiumi H5 pages are embedded from a link instead of the article body.
+- Posts are stored in D1 (`ufcsa_posts`) and are not part of website version history. See [docs/posts.md](docs/posts.md) for the schema, sanitizing rules, setup and the Xiumi features that cannot be kept.
 
 ## Backups and checks · 备份与检查
 
 - **Advanced → Version history** shows published versions and activity. Preview an old version and use **Revert to this version** to publish it as a new version. In the editor, **Backups** provides checkpoints, comparisons, and draft recovery. Download a copy of the live site after important updates and store it outside Cloudflare. The portable JSON contains public content and referenced photos. Back up videos and library folders separately.
 - The SQLite Durable Object `ufcsa` is the source of truth. A second object, `ufcsa-published-backups-v1`, holds copies of published content. The Worker mirrors site, media, profile, and draft metadata into D1 (`ufcsa-production`) and uses private R2 buckets for uploads (`ufcsa-media` and `ufcsa-private`) and backups (`ufcsa-backups`). Check **Storage sync** and Worker logs if mirror jobs stay pending. Keep the CMS namespace and migration stable. To restore from R2, keep each backup document with its matching media files.
-- To run regressions against local Wrangler, use `node tests/search.mjs`, `node tests/events.mjs`, `node tests/forum-identity.mjs`, `node tests/media.mjs`, `node tests/accounts.mjs`, `node tests/management.mjs`, or `node tests/backups.mjs` as relevant. Set `TEST_MANAGER_PASSWORD` to the local credential where required. `TEST_MANAGER` defaults to President and `TEST_PORT` defaults to 8787. Run account and backup tests sequentially and use isolated local storage.
+- To run regressions against local Wrangler, use `node tests/search.mjs`, `node tests/events.mjs`, `node tests/forum-identity.mjs`, `node tests/media.mjs`, `node tests/accounts.mjs`, `node tests/management.mjs`, `node tests/backups.mjs`, or `node tests/posts.mjs` as relevant. Set `TEST_MANAGER_PASSWORD` to the local credential where required. `TEST_MANAGER` defaults to President and `TEST_PORT` defaults to 8787. Run account and backup tests sequentially and use isolated local storage.
 
 ## Ask UFCSA
 
