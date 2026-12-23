@@ -105,6 +105,24 @@ const ufClock = new Intl.DateTimeFormat("en-US", {
   hour: "2-digit", minute: "2-digit", hourCycle: "h23",
 });
 
+// The gallery holds up to this many events; the wheel always has this many segments.
+export const galleryLimit = 10;
+// A stable id for an event, used by the gallery list.
+export const eventRef = (item) => item.eventKey || item.mediaFolder || "";
+
+// Events in the gallery, in wheel order. An admin's saved list (calendar.gallery) decides;
+// without one, the newest past events are used, as before the list existed.
+export function galleryEvents(calendar, now = new Date()) {
+  const items = calendar.items || [];
+  if (Array.isArray(calendar.gallery)) {
+    return calendar.gallery
+      .map((ref) => items.find((item) => eventRef(item) === ref))
+      .filter((item) => item && validDay(item.day) && namedEvent(item))
+      .slice(0, galleryLimit);
+  }
+  return groupEvents(items, now).past.slice(0, galleryLimit);
+}
+
 export function groupEvents(items, now = new Date(), includeDrafts = false) {
   const parts = Object.fromEntries(ufClock.formatToParts(now).map(({ type, value }) => [type, value]));
   const today = [parts.year, parts.month, parts.day].join("-");

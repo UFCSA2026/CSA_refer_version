@@ -1,4 +1,4 @@
-import { calendarDefaults, eventPictures, galleryCropStyle, groupEvents, schedule, eventTime, validInterval } from "./event-calendar.js";
+import { calendarDefaults, eventPictures, galleryCropStyle, galleryEvents, galleryLimit, groupEvents, schedule, eventTime, validInterval } from "./event-calendar.js";
 import { bundledPhotos, mediaId } from "./layout.js";
 
 const esc = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;")
@@ -16,7 +16,7 @@ const dateFormats = ["en-US", "zh-CN"].map(locale => new Intl.DateTimeFormat(loc
 
 function albumWheel(albums) {
   // Repeat short album lists around the wheel so neighboring covers stay on the visible arc.
-  const slots = albums.length > 1 ? albums.length * Math.ceil(6 / albums.length) : 1;
+  const slots = albums.length > 1 ? galleryLimit : 1;
   const step = 360 / slots;
   const thumb = Math.min(16, 400 / slots);
   const point = (radius, angle) => {
@@ -92,13 +92,14 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false, aft
         : `<p class="wrap">${tr(settings.upcomingEmpty)}</p>`}
       ${controls(upcoming.length)}
     </section>`;
-  const albums = (settings.showGallery ? past : []).flatMap(item => {
+  const albums = (settings.showGallery ? galleryEvents(calendar, now) : []).flatMap(item => {
     const { poster, photos } = eventPictures(item);
     const pictures = photosFor(photos.filter(photo => photo.image !== poster?.image), images);
     const cover = photosFor([poster].filter(Boolean), images)[0] || pictures[0];
     return cover ? [{ title: tr(item.title), cover: esc(cover.src), crop: galleryCropStyle(item.coverCrop), pictures }] : [];
   });
-  const firstWithPhotos = albums.findIndex(album => album.pictures.length);
+  // Without a saved gallery list, the newest past event that has photos shows first.
+  const firstWithPhotos = Array.isArray(calendar.gallery) ? 0 : albums.findIndex(album => album.pictures.length);
   if (firstWithPhotos > 0) albums.push(...albums.splice(0, firstWithPhotos));
   const cover = album => `<img src="${album.cover}" alt="" loading="lazy" decoding="async" style="${album.crop}">`;
   const panels = albums.map((album, index) => `<div class="event-album" aria-label="${album.title}" ${index ? "hidden" : ""}>

@@ -1,5 +1,5 @@
 import { bundledPhotos, homeSections, mediaId, sectionTemplates } from "./layout.js";
-import { validCoverCrop, validDay, validTime, validInterval } from "./event-calendar.js";
+import { galleryLimit, validCoverCrop, validDay, validTime, validInterval } from "./event-calendar.js";
 import { resourceGroups } from "./resource-groups.js";
 import { searchDescriptionLimit, searchTitleLimit } from "./search-settings.js";
 
@@ -73,6 +73,7 @@ const calendar = (value) => fields(value, {
 }, {
   upcomingTitle: pair, galleryTitle: pair, upcomingEmpty: pair, galleryEmpty: pair,
   showUpcoming: bool, showGallery: bool, autoplay: bool, compact: bool, seconds: validInterval,
+  gallery: (list) => Array.isArray(list) && list.length <= galleryLimit && list.every(uuid) && new Set(list).size === list.length,
 });
 
 function section(value, home) {
