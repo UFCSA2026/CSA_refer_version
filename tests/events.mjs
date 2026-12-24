@@ -139,6 +139,7 @@ for (const path of ["/en/sponsor", "/zh/sponsor"]) {
   assert.equal((view.match(/<h1>/g) || []).length, 1);
   assert.equal((view.match(/data-tier="platinum"/g) || []).length, 3);
   assert(!view.includes("partner-track"));
+  assert.match(view, /<button [^>]*data-partner="1" aria-haspopup="dialog"/);
   assert(view.includes(path.startsWith("/zh") ? "如何与我们合作" : "Ways to partner with UFCSA"));
   for (const partner of launch.platinum) assert(view.includes(partner.title[+path.startsWith("/zh")]));
 }
@@ -221,6 +222,11 @@ assert(valid(data));
 assert(mediaReferences(data).has(id));
 const showcase = await markup("/en");
 assert.match(showcase, /platinum-logos.*Community &amp; friends.*partner-track.*data-tier="more"/s);
+for (const tier of ["platinum", "more"]) {
+  const card = showcase.match(new RegExp('<a [^>]*data-tier="' + tier + '"[^>]*>'))?.[0];
+  assert(card?.includes('href="' + sponsor.link + '"'));
+  assert.match(card, /target="_blank" rel="noopener noreferrer"/);
+}
 data.sponsors.hidden = true;
 data.sponsors.community = ["Welcome <students>", "欢迎新生"];
 assert(valid(data));

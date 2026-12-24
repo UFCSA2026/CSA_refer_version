@@ -272,7 +272,10 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     function logos(tier) {
       return sponsors[tier].map((item, i) => {
         const logo = photo(item);
-        const caption = page && tier === "platinum" ? `<span>${tr(item.title)} <b aria-hidden="true">↗</b></span>` : "";
+        const caption = page && tier === "platinum" ? `<span>${tr(item.title)} <b aria-hidden="true">→</b></span>` : "";
+        if (logo && validHttps(item.link)) {
+          return `<a href="${esc(item.link)}" target="_blank" rel="noopener noreferrer" data-tier="${tier}" data-partner="${i}" aria-label="${tr(item.title)}">${logo}${caption}</a>`;
+        }
         return logo ? `<button type="button" data-tier="${tier}" data-partner="${i}" aria-haspopup="dialog" aria-label="${tr(item.title)}">${logo}${caption}</button>` : "";
       }).join("");
     }
@@ -326,8 +329,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
       const dialog = document.createElement("dialog");
       dialog.className = "partner-dialog";
       dialog.setAttribute("aria-labelledby", "partner-name");
-      const link = item ? (validHttps(item.link) ? `<a class="btn" href="${esc(item.link)}" target="_blank" rel="noopener noreferrer">${t("Visit website", "访问网站")} ↗</a>` : "")
-        : `<a class="btn" href="mailto:${email}?subject=UFCSA%20Partnership">${email}</a>`;
+      const link = item ? "" : `<a class="btn" href="mailto:${email}?subject=UFCSA%20Partnership">${email}</a>`;
       dialog.innerHTML = `<button type="button" aria-label="${t("Close", "关闭")}">×</button>
         <article>${item ? photo(item) : ""}<h2 id="partner-name">${tr(item ? item.title : sponsors.action)}</h2>
         <p>${tr(item ? item.body : sponsors.contact)}</p>${link}</article>`;

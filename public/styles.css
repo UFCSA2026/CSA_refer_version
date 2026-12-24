@@ -1940,7 +1940,7 @@ main:has(> #top) > :is(.event-calendar, .partner-showcase, #join, #partners, .co
   align-items: center;
 }
 .platinum-logos { flex-wrap: wrap; gap: 24px; margin-top: 22px; }
-.partner-showcase button[data-partner] {
+.partner-showcase [data-partner] {
   display: grid;
   place-items: center;
   background: white;
@@ -1950,15 +1950,15 @@ main:has(> #top) > :is(.event-calendar, .partner-showcase, #join, #partners, .co
   width: clamp(134px, 17vw, 212px);
   height: clamp(80px, 9vw, 114px);
 }
-.partner-showcase button[data-partner]:is(:hover,:focus-visible) { border-color: var(--orange); }
-.partner-showcase button[data-partner]:has(img[src="/auia.png"]),
+.partner-showcase [data-partner]:is(:hover,:focus-visible) { border-color: var(--orange); }
+.partner-showcase [data-partner]:has(img[src="/auia.png"]),
 .partner-dialog img[src="/auia.png"] { background: #122c57; }
 .partner-dialog img[src="/auia.png"] { padding: 16px; border-radius: 12px; }
-.partner-showcase button img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.partner-showcase [data-partner] img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
 .partner-window { overflow: hidden; margin-top: 24px; padding-block: 4px; }
 .partner-track { width: max-content; animation: logo-scroll 30s linear infinite; }
 .partner-logos { justify-content: space-around; min-width: min(86vw, 1260px); }
-.partner-logos button[data-partner] { margin-inline: 10px; width: 170px; height: 90px; }
+.partner-logos [data-partner] { margin-inline: 10px; width: 170px; height: 90px; }
 @keyframes logo-scroll { to { transform: translateX(-50%); } }
 .partner-window:hover .partner-track, .partner-track.paused, .partner-showcase:has(dialog[open]) .partner-track {
   animation-play-state: paused;
@@ -2043,7 +2043,7 @@ main:has(> #top) > :is(.event-calendar, .partner-showcase, #join, #partners, .co
 .sponsor-page h2:not(dialog h2) { font-size: clamp(28px, 3.1vw, 48px); margin: 0 auto 32px; text-align: center; }
 .sponsor-page .partner-showcase > h2:not(:first-child) { margin-top: 50px; }
 .sponsor-page .platinum-logos { align-items: stretch; gap: 20px; }
-.sponsor-page .platinum-logos button[data-partner] {
+.sponsor-page .platinum-logos [data-partner] {
   flex: 0 1 calc((100% - 40px) / 3);
   grid-template-rows: clamp(130px, 11vw, 178px) auto;
   min-width: 0;
@@ -2053,7 +2053,7 @@ main:has(> #top) > :is(.event-calendar, .partner-showcase, #join, #partners, .co
   overflow: hidden;
   box-shadow: 0 6px 18px #09285a08;
 }
-.sponsor-page .platinum-logos button img { padding: 28px 12%; }
+.sponsor-page .platinum-logos [data-partner] img { padding: 28px 12%; }
 .sponsor-page .platinum-logos img[src="/auia.png"] { background: #122c57; }
 .sponsor-page .platinum-logos span {
   background: white;
@@ -2068,10 +2068,10 @@ main:has(> #top) > :is(.event-calendar, .partner-showcase, #join, #partners, .co
   border-top: 1px solid #09285a18;
   align-self: stretch;
 }
-.sponsor-page .platinum-logos b { color: #bd3d08; font-size: 21px; }
+.sponsor-page .platinum-logos b { transform: rotate(-45deg); color: #bd3d08; font-size: 21px; }
 @media (prefers-reduced-motion: no-preference) {
-  .sponsor-page .platinum-logos button { transition: transform .2s, box-shadow .2s; }
-  .sponsor-page .platinum-logos button:is(:hover,:focus-visible) {
+  .sponsor-page .platinum-logos [data-partner] { transition: transform .2s, box-shadow .2s; }
+  .sponsor-page .platinum-logos [data-partner]:is(:hover,:focus-visible) {
     transform: translateY(-4px);
     box-shadow: 0 12px 24px #09285a14;
   }
@@ -2104,7 +2104,7 @@ main:has(> #top) > :is(.event-calendar, .partner-showcase, #join, #partners, .co
   }
   .sponsor-hero::after { background: linear-gradient(90deg, #041d47f5, #041d4799); }
   .sponsor-hero p { max-width: 100%; }
-  .sponsor-page .platinum-logos button[data-partner] { flex-basis: min(100%, 420px); }
+  .sponsor-page .platinum-logos [data-partner] { flex-basis: min(100%, 420px); }
   .sponsor-options { grid-template-columns: 1fr; gap: 28px; }
   .sponsor-invite { flex-direction: column; align-items: flex-start; }
   .sponsor-page .partner-stats dt { font-size: 12px; }

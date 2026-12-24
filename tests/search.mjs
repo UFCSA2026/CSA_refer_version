@@ -32,7 +32,8 @@ for (const page of pages) {
     const html = await (await response(path)).text();
     assert.equal(searchSettings(data, page, lang).browserTitle, "UFCSA | " + page.title[i]);
     assert(html.includes(`<title>UFCSA | ${page.title[i]}</title>`));
-    assert(html.includes(`<h1>${page.title[i]}</h1>`));
+    const heading = page.slug === "sponsor" ? data.partners.title[i] : page.title[i];
+    assert(html.includes(`<h1>${heading}</h1>`));
     assert(html.includes(`rel="canonical" href="${origin + path}"`));
     assert(html.includes('hreflang="x-default"'));
     assert(!html.includes('id="site-schema"'));

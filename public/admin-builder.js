@@ -29,7 +29,9 @@ function move(items, from, to) {
 const itemNames = { sponsor: "partner", events: "event", calendar: "event", gallery: "photo", resources: "resource", directory: "entry" };
 const icons = { story: "¶", events: "◇", gallery: "▧", resources: "↗", builtin: "▤" };
 
-export async function mountBuilder(root, { site, token, lang, signOut, access, eventsOnly = false }) {
+export async function mountBuilder(root, { site, token, lang, signOut, access, dashboard }) {
+  const eventsOnly = dashboard === "events";
+  const partnersOnly = dashboard === "partners";
   const auth = { Authorization: "Bearer " + token };
   const storageKey = "ufcsa-editor-draft:" + token.slice(0, token.lastIndexOf("."));
   let saved;
@@ -62,8 +64,9 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
   const photoControls = new WeakMap();
   const photoNames = new Map();
   const studio = node("div", "builder");
-  studio.dataset.pane = eventsOnly ? "inspector" : "preview";
-  studio.classList.toggle("builder-events-only", eventsOnly);
+  studio.dataset.pane = dashboard ? "inspector" : "preview";
+  studio.classList.toggle("builder-dashboard", !!dashboard);
+  if (partnersOnly) studio.classList.add("builder-partners");
   studio.innerHTML = `
     <div class="builder-bar">
       <div class="builder-brand"><img src="/csa.svg" alt=""><div><strong>UFCSA</strong><span>Website editor</span></div></div>
@@ -122,15 +125,15 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
   const t = (en, zh) => lang === "zh" ? zh : en;
   const title = (pair) => pair?.[0] || pair?.[1] || "Untitled";
 
-  if (eventsOnly) {
+  if (dashboard) {
     const header = node("div", "builder-events-heading");
-    header.append(node("h2", "", t("Events", "活动")));
+    header.append(node("h2", "", partnersOnly ? t("Partners", "合作伙伴") : t("Events", "活动")));
     find(".builder-bar").prepend(header);
     find("[data-history]").textContent = t("Backups", "备份");
     publishButton.textContent = t("Publish site", "发布网站");
   }
 
-  setStatus(restored ? "Draft restored" : cloud ? "An older cloud draft is available in Backups." : saved ? "A newer version is live. Your older draft is still saved on this device." : "Live version");
+  setStatus(restored ? t("Draft restored", "已恢复草稿") : cloud ? "An older cloud draft is available in Backups." : saved ? "A newer version is live. Your older draft is still saved on this device." : t("Live version", "当前发布版本"));
   find("[data-signout]").onclick = signOut;
   if (!access.publish) {
     publishButton.disabled = true;
@@ -178,11 +181,11 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     control.onclick = () => { stage.dataset.device = control.dataset.device; resizePreview(); updatePreviewBar(); };
 
   const stageSize = new ResizeObserver(resizePreview);
-  if (!eventsOnly) stageSize.observe(stage);
+  if (!dashboard) stageSize.observe(stage);
   const observerEvents = new AbortController();
   window.addEventListener("message", receiveFrame, { signal: observerEvents.signal });
   window.addEventListener("pagehide", saveDraft, { signal: observerEvents.signal });
-  if (!eventsOnly) frame.src = pageUrl(lang) + "?builder-preview=1";
+  if (!dashboard) frame.src = pageUrl(lang) + "?builder-preview=1";
   refresh("top");
   loadPhotos();
   function loadPhotos() {
@@ -270,7 +273,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
   }
 
   function queueFrame(focus) {
-    if (eventsOnly) return;
+    if (dashboard) return;
     if (focus) frameFocus = focus;
     cancelAnimationFrame(frameRequest);
     frameRequest = requestAnimationFrame(() => {
@@ -285,11 +288,11 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     refreshCalendarLists?.();
     if (eventEditorOpen) return;
     dirty = true;
-    setStatus("Saving draft…");
+    setStatus(t("Saving draft…", "正在保存草稿…"));
     clearTimeout(draftTimer);
     draftTimer = setTimeout(() => {
       saveDraft();
-      if (!valid(draft)) return setStatus("Complete required fields for cloud backup.", true);
+      if (!valid(draft)) return setStatus(t("Complete required fields for cloud backup.", "请填写必填项以备份至云端。"), true);
       const snapshot = structuredClone(draft);
       const base = version;
       syncing = syncing.then(async () => {
@@ -338,7 +341,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     inspector.inert = true;
     outline.inert = true;
     find("[data-signout]").disabled = true;
-    setStatus("Publishing…");
+    setStatus(t("Publishing…", "正在发布…"));
     try {
       await syncing;
       const response = await fetch("/api/site", {
@@ -360,7 +363,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       dirty = false;
       try { localStorage.removeItem(storageKey); } catch {}
       try { localStorage.setItem("ufcsa-published-version", String(version)); } catch {}
-      setStatus("Published to the website");
+      setStatus(t("Published to the website", "已发布到网站"));
     } catch {
       setStatus("Couldn’t reach the website. Your draft is saved on this device.", true);
     } finally {
@@ -390,13 +393,13 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       entry.type === "gallery" && entry.items.some((item) => !item.image)))
       return "Add an image to each gallery photo or remove the empty photo.";
     if (draft.sponsors && [...draft.sponsors.platinum, ...draft.sponsors.more].some(item => !item.image))
-      return "Add a logo to each sponsor or remove the empty entry.";
-    if (!valid(draft)) return "Check that every title has both languages, required fields are filled, and website links start with https://.";
+      return t("Add a logo to each sponsor or remove the empty entry.", "请为每个合作伙伴添加标志或删除空白条目。");
+    if (!valid(draft)) return t("Check that every title has both languages, required fields are filled, and website links start with https://.", "请检查双语标题、必填项及网站链接（以 https:// 开头）。");
     return "";
   }
 
   function refresh(focus, pane = studio.dataset.pane) {
-    if (eventsOnly) return drawInspector();
+    if (dashboard) return drawInspector();
     drawOutline();
     drawInspector();
     choosePane(pane);
@@ -405,6 +408,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
   }
 
   function drawOutline() {
+    if (dashboard) return;
     outline.replaceChildren();
     const pageList = node("div", "builder-list");
     pageList.append(outlineRow(title(draft.homePage?.title || homeName), "⌂", !pageId, () => selectPage("")));
@@ -465,6 +469,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
   function drawInspector() {
     const entry = block();
     inspector.replaceChildren();
+    if (partnersOnly) return sponsorEditor(draft.sponsors ??= newSponsors());
     if (selected === "calendar" && page()?.calendar) {
       if (!eventsOnly) heading("Event calendar", "Home & Events");
       calendarEditor(inspector);
@@ -588,7 +593,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
         content.append(entry.id === "events" ? collection(draft.events, "events", 60) : collection(draft.directory, "directory", 80));
       } else {
         const feature = draft[entry.id];
-        content.append(bilingual(feature, "title", "Title"), bilingual(feature, "body", "Description", true), photoField(feature));
+        content.append(bilingual(feature, "title", "Title"), bilingual(feature, "body", t("Description", "介绍"), true), photoField(feature));
         if (entry.id === "partners") {
           content.append(node("h3", "", "Partner statistics"));
           partnerStats.forEach(({ label, value, unit }, i) => {
@@ -661,36 +666,36 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
 
   function orderActions(index, total, onMove, remove) {
     const actions = node("div", "builder-order");
-    const up = button("↑ Move up", () => onMove(index - 1));
-    const down = button("↓ Move down", () => onMove(index + 1));
+    const up = button(t("↑ Move up", "↑ 上移"), () => onMove(index - 1));
+    const down = button(t("↓ Move down", "↓ 下移"), () => onMove(index + 1));
     up.disabled = index === 0;
     down.disabled = index === total - 1;
     actions.append(up, down);
-    if (remove) actions.append(button("Remove", remove, "builder-remove"));
+    if (remove) actions.append(button(t("Remove", "删除"), remove, "builder-remove"));
     return actions;
   }
 
   function sponsorEditor(settings) {
     inspector.append(
-      toggle("Show sponsors on Home", !settings.hidden, show => {
+      toggle(t("Show sponsors on Home", "在首页显示合作伙伴"), !settings.hidden, show => {
         settings.hidden = !show;
         drawOutline();
         changed();
       }),
-      node("p", "search-help", "Home and Sponsor share these logos, profiles and contact details. Select a logo to edit its description and website."),
-      collection(settings.platinum, "sponsor", 60, "Platinum Sponsors · fixed"),
-      collection(settings.more, "sponsor", 60, "More Partners · scrolling"),
-      node("h3", "", "Headings & partnership contact"),
-      bilingual(settings, "platinumTitle", "Platinum heading", false, sponsorDefaults.platinumTitle),
-      bilingual(settings, "moreTitle", "More partners heading", false, sponsorDefaults.moreTitle),
-      bilingual(settings, "action", "Button text", false, sponsorDefaults.action),
-      bilingual(settings, "contact", "Contact message", true, sponsorDefaults.contact),
-      field("Contact email (defaults to site email)", settings.email, value => { settings.email = value.trim(); },
+      node("p", "search-help", t("Home and Sponsor share these logos. Select a partner to edit it. Publishing applies all website draft changes.", "首页和赞助页共用这些标志。选择合作伙伴即可编辑。发布将应用网站草稿中的所有更改。")),
+      collection(settings.platinum, "sponsor", 60, t("Platinum Sponsors · fixed", "白金赞助商 · 固定展示")),
+      collection(settings.more, "sponsor", 60, t("More Partners · scrolling", "更多合作伙伴 · 滚动展示")),
+      node("h3", "", t("Headings & partnership contact", "标题与合作联系方式")),
+      bilingual(settings, "platinumTitle", t("Platinum heading", "白金赞助商标题"), false, sponsorDefaults.platinumTitle),
+      bilingual(settings, "moreTitle", t("More partners heading", "更多合作伙伴标题"), false, sponsorDefaults.moreTitle),
+      bilingual(settings, "action", t("Button text", "按钮文字"), false, sponsorDefaults.action),
+      bilingual(settings, "contact", t("Contact message", "联系信息"), true, sponsorDefaults.contact),
+      field(t("Contact email (defaults to site email)", "联系邮箱（默认为网站邮箱）"), settings.email, value => { settings.email = value.trim(); },
         { type: "email", placeholder: draft.email }),
-      node("h3", "", "Sponsor page · ways to partner"),
-      bilingual(settings, "visibility", "Brand visibility", true, sponsorDefaults.visibility),
-      bilingual(settings, "community", "Student outreach", true, sponsorDefaults.community),
-      bilingual(settings, "events", "Event support", true, sponsorDefaults.events),
+      node("h3", "", t("Sponsor page · ways to partner", "赞助页 · 合作方式")),
+      bilingual(settings, "visibility", t("Brand visibility", "品牌曝光"), true, sponsorDefaults.visibility),
+      bilingual(settings, "community", t("Student outreach", "学生推广"), true, sponsorDefaults.community),
+      bilingual(settings, "events", t("Event support", "活动支持"), true, sponsorDefaults.events),
     );
   }
 
@@ -1068,7 +1073,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     const list = node("div", "builder-items");
     const directory = type === "directory";
     const grouped = eventsOnly && type === "calendar";
-    const add = button(grouped ? t("+ Add event", "+ 添加活动") : "+ Add " + name, () => {
+    const add = button(grouped ? t("+ Add event", "+ 添加活动") : type === "sponsor" ? t("+ Add partner", "+ 添加合作伙伴") : "+ Add " + name, () => {
       if (grouped) return draw(items.length, newItem(type));
       if (directory) items[blockId("entry")] = { title: ["New entry", "新项目"], body: ["", ""], link: "" };
       else items.push(newItem(type));
@@ -1124,7 +1129,20 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       for (const { key, entry, index, groupKey } of entries) {
         const details = grouped ? null : node("details", "builder-item");
         if (details) details.open = index === open;
-        const summary = node("summary", "", itemTitle());
+        const summary = node("summary");
+        const nameLabel = node("span", "", itemTitle());
+        const thumb = type === "sponsor" ? node("img") : null;
+        if (thumb) {
+          summary.className = "builder-partner";
+          thumb.alt = "";
+          summary.append(thumb);
+        }
+        function syncLogo(source) {
+          thumb.hidden = !source;
+          thumb.dataset.photo = entry.image;
+          if (source) thumb.src = source;
+        }
+        summary.append(nameLabel);
         const actions = orderActions(index, entries.length, (destination) => {
           if (directory) {
             const all = Object.entries(items);
@@ -1154,16 +1172,16 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
           if (type === "gallery") {
             contents.append(photoField(entry, eventPhotos), bilingual(entry, "caption", "Caption", true, undefined, rename));
           } else {
-            const titleField = bilingual(entry, "title", type === "sponsor" ? "Partner name" : "Title", false, undefined, rename);
+            const titleField = bilingual(entry, "title", type === "sponsor" ? t("Partner name", "合作伙伴名称") : "Title", false, undefined, rename);
             const details = grouped ? node("section", "builder-event-section") : contents;
             if (grouped) details.append(node("h3", "", t("Event details", "活动详情")));
             details.append(titleField);
             if (type === "sponsor") {
               const promote = items === draft.sponsors.more;
               const target = promote ? draft.sponsors.platinum : draft.sponsors.more;
-              const transfer = button(promote ? "Move to Platinum Sponsors" : "Move to More Partners", () => {
+              const transfer = button(promote ? t("Move to Platinum Sponsors", "移至白金赞助商") : t("Move to More Partners", "移至更多合作伙伴"), () => {
                 if (target.length >= 60) {
-                  alert("The destination already has 60 partners. Remove one before moving this partner.");
+                  alert(t("The destination already has 60 partners. Remove one before moving this partner.", "目标分组已有 60 个合作伙伴，请先移除一个。"));
                   return;
                 }
                 target.push(...items.splice(index, 1));
@@ -1204,7 +1222,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
               if (grouped) details.append(timing);
               details.append(bilingual(entry, "details", "Location"));
             }
-            details.append(bilingual(entry, "body", "Description", true));
+            details.append(bilingual(entry, "body", t("Description", "介绍"), true));
             if (directory) {
               const label = node("label", "builder-field", node("span", "", "Resource group"));
               const select = node("select");
@@ -1218,10 +1236,10 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
               contents.append(label);
             }
             if (type === "events") contents.append(bilingual(entry, "date", "When & where"));
-            if (type !== "resources" && type !== "calendar") contents.append(photoField(entry));
+            if (type !== "resources" && type !== "calendar") contents.append(photoField(entry, false, thumb ? syncLogo : undefined));
             const registration = grouped ? node("details", "builder-item builder-event-optional") : contents;
             const links = grouped ? node("div", "builder-event-registration") : registration;
-            links.append(urlField(entry));
+            links.append(urlField(entry, type === "sponsor" ? t("Website or Instagram URL (https://)", "网站或 Instagram 链接（https://）") : undefined));
             if (type === "calendar") links.append(
               bilingual(entry, "linkLabel", "Link text (optional)"),
               bilingual(entry, "deadline", "Registration deadline (optional)"),
@@ -1328,19 +1346,20 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
         }
 
         function itemTitle() {
+          if (type === "sponsor") return entry.title[+(lang === "zh")] || entry.title.find(Boolean) || t("New partner", "新合作伙伴");
           if (type === "events" || type === "calendar") {
             const label = [entry.day, entry.start, title(entry.title)].filter(Boolean).join(" · ");
             return !entry.hidden && namedEvent(entry) ? label : label + " (not shown)";
           }
           return type === "gallery" && !entry.caption?.some(Boolean) ? "Photo " + (index + 1) : title(entry.title || entry.caption);
         }
-        function rename() { summary.textContent = itemTitle(); }
+        function rename() { nameLabel.textContent = itemTitle(); }
       }
     }
   }
 
-  function urlField(item) {
-    return field("Link URL (optional)", item.link, (value) => { item.link = value.trim(); }, { type: "url" });
+  function urlField(item, label = "Link URL (optional)") {
+    return field(label, item.link, (value) => { item.link = value.trim(); }, { type: "url" });
   }
 
   function photoField(item, compact = false, previewChanged) {
@@ -1350,17 +1369,17 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     const upload = node("input");
     upload.type = "file";
     upload.accept = "image/jpeg,image/png,image/webp,image/avif";
-    const label = node("label", "builder-upload", node("span", "", "Upload photo"));
+    const label = node("label", "builder-upload", node("span", "", t("Upload photo", "上传图片")));
     const note = node("span", "builder-upload-note");
     note.setAttribute("role", "status");
-    const remove = button("Remove photo", () => applyPhoto(""), "builder-remove");
+    const remove = button(t("Remove photo", "移除图片"), () => applyPhoto(""), "builder-remove");
     label.append(upload);
     if (!access.upload) {
       upload.disabled = true;
       label.setAttribute("aria-disabled","true");
       label.title = lang === "zh" ? "无上传权限" : "Upload permission required";
     }
-    const t = (en, zh) => (lang === "zh" ? zh : en);
+
     const choose = button(
       t("Choose from media library", "从媒体库选择"),
       () => {
@@ -1441,7 +1460,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       group.append(preview, controls);
     } else {
       group.append(preview, choose, urlLabel, label, remove, note,
-        bilingual(item, "alt", "Image description (optional)"));
+        bilingual(item, "alt", t("Image description (optional)", "图片说明（可选）")));
     }
     syncPhoto();
     upload.onchange = async () => {
@@ -1450,7 +1469,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       upload.disabled = true;
       pendingUploads++;
       publishButton.disabled = true;
-      note.textContent = "Uploading…";
+      note.textContent = t("Uploading…", "正在上传…");
       try {
         const converted = await optimizeImage(file, { t });
         const response = await fetch("/api/media", {
@@ -1459,14 +1478,14 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
           body: converted,
         });
         if (response.status === 401 || response.status === 403)
-          throw new Error("Sign in again to upload a photo.");
-        if (!response.ok) throw new Error("Upload failed. Try a smaller photo.");
+          throw new Error(t("Sign in again to upload a photo.", "请重新登录后上传图片。"));
+        if (!response.ok) throw new Error(t("Upload failed. Try a smaller photo.", "上传失败，请尝试较小的图片。"));
         const { path } = await response.json();
         if (dead) return;
         images[path] = URL.createObjectURL(converted);
         applyPhoto(path);
         photoControls.get(item)?.();
-        note.textContent = "Photo added to draft.";
+        note.textContent = t("Photo added to draft.", "图片已添加至草稿。");
       } catch (error) {
         note.textContent = error.message;
         if (!group.isConnected && !dead) setStatus(error.message, true);

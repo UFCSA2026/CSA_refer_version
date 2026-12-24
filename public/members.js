@@ -383,6 +383,9 @@ export async function directory(root, me, t, mediaType) {
     { key: "events", name: t("Events", "活动"), items: [
       tool("events", t("All events", "所有活动"), access.edit),
     ] },
+    { key: "partners", name: t("Partners", "合作伙伴"), items: [
+      tool("partners", t("All partners", "所有合作伙伴"), access.edit),
+    ] },
     { key: "posts", name: t("Posts", "文章"), items: [
       tool("posts", t("All posts", "所有文章"), access.edit),
     ] },
@@ -526,16 +529,16 @@ export async function directory(root, me, t, mediaType) {
             return settings;
           },
         });
-      } else if (type === "events") {
+      } else if (type === "events" || type === "partners") {
         const [{ mountBuilder }, response] = await Promise.all([
           import("./admin-builder.js"),
           fetch("/api/site", { cache: "no-store" }),
         ]);
-        if (!response.ok) throw Error("Could not load events");
+        if (!response.ok) throw Error("Could not load website");
         const site = await response.json();
         if (!panel.isConnected) return;
         const dispose = await mountBuilder(panel, {
-          site, access, lang: t("en", "zh"), token: sessionStorage.getItem(sessionKey), eventsOnly: true,
+          site, access, lang: t("en", "zh"), token: sessionStorage.getItem(sessionKey), dashboard: type,
         });
         if (panel.isConnected) closeEditor = dispose;
         else dispose();
