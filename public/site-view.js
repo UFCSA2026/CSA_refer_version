@@ -162,6 +162,10 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   const signature = data.events.filter(namedEvent);
   const builtIn = layout.home.find((item) => item.id === sharedSection(page?.slug));
   const sponsors = { ...sponsorDefaults, ...(data.sponsors || newSponsors()) };
+  // Older published records can omit a tier. Only seed logos on a new site.
+  for (const tier of ["platinum", "more"]) {
+    if (!Array.isArray(sponsors[tier])) sponsors[tier] = [];
+  }
   const blocks = page ? [builtIn, ...page.sections] : homeBlocks(layout.home);
   const calendar = page ? page.calendar : layout.pages.find(item => item.slug === "events").calendar;
   let heading = visible.has("hero") ? "" : '<div id="top" class="top-anchor"></div>';
