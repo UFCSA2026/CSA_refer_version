@@ -1578,7 +1578,8 @@
 }
 .builder-partner-empty strong { color: var(--ink); }
 .builder-partner-settings { margin: 6px 0 0; }
-.builder-partner-settings .builder-item-fields > h3 { margin: 18px 0 6px; font-size: 14px; }
+.builder-partner-settings { display: grid; gap: 4px; padding-top: 10px; border-top: 1px solid var(--line); }
+.builder-partner-settings > h3 { margin: 14px 0 4px; font-size: 14px; }
 /* Add and edit dialog */
 .builder-partner-fields { display: grid; gap: 4px; }
 .builder-partner-hint { display: block; margin: -2px 0 6px; color: var(--muted); font-size: 12px; }
