@@ -97,7 +97,7 @@ export function rednoteUrl(data) {
 // About still supplies its own page. Its original slot stays in saved layouts.
 export const homeBlocks = (blocks) => blocks.filter(block => block.id !== "about");
 export const sponsorDefaults = {
-  platinumTitle: ["Platinum Sponsors", "白金赞助商"],
+  platinumTitle: ["Annual Partners", "年度合作伙伴"],
   moreTitle: ["More Partners", "更多合作伙伴"],
   action: ["Become a sponsor", "成为赞助商"],
   visibility: ["Introduce your organization through event posters and bilingual updates.", "通过活动海报和中英文活动预告，让更多同学认识您的品牌。"],
@@ -108,30 +108,77 @@ export const sponsorDefaults = {
 };
 // Seed only sites with no saved sponsor settings. An intentionally empty list stays empty.
 export const newSponsors = () => ({
-  more: [],
-  platinum: [
-    {
+  partners: [
+    newPartner({
       title: ["AUIA Summer School", "AUIA 暑校"],
       image: "/auia.png", alt: ["AUIA International Credit Course", "AUIA 国际学分课程"],
       body: ["AUIA offers summer courses for students interested in earning transferable college credit.",
         "AUIA 提供暑期国际学分课程，帮助学生了解课程选择与学分转换政策。"],
       link: "https://www.auiaschool.com/",
-    },
-    {
+    }),
+    newPartner({
       title: ["Costogram", "Costogram"],
       image: "/costogram.svg", alt: ["Costogram", "Costogram"],
       body: ["Thank you to Costogram for partnering with UFCSA.", "感谢 Costogram 对佛大中国学生会的支持。"],
-      link: "",
-    },
-    {
+    }),
+    newPartner({
       title: ["Haima Classroom (海马课堂)", "海马课堂"],
       image: "/haima.svg", alt: ["Haima Classroom", "海马课堂"],
       body: ["Haima Classroom offers course tutoring and exam preparation for students studying abroad.",
         "海马课堂为留学生提供课程辅导和考试复习支持。"],
-      link: "",
-    },
+    }),
   ],
 });
+
+// Partners: one list. Each partner shows in Annual Partners (fixed), More Partners
+// (scrolling), both, or neither (kept, but not shown on the website).
+export const partnerLimit = 100;
+export const newPartner = (values = {}) => ({
+  title: ["", ""], body: ["", ""], image: "", alt: ["", ""], link: "", social: "", annual: true, more: false, ...values,
+});
+// Sites saved before the single list kept two lists, platinum and more.
+export function partnerList(sponsors) {
+  if (Array.isArray(sponsors?.partners)) return sponsors.partners;
+  return [
+    ...(sponsors?.platinum || []).map((item) => newPartner({ ...item, annual: true, more: false })),
+    ...(sponsors?.more || []).map((item) => newPartner({ ...item, annual: false, more: true })),
+  ];
+}
+// Moves a saved older layout onto the single list, in place.
+export function upgradeSponsors(sponsors) {
+  if (!Array.isArray(sponsors.partners)) sponsors.partners = partnerList(sponsors);
+  delete sponsors.platinum;
+  delete sponsors.more;
+  // The old default heading becomes the new one; a custom heading stays.
+  if (sponsors.platinumTitle?.[0] === "Platinum Sponsors" && sponsors.platinumTitle?.[1] === "白金赞助商") delete sponsors.platinumTitle;
+  return sponsors;
+}
+// The heading over the fixed row. Older saves may still hold the former default.
+export const annualTitle = (sponsors) =>
+  sponsors.platinumTitle?.[0] === "Platinum Sponsors" && sponsors.platinumTitle?.[1] === "白金赞助商"
+    ? sponsorDefaults.platinumTitle : sponsors.platinumTitle || sponsorDefaults.platinumTitle;
+
+// A friendly name for a social media link, from its address.
+const socialSites = [
+  [/(^|\.)instagram\.com$/, "Instagram", "Instagram"],
+  [/(^|\.)(xiaohongshu\.com|xhslink\.com)$/, "RedNote", "小红书"],
+  [/(^|\.)(weixin\.qq\.com|wechat\.com)$/, "WeChat", "微信"],
+  [/(^|\.)linkedin\.com$/, "LinkedIn", "LinkedIn"],
+  [/(^|\.)(facebook\.com|fb\.com)$/, "Facebook", "Facebook"],
+  [/(^|\.)(x\.com|twitter\.com)$/, "X", "X"],
+  [/(^|\.)(youtube\.com|youtu\.be)$/, "YouTube", "YouTube"],
+  [/(^|\.)tiktok\.com$/, "TikTok", "TikTok"],
+  [/(^|\.)douyin\.com$/, "Douyin", "抖音"],
+  [/(^|\.)(bilibili\.com|b23\.tv)$/, "Bilibili", "哔哩哔哩"],
+  [/(^|\.)weibo\.(com|cn)$/, "Weibo", "微博"],
+];
+export function socialName(url) {
+  let host = "";
+  try { host = new URL(url).hostname.toLowerCase(); } catch {}
+  const match = socialSites.find(([pattern]) => pattern.test(host));
+  return match ? [match[1], match[2]] : ["Social media", "社交媒体"];
+}
+
 export const partnerStats = [
   { value: 1500, label: ["Students served", "服务学生"] },
   { value: 15, label: ["Social media followers", "社交媒体关注者"], unit: "K" },

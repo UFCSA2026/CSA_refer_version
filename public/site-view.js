@@ -1,4 +1,4 @@
-import { homeBlocks, sponsorDefaults, partnerStats, newSponsors, layoutFor, pageUrl, sharedSection, rednoteUrl } from "./layout.js";
+import { annualTitle, homeBlocks, sponsorDefaults, partnerList, partnerStats, newSponsors, layoutFor, pageUrl, sharedSection, rednoteUrl, socialName } from "./layout.js";
 import { groupedResources } from "./resource-groups.js";
 import { searchSettings, siteName } from "./search-settings.js";
 import { csaEventsUrl, namedEvent } from "./event-calendar.js";
@@ -162,6 +162,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   const signature = data.events.filter(namedEvent);
   const builtIn = layout.home.find((item) => item.id === sharedSection(page?.slug));
   const sponsors = { ...sponsorDefaults, ...(data.sponsors || newSponsors()) };
+  const partners = partnerList(sponsors);
   const blocks = page ? [builtIn, ...page.sections] : homeBlocks(layout.home);
   const calendar = page ? page.calendar : layout.pages.find(item => item.slug === "events").calendar;
   let heading = visible.has("hero") ? "" : '<div id="top" class="top-anchor"></div>';
@@ -269,20 +270,23 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   }
 
   function sponsorSection(marker) {
+    // Annual Partners stay in place; More Partners scroll. A partner can be in both, or neither.
     function logos(tier) {
-      return sponsors[tier].map((item, i) => {
+      return partners.map((item, i) => {
+        if (!item[tier]) return "";
         const logo = photo(item);
-        const caption = page && tier === "platinum" ? `<span>${tr(item.title)} <b aria-hidden="true">↗</b></span>` : "";
-        return logo ? `<button type="button" data-tier="${tier}" data-partner="${i}" aria-haspopup="dialog" aria-label="${tr(item.title)}">${logo}${caption}</button>` : "";
+        if (!logo) return "";
+        const name = tier === "annual" ? `<span class="partner-name">${tr(item.title)}</span>` : "";
+        return `<button type="button" data-tier="${tier}" data-partner="${i}" aria-haspopup="dialog" aria-label="${tr(item.title)}"><span class="partner-logo">${logo}</span>${name}</button>`;
       }).join("");
     }
-    const platinum = logos("platinum");
+    const annual = logos("annual");
     const more = logos("more");
-    if (page && !platinum && !more) return "";
+    if (page && !annual && !more) return "";
     return `<section class="partner-showcase wrap" ${marker}>
-      ${!page || platinum ? `
-      <h2>${tr(sponsors.platinumTitle)}</h2>
-      ${platinum ? `<div class="platinum-logos">${platinum}</div>` : `<p>${t("Become a platinum sponsor of UFCSA’s student programs.", "成为白金赞助商，支持佛大学生会的学生活动。")}</p>`}
+      ${!page || annual ? `
+      <h2>${tr(annualTitle(sponsors))}</h2>
+      ${annual ? `<div class="platinum-logos annual-logos">${annual}</div>` : `<p>${t("Become an annual partner of UFCSA’s student programs.", "成为年度合作伙伴，支持佛大学生会的学生活动。")}</p>`}
       ` : ""}
       ${!page || more ? `
       <h2>${tr(sponsors.moreTitle)}</h2>
@@ -321,17 +325,26 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     section.addEventListener("click", event => {
       const button = event.target.closest("button[data-partner], .partner-contact");
       if (!button) return;
-      const item = sponsors[button.dataset.tier]?.[button.dataset.partner];
+      const item = button.dataset.partner === undefined ? undefined : partners[button.dataset.partner];
       const email = esc(sponsors.email || data.email);
       const dialog = document.createElement("dialog");
       dialog.className = "partner-dialog";
       dialog.setAttribute("aria-labelledby", "partner-name");
-      const link = item ? (validHttps(item.link) ? `<a class="btn" href="${esc(item.link)}" target="_blank" rel="noopener noreferrer">${t("Visit website", "访问网站")} ↗</a>` : "")
-        : `<a class="btn" href="mailto:${email}?subject=UFCSA%20Partnership">${email}</a>`;
-      dialog.innerHTML = `<button type="button" aria-label="${t("Close", "关闭")}">×</button>
-        <article>${item ? photo(item) : ""}<h2 id="partner-name">${tr(item ? item.title : sponsors.action)}</h2>
-        <p>${tr(item ? item.body : sponsors.contact)}</p>${link}</article>`;
-      dialog.querySelector("button").onclick = () => dialog.close();
+      let links = "";
+      if (item) {
+        if (validHttps(item.link))
+          links += `<a class="btn" href="${esc(item.link)}" target="_blank" rel="noopener noreferrer">${t("Visit website", "访问网站")} <span aria-hidden="true">↗</span></a>`;
+        if (validHttps(item.social))
+          links += `<a class="btn btn-quiet" href="${esc(item.social)}" target="_blank" rel="noopener noreferrer">${tr(socialName(item.social))} <span aria-hidden="true">↗</span></a>`;
+      } else links = `<a class="btn" href="mailto:${email}?subject=UFCSA%20Partnership">${email}</a>`;
+      const tiers = item ? [item.annual && tr(annualTitle(sponsors)), item.more && tr(sponsors.moreTitle)].filter(Boolean) : [];
+      const body = item ? tr(item.body) : tr(sponsors.contact);
+      dialog.innerHTML = `<button type="button" class="partner-close" aria-label="${t("Close", "关闭")}">×</button>
+        <article>${item ? `<div class="partner-dialog-logo">${photo(item)}</div>` : ""}
+        ${tiers.length ? `<p class="partner-dialog-tier">${tiers.join(" · ")}</p>` : ""}
+        <h2 id="partner-name">${tr(item ? item.title : sponsors.action)}</h2>
+        ${body ? `<p>${body}</p>` : ""}${links ? `<div class="partner-dialog-links">${links}</div>` : ""}</article>`;
+      dialog.querySelector(".partner-close").onclick = () => dialog.close();
       dialog.onclick = e => { if (e.target === dialog) dialog.close(); };
       dialog.onclose = () => dialog.remove();
       section.append(dialog);

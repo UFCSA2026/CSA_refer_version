@@ -1,4 +1,4 @@
-import { bundledPhotos, homeSections, mediaId, sectionTemplates } from "./layout.js";
+import { bundledPhotos, homeSections, mediaId, partnerLimit, sectionTemplates } from "./layout.js";
 import { galleryLimit, validCoverCrop, validDay, validTime, validInterval } from "./event-calendar.js";
 import { resourceGroups } from "./resource-groups.js";
 import { searchDescriptionLimit, searchTitleLimit } from "./search-settings.js";
@@ -51,10 +51,15 @@ const directoryItem = (value) => fields(value, { title: pair, body: optionalPair
 const sponsor = value => fields(value, {
   title: pair, body: optionalPair, image: source => image(source, false), alt: optionalPair, link: optionalLink,
 });
-const sponsors = value => fields(value, {
+const partner = value => fields(value, {
+  title: pair, body: optionalPair, image: source => image(source, false), alt: optionalPair,
+  link: optionalLink, social: optionalLink, annual: bool, more: bool,
+});
+const sponsors = value => fields(value, {}, {
+  partners: items => arrayOf(items, partnerLimit, partner),
+  // Sites saved before the single partner list.
   platinum: items => arrayOf(items, 60, sponsor),
   more: items => arrayOf(items, 60, sponsor),
-}, {
   hidden: bool, platinumTitle: pair, moreTitle: pair, action: pair, contact: pair,
   visibility: pair, community: pair, events: pair,
   email: email => email === "" || (text(email) && /^[\w.+-]+@[\w.-]+\.[a-z]+$/i.test(email)),

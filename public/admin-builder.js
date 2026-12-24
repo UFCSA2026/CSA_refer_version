@@ -1,7 +1,7 @@
 import { api } from "./members.js";
 import { optimizeImage } from "./photo-upload.js";
 import { confirmDeletion, pickPhoto, resolvePhoto } from "./media-library.js";
-import { homeBlocks, sponsorDefaults, partnerStats, newSponsors, blockId, bundledPhotos, homeSections, layoutFor, mediaId, mediaReferences, newItem, newSection, pageUrl, previewChannel, sectionTemplates, siteSizeLimit, sharedSection, rednoteUrl } from "./layout.js";
+import { annualTitle, partnerList, homeBlocks, sponsorDefaults, partnerStats, newSponsors, newPartner, partnerLimit, socialName, upgradeSponsors, blockId, bundledPhotos, homeSections, layoutFor, mediaId, mediaReferences, newItem, newSection, pageUrl, previewChannel, sectionTemplates, siteSizeLimit, sharedSection, rednoteUrl } from "./layout.js";
 import { valid } from "./schema.js";
 import { canonicalPath, homeName, searchDescriptionLimit, searchSettings, searchTitleLimit } from "./search-settings.js";
 import { resourceGroup, resourceGroups } from "./resource-groups.js";
@@ -28,7 +28,9 @@ function move(items, from, to) {
 const itemNames = { sponsor: "partner", events: "event", calendar: "event", gallery: "photo", resources: "resource", directory: "entry" };
 const icons = { story: "¶", events: "◇", gallery: "▧", resources: "↗", builtin: "▤" };
 
-export async function mountBuilder(root, { site, token, lang, signOut, access, eventsOnly = false }) {
+export async function mountBuilder(root, { site, token, lang, signOut, access, eventsOnly = false, partnersOnly = false }) {
+  // The dashboard's Events and Partners tabs show one editor, with no preview.
+  const focused = eventsOnly || partnersOnly;
   const auth = { Authorization: "Bearer " + token };
   const storageKey = "ufcsa-editor-draft:" + token.slice(0, token.lastIndexOf("."));
   let saved;
@@ -47,8 +49,10 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
   let version = site.version;
   // Redraws the Upcoming and Gallery lists in the calendar panel after any change.
   let refreshCalendarLists = null;
+  // Which partners the Partners list shows: all, annual, more or hidden.
+  let partnerFilter = "all";
   let pageId = eventsOnly ? draft.layout.pages.find(page => page.slug === "events").id : "";
-  let selected = eventsOnly ? "calendar" : "page";
+  let selected = eventsOnly ? "calendar" : partnersOnly ? "partners" : "page";
   let dirty = Boolean(local);
   let dead = false;
   let publishing = false;
@@ -61,8 +65,9 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
   const photoControls = new WeakMap();
   const photoNames = new Map();
   const studio = node("div", "builder");
-  studio.dataset.pane = eventsOnly ? "inspector" : "preview";
-  studio.classList.toggle("builder-events-only", eventsOnly);
+  studio.dataset.pane = focused ? "inspector" : "preview";
+  studio.classList.toggle("builder-events-only", focused);
+  studio.classList.toggle("builder-partners-only", partnersOnly);
   studio.innerHTML = `
     <div class="builder-bar">
       <div class="builder-brand"><img src="/csa.svg" alt=""><div><strong>UFCSA</strong><span>Website editor</span></div></div>
@@ -121,9 +126,9 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
   const t = (en, zh) => lang === "zh" ? zh : en;
   const title = (pair) => pair?.[0] || pair?.[1] || "Untitled";
 
-  if (eventsOnly) {
+  if (focused) {
     const header = node("div", "builder-events-heading");
-    header.append(node("h2", "", t("Events", "活动")));
+    header.append(node("h2", "", partnersOnly ? t("Partners", "合作伙伴") : t("Events", "活动")));
     find(".builder-bar").prepend(header);
     find("[data-history]").textContent = t("Backups", "备份");
     publishButton.textContent = t("Publish site", "发布网站");
@@ -145,7 +150,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       draft = structuredClone(data);
       draft.layout = layoutFor(draft);
       pageId = eventsOnly ? draft.layout.pages.find(page => page.slug === "events").id : "";
-      selected = eventsOnly ? "calendar" : "page";
+      selected = eventsOnly ? "calendar" : partnersOnly ? "partners" : "page";
       refresh("top","preview");
       loadPhotos();
       changed();
@@ -177,11 +182,11 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     control.onclick = () => { stage.dataset.device = control.dataset.device; resizePreview(); updatePreviewBar(); };
 
   const stageSize = new ResizeObserver(resizePreview);
-  if (!eventsOnly) stageSize.observe(stage);
+  if (!focused) stageSize.observe(stage);
   const observerEvents = new AbortController();
   window.addEventListener("message", receiveFrame, { signal: observerEvents.signal });
   window.addEventListener("pagehide", saveDraft, { signal: observerEvents.signal });
-  if (!eventsOnly) frame.src = pageUrl(lang) + "?builder-preview=1";
+  if (!focused) frame.src = pageUrl(lang) + "?builder-preview=1";
   refresh("top");
   loadPhotos();
   function loadPhotos() {
@@ -269,7 +274,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
   }
 
   function queueFrame(focus) {
-    if (eventsOnly) return;
+    if (focused) return;
     if (focus) frameFocus = focus;
     cancelAnimationFrame(frameRequest);
     frameRequest = requestAnimationFrame(() => {
@@ -388,14 +393,14 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     if ([...draft.layout.home, ...pages.flatMap((item) => item.sections)].some((entry) =>
       entry.type === "gallery" && entry.items.some((item) => !item.image)))
       return "Add an image to each gallery photo or remove the empty photo.";
-    if (draft.sponsors && [...draft.sponsors.platinum, ...draft.sponsors.more].some(item => !item.image))
-      return "Add a logo to each sponsor or remove the empty entry.";
+    if (draft.sponsors && partnerList(draft.sponsors).some(item => !item.image))
+      return "Add a logo to each partner or remove the empty entry.";
     if (!valid(draft)) return "Check that every title has both languages, required fields are filled, and website links start with https://.";
     return "";
   }
 
   function refresh(focus, pane = studio.dataset.pane) {
-    if (eventsOnly) return drawInspector();
+    if (focused) return drawInspector();
     drawOutline();
     drawInspector();
     choosePane(pane);
@@ -464,6 +469,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
   function drawInspector() {
     const entry = block();
     inspector.replaceChildren();
+    if (partnersOnly) return partnersManager(inspector);
     if (selected === "calendar" && page()?.calendar) {
       if (!eventsOnly) heading("Event calendar", "Home & Events");
       calendarEditor(inspector);
@@ -669,28 +675,251 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     return actions;
   }
 
-  function sponsorEditor(settings) {
-    inspector.append(
-      toggle("Show sponsors on Home", !settings.hidden, show => {
+  function sponsorEditor() {
+    partnersManager(inspector, true);
+  }
+
+  // Partners: one list. Each partner can show in Annual Partners (fixed), More Partners
+  // (scrolling), both, or neither (kept, but hidden from the website).
+  function partnersManager(container, inEditor = false) {
+    const settings = upgradeSponsors(draft.sponsors ??= newSponsors());
+    const list = settings.partners;
+    const box = node("div", "builder-partners");
+    const toolbar = node("div", "builder-partners-toolbar");
+    const summary = node("p", "builder-partners-summary");
+    const add = button(t("+ Add partner", "+ 添加合作伙伴"), () => openPartner(-1), "builder-add builder-partners-add");
+    toolbar.append(summary, add);
+    const filters = node("div", "builder-partner-filters");
+    filters.setAttribute("role", "group");
+    filters.setAttribute("aria-label", t("Show", "显示"));
+    const grid = node("ul", "builder-partner-list");
+    const nameOf = (item) => item.title[lang === "zh" ? 1 : 0] || item.title[0] || item.title[1] || t("Untitled partner", "未命名合作伙伴");
+    const source = (path) => images[path] || (/^(?:https:\/\/|\/(?!\/))/i.test(path || "") ? path : "");
+    const groups = {
+      all: [t("All", "全部"), () => true],
+      annual: [tr(annualTitle(settings)), (item) => item.annual],
+      more: [tr(settings.moreTitle || sponsorDefaults.moreTitle), (item) => item.more],
+      hidden: [t("Not displayed", "未显示"), (item) => !item.annual && !item.more],
+    };
+    function tr(pair) { return pair[lang === "zh" ? 1 : 0] || pair[0]; }
+
+    function draw() {
+      const count = (key) => list.filter(groups[key][1]).length;
+      summary.replaceChildren(
+        node("strong", "", t(`${list.length} partner${list.length === 1 ? "" : "s"}`, `${list.length} 个合作伙伴`)),
+        node("span", "", t(` · ${count("annual")} annual · ${count("more")} scrolling · ${count("hidden")} not displayed`,
+          ` · 年度 ${count("annual")} · 滚动 ${count("more")} · 未显示 ${count("hidden")}`)),
+      );
+      add.disabled = list.length >= partnerLimit;
+      filters.replaceChildren(...Object.entries(groups).map(([key, [label]]) => {
+        const chip = button(`${label} (${count(key)})`, () => { partnerFilter = key; draw(); }, "builder-partner-filter");
+        chip.setAttribute("aria-pressed", String(partnerFilter === key));
+        return chip;
+      }));
+      grid.replaceChildren();
+      const shown = list.map((item, index) => ({ item, index })).filter(({ item }) => groups[partnerFilter][1](item));
+      if (!shown.length) {
+        const empty = node("li", "builder-partner-empty");
+        empty.append(node("strong", "", list.length ? t("No partners here", "这里没有合作伙伴") : t("No partners yet", "还没有合作伙伴")),
+          node("span", "", t("Use + Add partner to add one.", "点击“+ 添加合作伙伴”添加。")));
+        grid.append(empty);
+      }
+      for (const { item, index } of shown) {
+        const card = node("li", "builder-partner-card" + (!item.annual && !item.more ? " is-hidden" : ""));
+        card.dataset.partnerIndex = index;
+        const logo = node("button", "builder-partner-logo");
+        logo.type = "button";
+        logo.onclick = () => openPartner(index);
+        logo.setAttribute("aria-label", t("Edit ", "编辑") + nameOf(item));
+        const src = source(item.image);
+        if (src) {
+          const img = node("img");
+          img.alt = "";
+          img.src = src;
+          logo.append(img);
+        } else logo.append(node("span", "", t("No logo", "无标志")));
+        const info = node("div", "builder-partner-info");
+        info.append(node("strong", "", nameOf(item)));
+        const links = [item.link && host(item.link), item.social && socialName(item.social)[lang === "zh" ? 1 : 0]].filter(Boolean);
+        info.append(node("small", "", links.length ? links.join(" · ") : t("No links", "无链接")));
+        const places = node("div", "builder-partner-places");
+        for (const [key, label] of [["annual", tr(annualTitle(settings))], ["more", tr(settings.moreTitle || sponsorDefaults.moreTitle)]]) {
+          const check = toggle(label, item[key], (value) => {
+            item[key] = value;
+            changed();
+            draw();
+          });
+          check.classList.add("builder-partner-place");
+          places.append(check);
+        }
+        if (!item.annual && !item.more) places.append(node("span", "builder-event-tag builder-partner-tag", t("Not displayed", "未显示")));
+        const tools = node("div", "builder-partner-tools");
+        const step = (by) => {
+          const target = index + by;
+          if (target < 0 || target >= list.length) return;
+          move(list, index, target);
+          changed();
+          draw();
+        };
+        const up = button("↑", () => step(-1));
+        up.disabled = index === 0;
+        up.setAttribute("aria-label", t("Move earlier", "前移"));
+        const down = button("↓", () => step(1));
+        down.disabled = index === list.length - 1;
+        down.setAttribute("aria-label", t("Move later", "后移"));
+        const edit = button(t("Edit", "编辑"), () => openPartner(index));
+        const remove = button(t("Delete", "删除"), async () => {
+          if (!await confirmDeletion(t(`Delete “${nameOf(item)}”?`, `删除“${nameOf(item)}”？`),
+            t("The partner is removed from the website draft. Publish to update the website.", "合作伙伴将从网站草稿中删除。发布后网站更新。"), t)) return;
+          list.splice(list.indexOf(item), 1);
+          changed();
+          draw();
+        }, "builder-remove");
+        tools.append(up, down, edit, remove);
+        card.append(logo, info, places, tools);
+        grid.append(card);
+      }
+    }
+    function host(url) {
+      try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return url; }
+    }
+
+    // Asks for everything about a partner; nothing changes in the draft until Save.
+    function openPartner(index) {
+      const isNew = index < 0;
+      const editing = isNew ? newPartner() : structuredClone(list[index]);
+      const dialog = node("dialog", "builder-event-dialog builder-partner-dialog");
+      const heading = isNew ? t("Add partner", "添加合作伙伴") : t("Edit partner", "编辑合作伙伴");
+      dialog.setAttribute("aria-label", heading);
+      const top = node("header", "builder-event-dialog-header");
+      top.append(node("h2", "", heading));
+      if (!isNew) top.append(node("p", "", nameOf(editing)));
+      const body = node("div", "builder-event-dialog-body builder-partner-fields");
+      const section = (label, ...children) => {
+        const part = node("section", "builder-event-section");
+        part.append(node("h3", "", label), ...children);
+        return part;
+      };
+      const linkField = (key, label, placeholder, hint) => {
+        const control = field(label, editing[key], (value) => { editing[key] = value.trim(); hint?.(); }, { type: "url", placeholder });
+        return control;
+      };
+      const socialHint = node("small", "builder-partner-hint");
+      const updateSocial = () => {
+        socialHint.textContent = /^https:\/\//i.test(editing.social)
+          ? t("Shown as: ", "显示为：") + socialName(editing.social)[lang === "zh" ? 1 : 0] : t("Instagram, RedNote, WeChat, LinkedIn and others", "Instagram、小红书、微信、LinkedIn 等");
+      };
+      updateSocial();
+      const places = node("div", "builder-partner-choices");
+      for (const [key, label, note] of [
+        ["annual", tr(annualTitle(settings)), t("Fixed row, with the partner's name", "固定展示，并显示名称")],
+        ["more", tr(settings.moreTitle || sponsorDefaults.moreTitle), t("Scrolling row of logos", "滚动展示标志")],
+      ]) {
+        const choice = toggle(label, editing[key], (value) => { editing[key] = value; });
+        choice.classList.add("builder-partner-choice");
+        choice.append(node("small", "", note));
+        places.append(choice);
+      }
+      body.append(
+        section(t("Logo", "标志"), photoField(editing)),
+        section(t("Partner", "合作伙伴"),
+          bilingual(editing, "title", t("Name", "名称")),
+          bilingual(editing, "body", t("Description (shown in the pop-up)", "简介（显示在弹窗中）"), true)),
+        section(t("Links (optional)", "链接（可选）"),
+          linkField("link", t("Website", "网站"), "https://www.example.com"),
+          linkField("social", t("Social media", "社交媒体"), "https://www.instagram.com/…", updateSocial),
+          socialHint),
+        section(t("Show on the website", "在网站上显示"), places,
+          node("p", "search-help", t("Leave both unchecked to keep the partner here without showing it.", "两项都不勾选：保留在此，但不在网站上显示。"))),
+      );
+      const footer = node("div", "builder-event-dialog-footer");
+      const message = node("span", "builder-event-dialog-status");
+      message.setAttribute("role", "status");
+      const fixLink = (value) => value && !/^[a-z]+:\/\//i.test(value) ? "https://" + value : value;
+      function problem() {
+        editing.link = fixLink(editing.link);
+        editing.social = fixLink(editing.social);
+        if (!editing.image) return t("Add a logo.", "请添加标志。");
+        const [en, zh] = editing.title.map((part) => part.trim());
+        if (!en && !zh) return t("Enter the partner's name.", "请输入合作伙伴名称。");
+        editing.title = [en || zh, zh || en];
+        for (const key of ["link", "social"]) {
+          try {
+            if (editing[key] && new URL(editing[key]).protocol !== "https:") throw 0;
+          } catch {
+            return t("Links must be full web addresses starting with https://", "链接须为以 https:// 开头的完整网址。");
+          }
+        }
+        return "";
+      }
+      function close(result) {
+        if (pendingUploads) return (message.textContent = t("Wait for the upload to finish.", "请等待上传完成。"));
+        if (result === "save") {
+          const error = problem();
+          if (error) return (message.textContent = error);
+        }
+        dialog.close(result);
+      }
+      footer.append(
+        node("span", "builder-event-save-note", t("Changes save to the website draft.", "更改将保存到网站草稿。")),
+        message,
+        button(t("Cancel", "取消"), () => close("cancel"), "builder-event-cancel"),
+        button(isNew ? t("Add partner", "添加") : t("Save", "保存"), () => close("save"), "builder-primary"),
+      );
+      eventEditorOpen = true;
+      body.addEventListener("input", () => { message.textContent = ""; });
+      body.addEventListener("change", () => { message.textContent = ""; });
+      dialog.append(top, body, footer);
+      container.append(dialog);
+      dialog.addEventListener("cancel", (event) => {
+        event.preventDefault();
+        close("cancel");
+      });
+      dialog.addEventListener("close", () => {
+        eventEditorOpen = false;
+        if (dialog.returnValue === "save") {
+          if (isNew) {
+            list.push(editing);
+            if (partnerFilter !== "all" && !groups[partnerFilter][1](editing)) partnerFilter = "all";
+          } else list[index] = editing;
+          changed();
+        }
+        dialog.remove();
+        draw();
+        const card = grid.querySelector(`[data-partner-index="${isNew ? list.length - 1 : index}"] .builder-partner-tools button:nth-child(3)`);
+        (card || add).focus({ preventScroll: true });
+      }, { once: true });
+      dialog.showModal();
+      body.querySelector("input:not([type=file])")?.focus();
+    }
+
+    // Headings and the partnership contact shown with the partners.
+    const more = node("details", "builder-item builder-partner-settings");
+    const moreFields = node("div", "builder-item-fields");
+    more.append(node("summary", "", t("Section settings: headings, contact, Sponsor page", "版块设置：标题、联系方式、赞助页")), moreFields);
+    moreFields.append(
+      toggle(t("Show partners on Home", "在首页显示合作伙伴"), !settings.hidden, (show) => {
         settings.hidden = !show;
-        drawOutline();
+        if (!focused) drawOutline();
         changed();
       }),
-      node("p", "search-help", "Home and Sponsor share these logos, profiles and contact details. Select a logo to edit its description and website."),
-      collection(settings.platinum, "sponsor", 60, "Platinum Sponsors · fixed"),
-      collection(settings.more, "sponsor", 60, "More Partners · scrolling"),
-      node("h3", "", "Headings & partnership contact"),
-      bilingual(settings, "platinumTitle", "Platinum heading", false, sponsorDefaults.platinumTitle),
-      bilingual(settings, "moreTitle", "More partners heading", false, sponsorDefaults.moreTitle),
-      bilingual(settings, "action", "Button text", false, sponsorDefaults.action),
-      bilingual(settings, "contact", "Contact message", true, sponsorDefaults.contact),
-      field("Contact email (defaults to site email)", settings.email, value => { settings.email = value.trim(); },
+      bilingual(settings, "platinumTitle", t("Annual Partners heading", "年度合作伙伴标题"), false, annualTitle(settings), draw),
+      bilingual(settings, "moreTitle", t("More Partners heading", "更多合作伙伴标题"), false, sponsorDefaults.moreTitle, draw),
+      bilingual(settings, "action", t("Button text", "按钮文字"), false, sponsorDefaults.action),
+      bilingual(settings, "contact", t("Contact message", "联系说明"), true, sponsorDefaults.contact),
+      field(t("Contact email (defaults to site email)", "联系邮箱（默认使用网站邮箱）"), settings.email, (value) => { settings.email = value.trim(); },
         { type: "email", placeholder: draft.email }),
-      node("h3", "", "Sponsor page · ways to partner"),
-      bilingual(settings, "visibility", "Brand visibility", true, sponsorDefaults.visibility),
-      bilingual(settings, "community", "Student outreach", true, sponsorDefaults.community),
-      bilingual(settings, "events", "Event support", true, sponsorDefaults.events),
+      node("h3", "", t("Sponsor page · ways to partner", "赞助页 · 合作方式")),
+      bilingual(settings, "visibility", t("Brand visibility", "品牌展示"), true, sponsorDefaults.visibility),
+      bilingual(settings, "community", t("Student outreach", "走近学生"), true, sponsorDefaults.community),
+      bilingual(settings, "events", t("Event support", "活动支持"), true, sponsorDefaults.events),
     );
+    const intro = node("p", "search-help", inEditor
+      ? t("Home and Sponsor share these partners. Tick where each one shows.", "首页和赞助页共用这些合作伙伴。勾选每个伙伴的展示位置。")
+      : t("Tick where each partner shows. Publish site applies all changes in the shared website draft.", "勾选每个合作伙伴的展示位置。发布网站会应用共享草稿中的所有更改。"));
+    box.append(intro, toolbar, filters, grid, more);
+    container.append(box);
+    draw();
   }
 
   // The circle crop for an event's picture on the gallery wheel (entry.coverCrop).
@@ -1145,20 +1374,6 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
             const details = grouped ? node("section", "builder-event-section") : contents;
             if (grouped) details.append(node("h3", "", t("Event details", "活动详情")));
             details.append(titleField);
-            if (type === "sponsor") {
-              const promote = items === draft.sponsors.more;
-              const target = promote ? draft.sponsors.platinum : draft.sponsors.more;
-              const transfer = button(promote ? "Move to Platinum Sponsors" : "Move to More Partners", () => {
-                if (target.length >= 60) {
-                  alert("The destination already has 60 partners. Remove one before moving this partner.");
-                  return;
-                }
-                target.push(...items.splice(index, 1));
-                drawInspector();
-                changed();
-              });
-              contents.append(transfer);
-            }
             if (type === "calendar") {
               Object.assign(entry, schedule(entry));
               if (entry.poster === undefined) {
