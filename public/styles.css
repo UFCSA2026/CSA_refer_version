@@ -2397,3 +2397,18 @@ dialog.check-in-preview {
   .post-head { width: auto; padding: 0 16px; }
   .post-embed iframe { width: 100%; border-radius: 0; height: 82vh; }
 }
+
+.first-week-entry {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: clamp(18px, 4vw, 30px);
+  margin-block: 20px;
+  border: 1px solid #d9e4ef;
+  border-radius: 14px;
+  background: #eef4fa;
+}
+.first-week-entry h2 { margin: 0 0 6px; font-size: clamp(1.4rem, 3vw, 1.9rem); }
+.first-week-entry p { margin: 0; font-size: 1rem; }

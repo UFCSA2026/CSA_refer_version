@@ -126,6 +126,7 @@ export function showNewStudentPreview(lang) {
       <div class="check-in-actions">
         <a class="btn" href="${pageUrl(lang, { slug: "events" })}">${t("Explore Events", "查看近期活动")}</a>
         <a class="check-in-back" href="${pageUrl(lang, { slug: "resources" })}">${t("Student Resources", "新生资源")}</a>
+        <a class="check-in-back" href="/first-week?lang=${lang}">${t("First Week at UF", "新生第一周指南")}</a>
       </div>`;
     if (already) body.querySelector("p").textContent = t("This email is already checked in. You can still view the groups below.", "这个邮箱已完成报到。你仍然可以查看下方群入口。");
     title.focus();
