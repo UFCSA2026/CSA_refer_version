@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { calendarHtml } from "../public/calendar-view.js";
 import { defaultCalendar, groupEvents, namedEvent, orientationPoster, validDay } from "../public/event-calendar.js";
-import { layoutFor, mediaReferences, newItem, newSponsors } from "../public/layout.js";
+import { layoutFor, mediaReferences, newItem, newPartner, newSponsors, partnerList, upgradeSponsors } from "../public/layout.js";
 import { valid } from "../public/schema.js";
 import { pageResponse, publicPage } from "../site-search.js";
 
@@ -132,27 +132,27 @@ assert.match(await markup("/zh/events"), /活动相册/);
 const home = await markup("/en");
 const launch = newSponsors();
 assert(valid({ ...seed, sponsors: launch }));
-assert.equal(launch.platinum.length, 3);
-assert.equal(launch.more.length, 0);
+assert.equal(launch.partners.length, 3);
+assert(launch.partners.every((partner) => partner.annual && !partner.more));
 for (const path of ["/en/sponsor", "/zh/sponsor"]) {
   const view = await markup(path);
   assert.equal((view.match(/<h1>/g) || []).length, 1);
-  assert.equal((view.match(/data-tier="platinum"/g) || []).length, 3);
+  assert.equal((view.match(/data-tier="annual"/g) || []).length, 3);
   assert(!view.includes("partner-track"));
   assert.match(view, /<button [^>]*data-partner="1" aria-haspopup="dialog"/);
   assert(view.includes(path.startsWith("/zh") ? "如何与我们合作" : "Ways to partner with UFCSA"));
-  for (const partner of launch.platinum) assert(view.includes(partner.title[+path.startsWith("/zh")]));
+  for (const partner of launch.partners) assert(view.includes(partner.title[+path.startsWith("/zh")]));
 }
-for (const partner of launch.platinum) {
+for (const partner of launch.partners) {
   assert(home.includes(partner.title[0]));
   assert((await markup("/zh")).includes(partner.title[1]));
   assert(readFileSync(new URL("../public" + partner.image, import.meta.url)).length);
 }
-launch.platinum.length = 0;
-assert.equal(newSponsors().platinum.length, 3);
+launch.partners.length = 0;
+assert.equal(newSponsors().partners.length, 3);
 data.sponsors = launch;
 assert.doesNotMatch(await markup("/en"), /data-partner=/);
-assert.doesNotMatch(await markup("/en/sponsor"), /data-partner=|Platinum Sponsors/);
+assert.doesNotMatch(await markup("/en/sponsor"), /data-partner=|Annual Partners/);
 delete data.sponsors;
 assert.match(home, /data-compact/);
 const settings = {
@@ -180,7 +180,7 @@ for (const invalid of [0, 1, 5.5, 61, "5"]) {
 delete saved.items[0].hidden;
 delete saved.items[0].linkLabel;
 for (const key of Object.keys(settings)) delete saved[key];
-const order = ['id="top"', "Upcoming Events", "Gallery", "Platinum Sponsors", "More Partners", "Become a sponsor", "Join our community", "Partner with us", "partner-stats"];
+const order = ['id="top"', "Upcoming Events", "Gallery", "Annual Partners", "More Partners", "Become a sponsor", "Join our community", "Partner with us", "partner-stats"];
 let last = -1;
 for (const text of order) {
   const index = home.indexOf(text);
@@ -191,7 +191,7 @@ assert.doesNotMatch(home, /Explore UFCSA|id="programs"/);
 assert.doesNotMatch(home, /id="(about|conference|gator-games|stem-connect|interns|career-team|web-dev|sports)"/);
 assert.match(await markup("/en/resources"), /id="sports"/);
 assert.match(await markup("/en/about"), /id="about"/);
-assert.match(await markup("/zh"), /近期活动.*活动相册.*白金赞助商.*更多合作伙伴.*服务学生/s);
+assert.match(await markup("/zh"), /近期活动.*活动相册.*年度合作伙伴.*更多合作伙伴.*服务学生/s);
 assert.deepEqual([...home.matchAll(/data-count="(\d+)"/g)].map(x => x[1]), ["1500", "15", "30"]);
 const partners = data.layout.home.find(block => block.id === "partners");
 partners.counts = [1600, 16, 35];
@@ -217,15 +217,30 @@ assert.match(home, /event-album-empty/);
 assert.match(home, /data-album-index="1"/);
 const sponsor = { title: ["Community & friends", "社区伙伴"], body: ["Partner profile", "合作伙伴简介"],
   alt: ["Logo", "标志"], image: "/media/" + id, link: "https://example.org" };
-data.sponsors = { platinum: [sponsor], more: [{ ...sponsor, image: "/1.jpg" }], email: "partners@example.org" };
+// Sites saved before the single partner list still show both rows.
+data.sponsors = { platinum: [sponsor], more: [{ ...sponsor, image: "/1.jpg" }], email: "partners@example.org",
+  platinumTitle: ["Platinum Sponsors", "白金赞助商"] };
+assert(valid(data));
+assert.match(await markup("/en"), /Annual Partners.*annual-logos.*Community &amp; friends.*partner-track.*data-tier="more"/s);
+const upgraded = upgradeSponsors(structuredClone(data.sponsors));
+assert.deepEqual(upgraded.partners.map((partner) => [partner.annual, partner.more]), [[true, false], [false, true]]);
+assert(!("platinum" in upgraded) && !("platinumTitle" in upgraded));
+// One list: each partner shows in Annual Partners, More Partners, both or neither.
+data.sponsors = { partners: [
+  newPartner({ ...sponsor, social: "https://www.instagram.com/ufcsa", annual: true, more: true }),
+  newPartner({ ...sponsor, title: ["Quiet friend", "低调伙伴"], image: "/1.jpg", annual: false, more: false }),
+  newPartner({ ...sponsor, title: ["Scrolling friend", "滚动伙伴"], image: "/2.jpg", annual: false, more: true }),
+], email: "partners@example.org" };
 assert(valid(data));
 assert(mediaReferences(data).has(id));
 const showcase = await markup("/en");
-assert.match(showcase, /platinum-logos.*Community &amp; friends.*partner-track.*data-tier="more"/s);
-for (const tier of ["platinum", "more"]) {
-  const card = showcase.match(new RegExp('<a [^>]*data-tier="' + tier + '"[^>]*>'))?.[0];
-  assert(card?.includes('href="' + sponsor.link + '"'));
-  assert.match(card, /target="_blank" rel="noopener noreferrer"/);
+assert.match(showcase, /annual-logos.*Community &amp; friends.*partner-track.*data-partner="0".*Scrolling friend/s);
+assert.doesNotMatch(showcase, /Quiet friend/);
+assert.equal(partnerList(data.sponsors).length, 3);
+for (const bad of [{ social: "http://example.org" }, { annual: "yes" }, { title: ["", ""] }]) {
+  const copy = structuredClone(data);
+  Object.assign(copy.sponsors.partners[0], bad);
+  assert(!valid(copy), JSON.stringify(bad));
 }
 data.sponsors.hidden = true;
 data.sponsors.community = ["Welcome <students>", "欢迎新生"];
@@ -234,10 +249,10 @@ assert.doesNotMatch(await markup("/en"), /data-partner=/);
 assert.match(await markup("/en/sponsor"), /Community &amp; friends.*data-tier="more".*Welcome &lt;students>.*mailto:partners@example.org/s);
 assert.match(await markup("/zh/sponsor"), /欢迎新生/);
 assert.doesNotMatch(await markup("/en/resources"), /partner-track/);
-sponsor.link = "javascript:alert(1)";
+data.sponsors.partners[0].link = "javascript:alert(1)";
 assert(!valid(data));
-sponsor.link = "";
-sponsor.image = "";
+data.sponsors.partners[0].link = "";
+data.sponsors.partners[0].image = "";
 assert(!valid(data));
 
 // A saved gallery list picks the events and their order, up to 10, and the wheel has 10 segments.
