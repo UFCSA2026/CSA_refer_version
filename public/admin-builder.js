@@ -893,11 +893,11 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       body.querySelector("input:not([type=file])")?.focus();
     }
 
-    // Headings and the partnership contact shown with the partners.
-    const more = node("details", "builder-item builder-partner-settings");
-    const moreFields = node("div", "builder-item-fields");
-    more.append(node("summary", "", t("Section settings: headings, contact, Sponsor page", "版块设置：标题、联系方式、赞助页")), moreFields);
-    moreFields.append(
+    // Headings, the contact button and the Sponsor page text are edited in the website
+    // editor only; the dashboard tab just manages the partners.
+    const more = node("div", "builder-partner-settings");
+    if (inEditor) more.append(
+      node("h3", "", t("Headings & partnership contact", "标题与合作联系")),
       toggle(t("Show partners on Home", "在首页显示合作伙伴"), !settings.hidden, (show) => {
         settings.hidden = !show;
         if (!focused) drawOutline();
@@ -916,8 +916,10 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     );
     const intro = node("p", "search-help", inEditor
       ? t("Home and Sponsor share these partners. Tick where each one shows.", "首页和赞助页共用这些合作伙伴。勾选每个伙伴的展示位置。")
-      : t("Tick where each partner shows. Publish site applies all changes in the shared website draft.", "勾选每个合作伙伴的展示位置。发布网站会应用共享草稿中的所有更改。"));
-    box.append(intro, toolbar, filters, grid, more);
+      : t("Tick where each partner shows. Headings and other text are in Edit website. Publish site applies all changes in the shared website draft.",
+        "勾选每个合作伙伴的展示位置。标题等文字请在“编辑网站”中修改。发布网站会应用共享草稿中的所有更改。"));
+    box.append(intro, toolbar, filters, grid);
+    if (inEditor) box.append(more);
     container.append(box);
     draw();
   }
