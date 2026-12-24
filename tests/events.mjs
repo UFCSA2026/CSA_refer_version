@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { calendarHtml } from "../public/calendar-view.js";
 import { defaultCalendar, groupEvents, namedEvent, orientationPoster, validDay } from "../public/event-calendar.js";
-import { layoutFor, mediaReferences, newItem, newPartner, newSponsors, partnerList, upgradeSponsors } from "../public/layout.js";
+import { contactLink, layoutFor, mapLink, mediaReferences, newItem, newPartner, newSponsors, partnerBackground, partnerList, upgradeSponsors } from "../public/layout.js";
 import { valid } from "../public/schema.js";
 import { pageResponse, publicPage } from "../site-search.js";
 
@@ -237,6 +237,28 @@ const showcase = await markup("/en");
 assert.match(showcase, /annual-logos.*Community &amp; friends.*partner-track.*data-partner="0".*Scrolling friend/s);
 assert.doesNotMatch(showcase, /Quiet friend/);
 assert.equal(partnerList(data.sponsors).length, 3);
+// Box colour, contact and address are optional, and checked.
+assert.match(showcase, /class="partner-box" data-tier="annual" data-partner="0"/);
+assert.equal(partnerBackground({ image: "/auia.png" }), "black");
+assert.equal(partnerBackground({ image: "/auia.png", background: "white" }), "white");
+assert.equal(contactLink("hi@example.org"), "mailto:hi@example.org");
+assert.equal(contactLink("(352) 555-0123"), "tel:3525550123");
+assert.equal(contactLink("Ms. Chen"), "");
+assert.match(mapLink("1 W University Ave"), /query=1%20W%20University%20Ave$/);
+{
+  const copy = structuredClone(data);
+  Object.assign(copy.sponsors.partners[0], { background: "black", contact: "hi@example.org", address: "Gainesville, FL" });
+  assert(valid(copy));
+  copy.sponsors.partners[0].background = "#000";
+  assert(!valid(copy));
+  copy.sponsors.partners[0].background = "black";
+  copy.sponsors.partners[0].address = "x".repeat(301);
+  assert(!valid(copy));
+  copy.sponsors.partners[0].address = "";
+  data.sponsors.partners[2].background = "black";
+  assert.match(await markup("/en"), /partner-box is-dark[^>]*data-tier="more"/);
+  data.sponsors.partners[2].background = "white";
+}
 for (const bad of [{ social: "http://example.org" }, { annual: "yes" }, { title: ["", ""] }]) {
   const copy = structuredClone(data);
   Object.assign(copy.sponsors.partners[0], bad);

@@ -2,7 +2,7 @@ import { api } from "./members.js";
 import { optimizeImage } from "./photo-upload.js";
 import { bindCoverCrop, zoomCoverCrop } from "./crop-gestures.js";
 import { confirmDeletion, pickPhoto, resolvePhoto } from "./media-library.js";
-import { annualTitle, partnerList, homeBlocks, sponsorDefaults, partnerStats, newSponsors, newPartner, partnerLimit, socialName, upgradeSponsors, blockId, bundledPhotos, homeSections, layoutFor, mediaId, mediaReferences, newItem, newSection, pageUrl, previewChannel, sectionTemplates, siteSizeLimit, sharedSection, rednoteUrl } from "./layout.js";
+import { annualTitle, partnerBackground, partnerList, homeBlocks, sponsorDefaults, partnerStats, newSponsors, newPartner, partnerLimit, socialName, upgradeSponsors, blockId, bundledPhotos, homeSections, layoutFor, mediaId, mediaReferences, newItem, newSection, pageUrl, previewChannel, sectionTemplates, siteSizeLimit, sharedSection, rednoteUrl } from "./layout.js";
 import { valid } from "./schema.js";
 import { canonicalPath, homeName, searchDescriptionLimit, searchSettings, searchTitleLimit } from "./search-settings.js";
 import { resourceGroup, resourceGroups } from "./resource-groups.js";
@@ -729,7 +729,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, d
       for (const { item, index } of shown) {
         const card = node("li", "builder-partner-card" + (!item.annual && !item.more ? " is-hidden" : ""));
         card.dataset.partnerIndex = index;
-        const logo = node("button", "builder-partner-logo");
+        const logo = node("button", "builder-partner-logo" + (partnerBackground(item) === "black" ? " is-dark" : ""));
         logo.type = "button";
         logo.onclick = () => openPartner(index);
         logo.setAttribute("aria-label", t("Edit ", "编辑") + nameOf(item));
@@ -822,15 +822,43 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, d
         choice.append(node("small", "", note));
         places.append(choice);
       }
+      // White or black box behind the logo, everywhere it shows.
+      editing.background = partnerBackground(editing);
+      const shade = node("div", "builder-partner-shades");
+      shade.setAttribute("role", "radiogroup");
+      shade.setAttribute("aria-label", t("Box background", "背景颜色"));
+      const logoField = photoField(editing);
+      const paint = () => {
+        logoField.classList.toggle("is-dark", editing.background === "black");
+        for (const option of shade.children) option.setAttribute("aria-checked", String(option.dataset.shade === editing.background));
+      };
+      for (const [value, label] of [["white", t("White", "白色")], ["black", t("Black", "黑色")]]) {
+        const option = button("", () => { editing.background = value; paint(); }, "builder-partner-shade");
+        option.setAttribute("role", "radio");
+        option.dataset.shade = value;
+        option.append(node("span", "builder-partner-swatch is-" + value), node("span", "", label));
+        shade.append(option);
+      }
+      paint();
+      const description = bilingual(editing, "body", t("Description (shown in the pop-up)", "简介（显示在弹窗中）"), true);
+      for (const area of description.querySelectorAll("textarea")) area.rows = 7;
+      const plain = (key, label, placeholder, max) =>
+        field(label, editing[key], (value) => { editing[key] = value; }, { placeholder, maxLength: max });
       body.append(
-        section(t("Logo", "标志"), photoField(editing)),
+        section(t("Logo", "标志"), logoField,
+          node("p", "builder-partner-label", t("Box background", "背景颜色")), shade),
         section(t("Partner", "合作伙伴"),
           bilingual(editing, "title", t("Name", "名称")),
-          bilingual(editing, "body", t("Description (shown in the pop-up)", "简介（显示在弹窗中）"), true)),
+          description,
+          node("p", "search-help", t("Start a new line for each paragraph. Long text scrolls in the pop-up.", "每段另起一行。较长的内容可在弹窗中滚动查看。"))),
         section(t("Links (optional)", "链接（可选）"),
           linkField("link", t("Website", "网站"), "https://www.example.com"),
           linkField("social", t("Social media", "社交媒体"), "https://www.instagram.com/…", updateSocial),
           socialHint),
+        section(t("Contact & address (optional)", "联系方式与地址（可选）"),
+          plain("contact", t("Contact (email, phone or a name)", "联系方式（邮箱、电话或联系人）"), "hello@example.com · (352) 555-0123", 200),
+          plain("address", t("Address", "地址"), "1234 W University Ave, Gainesville, FL 32601", 300),
+          node("p", "search-help", t("Email and phone become links. The address opens in Google Maps.", "邮箱和电话会变成链接，地址可在 Google 地图中打开。"))),
         section(t("Show on the website", "在网站上显示"), places,
           node("p", "search-help", t("Leave both unchecked to keep the partner here without showing it.", "两项都不勾选：保留在此，但不在网站上显示。"))),
       );
@@ -839,6 +867,8 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, d
       message.setAttribute("role", "status");
       const fixLink = (value) => value && !/^[a-z]+:\/\//i.test(value) ? "https://" + value : value;
       function problem() {
+        editing.contact = (editing.contact || "").trim();
+        editing.address = (editing.address || "").trim();
         editing.link = fixLink(editing.link);
         editing.social = fixLink(editing.social);
         if (!editing.image) return t("Add a logo.", "请添加标志。");

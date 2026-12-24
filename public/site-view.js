@@ -1,4 +1,4 @@
-import { annualTitle, homeBlocks, sponsorDefaults, partnerList, partnerStats, newSponsors, layoutFor, pageUrl, sharedSection, rednoteUrl, socialName } from "./layout.js";
+import { annualTitle, contactLink, homeBlocks, mapLink, partnerBackground, sponsorDefaults, partnerList, partnerStats, newSponsors, layoutFor, pageUrl, sharedSection, rednoteUrl, socialName } from "./layout.js";
 import { groupedResources } from "./resource-groups.js";
 import { searchSettings, siteName } from "./search-settings.js";
 import { csaEventsUrl, namedEvent } from "./event-calendar.js";
@@ -282,7 +282,8 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
         const logo = photo(item);
         if (!logo) return "";
         const name = tier === "annual" ? `<span class="partner-name">${tr(item.title)}</span>` : "";
-        return `<button type="button" data-tier="${tier}" data-partner="${i}" aria-haspopup="dialog" aria-label="${tr(item.title)}"><span class="partner-logo">${logo}</span>${name}</button>`;
+        const dark = partnerBackground(item) === "black" ? " is-dark" : "";
+        return `<button type="button" class="partner-box${dark}" data-tier="${tier}" data-partner="${i}" aria-haspopup="dialog" aria-label="${tr(item.title)}"><span class="partner-logo">${logo}</span>${name}</button>`;
       }).join("");
     }
     const annual = logos("annual");
@@ -335,20 +336,41 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
       const dialog = document.createElement("dialog");
       dialog.className = "partner-dialog";
       dialog.setAttribute("aria-labelledby", "partner-name");
-      let links = "";
       if (item) {
-        if (validHttps(item.link))
-          links += `<a class="btn" href="${esc(item.link)}" target="_blank" rel="noopener noreferrer">${t("Visit website", "访问网站")} <span aria-hidden="true">↗</span></a>`;
-        if (validHttps(item.social))
-          links += `<a class="btn btn-quiet" href="${esc(item.social)}" target="_blank" rel="noopener noreferrer">${tr(socialName(item.social))} <span aria-hidden="true">↗</span></a>`;
-      } else links = `<a class="btn" href="mailto:${email}?subject=UFCSA%20Partnership">${email}</a>`;
-      const tiers = item ? [item.annual && tr(annualTitle(sponsors)), item.more && tr(sponsors.moreTitle)].filter(Boolean) : [];
-      const body = item ? tr(item.body) : tr(sponsors.contact);
-      dialog.innerHTML = `<button type="button" class="partner-close" aria-label="${t("Close", "关闭")}">×</button>
-        <article>${item ? `<div class="partner-dialog-logo">${photo(item)}</div>` : ""}
-        ${tiers.length ? `<p class="partner-dialog-tier">${tiers.join(" · ")}</p>` : ""}
-        <h2 id="partner-name">${tr(item ? item.title : sponsors.action)}</h2>
-        ${body ? `<p>${body}</p>` : ""}${links ? `<div class="partner-dialog-links">${links}</div>` : ""}</article>`;
+        dialog.classList.add("partner-profile");
+        const links = [
+          validHttps(item.link) && `<a class="btn" href="${esc(item.link)}" target="_blank" rel="noopener noreferrer">${t("Visit website", "访问网站")} <span aria-hidden="true">↗</span></a>`,
+          validHttps(item.social) && `<a class="btn btn-quiet" href="${esc(item.social)}" target="_blank" rel="noopener noreferrer">${tr(socialName(item.social))} <span aria-hidden="true">↗</span></a>`,
+        ].filter(Boolean).join("");
+        const contact = (item.contact || "").trim(), address = (item.address || "").trim();
+        const contactHref = contactLink(contact);
+        const details = [
+          contact && `<div><dt>${t("Contact", "联系方式")}</dt><dd>${contactHref ? `<a href="${esc(contactHref)}">${esc(contact)}</a>` : esc(contact)}</dd></div>`,
+          address && `<div><dt>${t("Address", "地址")}</dt><dd><a href="${esc(mapLink(address))}" target="_blank" rel="noopener noreferrer">${esc(address)}</a></dd></div>`,
+        ].filter(Boolean).join("");
+        const tiers = [item.annual && tr(annualTitle(sponsors)), item.more && tr(sponsors.moreTitle)].filter(Boolean);
+        // The description is usually several paragraphs: one per line or blank-line break.
+        const paragraphs = String(item.body?.[+zh] || item.body?.[+!zh] || "").split(/\n+/).map((line) => line.trim()).filter(Boolean);
+        const dark = partnerBackground(item) === "black" ? " is-dark" : "";
+        dialog.innerHTML = `<button type="button" class="partner-close" aria-label="${t("Close", "关闭")}">×</button>
+          <div class="partner-profile-grid">
+            <aside class="partner-profile-side">
+              <div class="partner-dialog-logo${dark}">${photo(item)}</div>
+              ${links ? `<div class="partner-dialog-links">${links}</div>` : ""}
+              ${details ? `<dl class="partner-dialog-details">${details}</dl>` : ""}
+            </aside>
+            <article class="partner-profile-main">
+              ${tiers.length ? `<p class="partner-dialog-tier">${tiers.join(" · ")}</p>` : ""}
+              <h2 id="partner-name">${tr(item.title)}</h2>
+              <div class="partner-profile-text" tabindex="0">${paragraphs.map((line) => `<p>${esc(line)}</p>`).join("") ||
+                `<p class="partner-profile-empty">${t("More about this partner is coming soon.", "更多介绍即将更新。")}</p>`}</div>
+            </article>
+          </div>`;
+      } else {
+        dialog.innerHTML = `<button type="button" class="partner-close" aria-label="${t("Close", "关闭")}">×</button>
+          <article><h2 id="partner-name">${tr(sponsors.action)}</h2><p>${tr(sponsors.contact)}</p>
+          <div class="partner-dialog-links"><a class="btn" href="mailto:${email}?subject=UFCSA%20Partnership">${email}</a></div></article>`;
+      }
       dialog.querySelector(".partner-close").onclick = () => dialog.close();
       dialog.onclick = e => { if (e.target === dialog) dialog.close(); };
       dialog.onclose = () => dialog.remove();

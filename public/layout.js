@@ -111,7 +111,7 @@ export const newSponsors = () => ({
   partners: [
     newPartner({
       title: ["AUIA Summer School", "AUIA 暑校"],
-      image: "/auia.png", alt: ["AUIA International Credit Course", "AUIA 国际学分课程"],
+      image: "/auia.png", alt: ["AUIA International Credit Course", "AUIA 国际学分课程"], background: "black",
       body: ["AUIA offers summer courses for students interested in earning transferable college credit.",
         "AUIA 提供暑期国际学分课程，帮助学生了解课程选择与学分转换政策。"],
       link: "https://www.auiaschool.com/",
@@ -134,8 +134,20 @@ export const newSponsors = () => ({
 // (scrolling), both, or neither (kept, but not shown on the website).
 export const partnerLimit = 100;
 export const newPartner = (values = {}) => ({
-  title: ["", ""], body: ["", ""], image: "", alt: ["", ""], link: "", social: "", annual: true, more: false, ...values,
+  title: ["", ""], body: ["", ""], image: "", alt: ["", ""], link: "", social: "", contact: "", address: "",
+  background: "white", annual: true, more: false, ...values,
 });
+// The colour behind a partner's logo: "white" or "black". The AUIA logo was always shown on dark.
+export const partnerBackground = (item) =>
+  item.background === "black" || (!item.background && item.image === "/auia.png") ? "black" : "white";
+// A contact line becomes an email or phone link when it is one.
+export function contactLink(value = "") {
+  const text = value.trim();
+  if (/^[\w.+-]+@[\w-]+(\.[\w-]+)+$/.test(text)) return "mailto:" + text;
+  if (/^\+?[\d\s().-]{7,}$/.test(text)) return "tel:" + text.replace(/[^\d+]/g, "");
+  return "";
+}
+export const mapLink = (address) => "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(address.trim());
 // Sites saved before the single list kept two lists, platinum and more.
 export function partnerList(sponsors) {
   if (Array.isArray(sponsors?.partners)) return sponsors.partners;
