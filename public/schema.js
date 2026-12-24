@@ -54,6 +54,10 @@ const sponsor = value => fields(value, {
 const partner = value => fields(value, {
   title: pair, body: optionalPair, image: source => image(source, false), alt: optionalPair,
   link: optionalLink, social: optionalLink, annual: bool, more: bool,
+}, {
+  contact: (value) => typeof value === "string" && value.length <= 200,
+  address: (value) => typeof value === "string" && value.length <= 300,
+  background: (value) => value === "white" || value === "black",
 });
 const sponsors = value => fields(value, {}, {
   partners: items => arrayOf(items, partnerLimit, partner),

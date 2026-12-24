@@ -1951,14 +1951,11 @@ main:has(> #top) > :is(.event-calendar, .partner-showcase, #join, #partners, .co
   height: clamp(80px, 9vw, 114px);
 }
 .partner-showcase button[data-partner]:is(:hover,:focus-visible) { border-color: var(--orange); }
-.partner-showcase button[data-partner]:has(img[src="/auia.png"]),
-.partner-dialog img[src="/auia.png"] { background: #122c57; }
-.partner-dialog img[src="/auia.png"] { padding: 16px; border-radius: 12px; }
 .partner-showcase button img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
 .partner-window { overflow: hidden; margin-top: 24px; padding-block: 4px; }
 .partner-track { width: max-content; animation: logo-scroll 30s linear infinite; }
 .partner-logos { justify-content: space-around; min-width: min(86vw, 1260px); }
-.partner-logos button[data-partner] { margin-inline: 10px; width: 170px; height: 90px; }
+.partner-logos button[data-partner] { margin-inline: 12px; width: clamp(180px, 16vw, 232px); height: clamp(96px, 8.4vw, 124px); }
 @keyframes logo-scroll { to { transform: translateX(-50%); } }
 .partner-window:hover .partner-track, .partner-track.paused, .partner-showcase:has(dialog[open]) .partner-track {
   animation-play-state: paused;
@@ -2013,45 +2010,92 @@ main:has(> #top) > :is(.event-calendar, .partner-showcase, #join, #partners, .co
   font-weight: 650;
   line-height: 1.3;
 }
-.annual-logos button[data-partner]:has(img[src="/auia.png"]) { background: white; }
-.annual-logos button:has(img[src="/auia.png"]) .partner-logo { background: #122c57; }
 @media (prefers-reduced-motion: no-preference) {
   .annual-logos button[data-partner]:is(:hover,:focus-visible) { transform: translateY(-3px); }
 }
-.partner-logos button[data-partner] { padding: 14px 18px; }
+.partner-logos button[data-partner] { padding: 16px 22px; }
+@media (max-width: 560px) {
+  .partner-logos button[data-partner] { margin-inline: 8px; width: 168px; height: 92px; }
+}
+/* Each partner chooses a white or black box behind its logo. */
+.partner-showcase .partner-box.is-dark { background: #111317; border-color: #111317; }
+.annual-logos .partner-box.is-dark { background: white; border-color: #09285a18; }
+.annual-logos .partner-box.is-dark .partner-logo { background: #111317; }
+.sponsor-page .annual-logos .partner-box.is-dark .partner-logo { background: #111317; }
 .partner-window {
   mask-image: linear-gradient(90deg, transparent, black 6%, black 94%, transparent);
 }
 .partner-motion { border: 0; background: none; color: #405571; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-/* The partner popup */
+/* The partner popup: logo, links and contact on the left; the description on the right */
 .partner-dialog { width: min(92vw, 460px); }
-.partner-dialog article { display: grid; justify-items: center; gap: 4px; padding: 44px 28px 30px; }
+.partner-dialog > article { display: grid; justify-items: center; gap: 4px; padding: 44px 28px 30px; }
+.partner-dialog.partner-profile { width: min(94vw, 880px); max-width: none; max-height: min(88dvh, 680px); text-align: left; overflow: hidden; }
+.partner-profile[open] { display: flex; flex-direction: column; }
+.partner-profile-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+  min-height: 0;
+  flex: 1;
+}
+.partner-profile-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 34px 26px 28px;
+  border-right: 1px solid #09285a14;
+  background: #f7f9fc;
+  overflow-y: auto;
+}
 .partner-dialog-logo {
   display: grid;
   place-items: center;
   width: 100%;
-  height: 128px;
-  margin-bottom: 14px;
-  padding: 14px;
+  height: 150px;
+  padding: 18px;
   border: 1px solid #09285a14;
   border-radius: 14px;
-  background: #f7f9fc;
+  background: white;
 }
-.partner-dialog-logo:has(img[src="/auia.png"]) { background: #122c57; }
-.partner-dialog .partner-dialog-logo img { width: 100%; height: 100px; margin: 0; padding: 0; object-fit: contain; background: none; border-radius: 0; }
-.partner-dialog-tier {
-  margin: 0 !important;
-  color: #bd3d08;
-  font-size: 12px !important;
-  font-weight: 700;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-}
-.partner-dialog h2 { margin: 4px 0 0; font-size: clamp(24px, 6vw, 30px); line-height: 1.2; }
-.partner-dialog p { color: #405571; line-height: 1.6; }
-.partner-dialog-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 6px; }
+.partner-dialog-logo.is-dark { background: #111317; border-color: #111317; }
+.partner-dialog .partner-dialog-logo img { width: 100%; height: 100%; max-height: 114px; margin: 0; padding: 0; object-fit: contain; background: none; border-radius: 0; }
+.partner-dialog-links { display: grid; gap: 10px; }
+.partner-dialog > article .partner-dialog-links { display: flex; justify-content: center; margin-top: 8px; }
+.partner-dialog-links .btn { justify-content: center; width: 100%; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .partner-dialog .btn-quiet { background: white; color: var(--blue); box-shadow: inset 0 0 0 1.5px #09285a40; }
 .partner-dialog .btn-quiet:is(:hover,:focus-visible) { background: #f1f5fb; }
+.partner-dialog-details { display: grid; gap: 12px; margin: 0; padding-top: 14px; border-top: 1px solid #09285a14; }
+.partner-dialog-details dt { color: #6a7c93; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.partner-dialog-details dd { margin: 2px 0 0; color: var(--blue); font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+.partner-dialog-details a { color: inherit; text-decoration: underline; text-decoration-color: #09285a40; text-underline-offset: 3px; }
+.partner-dialog .partner-profile-main { display: flex; flex-direction: column; min-height: 0; padding: 38px 34px 0 34px; }
+.partner-dialog-tier { margin: 0 52px 6px 0 !important; color: #bd3d08; font-size: 12px !important; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.partner-dialog h2 { margin: 0 52px 0 0; font-size: clamp(24px, 3vw, 32px); line-height: 1.2; }
+.partner-dialog > article h2 { margin: 0; }
+.partner-profile-text {
+  flex: 1;
+  min-height: 0;
+  margin-top: 18px;
+  padding: 0 10px 30px 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #b9c6d8 transparent;
+  mask-image: linear-gradient(black calc(100% - 28px), transparent);
+}
+.partner-profile-text:focus-visible { outline: 2px solid var(--orange); outline-offset: 4px; }
+.partner-profile-text p { margin: 0 0 14px; color: #33475f; font-size: 16px; line-height: 1.75; }
+.partner-profile-text .partner-profile-empty { color: #6a7c93; font-style: italic; }
+.partner-dialog p { color: #405571; line-height: 1.6; }
+@media (max-width: 680px) {
+  .partner-dialog.partner-profile { max-height: 90dvh; overflow-y: auto; }
+  .partner-profile[open] { display: block; }
+  .partner-profile-grid { grid-template-columns: 1fr; }
+  .partner-profile-side { padding: 46px 20px 20px; border-right: 0; border-bottom: 1px solid #09285a14; overflow: visible; }
+  .partner-dialog-logo { height: 120px; padding: 14px; }
+  .partner-dialog .partner-dialog-logo img { max-height: 90px; }
+  .partner-dialog .partner-profile-main { padding: 22px 20px 0; }
+  .partner-profile-text { overflow: visible; mask-image: none; padding-bottom: 24px; }
+}
 
 /* Sponsor landing page */
 .sponsor-hero {
@@ -2127,7 +2171,6 @@ main:has(> #top) > :is(.event-calendar, .partner-showcase, #join, #partners, .co
   box-shadow: 0 6px 18px #09285a08;
 }
 .sponsor-page .platinum-logos button img { padding: 28px 12%; }
-.sponsor-page .platinum-logos img[src="/auia.png"] { background: #122c57; }
 .sponsor-page .platinum-logos .partner-name {
   background: white;
   color: var(--blue);

@@ -1508,7 +1508,7 @@
   font-size: 12px;
   cursor: pointer;
 }
-.builder-partner-logo:has(img[src="/auia.png"]) { background: #122c57; }
+.builder .builder-partner-logo.is-dark { background: #111317; border-color: #111317; color: #c9d3df; }
 .builder-partner-logo img { width: 100%; height: 100%; object-fit: contain; }
 .builder-partner-info { display: grid; gap: 2px; min-width: 0; }
 .builder-partner-info strong { overflow-wrap: anywhere; font-size: 15px; }
@@ -1584,3 +1584,22 @@
 @media (max-width: 760px) {
   .builder-partner-places { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
 }
+/* Box background choice */
+.builder-partner-label { margin: 14px 0 6px; font-size: 13px; font-weight: 650; }
+.builder-partner-shades { display: flex; gap: 8px; }
+.builder .builder-partner-shade {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px 8px 10px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  font-weight: 650;
+}
+.builder .builder-partner-shade[aria-checked="true"] { border-color: #104584; background: #f1f6fd; }
+.builder-partner-swatch { width: 22px; height: 22px; border: 1px solid #c7d3e2; border-radius: 6px; }
+.builder-partner-swatch.is-white { background: #fff; }
+.builder-partner-swatch.is-black { background: #111317; border-color: #111317; }
+.builder-partner-dialog .builder-photo.is-dark .builder-photo-preview { background: #111317; }
+.builder-partner-dialog textarea { min-height: 140px; }
