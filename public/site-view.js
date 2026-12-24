@@ -168,6 +168,11 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   if (page) heading = `<div class="page-heading"><div class="wrap"><h1>${tr(page.title)}</h1></div></div>`;
   if (page?.slug === "sponsor" && builtIn && !builtIn.hidden) heading = "";
   if (page?.calendar) heading += calendarHtml(page.calendar, lang, images);
+  if (page?.slug === "resources") heading += `<section class="wrap first-week-entry">
+    <div><h2>${t("First Week at UF", "新生第一周指南")}</h2>
+    <p>${t("A checklist for checking in, exploring campus, and meeting other students.", "用这份清单完成报到、熟悉校园、认识新同学。")}</p></div>
+    <a class="btn" href="/first-week?lang=${lang}">${t("Open the guide", "打开指南")} →</a>
+  </section>`;
   if (page?.slug === "contact") heading += `<section class="wrap contact-links">
     <a href="mailto:${esc(data.email)}">${esc(data.email)} ↗</a>
     <a href="${esc(data.instagram)}">Instagram ↗</a>
