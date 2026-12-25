@@ -66,7 +66,7 @@ export async function pageResponse(request, assets, { searchOrigin, site, route,
     ${meta.website ? `<script id="site-schema" type="application/ld+json">${scriptJson(meta.website)}</script>` : ""}`;
   const view = siteMarkup(data, { lang, page, posts: feed?.items });
   const html = (await template.text())
-    .replace(/    <link rel="stylesheet" href="\/(?:admin-builder|media-library)\.css" \/>\n/g, "")
+    .replace(/    <link rel="stylesheet" href="\/(?:admin-builder|media-library)\.css" \/>\r?\n/g, "")
     .replace('<html lang="en">', `<html lang="${lang === "zh" ? "zh-Hans" : "en"}">`)
     .replace(/<title>[^<]*<\/title>/, () => `<title>${xml(meta.title)}</title>`)
     .replace("</head>", () => tags + "</head>")
