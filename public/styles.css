@@ -1967,7 +1967,12 @@ main:has(> #top) > :is(.event-calendar, .partner-showcase, #join, #partners, .co
 .partner-dialog h2 { font-size: 30px; }
 .partner-dialog p { font-size: 16px; margin: 16px auto; }
 .partner-dialog .btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
-.partner-track:has(:focus-visible) { animation: none; width: auto; }
+.partner-track:has(:focus-visible) { animation: none; width: auto; transform: none !important; }
+/* Once the script runs, it moves the row and lets visitors drag or swipe it. */
+.partner-track.is-driven { animation: none; will-change: transform; }
+.partner-window:has(.is-driven) { cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.partner-window.is-dragging, .partner-window.is-dragging button[data-partner] { cursor: grabbing; }
+.partner-window:has(.is-driven) img { -webkit-user-drag: none; pointer-events: none; }
 .partner-track:has(:focus-visible) .partner-logos { flex-wrap: wrap; gap: 12px; }
 .partner-track:has(:focus-visible) :is(.logo-copy,.partner-logos + .partner-logos) { display: none; }
 @media (prefers-reduced-motion: reduce) {

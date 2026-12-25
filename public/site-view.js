@@ -298,6 +298,82 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     </section>`;
   }
 
+  // The More Partners row scrolls right to left by itself, and can be dragged with the
+  // mouse, swiped on touch screens or scrolled sideways on a trackpad. Both runs of
+  // logos are the same, so the position wraps without a jump.
+  function driveTrack(section, view, track, repeat, seconds) {
+    if (!view || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    track.classList.add("is-driven");
+    let offset = 0, last = 0, hover = false, holdUntil = 0, drag = null, moved = false;
+    const span = () => repeat.offsetLeft || track.scrollWidth / 2;
+    const wrap = () => {
+      const width = span();
+      if (width > 0) offset = ((offset % width) - width) % width;
+    };
+    const paint = () => { track.style.transform = `translate3d(${offset}px, 0, 0)`; };
+    const stopped = () => hover || drag || performance.now() < holdUntil || view.matches(":focus-within") ||
+      section.querySelector("dialog[open]") || track.matches(":has(:focus-visible)");
+    function frame(time) {
+      if (!view.isConnected) return;
+      const step = last ? Math.min(time - last, 100) : 0;
+      last = time;
+      if (!stopped()) {
+        offset -= (span() / seconds) * (step / 1000);
+        wrap();
+        paint();
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+    view.addEventListener("pointerenter", (event) => { if (event.pointerType === "mouse") hover = true; });
+    view.addEventListener("pointerleave", (event) => { if (event.pointerType === "mouse") hover = false; });
+    view.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      drag = { id: event.pointerId, x: event.clientX, from: offset };
+      moved = false;
+    });
+    view.addEventListener("pointermove", (event) => {
+      if (!drag || event.pointerId !== drag.id) return;
+      const distance = event.clientX - drag.x;
+      if (!moved && Math.abs(distance) < 6) return;
+      if (!moved) {
+        moved = true;
+        view.setPointerCapture(event.pointerId);
+        view.classList.add("is-dragging");
+      }
+      offset = drag.from + distance;
+      wrap();
+      paint();
+    });
+    const release = (event) => {
+      if (!drag || event.pointerId !== drag.id) return;
+      drag = null;
+      view.classList.remove("is-dragging");
+      // On touch screens there is no hover, so wait a moment before moving again.
+      if (moved) holdUntil = performance.now() + (event.pointerType === "mouse" ? 0 : 2000);
+    };
+    view.addEventListener("pointerup", release);
+    view.addEventListener("pointercancel", release);
+    // A drag that ends over a logo doesn't open its pop-up.
+    view.addEventListener("click", (event) => {
+      if (!moved) return;
+      moved = false;
+      event.preventDefault();
+      event.stopPropagation();
+    }, true);
+    view.addEventListener("dragstart", (event) => event.preventDefault());
+    // Sideways trackpad swipes (or Shift + wheel) move the row; up and down still scroll the page.
+    view.addEventListener("wheel", (event) => {
+      const sideways = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.shiftKey ? event.deltaY : 0;
+      if (!sideways) return;
+      event.preventDefault();
+      offset -= sideways;
+      wrap();
+      paint();
+      holdUntil = performance.now() + 1200;
+    }, { passive: false });
+  }
+
   function bindPartners(section) {
     const track = section.querySelector(".partner-track");
     if (track) {
@@ -316,6 +392,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
       repeat.append(...[...group.children].map(duplicate));
       track.append(repeat);
       track.style.animationDuration = group.children.length * 4 + "s";
+      driveTrack(section, section.querySelector(".partner-window"), track, repeat, group.children.length * 4);
     }
     section.addEventListener("click", event => {
       const button = event.target.closest("button[data-partner], .partner-contact");
