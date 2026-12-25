@@ -114,6 +114,23 @@
 }
 .ask-form button:disabled { opacity: .6; cursor: wait; }
 .ask-ufcsa :focus-visible { outline: 3px solid var(--ask-orange); outline-offset: 2px; }
+/* Keep the collapsed mascot clear of the upcoming event's map and RSVP links. */
+@media (min-width: 769px) and (max-width: 1050px) {
+  main:has(.event-stage) .ask-launcher[aria-expanded="false"] img { width: 68px; }
+}
+@media (max-width: 768px) {
+  /* The mobile header shows just the 40px CSA mark at the left of the 90% bar. */
+  main:has(.event-stage) .ask-ufcsa:has(.ask-launcher[aria-expanded="false"]) {
+    inset: calc((var(--header-h) - 52px) / 2) auto auto calc(5% + 48px);
+    z-index: 51;
+  }
+  main:has(.event-stage) .ask-launcher[aria-expanded="false"] img { width: 52px; }
+  main:has(.event-stage) .ask-launcher[aria-expanded="false"] span { width: 52px; font-size: 12px; padding: 5px; }
+}
+@media (max-width: 420px) {
+  body:has(main .event-stage) .bar { gap: 8px; }
+  body:has(main .event-stage) .profile-menu .first-name { max-width: clamp(0px, 100vw - 350px, 48px); }
+}
 @media (max-height: 540px) {
   .ask-launcher[aria-expanded="true"] img { width: 65px; }
   .ask-panel { height: min(425px, calc(100dvh - 110px)); }

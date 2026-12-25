@@ -100,10 +100,16 @@ export function eventTime(item, zh) {
   return (zh ? "美东时间 " : "") + format(start) + (validTime(end) ? "–" + format(end) : "") + (zh ? "" : " ET");
 }
 
+export const ufTimeZone = "America/New_York";
 const ufClock = new Intl.DateTimeFormat("en-US", {
-  timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit",
+  timeZone: ufTimeZone, year: "numeric", month: "2-digit", day: "2-digit",
   hour: "2-digit", minute: "2-digit", hourCycle: "h23",
 });
+
+export function ufLocalMinute(instant) {
+  const parts = Object.fromEntries(ufClock.formatToParts(instant).map(({ type, value }) => [type, value]));
+  return [parts.year, parts.month, parts.day].join("-") + "T" + parts.hour + ":" + parts.minute;
+}
 
 // The gallery holds up to this many events; the wheel always has this many segments.
 export const galleryLimit = 10;
@@ -124,9 +130,8 @@ export function galleryEvents(calendar, now = new Date()) {
 }
 
 export function groupEvents(items, now = new Date(), includeDrafts = false) {
-  const parts = Object.fromEntries(ufClock.formatToParts(now).map(({ type, value }) => [type, value]));
-  const today = [parts.year, parts.month, parts.day].join("-");
-  const current = today + "T" + parts.hour + ":" + parts.minute;
+  const current = ufLocalMinute(now);
+  const today = current.slice(0, 10);
   const upcoming = [], past = [], keys = new Map();
   for (const item of items) {
     if (!validDay(item.day) || (!includeDrafts && (item.hidden || !namedEvent(item)))) continue;

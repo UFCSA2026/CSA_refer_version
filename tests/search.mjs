@@ -58,6 +58,13 @@ assert(home.includes('fetchpriority="high"'));
 assert(home.includes('"@type":"Organization"'));
 assert(home.includes('"@type":"WebSite"'));
 assert(!home.includes("admin-builder.css"));
+for (const ending of ["\n", "\r\n"]) {
+  const html = await (await pageResponse(new Request(origin + "/en"), {
+    fetch: () => new Response(template.replace(/\r?\n/g, ending)),
+  }, { searchOrigin: origin, route: publicPage("/en"), excluded: false, site: { data, version: 1 } })).text();
+  assert(!html.includes("admin-builder.css") && !html.includes("media-library.css"));
+  assert(html.includes('href="/styles.css"'));
+}
 assert.equal((await response("/admin")).headers.get("X-Robots-Tag"), "noindex");
 assert.equal((await response("/en/unknown")).status, 404);
 
