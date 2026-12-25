@@ -36,6 +36,10 @@ export function excludedPage(pathname) {
   return /^\/(?:(?:en|zh)\/)?(?:admin|account)(?:\/|$)/.test(pathname);
 }
 
+export function stripEditorStyles(html) {
+  return html.replace(/    <link rel="stylesheet" href="\/(?:admin-builder|media-library)\.css" \/>\r?\n/g, "");
+}
+
 export async function pageResponse(request, assets, { searchOrigin, site, route, excluded, posts }) {
   const [template, published, feed] = await Promise.all([
     assets.fetch(new Request(new URL("/", request.url))), site, posts,
@@ -65,8 +69,7 @@ export async function pageResponse(request, assets, { searchOrigin, site, route,
       `<meta property="${property}" content="${xml(value)}">`).join("\n    ")}
     ${meta.website ? `<script id="site-schema" type="application/ld+json">${scriptJson(meta.website)}</script>` : ""}`;
   const view = siteMarkup(data, { lang, page, posts: feed?.items });
-  const html = (await template.text())
-    .replace(/    <link rel="stylesheet" href="\/(?:admin-builder|media-library)\.css" \/>\r?\n/g, "")
+  const html = stripEditorStyles(await template.text())
     .replace('<html lang="en">', `<html lang="${lang === "zh" ? "zh-Hans" : "en"}">`)
     .replace(/<title>[^<]*<\/title>/, () => `<title>${xml(meta.title)}</title>`)
     .replace("</head>", () => tags + "</head>")

@@ -20,7 +20,7 @@ import {
 import { mediaLibrary, resolveMedia, publishImages, serveMedia, storeMedia, ensureEventFolders, withEventMedia, dropDeletedPartnerLogos } from "./editor-media.js";
 
 import { enqueue, copyPending, backups, historyPage, validSnapshotId } from "./editor-backups.js";
-import { excludedPage, pageResponse, publicPage, robots, sitemap } from "./site-search.js";
+import { excludedPage, pageResponse, publicPage, robots, sitemap, stripEditorStyles } from "./site-search.js";
 
 export class SiteEditor extends DurableObject {
   // Only the Worker can call these RPCs. The archive is a separate SQLite database.
@@ -264,8 +264,7 @@ async function postPage(request, env, slug) {
   headers.set("Cache-Control", "no-cache");
   if (!post) headers.set("X-Robots-Tag", "noindex");
   if (request.method === "HEAD") return new Response(null, { status: post ? 200 : 404, headers });
-  let html = await template.text();
-  html = html.replace(/    <link rel="stylesheet" href="\/(?:admin-builder|media-library)\.css" \/>\n/g, "");
+  let html = stripEditorStyles(await template.text());
   if (post) {
     const lang = new URL(request.url).pathname.startsWith("/zh/") ? "zh" : "en";
     post = localizedPost(post, lang);
