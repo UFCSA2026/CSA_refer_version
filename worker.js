@@ -16,7 +16,7 @@ import {
   reply,
   sessionCredentials,
 } from "./editor-auth.js";
-import { mediaLibrary, resolveMedia, publishImages, serveMedia, storeMedia, ensureEventFolders, withEventMedia } from "./editor-media.js";
+import { mediaLibrary, resolveMedia, publishImages, serveMedia, storeMedia, ensureEventFolders, withEventMedia, dropDeletedPartnerLogos } from "./editor-media.js";
 
 import { enqueue, copyPending, backups, historyPage, validSnapshotId } from "./editor-backups.js";
 import { excludedPage, pageResponse, publicPage, robots, sitemap } from "./site-search.js";
@@ -222,6 +222,7 @@ export class SiteEditor extends DurableObject {
         if ((draft?.revision ?? null) !== (payload.revision ?? null)) return reply(null, 409);
       }
       if (!(await ensureEventFolders(tx, data, false, Boolean(snapshot)))) return reply({ error: "event-folder" }, 400);
+      await dropDeletedPartnerLogos(tx, data);
       if (!(await publishImages(tx, data, credentials.user)))
         return reply({ error: "image-unavailable" }, 400);
       if (!(await tx.get("archive-started"))) {

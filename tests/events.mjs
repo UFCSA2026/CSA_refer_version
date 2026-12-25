@@ -273,8 +273,13 @@ assert.doesNotMatch(await markup("/en/resources"), /partner-track/);
 data.sponsors.partners[0].link = "javascript:alert(1)";
 assert(!valid(data));
 data.sponsors.partners[0].link = "";
+// A partner may have no logo (its name is shown instead), but not a bad one.
 data.sponsors.partners[0].image = "";
+assert(valid(data));
+assert.match(await markup("/en/sponsor"), /data-partner="0"[^>]*><span class="partner-logo"><span class="partner-wordmark">Community &amp; friends/);
+data.sponsors.partners[0].image = "javascript:alert(1)";
 assert(!valid(data));
+data.sponsors.partners[0].image = "";
 
 // A saved gallery list picks the events and their order, up to 10, and the wheel has 10 segments.
 {

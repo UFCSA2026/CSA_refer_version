@@ -2,7 +2,7 @@ import { eventPictures, namedEvent } from "./public/event-calendar.js";
 import { stageVideo, serveVideo } from "./editor-video.js";
 import { queueSync } from "./editor-sync.js";
 import { logActivity } from "./editor-activity.js";
-import { mediaReferences, mediaSizeLimit } from "./public/layout.js";
+import { mediaId, mediaReferences, mediaSizeLimit, upgradeSponsors } from "./public/layout.js";
 import { reply, checkSession } from "./editor-auth.js";
 
 function imageType(bytes) {
@@ -184,15 +184,47 @@ export async function mediaLibrary(db, request, credentials, env) {
 // Where a file is still used: the live site, a current draft, or a post. A file in an
 // event's linked folder is not listed here: removing it just takes it out of the gallery.
 const usesName = (text, names) => names.some((name) => new RegExp("/media/" + name.replace(/[/]/g, "\\/") + "(?![a-z0-9/-])").test(text));
+// Partner logos are the one use a removed photo is taken out of automatically:
+// the partner stays, and its name shows in place of the logo.
+function clearPartnerLogos(data, names) {
+  const sponsors = data?.sponsors;
+  if (!sponsors) return [];
+  const uses = (item) => typeof item?.image === "string" && usesName(item.image, names);
+  if (![sponsors.partners, sponsors.platinum, sponsors.more].some((list) => Array.isArray(list) && list.some(uses))) return [];
+  upgradeSponsors(sponsors);
+  const titles = [];
+  for (const item of sponsors.partners)
+    if (uses(item)) {
+      item.image = "";
+      titles.push(item.title?.[0] || item.title?.[1] || "");
+    }
+  return titles;
+}
+
+// Where a photo is still used, and the live site and drafts with its partner logos taken out.
 async function mediaUses(tx, env, id, info) {
   const names = [id, info.slug, ...(info.names || [])].filter(Boolean);
   const where = [];
+  const partners = new Set();
+  const updates = [];
+  const check = (record, place) => {
+    const data = structuredClone(record.data);
+    const titles = clearPartnerLogos(data, names);
+    for (const title of titles) partners.add(title);
+    if (usesName(JSON.stringify(data), names)) {
+      if (!where.includes(place)) where.push(place);
+    } else if (titles.length) return data;
+  };
   const site = await tx.get("site");
-  if (site && usesName(JSON.stringify(site.data), names)) where.push("live");
+  if (site) {
+    const data = check(site, "live");
+    if (data) updates.push(["site", { ...site, data }]);
+  }
   for (const [key, draft] of await tx.list({ prefix: "draft:" }))
-    if (draft.version === (site?.version || 0) && usesName(JSON.stringify(draft.data), names)) {
-      where.push("draft");
-      break;
+    if (draft.version === (site?.version || 0)) {
+      const data = check(draft, "draft");
+      // A new revision makes an editor still open on the old draft reload before saving over it.
+      if (data) updates.push([key, { ...draft, data, revision: crypto.randomUUID(), saved: Date.now() }]);
     }
   if (env?.DB) {
     try {
@@ -206,7 +238,19 @@ async function mediaUses(tx, env, id, info) {
       if (!/no such table/i.test(String(error?.message))) throw error;
     }
   }
-  return where;
+  return { where, partners: [...partners], updates };
+}
+
+// Saved drafts and publications never keep a logo whose photo was deleted
+// (for example a draft kept in the browser while the photo was removed).
+export async function dropDeletedPartnerLogos(tx, data) {
+  const sponsors = data?.sponsors;
+  if (!sponsors) return;
+  const ids = [sponsors.partners, sponsors.platinum, sponsors.more].filter(Array.isArray).flat()
+    .map((item) => mediaId(item?.image)).filter(Boolean);
+  const gone = [];
+  for (const id of new Set(ids)) if (await tx.get("deleted-media:" + id)) gone.push(id);
+  if (gone.length) clearPartnerLogos(data, gone);
 }
 
 async function deleteMedia(db, env, id, credentials) {
@@ -218,15 +262,22 @@ async function deleteMedia(db, env, id, credentials) {
     if (!live?.edit || !visible(info, user)) return reply(null, 403);
     if (!live.upload || (info.published && !live.publish) || (!info.shared && info.owner !== user && !live.publish))
       return reply(null, 403);
-    const where = await mediaUses(tx, env, id, info);
-    if (where.length) return reply({ error: "media-in-use", where }, 409);
+    const { where, partners, updates } = await mediaUses(tx, env, id, info);
+    if (where.length) return reply({ error: "media-in-use", where, partners }, 409);
+    for (const [key, value] of updates) {
+      await tx.put(key, value);
+      // The published version number stays, so open drafts and backups keep lining up.
+      if (key === "site") await queueSync(tx, "site", value);
+      else await queueSync(tx, "draft", key.slice("draft:".length));
+    }
+    if (partners.length) await logActivity(tx, user, "Removed partner logo", partners.join(", ") + " · " + id);
     await tx.delete(key);
     await tx.delete("media-bytes:" + id);
     // Kept so an administrator can still recover the file from backups.
     await tx.put("deleted-media:" + id, { ...info, deleted: Date.now(), deletedBy: user });
     await queueSync(tx, "media-delete", id);
     await logActivity(tx, user, "Deleted media", id + (info.slug ? " · " + info.slug : ""));
-    return reply({ id });
+    return reply({ id, partners });
   });
 }
 

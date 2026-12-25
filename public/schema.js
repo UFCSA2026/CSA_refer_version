@@ -52,7 +52,8 @@ const sponsor = value => fields(value, {
   title: pair, body: optionalPair, image: source => image(source, false), alt: optionalPair, link: optionalLink,
 });
 const partner = value => fields(value, {
-  title: pair, body: optionalPair, image: source => image(source, false), alt: optionalPair,
+  // The logo is optional: without one the partner's name is shown in its box.
+  title: pair, body: optionalPair, image: source => image(source, true), alt: optionalPair,
   link: optionalLink, social: optionalLink, annual: bool, more: bool,
 }, {
   contact: (value) => typeof value === "string" && value.length <= 200,

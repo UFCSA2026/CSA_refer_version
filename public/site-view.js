@@ -274,8 +274,8 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     function logos(tier) {
       return partners.map((item, i) => {
         if (!item[tier]) return "";
-        const logo = photo(item);
-        if (!logo) return "";
+        // Without a logo (never added, or its photo was deleted) the name fills the box.
+        const logo = photo(item) || `<span class="partner-wordmark">${tr(item.title)}</span>`;
         const name = tier === "annual" ? `<span class="partner-name">${tr(item.title)}</span>` : "";
         const dark = partnerBackground(item) === "black" ? " is-dark" : "";
         return `<button type="button" class="partner-box${dark}" data-tier="${tier}" data-partner="${i}" aria-haspopup="dialog" aria-label="${tr(item.title)}"><span class="partner-logo">${logo}</span>${name}</button>`;
@@ -350,7 +350,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
         dialog.innerHTML = `<button type="button" class="partner-close" aria-label="${t("Close", "关闭")}">×</button>
           <div class="partner-profile-grid">
             <aside class="partner-profile-side">
-              <div class="partner-dialog-logo${dark}">${photo(item)}</div>
+              <div class="partner-dialog-logo${dark}">${photo(item) || `<span class="partner-wordmark">${tr(item.title)}</span>`}</div>
               ${links ? `<div class="partner-dialog-links">${links}</div>` : ""}
               ${details ? `<dl class="partner-dialog-details">${details}</dl>` : ""}
             </aside>

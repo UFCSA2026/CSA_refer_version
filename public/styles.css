@@ -2017,6 +2017,22 @@ main:has(> #top) > :is(.event-calendar, .partner-showcase, #join, #partners, .co
 @media (max-width: 560px) {
   .partner-logos button[data-partner] { margin-inline: 8px; width: 168px; height: 92px; }
 }
+/* A partner without a logo shows its name in the box. */
+.partner-wordmark {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  max-width: 100%;
+  color: var(--blue);
+  font-size: clamp(16px, 1.5vw, 21px);
+  font-weight: 750;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.is-dark .partner-wordmark { color: white; }
+.partner-dialog-logo .partner-wordmark { font-size: 24px; }
 /* Each partner chooses a white or black box behind its logo. */
 .partner-showcase .partner-box.is-dark { background: #111317; border-color: #111317; }
 .annual-logos .partner-box.is-dark { background: white; border-color: #09285a18; }

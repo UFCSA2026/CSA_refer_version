@@ -393,8 +393,6 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     if ([...draft.layout.home, ...pages.flatMap((item) => item.sections)].some((entry) =>
       entry.type === "gallery" && entry.items.some((item) => !item.image)))
       return "Add an image to each gallery photo or remove the empty photo.";
-    if (draft.sponsors && partnerList(draft.sponsors).some(item => !item.image))
-      return "Add a logo to each partner or remove the empty entry.";
     if (!valid(draft)) return "Check that every title has both languages, required fields are filled, and website links start with https://.";
     return "";
   }
@@ -869,7 +867,6 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
         editing.address = (editing.address || "").trim();
         editing.link = fixLink(editing.link);
         editing.social = fixLink(editing.social);
-        if (!editing.image) return t("Add a logo.", "请添加标志。");
         const [en, zh] = editing.title.map((part) => part.trim());
         if (!en && !zh) return t("Enter the partner's name.", "请输入合作伙伴名称。");
         editing.title = [en || zh, zh || en];

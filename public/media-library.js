@@ -640,8 +640,8 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
     const confirmed = await confirmDeletion(
       video ? t("Remove this video?", "删除此视频？") : t("Remove this photo?", "删除此图片？"),
       t(
-        `${row.url} will stop working and disappear from the website, including any event gallery. This can't be undone here.`,
-        `${row.url} 将失效并从网站上消失（包括活动相册）。此操作无法在这里撤销。`,
+        `${row.url} will stop working and disappear from the website, including any event gallery. A partner using it as its logo keeps its place and shows its name instead. This can't be undone here.`,
+        `${row.url} 将失效并从网站上消失（包括活动相册）。使用此图片作为标志的合作伙伴会保留，并改为显示名称。此操作无法在这里撤销。`,
       ),
       t,
     );
@@ -649,10 +649,12 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
     button.disabled = true;
     feedback.textContent = t("Removing…", "正在删除…");
     try {
-      await api("library", { action: "delete", id: row.id });
+      const { partners = [] } = await api("library", { action: "delete", id: row.id });
+      forgetLocalLogo(row.id);
       rows.delete(row.id);
       render();
-      status.textContent = t("Removed · ", "已删除 · ") + row.url;
+      status.textContent = t("Removed · ", "已删除 · ") + row.url +
+        (partners.length ? t(" · also removed from partner logos: ", " · 已同时从合作伙伴标志中移除：") + partners.join(", ") : "");
     } catch (error) {
       button.disabled = false;
       const where = error.result?.where || [];
@@ -667,6 +669,21 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
         );
       } else feedback.textContent = t("Could not remove this file. Try again.", "无法删除此文件，请重试。");
     }
+  }
+  // An unsaved website draft kept in this browser drops the deleted logo too.
+  function forgetLocalLogo(id) {
+    try {
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const key = localStorage.key(i);
+        if (!key?.startsWith("ufcsa-editor-draft:")) continue;
+        const saved = JSON.parse(localStorage.getItem(key));
+        const sponsors = saved?.data?.sponsors;
+        let changed = false;
+        for (const item of [sponsors?.partners, sponsors?.platinum, sponsors?.more].filter(Array.isArray).flat())
+          if (item?.image === "/media/" + id) { item.image = ""; changed = true; }
+        if (changed) localStorage.setItem(key, JSON.stringify(saved));
+      }
+    } catch {}
   }
   function saved(row) {
     search.value = "";
