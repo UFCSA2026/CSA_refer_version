@@ -1,33 +1,30 @@
 import { showNewStudentPreview } from "./new-student-preview.js";
+import { campusLinks, studentIcon } from "./student-resources.js";
 
 // These indices are shared with the original four-item checklist in both languages.
 const key = "ufcsa-first-week-v1";
 const tasks = [
   {
-    title: ["Check in", "新生报到"],
+    title: ["Check in", "新生报到"], icon: "checkin",
     description: [
       "Verify your UF email to check in. If you’re living on campus, look up your residence hall and move-in information.",
       "用 UF 邮箱完成学生会报到。住校的同学还可以提前查好宿舍和入住安排。",
     ],
     links: [
       ["Start check-in", "开始报到", null],
-      ["UF Housing", "校内住宿", "https://housing.ufl.edu/"],
+      campusLinks.housing,
     ],
   },
   {
-    title: ["Find your first class", "熟悉校园"],
+    title: ["Find your first class", "找到上课的教室"], icon: "map",
     description: [
       "Find your classroom building on the map, then plan your walk or bus ride before classes start.",
       "在地图上找到第一节课的教学楼，提前走一遍，或者查好去学校的公交路线。",
     ],
-    links: [
-      ["Campus map", "校园地图", "https://campusmap.ufl.edu/"],
-      ["RTS buses", "RTS 公交", "https://taps.ufl.edu/alternative-transportation/rts/"],
-      ["Campus Connector", "校园接驳车", "https://taps.ufl.edu/alternative-transportation/campus-connector/"],
-    ],
+    links: [campusLinks.map, campusLinks.bus, campusLinks.shuttle],
   },
   {
-    title: ["Meet other students", "认识同学"],
+    title: ["Meet other students", "认识新同学"], icon: "people",
     description: [
       "Pick a UFCSA event to attend or find a mentor to ask about classes and life in Gainesville.",
       "挑一场感兴趣的活动加入日历，也可以找学长学姐聊聊选课和在盖城的生活。",
@@ -38,12 +35,12 @@ const tasks = [
     ],
   },
   {
-    title: ["Find a place to eat", "校园用餐"],
+    title: ["Find a place to eat", "看看去哪儿吃饭"], icon: "dining",
     description: [
       "Find a dining hall or café near your next class. Check today’s hours on the UF Dining page before you go.",
       "在教室附近找一家食堂或咖啡馆。出发前，记得到 UF 餐饮页面查看当天的营业时间。",
     ],
-    links: [["UF Dining", "餐厅与营业时间", "https://businessservices.ufl.edu/services/dining/"]],
+    links: [campusLinks.dining],
   },
 ];
 
@@ -100,11 +97,11 @@ function render() {
   $("guide-label").textContent = t("New student guide", "UFCSA 新生资源");
   $("heading").textContent = t("First Week at UF", "新生第一周指南");
   document.title = $("heading").textContent + " | UFCSA";
-  $("intro").textContent = t("Four things to do as you settle into campus life.", "刚到佛大？从这四件小事开始，慢慢熟悉校园。");
+  $("intro").textContent = t("Four things to do as you settle into campus life.", "刚到佛大？从这四件小事开始。");
   $("progress-title").textContent = t("Your checklist", "我的清单");
   $("tasks").replaceChildren(...tasks.map((task, index) => {
     const row = document.createElement("li");
-    row.innerHTML = `<label><input type="checkbox"><strong></strong></label><p></p><div></div>`;
+    row.innerHTML = `<label>${studentIcon(task.icon)}<strong></strong><input type="checkbox"></label><p></p><div></div>`;
     const input = row.querySelector("input");
     row.querySelector("strong").textContent = t(...task.title);
     row.querySelector("p").textContent = t(...task.description);

@@ -2462,17 +2462,114 @@ dialog.check-in-preview {
   .post-embed iframe { width: 100%; border-radius: 0; height: 82vh; }
 }
 
-.first-week-entry {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
+/* The guide replaces the small school label on the first slide only. */
+.intro:has(> .guide-shortcut) { padding-top: 42px; }
+.guide-shortcut, .campus-banner a {
+  display: inline-flex;
   align-items: center;
-  gap: 16px;
-  padding: clamp(18px, 4vw, 30px);
-  margin-block: 20px;
-  border: 1px solid #d9e4ef;
-  border-radius: 14px;
-  background: #eef4fa;
+  gap: 11px;
+  min-height: 46px;
+  border-radius: 9px;
+  padding: 9px 17px;
+  font-weight: 700;
+  line-height: 1.3;
 }
-.first-week-entry h2 { margin: 0 0 6px; font-size: clamp(1.4rem, 3vw, 1.9rem); }
-.first-week-entry p { margin: 0; font-size: 1rem; }
+.guide-shortcut {
+  color: var(--blue);
+  background: #fffaf0;
+  box-shadow: 0 3px 16px #031a3352;
+  font-size: 17px;
+}
+.guide-shortcut svg, .campus-banner a svg { width: 22px; height: 22px; }
+:is(.guide-shortcut, .campus-banner a) span { font: 22px/1 Arial, sans-serif; margin-inline-start: 3px; }
+.guide-shortcut:hover { background: #ffe1bd; }
+.guide-shortcut:focus-visible { outline: 3px solid white; outline-offset: 5px; }
+/* Leave the carousel arrows clear of the floating Ask UFCSA button. */
+@media (min-width: 769px) and (max-width: 1050px) {
+  main:has(.ask-launcher) #top .controls { padding-right: 42px; }
+}
+@media (min-width: 1051px) {
+  main:has(.ask-launcher) #top .controls { padding-right: max(0px, 184px - (100% - min(90%, 1340px)) / 2); }
+}
+.first-week-entry, .guide .campus-banner {
+  margin-block: clamp(18px, 2.4vw, 34px);
+  border: 1px solid #cedeea;
+  border-radius: 18px;
+  overflow: hidden;
+}
+.campus-banner {
+  background: linear-gradient(90deg, #e8f4ff 43%, #e8f4ffed 51%, transparent 65%),
+    #e8f4ff url("/first-week-campus.svg") right bottom / auto 100% no-repeat;
+  padding: clamp(26px, 3vw, 46px) 45% clamp(26px, 3vw, 46px) clamp(24px, 4vw, 62px);
+}
+.first-week-entry h1, .campus-banner .campus-kicker {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  max-width: none;
+  gap: 10px;
+  color: #2c547f;
+  font: bold 14px/1.4 "Huiwen ZhengKai", Arial, sans-serif;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.first-week-entry h1::before, .campus-kicker::before { content: ""; width: 28px; height: 3px; background: var(--orange); }
+.campus-banner :is(h2, #heading) {
+  max-width: none;
+  margin: 12px 0;
+  font-size: clamp(32px, 4.1vw, 60px);
+  line-height: 1.14;
+}
+.campus-banner:lang(zh) :is(h2, #heading) { letter-spacing: .015em; }
+.campus-banner p { margin: 0; font-size: 17px; line-height: 1.55; color: #334f71; text-wrap: pretty; }
+.campus-banner a { margin-top: 21px; color: white; background: var(--blue); }
+.campus-banner a:hover { background: #164883; }
+.campus-links { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); background: white; }
+.campus-links a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 19px 6px;
+  text-align: center;
+  line-height: 1.35;
+}
+.campus-links a + a { border-inline-start: 1px solid #dfe8ef; }
+.campus-links a:hover { background: #f1f7ff; color: #124e9e; }
+.campus-links svg { color: #1c5792; flex: none; }
+.campus-links span:last-child { display: none; }
+.campus-links :focus-visible { outline: 3px solid #166bc0; outline-offset: -4px; }
+@media (max-width: 1040px) {
+  .campus-banner { background-size: auto, 62% auto; }
+  .campus-banner p { max-width: 92%; }
+  .campus-links a { flex-direction: column; gap: 7px; font-size: 14px; padding-block: 14px; }
+}
+@media (max-width: 720px) {
+  .intro:has(> .guide-shortcut) {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+    align-items: flex-start;
+    padding-top: 20px;
+  }
+  .guide-shortcut { margin-bottom: auto; padding: 8px 13px; font-size: 16px; min-height: 44px; gap: 8px; }
+  .guide-shortcut + h1 { margin-bottom: 0; }
+  .campus-banner { padding: 24px 32% 26px 20px; background-size: auto, 60% auto; }
+  .campus-banner p { font-size: 15px; max-width: 75%; }
+  .campus-banner :is(h2, #heading) { font-size: clamp(26px, 6.5vw, 34px); margin-block: 10px; }
+  .campus-banner a { min-height: 44px; gap: 7px; font-size: 15px; padding: 8px 12px; margin-top: 16px; }
+  .campus-links span:last-child { display: inline; }
+  .campus-links span:first-of-type { display: none; }
+  .campus-links a { padding-inline: 1px; font-size: clamp(12px, 3.35vw, 14px); }
+  .campus-links svg { width: 21px; height: 21px; }
+}
+@media (max-width: 420px) {
+  .campus-banner { padding: 21px 16px; background-size: auto, 56% auto; }
+  .campus-banner p { max-width: 56%; font-size: 14px; }
+  .campus-banner a { font-size: 14px; gap: 5px; padding-inline: 10px; }
+  .campus-banner a svg { width: 19px; }
+  .campus-links a { font-size: 12px; }
+}
+@media (max-width: 360px) {
+  .campus-banner:lang(en) a span { display: none; }
+}
