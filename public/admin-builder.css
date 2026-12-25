@@ -1641,3 +1641,24 @@
 .builder-partner-swatch.is-black { background: #111317; border-color: #111317; }
 .builder-partner-dialog .builder-photo.is-dark .builder-photo-preview { background: #111317; }
 .builder-partner-dialog textarea { min-height: 140px; }
+/* Partner types */
+.builder-partner-kinds { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 760px) { .builder-partner-kinds { grid-template-columns: 1fr; } }
+.builder-partner-types { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.builder-partner-type {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eef3fa;
+  color: #104584;
+  font-size: 11px;
+  font-weight: 700;
+}
+.builder .builder-partner-filter.is-first-type { margin-left: 10px; position: relative; }
+.builder .builder-partner-filter.is-first-type::before {
+  content: "";
+  position: absolute;
+  left: -10px;
+  top: 6px;
+  bottom: 6px;
+  border-left: 1px solid var(--line);
+}

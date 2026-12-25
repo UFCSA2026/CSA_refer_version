@@ -1957,10 +1957,9 @@ main:has(> #top) > :is(.event-calendar, .partner-showcase, #join, #partners, .co
 .partner-logos { justify-content: space-around; min-width: min(86vw, 1260px); }
 .partner-logos button[data-partner] { margin-inline: 12px; width: clamp(180px, 16vw, 232px); height: clamp(96px, 8.4vw, 124px); }
 @keyframes logo-scroll { to { transform: translateX(-50%); } }
-.partner-window:hover .partner-track, .partner-track.paused, .partner-showcase:has(dialog[open]) .partner-track {
+.partner-window:is(:hover, :focus-within) .partner-track, .partner-showcase:has(dialog[open]) .partner-track {
   animation-play-state: paused;
 }
-.partner-motion { display: block; margin: 6px auto; font-size: 13px; padding: 8px; }
 .partner-contact { margin-top: 18px; gap: 12px; }
 .partner-dialog { max-width: 480px; text-align: center; }
 .partner-dialog article { padding: 48px 26px 32px; }
@@ -1968,13 +1967,18 @@ main:has(> #top) > :is(.event-calendar, .partner-showcase, #join, #partners, .co
 .partner-dialog h2 { font-size: 30px; }
 .partner-dialog p { font-size: 16px; margin: 16px auto; }
 .partner-dialog .btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
-.partner-track:has(:focus-visible) { animation: none; width: auto; }
+.partner-track:has(:focus-visible) { animation: none; width: auto; transform: none !important; }
+/* Once the script runs, it moves the row and lets visitors drag or swipe it. */
+.partner-track.is-driven { animation: none; will-change: transform; }
+.partner-window:has(.is-driven) { cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.partner-window.is-dragging, .partner-window.is-dragging button[data-partner] { cursor: grabbing; }
+.partner-window:has(.is-driven) img { -webkit-user-drag: none; pointer-events: none; }
 .partner-track:has(:focus-visible) .partner-logos { flex-wrap: wrap; gap: 12px; }
 .partner-track:has(:focus-visible) :is(.logo-copy,.partner-logos + .partner-logos) { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .partner-track { animation: none; width: auto; }
   .partner-logos { flex-wrap: wrap; gap: 12px; }
-  .partner-motion, .logo-copy, .partner-logos + .partner-logos { display: none; }
+  .logo-copy, .partner-logos + .partner-logos { display: none; }
 }
 
 /* Partners: fixed Annual Partners cards and scrolling More Partners boxes */
@@ -2017,6 +2021,22 @@ main:has(> #top) > :is(.event-calendar, .partner-showcase, #join, #partners, .co
 @media (max-width: 560px) {
   .partner-logos button[data-partner] { margin-inline: 8px; width: 168px; height: 92px; }
 }
+/* A partner without a logo shows its name in the box. */
+.partner-wordmark {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  max-width: 100%;
+  color: var(--blue);
+  font-size: clamp(16px, 1.5vw, 21px);
+  font-weight: 750;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.is-dark .partner-wordmark { color: white; }
+.partner-dialog-logo .partner-wordmark { font-size: 24px; }
 /* Each partner chooses a white or black box behind its logo. */
 .partner-showcase .partner-box.is-dark { background: #111317; border-color: #111317; }
 .annual-logos .partner-box.is-dark { background: white; border-color: #09285a18; }
@@ -2025,7 +2045,6 @@ main:has(> #top) > :is(.event-calendar, .partner-showcase, #join, #partners, .co
 .partner-window {
   mask-image: linear-gradient(90deg, transparent, black 6%, black 94%, transparent);
 }
-.partner-motion { border: 0; background: none; color: #405571; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 /* The partner popup: logo, links and contact on the left; the description on the right */
 .partner-dialog { width: min(92vw, 460px); }
 .partner-dialog > article { display: grid; justify-items: center; gap: 4px; padding: 44px 28px 30px; }

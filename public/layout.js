@@ -137,6 +137,13 @@ export const newPartner = (values = {}) => ({
   title: ["", ""], body: ["", ""], image: "", alt: ["", ""], link: "", social: "", contact: "", address: "",
   background: "white", annual: true, more: false, ...values,
 });
+// Kinds of partner, ticked in the dashboard (any, several or none). They sort the
+// dashboard list; the home page keeps showing partners by Annual and More rows.
+export const partnerTypes = [
+  ["sponsor", ["Sponsors", "赞助商"], ["Businesses that fund or sponsor UFCSA", "资助或赞助学生会的商家"]],
+  ["organization", ["Organizations", "组织机构"], ["Student groups, schools and associations", "学生组织、学校与协会"]],
+  ["local", ["Local Partners", "本地伙伴"], ["Gainesville shops and businesses", "盖恩斯维尔本地商家"]],
+];
 // The colour behind a partner's logo: "white" or "black". The AUIA logo was always shown on dark.
 export const partnerBackground = (item) =>
   item.background === "black" || (!item.background && item.image === "/auia.png") ? "black" : "white";

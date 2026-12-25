@@ -1,4 +1,4 @@
-import { bundledPhotos, homeSections, mediaId, partnerLimit, sectionTemplates } from "./layout.js";
+import { bundledPhotos, homeSections, mediaId, partnerLimit, partnerTypes, sectionTemplates } from "./layout.js";
 import { galleryLimit, validCoverCrop, validDay, validTime, validInterval } from "./event-calendar.js";
 import { resourceGroups } from "./resource-groups.js";
 import { searchDescriptionLimit, searchTitleLimit } from "./search-settings.js";
@@ -52,12 +52,15 @@ const sponsor = value => fields(value, {
   title: pair, body: optionalPair, image: source => image(source, false), alt: optionalPair, link: optionalLink,
 });
 const partner = value => fields(value, {
-  title: pair, body: optionalPair, image: source => image(source, false), alt: optionalPair,
+  // The logo is optional: without one the partner's name is shown in its box.
+  title: pair, body: optionalPair, image: source => image(source, true), alt: optionalPair,
   link: optionalLink, social: optionalLink, annual: bool, more: bool,
 }, {
   contact: (value) => typeof value === "string" && value.length <= 200,
   address: (value) => typeof value === "string" && value.length <= 300,
   background: (value) => value === "white" || value === "black",
+  types: (value) => Array.isArray(value) && value.length <= partnerTypes.length && new Set(value).size === value.length &&
+    value.every((type) => partnerTypes.some(([key]) => key === type)),
 });
 const sponsors = value => fields(value, {}, {
   partners: items => arrayOf(items, partnerLimit, partner),
