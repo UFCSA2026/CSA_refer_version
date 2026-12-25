@@ -291,8 +291,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
       ` : ""}
       ${!page || more ? `
       <h2>${tr(sponsors.moreTitle)}</h2>
-      ${more ? `<div class="partner-window"><div class="partner-track"><div class="partner-logos">${more}</div></div></div>
-        <button class="partner-motion" type="button">${t("Pause logos", "暂停滚动")}</button>`
+      ${more ? `<div class="partner-window"><div class="partner-track"><div class="partner-logos">${more}</div></div></div>`
         : `<p>${t("We welcome partnerships with local businesses and campus organizations.", "欢迎本地商家和校园组织与我们合作。")}</p>`}
       ` : ""}
       ${page ? "" : `<button type="button" class="btn partner-contact" aria-haspopup="dialog">${tr(sponsors.action)} <span aria-hidden="true">→</span></button>`}
@@ -317,11 +316,6 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
       repeat.append(...[...group.children].map(duplicate));
       track.append(repeat);
       track.style.animationDuration = group.children.length * 4 + "s";
-      const motion = section.querySelector(".partner-motion");
-      motion.onclick = () => {
-        const paused = track.classList.toggle("paused");
-        motion.textContent = paused ? t("Play logos", "继续滚动") : t("Pause logos", "暂停滚动");
-      };
     }
     section.addEventListener("click", event => {
       const button = event.target.closest("button[data-partner], .partner-contact");
