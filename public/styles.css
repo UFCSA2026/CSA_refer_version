@@ -956,6 +956,52 @@ a.calendar-cover:hover { outline: 2px solid var(--orange); }
 .calendar-info dd { margin: 0; }
 .calendar-link { color: #175b9b; font-weight: bold; }
 .calendar-link:hover { text-decoration: underline; }
+.event-map {
+  display: inline-block;
+  color: #145792;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  line-height: 1.7;
+  white-space: nowrap;
+}
+.event-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 18px; }
+.event-actions :is(button, a) { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; }
+.event-save {
+  background: var(--blue);
+  color: white;
+  border-radius: 9px;
+  gap: 8px;
+  padding: 8px 15px;
+  font-size: 15px;
+  font-weight: bold;
+}
+.event-save:hover { background: #174887; }
+.event-save svg { width: 19px; height: 19px; flex: none; }
+.calendar-info .registration-deadline {
+  display: inline-block;
+  padding: 5px 10px;
+  background: #fff2e9;
+  color: #87300c;
+  border-radius: 6px;
+}
+:is(.calendar-info, .event-options) :is(a, button):focus-visible { outline: 3px solid #2670cd; outline-offset: 3px; }
+dialog.event-options {
+  width: min(92%, 430px);
+  max-height: 90dvh;
+  padding: clamp(18px, 5vw, 28px);
+  box-shadow: 0 20px 60px #081a3d40;
+}
+.event-options-head, .event-options a { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.event-options-head { color: #a5370b; }
+.event-options-head button { color: var(--blue); border-radius: 50%; background: #edf3fb; width: 40px; height: 40px; font: 24px Arial, sans-serif; }
+.event-options h2 { font-size: clamp(24px, 5vw, 32px); margin: 12px 0; line-height: 1.1; }
+.event-options p { margin: 0 0 18px; font-size: 16px; color: #435975; line-height: 1.55; }
+.event-options a { border: 1px solid #b8cbe2; border-radius: 10px; padding: 13px 15px; margin-top: 10px; line-height: 1.35; }
+.event-options a[target] { background: var(--blue); border-color: var(--blue); color: white; }
+.event-options a[download] { flex-wrap: wrap; gap: 3px 12px; }
+.event-options a[download] span { font-size: .84rem; color: #425974; font-weight: normal; }
+.event-options a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.event-options .event-options-note { margin: 17px 0 0; font-size: .88rem; }
 .event-gallery { margin-top: clamp(46px, 6vw, 92px); }
 @media (max-width: 950px) {
   .event-stage { grid-template-columns: 80%; }
@@ -1738,6 +1784,7 @@ button.timeline-item:hover { background: #eff5ff; }
   /* Keep the poster beside the text on phones; sizes continue the desktop scale from 700px down. */
   [data-compact] .event-stage .event-item { grid-template-columns: 35% minmax(0, 1fr); gap: clamp(10px, 2.57vw, 18px); }
   [data-compact] .event-stage .calendar-cover { max-width: none; margin: 0; border-radius: 10px; }
+  [data-compact] .calendar-cover.fallback strong { font-size: clamp(14px, 5vw, 32px); white-space: nowrap; }
   [data-compact] .event-item[data-slot] { transform-origin: center; }
   [data-compact] .event-item[data-slot="1"] { --offset: .94; }
   [data-compact] .calendar-info h3 { font-size: clamp(17px, 3.43vw, 24px); }
@@ -1745,6 +1792,23 @@ button.timeline-item:hover { background: #eff5ff; }
   [data-compact] .calendar-info dl { font-size: clamp(11px, 2vw, 14px); gap: 2px 8px; margin: 8px 0; padding-top: 6px; }
   [data-compact] .calendar-link { font-size: clamp(12px, 2vw, 14px); }
   [data-compact] .calendar-cover span { right: 5px; bottom: 5px; font-size: 12px; padding: 2px 6px; }
+}
+@media (max-width: 600px) {
+  /* Keep the poster beside the details and give the touch targets the whole row. */
+  [data-compact] .event-item .calendar-info { display: contents; }
+  [data-compact] .event-item:not([data-slot="0"]) .calendar-info > * { visibility: hidden; }
+  [data-compact] .event-item .event-actions { grid-column: 1 / -1; gap: 6px 12px; }
+  [data-compact] .event-item .event-save { font-size: 14px; padding-inline: 11px; gap: 6px; }
+  [data-compact] .event-item .calendar-link { font-size: 14px; }
+  [data-compact] .event-item .event-map { font-size: 13px; line-height: 2; }
+  [data-compact] .event-item .event-facts dl { font-size: 13px; margin-bottom: 0; grid-template-columns: auto minmax(0, 1fr); }
+  [data-compact] .event-item .event-facts p { font-size: 14px; }
+}
+@media (max-width: 380px) {
+  [data-compact] .event-item .event-actions { gap: 4px 10px; }
+  [data-compact] .event-item .event-save { font-size: 13px; padding-inline: 8px; }
+  [data-compact] .event-save svg { width: 16px; }
+  [data-compact] .event-item .calendar-link { font-size: 13px; }
 }
 
 .event-gallery { text-align: center; }
