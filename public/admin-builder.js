@@ -1,7 +1,7 @@
 import { api } from "./members.js";
 import { optimizeImage } from "./photo-upload.js";
 import { confirmDeletion, pickPhoto, resolvePhoto } from "./media-library.js";
-import { annualTitle, partnerBackground, partnerList, homeBlocks, sponsorDefaults, partnerStats, newSponsors, newPartner, partnerLimit, socialName, upgradeSponsors, blockId, bundledPhotos, homeSections, layoutFor, mediaId, mediaReferences, newItem, newSection, pageUrl, previewChannel, sectionTemplates, siteSizeLimit, sharedSection, rednoteUrl } from "./layout.js";
+import { annualTitle, partnerBackground, partnerList, partnerTypes, homeBlocks, sponsorDefaults, partnerStats, newSponsors, newPartner, partnerLimit, socialName, upgradeSponsors, blockId, bundledPhotos, homeSections, layoutFor, mediaId, mediaReferences, newItem, newSection, pageUrl, previewChannel, sectionTemplates, siteSizeLimit, sharedSection, rednoteUrl } from "./layout.js";
 import { valid } from "./schema.js";
 import { canonicalPath, homeName, searchDescriptionLimit, searchSettings, searchTitleLimit } from "./search-settings.js";
 import { resourceGroup, resourceGroups } from "./resource-groups.js";
@@ -698,7 +698,9 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       annual: [tr(annualTitle(settings)), (item) => item.annual],
       more: [tr(settings.moreTitle || sponsorDefaults.moreTitle), (item) => item.more],
       hidden: [t("Not displayed", "未显示"), (item) => !item.annual && !item.more],
+      ...Object.fromEntries(partnerTypes.map(([key, label]) => [key, [tr(label), (item) => (item.types || []).includes(key)]])),
     };
+    const typeName = (key) => tr(partnerTypes.find(([type]) => type === key)[1]);
     function tr(pair) { return pair[lang === "zh" ? 1 : 0] || pair[0]; }
 
     function draw() {
@@ -712,6 +714,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       filters.replaceChildren(...Object.entries(groups).map(([key, [label]]) => {
         const chip = button(`${label} (${count(key)})`, () => { partnerFilter = key; draw(); }, "builder-partner-filter");
         chip.setAttribute("aria-pressed", String(partnerFilter === key));
+        if (key === partnerTypes[0][0]) chip.classList.add("is-first-type");
         return chip;
       }));
       grid.replaceChildren();
@@ -740,6 +743,12 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
         info.append(node("strong", "", nameOf(item)));
         const links = [item.link && host(item.link), item.social && socialName(item.social)[lang === "zh" ? 1 : 0]].filter(Boolean);
         info.append(node("small", "", links.length ? links.join(" · ") : t("No links", "无链接")));
+        if (item.types?.length) {
+          const types = node("span", "builder-partner-types");
+          for (const key of partnerTypes.map(([type]) => type).filter((type) => item.types.includes(type)))
+            types.append(node("span", "builder-partner-type", typeName(key)));
+          info.append(types);
+        }
         const places = node("div", "builder-partner-places");
         for (const [key, label] of [["annual", tr(annualTitle(settings))], ["more", tr(settings.moreTitle || sponsorDefaults.moreTitle)]]) {
           const check = toggle(label, item[key], (value) => {
@@ -818,6 +827,19 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
         choice.append(node("small", "", note));
         places.append(choice);
       }
+      // Partner type: any, several or none of Sponsors, Organizations and Local Partners.
+      const kinds = node("div", "builder-partner-choices builder-partner-kinds");
+      for (const [key, label, note] of partnerTypes) {
+        const choice = toggle(tr(label), (editing.types || []).includes(key), (value) => {
+          const chosen = new Set(editing.types || []);
+          if (value) chosen.add(key);
+          else chosen.delete(key);
+          editing.types = partnerTypes.map(([type]) => type).filter((type) => chosen.has(type));
+        });
+        choice.classList.add("builder-partner-choice");
+        choice.append(node("small", "", tr(note)));
+        kinds.append(choice);
+      }
       // White or black box behind the logo, everywhere it shows.
       editing.background = partnerBackground(editing);
       const shade = node("div", "builder-partner-shades");
@@ -855,6 +877,8 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
           plain("contact", t("Contact (email, phone or a name)", "联系方式（邮箱、电话或联系人）"), "hello@example.com · (352) 555-0123", 200),
           plain("address", t("Address", "地址"), "1234 W University Ave, Gainesville, FL 32601", 300),
           node("p", "search-help", t("Email and phone become links. The address opens in Google Maps.", "邮箱和电话会变成链接，地址可在 Google 地图中打开。"))),
+        section(t("Partner type", "合作伙伴类型"), kinds,
+          node("p", "search-help", t("Tick any that apply. Types sort the list here; the home page is unchanged.", "可多选。类型用于此处的分类筛选，首页展示不变。"))),
         section(t("Show on the website", "在网站上显示"), places,
           node("p", "search-help", t("Leave both unchecked to keep the partner here without showing it.", "两项都不勾选：保留在此，但不在网站上显示。"))),
       );

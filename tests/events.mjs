@@ -258,6 +258,20 @@ assert.match(mapLink("1 W University Ave"), /query=1%20W%20University%20Ave$/);
   assert.match(await markup("/en"), /partner-box is-dark[^>]*data-tier="more"/);
   data.sponsors.partners[2].background = "white";
 }
+// Partner types are optional tags for the dashboard; the home page doesn't change with them.
+{
+  const before = await markup("/en");
+  data.sponsors.partners[0].types = ["sponsor", "local"];
+  assert(valid(data));
+  assert.equal(await markup("/en"), before);
+  for (const types of [["sponsor", "sponsor"], ["club"], "local"]) {
+    data.sponsors.partners[0].types = types;
+    assert(!valid(data), JSON.stringify(types));
+  }
+  data.sponsors.partners[0].types = [];
+  assert(valid(data));
+  delete data.sponsors.partners[0].types;
+}
 for (const bad of [{ social: "http://example.org" }, { annual: "yes" }, { title: ["", ""] }]) {
   const copy = structuredClone(data);
   Object.assign(copy.sponsors.partners[0], bad);
