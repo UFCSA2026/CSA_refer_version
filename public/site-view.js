@@ -171,7 +171,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   if (page?.calendar) heading += calendarHtml(page.calendar, lang, images);
   if (page?.slug === "resources") heading += `<section class="wrap first-week-entry">
     <div><h2>${t("First Week at UF", "新生第一周指南")}</h2>
-    <p>${t("A checklist for checking in, exploring campus, and meeting other students.", "用这份清单完成报到、熟悉校园、认识新同学。")}</p></div>
+    <p>${t("Check in, find campus maps and dining hours, and choose your first UFCSA event.", "完成报到，查询校园地图、公交和餐厅营业时间，挑一场活动认识新同学。")}</p></div>
     <a class="btn" href="/first-week?lang=${lang}">${t("Open the guide", "打开指南")} →</a>
   </section>`;
   if (page?.slug === "contact") heading += `<section class="wrap contact-links">
