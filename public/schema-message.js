@@ -35,6 +35,15 @@ const fieldNames = {
   visibility: ["Brand visibility text", "品牌曝光文字"],
   community: ["Student outreach text", "学生推广文字"],
   events: ["Event support text", "活动支持文字"],
+  name: ["name", "姓名"],
+  year: ["year", "年份"],
+  storyTitle: ["Our story heading", "学联故事标题"],
+  boardTitle: ["board heading", "理事会标题"],
+  departmentsTitle: ["departments heading", "部门标题"],
+  clubsTitle: ["clubs heading", "社团标题"],
+  eventsTitle: ["events heading", "活动标题"],
+  majorTitle: ["signature events heading", "年度大型活动标题"],
+  otherTitle: ["other events heading", "其他活动标题"],
   siteName: ["site name", "网站名称"],
   description: ["search description", "搜索描述"],
 };
@@ -64,6 +73,16 @@ export function describeProblem(data, problem, lang = "en") {
       const index = step();
       const list = partnerList(data.sponsors);
       place.push(t("Partners", "合作伙伴") + " → " + quote(pick(node?.title)) + ` (#${index + 1}${t(` of ${list.length}`, `/${list.length}`)})`);
+    } else if (key === "aboutPage") {
+      step();
+      place.push(t("About page", "关于我们页面"));
+      if (typeof path[i + 1] === "number") {
+        const lists = { milestones: ["Milestones", "大事记"], board: ["Board", "理事会"], departments: ["Departments", "部门"],
+          clubs: ["Clubs", "社团"], major: ["Signature events", "年度大型活动"], other: ["Other events", "其他活动"] };
+        const list = step();
+        const index = step();
+        place.push(pick(lists[list]) + ` #${index + 1} ` + quote(pick(node?.title)));
+      }
     } else if (key === "sponsors") {
       step();
       place.push(t("Sponsors & partners", "合作伙伴"));

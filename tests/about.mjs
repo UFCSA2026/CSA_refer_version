@@ -1,47 +1,51 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { layoutFor, newSponsors, partnerList } from "../public/layout.js";
+import { readdirSync, readFileSync } from "node:fs";
+import { aboutPageFor, newAboutPage } from "../public/organization-page.js";
+import { layoutFor } from "../public/layout.js";
+import { problemAt, valid } from "../public/schema.js";
+import { describeProblem } from "../public/schema-message.js";
 import { siteMarkup } from "../public/site-view.js";
 
 const data = JSON.parse(readFileSync(new URL("../public/content.json", import.meta.url), "utf8"));
 data.layout = layoutFor(data);
 const pages = Object.fromEntries(data.layout.pages.map(page => [page.slug, page]));
-const publishedPartners = partnerList(data.sponsors || newSponsors()).filter(item => item.annual || item.more);
+const render = (lang) => siteMarkup(data, { lang, page: pages.about }).main;
+const about = newAboutPage();
 
-for (const [lang, index, placeholders] of [
-  ["en", 0, [
-    "Department names and details will be added here once verified.",
-    "Current Board names and details will be added here when confirmed.",
-    "Verified names and details of affiliated student organizations will be added here when available.",
-  ]],
-  ["zh", 1, [
-    "各部门名称及相关信息将在核实后补充。",
-    "现任理事会成员姓名及相关信息将在核实后补充。",
-    "经核实的关联学生组织名称及介绍将在此补充",
-  ]],
-]) {
-  const about = siteMarkup(data, { lang, page: pages.about }).main;
-  assert(about.includes(`<h2>${data.about.title[index]}</h2>`));
-  assert(about.includes(data.about.body[index].split("\n")[0]));
-  assert(about.includes(`<h2>${index ? "部门" : "Departments"}</h2>`));
-  assert(about.includes(`<h2>${index ? "理事会" : "Board"}</h2>`));
-  assert(about.includes(`<h2>${index ? "关联学生组织" : "Affiliated Student Organizations"}</h2>`));
-  for (const placeholder of placeholders) assert(about.includes(placeholder));
-  assert(about.includes(index ? ">联系理事会 <span" : ">Contact the board <span"));
-  assert(!about.includes("about-partners"));
-  assert(!about.includes("about-activities"));
-  for (const partner of publishedPartners) assert(!about.includes(partner.title[index]));
-  for (const event of data.events) assert(!about.includes(event.title[index]));
-
-  const sponsor = siteMarkup(data, { lang, page: pages.sponsor }).main;
-  for (const partner of publishedPartners) assert(sponsor.includes(partner.title[index]));
-  const events = siteMarkup(data, { lang, page: pages.events }).main;
-  for (const event of data.events) assert(events.includes(event.title[index]));
-  assert(!events.includes("about-structure"));
-  assert(!sponsor.includes("about-structure"));
-
-  const homepage = siteMarkup(data, { lang }).main;
-  assert(!homepage.includes("about-structure"));
+for (const [lang, index, unnamed] of [["en", 0, "To be announced"], ["zh", 1, "即将公布"]]) {
+  const html = render(lang);
+  assert.equal(html.match(/<h1>/g).length, 1);
+  assert(html.includes(`<h1>${about.title[index]}</h1>`));
+  assert(!html.includes("page-heading"));
+  // Order: story, board, departments, clubs, annual events.
+  const order = ["story", "board", "departments", "clubs", "events"].map((id) => html.indexOf(`id="about-${id}"`));
+  assert(order.every((at, i) => at > (order[i - 1] ?? 0)), lang);
+  assert(html.includes("1985") && html.includes("2014"));
+  for (const list of ["board", "departments", "clubs", "major", "other"])
+    for (const item of about[list]) assert(html.includes(item.title[index].replaceAll("&", "&amp;")), item.title[index]);
+  assert.equal(html.split(unnamed).length - 1, 8, "all eight roles wait for names");
+  for (const slug of ["events", "sponsor"]) assert(!siteMarkup(data, { lang, page: pages[slug] }).main.includes("about-board"));
 }
+// Every photo starts empty: the layout shows placeholders until photos are uploaded.
+assert(![about, ...about.board, ...about.clubs, ...about.major, ...about.other].some((item) => item.image));
 
-console.log("About framework translations and separation from Sponsor and Events pages passed.");
+data.aboutPage = aboutPageFor(data);
+assert(valid(data), JSON.stringify(problemAt(data)));
+Object.assign(data.aboutPage.board[0], { name: "<b>Ada", image: "/1.jpg" });
+assert(valid(data));
+assert.match(render("en"), /about-portrait"><img src="\/1.jpg"[^>]*><\/div>\s*<h3>&lt;b>Ada<\/h3>/);
+data.aboutPage.clubs = [];
+assert(!render("en").includes("about-clubs"), "an empty list hides its section");
+data.aboutPage.major[1].title = ["Welcome Party", ""];
+assert(!valid(data));
+assert.match(describeProblem(data, problemAt(data)), /About page.*Signature events #2.*Welcome Party.*Chinese/);
+
+// Page routes such as /about* reach the Worker first, so a script or style named
+// like one would return a 404 page and stop the whole site from working.
+const config = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8");
+const routes = JSON.parse(/"run_worker_first":\s*(\[[^\]]*\])/.exec(config)[1]).filter((route) => route.endsWith("*"));
+assert(routes.length);
+for (const file of readdirSync(new URL("../public/", import.meta.url)))
+  assert(!routes.some((route) => ("/" + file).startsWith(route.slice(0, -1))), `/${file} is hidden by a page route`);
+
+console.log("About page layout, translations, placeholders and validation passed.");

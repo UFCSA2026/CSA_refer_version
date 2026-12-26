@@ -1,3 +1,4 @@
+import { newAboutPage } from "../public/organization-page.js";
 // Public routing and metadata work without JavaScript, credentials or a live CMS.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -32,7 +33,8 @@ for (const page of pages) {
     const html = await (await response(path)).text();
     assert.equal(searchSettings(data, page, lang).browserTitle, "UFCSA | " + page.title[i]);
     assert(html.includes(`<title>UFCSA | ${page.title[i]}</title>`));
-    const heading = page.slug === "sponsor" ? data.partners.title[i] : page.title[i];
+    const heading = page.slug === "sponsor" ? data.partners.title[i]
+      : page.slug === "about" ? newAboutPage().title[i] : page.title[i];
     assert(html.includes(`<h1>${heading}</h1>`));
     assert(html.includes(`rel="canonical" href="${origin + path}"`));
     assert(html.includes('hreflang="x-default"'));

@@ -2,6 +2,7 @@ import { api } from "./members.js";
 import { optimizeImage } from "./photo-upload.js";
 import { bindCoverCrop, zoomCoverCrop } from "./crop-gestures.js";
 import { confirmDeletion, pickPhoto, resolvePhoto } from "./media-library.js";
+import { aboutLimits, newAboutPage } from "./organization-page.js";
 import { annualTitle, partnerBackground, partnerList, partnerTypes, homeBlocks, sponsorDefaults, partnerStats, newSponsors, newPartner, partnerLimit, socialName, upgradeSponsors, blockId, bundledPhotos, homeSections, layoutFor, mediaId, mediaReferences, newItem, newSection, pageUrl, previewChannel, sectionTemplates, siteSizeLimit, sharedSection, rednoteUrl } from "./layout.js";
 import { partnerProblem, problemAt, valid } from "./schema.js";
 import { describeProblem } from "./schema-message.js";
@@ -428,9 +429,14 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       }, page().calendar.hidden));
     }
     const entries = !pageId ? homeBlocks(blocks()) : shared() ? [shared(), ...blocks()] : blocks();
+    if (!pageId) {
+      // List Join our community where Home shows it: right after the events.
+      const [join] = entries.splice(entries.findIndex((entry) => entry.id === "join"), 1);
+      entries.splice(entries.findIndex((entry) => entry.id === "events") + 1, 0, join);
+    }
     for (const entry of entries) {
       const name = !pageId && entry.id === "events" ? ["Upcoming events & gallery", "近期活动与相册"] :
-        !pageId && entry.id === "directory" ? ["Sponsors & partners", "赞助商与合作伙伴"] : entry.title || (entry.type === "builtin" && (draft[entry.id]?.title || homeSections[entry.id]));
+        !pageId && entry.id === "directory" ? ["Sponsors & partners", "赞助商与合作伙伴"] : entry.title || (entry.type === "builtin" && ((entry.id !== "about" && draft[entry.id]?.title) || homeSections[entry.id]));
       layerList.append(outlineRow(title(name), icons[entry.type], selected === entry.id, () => {
         selected = entry.id;
         refresh("section", "inspector");
@@ -559,11 +565,13 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     const sponsorSection = !pageId && entry.id === "directory";
     heading(sponsorSection ? "Sponsors & partners" : homeEvents ? "Upcoming events & gallery" : entry.type === "builtin" ? homeSections[entry.id][0] : sectionTemplates[entry.type].name[0], pageId ? "Page section" : "Home section");
     const list = blocks();
-    const shown = pageId ? list : homeBlocks(list);
+    const shown = pageId ? list : homeBlocks(list).filter((block) => block.id !== "join");
     const index = shown.indexOf(entry);
     if (entry === shared()) {
       if (!["about", "directory"].includes(entry.id)) inspector.append(node("p", "", "Changes here also update the homepage."));
     }
+    else if (!pageId && entry.id === "join") inspector.append(node("p", "search-help", t(
+      "This section always sits between Posts and Gallery on the home page.", "首页中，此版块固定显示在文章与活动相册之间。")));
     else inspector.append(orderActions(index, shown.length, (destination) => {
       move(list, list.indexOf(entry), list.indexOf(shown[destination]));
       refresh("section");
@@ -592,7 +600,8 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     const content = node("div", "builder-fields");
     inspector.append(content);
     if (entry.type === "builtin") {
-      if (entry.id === "involve") {
+      if (entry.id === "about") aboutEditor(content, draft.aboutPage ??= newAboutPage());
+      else if (entry.id === "involve") {
         content.append(bilingual(entry, "title", "Section title", false, homeSections.involve),
           node("p", "search-help", "Four cards link to the first-week guide, mentoring, volunteering by email and the forum."));
       } else if (entry.id === "events" || entry.id === "directory") {
@@ -685,6 +694,72 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     actions.append(up, down);
     if (remove) actions.append(button("Remove", remove, "builder-remove"));
     return actions;
+  }
+
+  function aboutEditor(container, about) {
+    const part = (heading, ...controls) => container.append(node("h3", "", heading), ...controls);
+    part(t("Banner", "页首横幅"), bilingual(about, "title", t("Title", "标题")), bilingual(about, "lead", t("Introduction", "简介"), true), photoField(about));
+    part(t("Our story", "学联故事"), bilingual(about, "storyTitle", t("Heading", "标题")),
+      list("milestones", t("Milestone", "大事记"), () => ({ year: "", body: ["", ""] }),
+        (item, rename) => [field(t("Year", "年份"), item.year, (value) => { item.year = value; rename(); }, { maxLength: 20 }), bilingual(item, "body", t("What happened", "内容"))]),
+      bilingual(about, "story", t("Story", "正文"), true), bilingual(about, "quote", t("Closing quote", "结尾引语"), true));
+    part(t("Board", "理事会"), bilingual(about, "boardTitle", t("Heading", "标题")),
+      list("board", t("Board member", "成员"), () => ({ title: ["New role", "新职位"], name: "", image: "", alt: ["", ""] }),
+        (item, rename) => [field(t("Name", "姓名"), item.name, (value) => { item.name = value; rename(); }, { maxLength: 100 }),
+          bilingual(item, "title", t("Role", "职位"), false, undefined, rename), photoField(item)]));
+    part(t("Departments", "部门"), bilingual(about, "departmentsTitle", t("Heading", "标题")),
+      list("departments", t("Department", "部门"), () => ({ title: ["New department", "新部门"], body: ["", ""] }),
+        (item, rename) => [bilingual(item, "title", t("Name", "名称"), false, undefined, rename), bilingual(item, "body", t("Description", "简介"), true)]));
+    part(t("Clubs", "社团"), bilingual(about, "clubsTitle", t("Heading", "标题")), bilingual(about, "clubsBody", t("Introduction", "简介"), true),
+      withPhoto("clubs", t("Club", "社团"), ["New club", "新社团"]));
+    part(t("Annual events", "年度活动"), bilingual(about, "eventsTitle", t("Heading", "标题")), bilingual(about, "eventsBody", t("Introduction", "简介"), true),
+      bilingual(about, "majorTitle", t("Signature events heading", "年度大型活动标题")), withPhoto("major", t("Signature event", "大型活动"), ["New event", "新活动"]),
+      bilingual(about, "otherTitle", t("Other events heading", "其他活动标题")), withPhoto("other", t("Other event", "其他活动"), ["New event", "新活动"]));
+
+    function withPhoto(key, label, title) {
+      return list(key, label, () => ({ title: [...title], body: ["", ""], image: "", alt: ["", ""] }),
+        (item, rename) => [bilingual(item, "title", t("Name", "名称"), false, undefined, rename), bilingual(item, "body", t("Description", "简介"), true), photoField(item)]);
+    }
+
+    function list(key, label, make, controls) {
+      const items = about[key];
+      const group = node("div", "builder-collection");
+      const rows = node("div", "builder-items");
+      const add = button("+ " + label, () => {
+        items.push(make());
+        draw(items.length - 1);
+        changed();
+      }, "builder-add");
+      group.append(rows, add);
+      draw();
+      return group;
+
+      function draw(open = -1) {
+        add.disabled = items.length >= aboutLimits[key];
+        rows.replaceChildren(...items.map((item, index) => {
+          const details = node("details", "builder-item");
+          const name = () => [item.year, item.name, (item.title || item.body)[+(lang === "zh")]].filter(Boolean).join(" · ") || label;
+          const summary = node("summary", "", name());
+          const inner = node("div", "builder-item-fields");
+          details.append(summary, inner);
+          // Fields are built when opened: the page has many photos.
+          const fill = () => {
+            if (!inner.childElementCount) inner.append(orderActions(index, items.length, (to) => {
+              move(items, index, to);
+              draw(to);
+              changed();
+            }, () => {
+              items.splice(index, 1);
+              draw();
+              changed();
+            }), ...controls(item, () => { summary.textContent = name(); }));
+          };
+          details.ontoggle = () => { if (details.open) fill(); };
+          if (index === open) { details.open = true; fill(); }
+          return details;
+        }));
+      }
+    }
   }
 
   function sponsorEditor() {

@@ -1,4 +1,5 @@
 import { annualTitle, contactLink, homeBlocks, homeSections, mapLink, partnerBackground, sponsorDefaults, partnerList, partnerStats, newSponsors, layoutFor, pageUrl, sharedSection, rednoteUrl, socialName } from "./layout.js";
+import { aboutHtml } from "./organization-page.js";
 import { groupedResources } from "./resource-groups.js";
 import { openPartnerForm } from "./partner-form.js";
 import { campusShortcuts, studentIcon } from "./student-resources.js";
@@ -178,7 +179,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   const calendar = page ? page.calendar : layout.pages.find(item => item.slug === "events").calendar;
   let heading = visible.has("hero") ? "" : '<div id="top" class="top-anchor"></div>';
   if (page) heading = `<div class="page-heading"><div class="wrap"><h1>${tr(page.title)}</h1></div></div>`;
-  if (page?.slug === "sponsor" && builtIn && !builtIn.hidden) heading = "";
+  if (["sponsor", "about"].includes(page?.slug) && builtIn && !builtIn.hidden) heading = "";
   if (page?.calendar) heading += calendarHtml(page.calendar, lang, images);
   if (page?.slug === "resources") heading = `<section class="wrap first-week-entry">
     <div class="campus-banner">
@@ -203,40 +204,12 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   const main = heading + blocks.filter(block => {
     if (!block) return false;
     if (!page && block.id === "directory") return !sponsors.hidden;
+    // On Home, Join our community sits between Posts and Gallery, inside the events section.
+    if (!page && block.id === "join") return false;
     return !block.hidden || (!page && block.id === "events");
-  }).map((block) => block.type === "builtin" ? builtinBlock(block) : contentBlock(block)).join("")
-    + (page?.slug === "about" ? aboutSections() : "");
+  }).map((block) => block.type === "builtin" ? builtinBlock(block) : contentBlock(block)).join("");
 
   return { header, footer, main, bind };
-
-  function aboutSections() {
-    const contact = (subject) => `mailto:${esc(data.email)}?subject=${encodeURIComponent(subject)}`;
-    return `
-      <section class="wrap block about-structure" aria-label="${t("Departments, Board, and affiliated student organizations", "部门、理事会及关联学生组织")}">
-        <div class="about-info-grid">
-          <article class="about-info-card">
-            <div class="label">${t("Get involved", "参与其中")}</div>
-            <h2>${t("Departments", "部门")}</h2>
-            <p>${t("Department names and details will be added here once verified.",
-              "各部门名称及相关信息将在核实后补充。")}</p>
-            <a href="${contact("UFCSA volunteer opportunities")}">${t("Ask about volunteering", "咨询志愿活动")} <span aria-hidden="true">→</span></a>
-          </article>
-          <article class="about-info-card">
-            <div class="label">${t("Student leadership", "学生组织")}</div>
-            <h2>${t("Board", "理事会")}</h2>
-            <p>${t("Current Board names and details will be added here when confirmed.",
-              "现任理事会成员姓名及相关信息将在核实后补充。")}</p>
-            <a href="${contact("UFCSA board")}">${t("Contact the board", "联系理事会")} <span aria-hidden="true">→</span></a>
-          </article>
-          <article class="about-info-card">
-            <div class="label">${t("Student organizations", "学生组织")}</div>
-            <h2>${t("Affiliated Student Organizations", "关联学生组织")}</h2>
-            <p>${t("Verified names and details of affiliated student organizations will be added here when available. No organizations are listed here yet.",
-              "经核实的关联学生组织名称及介绍将在此补充；目前本页面尚未列出相关组织。")}</p>
-          </article>
-        </div>
-      </section>`;
-  }
 
   function bind(main) {
     bindCalendar(main, calendar, lang, images);
@@ -279,17 +252,19 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     const id = block.id;
     const marker = `data-builder-section="${id}"`;
     if (id === "hero") return `<section id="top" ${marker}>${hero(0)}</section>`;
-    if (!page && id === "events") return calendarHtml(calendar, lang, images, undefined, true, postFeedHtml(lang, posts)) || postFeedHtml(lang, posts);
+    if (!page && id === "events") {
+      const middle = postFeedHtml(lang, posts) + (visible.has("join") ? socialSection(data.join, 'data-builder-section="join"') : "");
+      return calendarHtml(calendar, lang, images, undefined, true, middle) || middle;
+    }
+    if (id === "about") return aboutHtml(data, { lang, marker, tr, esc, photo,
+      contact: visible.has("join") ? pageUrl(lang, { slug: "contact" }) : "mailto:" + esc(data.email) });
     if (id === "events") return `<section class="wrap block" id="events" ${marker}>
       <div class="label">${t("Campus life", "校园生活")}</div>
       <div class="row"><h2>${block.title ? tr(block.title) : t("Signature Events", "特色活动")}</h2><a href="${page ? csaEventsUrl : pageUrl(lang, { slug: "events" })}">${t("Event updates", "活动动态")} <span class="arrow" aria-hidden="true">→</span></a></div>${imageCards(id, signature)}</section>`;
     if (id === "directory") return page ? directory(block, marker) : sponsorSection(marker);
     if (id === "involve") return involveSection(block, marker);
-    // The Contact page keeps the introduction and email button of this section.
-    if (!page && id === "join") return socialSection(data.join, marker);
     const item = data[id];
-    const joinLink = id === "about" && visible.has("join");
-    const link = joinLink ? pageUrl(lang, { slug: "contact" }) : "mailto:" + esc(data.email) + "?subject=" + encodeURIComponent(item.title[+zh]);
+    const link = "mailto:" + esc(data.email) + "?subject=" + encodeURIComponent(item.title[+zh]);
     const stats = id === "partners" ? `<dl class="wrap partner-stats">${partnerStats.map(({ value, label, unit }, i) => {
       const count = block.counts?.[i] ?? value;
       return `<div><dt>${tr(label)}</dt><dd><span data-count="${count}">${count}</span>${unit || ""}+</dd></div>`;
@@ -299,7 +274,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     if (id === "partners") return `<section id="partners" class="home-partners" aria-label="${tr(item.title)}" ${marker}>${stats}
       <button type="button" class="btn" aria-haspopup="dialog" data-partner-form>${tr(item.title)} <span aria-hidden="true">→</span></button></section>`;
     return `<section id="${id}" ${marker}><div class="wrap block split">${photo(item)}<div><h2>${tr(item.title)}</h2><p>${tr(item.body)}</p>
-      <a class="btn" href="${link}">${joinLink ? t("Get involved", "参与活动") : t("Email us", "发送邮件")} <span class="arrow" aria-hidden="true">→</span></a></div></div>${stats}</section>`;
+      <a class="btn" href="${link}">${t("Email us", "发送邮件")} <span class="arrow" aria-hidden="true">→</span></a></div></div>${stats}</section>`;
   }
 
   function socialSection(item, marker) {

@@ -796,40 +796,6 @@ summary {
 .content-block :is(p, figcaption) {
   white-space: pre-line;
 }
-.about-structure {
-  padding-top: 24px;
-}
-.about-info-grid {
-  display: grid;
-  gap: 20px;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
-}
-@media (max-width: 690px) {
-  .about-info-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-.about-info-card {
-  padding: clamp(20px, 3vw, 34px);
-  background: white;
-  border: 1px solid #175b9b2b;
-  border-radius: 12px;
-}
-.about-info-card h2 {
-  font-size: clamp(30px, 3.2vw, 48px);
-  margin-top: 10px;
-}
-.about-info-card p {
-  max-width: 70ch;
-}
-.about-info-card a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  color: #063e98;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
 .content-gallery,
 .content-resources {
   display: grid;
@@ -2732,3 +2698,96 @@ dialog.partner-form-dialog > button.partner-close {
   .partner-form-dialog aside img { width: min(100%, 230px); margin-inline: auto; }
 }
 @media (max-width: 480px) { .partner-form-pair { grid-template-columns: minmax(0, 1fr); } }
+
+/* About page */
+.about ul, .about ol { list-style: none; margin: 0; padding: 0; }
+.about h2, .about h3, .about h4 { font-family: "Huiwen ZhengKai", Georgia, "Songti SC", serif; color: var(--blue); }
+.about h2 { font-size: clamp(30px, 3.4vw, 52px); line-height: 1.15; letter-spacing: -.02em; }
+.about h3, .about h4 { margin: 0; line-height: 1.25; }
+.about-section { padding-block: clamp(48px, 6vw, 96px); }
+.about-hero { color: white; background: radial-gradient(circle at 85% 15%, #1c5aa8, transparent 55%), linear-gradient(120deg, #041d47, #0a3270); padding: clamp(44px, 5.5vw, 92px) 0; }
+.about-hero-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: clamp(28px, 5vw, 76px); align-items: center; }
+.about .about-hero h1 { font-size: clamp(36px, 4.5vw, 68px); line-height: 1.12; max-width: none; margin: 20px 0 18px; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; }
+.about-lead { font-size: clamp(17px, 1.4vw, 21px); line-height: 1.75; margin: 0; max-width: 34em; }
+.about-jump { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+.about-jump a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border: 1px solid #ffffff66; border-radius: 99px; font-size: 15px; font-weight: 700; }
+.about-jump a:is(:hover, :focus-visible) { background: white; color: var(--blue); }
+.about-hero-photo { position: relative; }
+.about-hero-photo::before { content: ""; position: absolute; inset: 18px -14px -14px 18px; background: var(--orange); border-radius: 16px; }
+.about-hero-photo img { position: relative; display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 16px; }
+.about-hero-blank { position: relative; display: grid; place-items: center; aspect-ratio: 3 / 2; border-radius: 16px; background: #e9f0fa; }
+.about-hero-photo .about-hero-blank img { width: 34%; aspect-ratio: auto; object-fit: contain; border-radius: 0; }
+.about-story { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: clamp(28px, 6vw, 96px); }
+.about-milestones { margin-top: 32px !important; border-left: 3px solid var(--orange); }
+.about-milestones li { padding: 4px 0 4px 24px; }
+.about-milestones li + li { margin-top: 24px; }
+.about-milestones strong { display: block; font: 700 clamp(38px, 4vw, 58px)/1 Georgia, serif; color: #bb400d; }
+.about-milestones span { display: block; margin-top: 8px; font-size: 17px; }
+.about-story-text p { font-size: clamp(17px, 1.3vw, 20px); line-height: 1.9; margin: 0 0 1.1em; }
+.about-story-text blockquote { margin: 32px 0 0; padding: 26px 30px; background: #e9f0fa; border-radius: 14px; color: var(--blue); font: 700 clamp(21px, 1.9vw, 28px)/1.5 "Huiwen ZhengKai", Georgia, "Songti SC", serif; }
+.about-board { background: #e9f0fa; }
+.about-board h2, .about-departments h2 { text-align: center; }
+.about-board ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(14px, 1.8vw, 26px); margin-top: clamp(28px, 3vw, 46px); }
+.about-board li { background: white; border-radius: 14px; overflow: hidden; text-align: center; padding-bottom: 22px; }
+.about-portrait { aspect-ratio: 1; display: grid; place-items: end center; overflow: hidden; background: linear-gradient(160deg, #d5e3f5, #b4cbe9); color: #ffffffd9; }
+.about-portrait img { width: 100%; height: 100%; object-fit: cover; }
+.about-portrait svg { width: 78%; }
+.about-board h3 { font-size: clamp(19px, 1.6vw, 24px); margin: 18px 12px 6px; }
+.about-board p { margin: 0 12px; font-size: 15px; line-height: 1.4; color: #405571; }
+.about-departments ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); margin-top: clamp(28px, 3vw, 46px); border-top: 3px solid var(--blue); }
+.about-departments li { padding: 30px 26px 8px; }
+.about-departments li + li { border-left: 1px solid #09285a26; }
+.about-departments svg { width: 42px; height: 42px; color: #c74309; }
+.about-departments h3 { font-size: 25px; margin: 16px 0 8px; }
+.about-departments p { margin: 0; line-height: 1.7; }
+.about-intro { max-width: 760px; margin: 0 auto clamp(32px, 4vw, 60px); text-align: center; }
+.about-intro p { font-size: clamp(17px, 1.3vw, 19px); line-height: 1.8; margin: 16px 0 0; }
+.about-clubs { background: var(--blue); }
+.about-clubs h2, .about-clubs h3, .about-clubs p { color: white; }
+.about-club { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(28px, 5vw, 80px); align-items: center; max-width: 1080px; margin: 0 auto; padding: 0; }
+.about-club + .about-club { margin-top: clamp(28px, 3.6vw, 56px); }
+.about-club:nth-of-type(even) .about-picture { order: 2; }
+.about-club:nth-of-type(even) .about-club-text { text-align: right; }
+.about-club h3 { font-size: clamp(28px, 2.8vw, 42px); }
+.about-club h3::after { content: ""; display: block; width: 52px; height: 4px; margin-top: 16px; background: #ff793d; }
+.about-club:nth-of-type(even) h3::after { margin-left: auto; }
+.about-club p { font-size: 18px; line-height: 1.8; margin: 16px 0 0; }
+.about-picture { aspect-ratio: 3 / 2; border-radius: 14px; overflow: hidden; }
+.about-picture img, .about-major img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.about-no-photo { display: grid; place-items: center; width: 100%; height: 100%; background: radial-gradient(circle at 20% 15%, #ff8a4f, transparent 60%), #c74309; }
+.about .about-no-photo img { width: clamp(52px, 22%, 110px); height: auto; aspect-ratio: auto; object-fit: contain; filter: brightness(0) invert(1); opacity: .5; }
+.about-club:nth-of-type(even) .about-no-photo { background: radial-gradient(circle at 80% 15%, #5c93d8, transparent 60%), #2560a8; }
+.about-more { text-align: center; margin: clamp(36px, 4vw, 60px) 0 0; }
+.about-group { display: flex; align-items: center; gap: 18px; font-size: clamp(24px, 2.2vw, 32px); margin-bottom: 24px !important; }
+.about-group::after { content: ""; flex: 1; height: 2px; background: #09285a26; }
+.about-major { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 18px; }
+.about-major li { position: relative; grid-column: span 2; min-height: 280px; border-radius: 14px; overflow: hidden; color: white; }
+.about-major li:nth-child(5n + 1), .about-major li:nth-child(5n + 2) { grid-column: span 3; min-height: 340px; }
+.about-major li > :is(img, .about-no-photo) { position: absolute; inset: 0; }
+.about-major li > .about-no-photo { padding-bottom: 110px; }
+.about-major li > div { position: absolute; inset: auto 0 0; padding: 70px 24px 22px; background: linear-gradient(transparent, #041837f2 58%); }
+.about-major h4 { color: white; font-size: clamp(22px, 2vw, 30px); }
+.about-major p { margin: 6px 0 0; line-height: 1.55; }
+.about-major + .about-group { margin-top: clamp(40px, 4.5vw, 64px); }
+.about-other { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 18px; }
+.about-other .about-no-photo { background: linear-gradient(135deg, #1c5aa8, #09285a); }
+.about-other h4 { font-size: 19px; margin-top: 14px; }
+.about-other p { margin: 4px 0 0; font-size: 15px; line-height: 1.55; }
+@media (max-width: 900px) {
+  .about-hero-grid, .about-story { grid-template-columns: minmax(0, 1fr); }
+  .about-hero-photo { margin-right: 14px; }
+  .about-board ul, .about-other { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .about-departments li + li { border-left: 0; }
+  .about-major li:nth-child(n) { grid-column: span 3; min-height: 260px; }
+}
+@media (max-width: 600px) {
+  .about-club { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .about-club + .about-club { margin-top: 40px; }
+  .about-club:nth-of-type(even) .about-picture { order: 0; }
+  .about-club:nth-of-type(even) .about-club-text { text-align: left; }
+  .about-club:nth-of-type(even) h3::after { margin-left: 0; }
+  .about-major li:nth-child(n) { grid-column: 1 / -1; }
+  .about-departments li { padding-inline: 0; }
+}
+/* On Home, Join our community sits inside the events section. */
+.event-calendar > #join { margin-top: clamp(40px, 5vw, 76px); }

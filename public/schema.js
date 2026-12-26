@@ -1,5 +1,6 @@
 import { bundledPhotos, homeSections, mediaId, partnerLimit, partnerTypes, sectionTemplates } from "./layout.js";
 import { galleryLimit, validCoverCrop, validDay, validTime, validInterval } from "./event-calendar.js";
+import { aboutLimits } from "./organization-page.js";
 import { resourceGroups } from "./resource-groups.js";
 import { searchDescriptionLimit, searchTitleLimit } from "./search-settings.js";
 
@@ -91,6 +92,20 @@ const sponsors = value => fields(value, {}, {
   visibility: pair, community: pair, events: pair,
   email: email => email === "" || (text(email) && /^[\w.+-]+@[\w.-]+\.[a-z]+$/i.test(email)),
 });
+const line = (max) => (value) => typeof value === "string" && value.length <= max;
+const aboutItems = (list) => (items) => arrayOf(items, aboutLimits[list], (value) => fields(value, { title: pair, body: optionalPair, ...photo }));
+const aboutPage = (value) => fields(value, {
+  title: pair, lead: optionalPair, ...photo,
+  milestones: (items) => arrayOf(items, aboutLimits.milestones, (entry) => fields(entry, { year: line(20), body: optionalPair })),
+  storyTitle: pair, story: optionalPair, quote: optionalPair,
+  boardTitle: pair,
+  board: (items) => arrayOf(items, aboutLimits.board, (entry) => fields(entry, { title: pair, name: line(100), ...photo })),
+  departmentsTitle: pair,
+  departments: (items) => arrayOf(items, aboutLimits.departments, (entry) => fields(entry, { title: pair, body: optionalPair })),
+  clubsTitle: pair, clubsBody: optionalPair, clubs: aboutItems("clubs"),
+  eventsTitle: pair, eventsBody: optionalPair,
+  majorTitle: pair, major: aboutItems("major"), otherTitle: pair, other: aboutItems("other"),
+});
 const eventFields = { title: pair, body: optionalPair, date: optionalPair, image, link: optionalLink };
 const event = (value) => fields(value, eventFields, { alt: optionalPair });
 const resource = (value) => fields(value, { title: pair, body: optionalPair, link: optionalLink });
@@ -170,7 +185,7 @@ export function valid(data) {
     instagram: https,
     directory: (value) => isRecord(value) && Object.keys(value).length <= 80 &&
       Object.entries(value).every(([id, entry]) => slug(id) && directoryItem(entry)),
-  }, { layout, homePage, sponsors, rednote: optionalLink, links: https });
+  }, { layout, homePage, sponsors, aboutPage, rednote: optionalLink, links: https });
 }
 
 // Where data fails validation, or null when it is valid. The path runs from the top,
