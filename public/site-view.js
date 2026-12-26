@@ -343,7 +343,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
       ["community", t("Student outreach", "走近学生"), "M15 21v-2a6 6 0 0 0-12 0v2 M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M17 4a4 4 0 0 1 0 7 M17 14q5 1 5 7"],
       ["events", t("Event support", "活动支持"), "M3 5h18v16H3z M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5"],
     ];
-    const contact = `<button type="button" class="btn partner-contact" aria-haspopup="dialog">${tr(sponsors.action)} <span aria-hidden="true">↗</span></button>`;
+    const contact = `<button type="button" class="btn partner-contact" aria-haspopup="dialog" data-partner-form>${tr(sponsors.action)} <span aria-hidden="true">↗</span></button>`;
     return `<section id="partners" class="sponsor-page" ${marker}>
       <div class="sponsor-hero${item.image ? "" : " sponsor-portrait"}">
         ${photo(item.image ? item : { image: "/partner-cover.jpg" }, true)}
@@ -489,48 +489,40 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
       driveTrack(section, section.querySelector(".partner-window"), track, repeat, group.children.length * 4);
     }
     section.addEventListener("click", event => {
-      const button = event.target.closest("button[data-partner], .partner-contact");
+      const button = event.target.closest("button[data-partner]");
       if (!button) return;
-      const item = button.dataset.partner === undefined ? undefined : partners[button.dataset.partner];
-      const email = esc(sponsors.email || data.email);
+      const item = partners[button.dataset.partner];
       const dialog = document.createElement("dialog");
-      dialog.className = "partner-dialog";
+      dialog.className = "partner-dialog partner-profile";
       dialog.setAttribute("aria-labelledby", "partner-name");
-      if (item) {
-        dialog.classList.add("partner-profile");
-        const links = [
-          validHttps(item.link) && `<a class="btn" href="${esc(item.link)}" target="_blank" rel="noopener noreferrer">${t("Visit website", "访问网站")} <span aria-hidden="true">↗</span></a>`,
-          validHttps(item.social) && `<a class="btn btn-quiet" href="${esc(item.social)}" target="_blank" rel="noopener noreferrer">${tr(socialName(item.social))} <span aria-hidden="true">↗</span></a>`,
-        ].filter(Boolean).join("");
-        const contact = (item.contact || "").trim(), address = (item.address || "").trim();
-        const contactHref = contactLink(contact);
-        const details = [
-          contact && `<div><dt>${t("Contact", "联系方式")}</dt><dd>${contactHref ? `<a href="${esc(contactHref)}">${esc(contact)}</a>` : esc(contact)}</dd></div>`,
-          address && `<div><dt>${t("Address", "地址")}</dt><dd><a href="${esc(mapLink(address))}" target="_blank" rel="noopener noreferrer">${esc(address)}</a></dd></div>`,
-        ].filter(Boolean).join("");
-        const tiers = [item.annual && tr(annualTitle(sponsors)), item.more && tr(sponsors.moreTitle)].filter(Boolean);
-        // The description is usually several paragraphs: one per line or blank-line break.
-        const paragraphs = String(item.body?.[+zh] || item.body?.[+!zh] || "").split(/\n+/).map((line) => line.trim()).filter(Boolean);
-        const dark = partnerBackground(item) === "black" ? " is-dark" : "";
-        dialog.innerHTML = `<button type="button" class="partner-close" aria-label="${t("Close", "关闭")}">×</button>
-          <div class="partner-profile-grid">
-            <aside class="partner-profile-side">
-              <div class="partner-dialog-logo${dark}">${photo(item) || `<span class="partner-wordmark">${tr(item.title)}</span>`}</div>
-              ${links ? `<div class="partner-dialog-links">${links}</div>` : ""}
-              ${details ? `<dl class="partner-dialog-details">${details}</dl>` : ""}
-            </aside>
-            <article class="partner-profile-main">
-              ${tiers.length ? `<p class="partner-dialog-tier">${tiers.join(" · ")}</p>` : ""}
-              <h2 id="partner-name">${tr(item.title)}</h2>
-              <div class="partner-profile-text" tabindex="0">${paragraphs.map((line) => `<p>${esc(line)}</p>`).join("") ||
-                `<p class="partner-profile-empty">${t("More about this partner is coming soon.", "更多介绍即将更新。")}</p>`}</div>
-            </article>
-          </div>`;
-      } else {
-        dialog.innerHTML = `<button type="button" class="partner-close" aria-label="${t("Close", "关闭")}">×</button>
-          <article><h2 id="partner-name">${tr(sponsors.action)}</h2><p>${tr(sponsors.contact)}</p>
-          <div class="partner-dialog-links"><a class="btn" href="mailto:${email}?subject=UFCSA%20Partnership">${email}</a></div></article>`;
-      }
+      const links = [
+        validHttps(item.link) && `<a class="btn" href="${esc(item.link)}" target="_blank" rel="noopener noreferrer">${t("Visit website", "访问网站")} <span aria-hidden="true">↗</span></a>`,
+        validHttps(item.social) && `<a class="btn btn-quiet" href="${esc(item.social)}" target="_blank" rel="noopener noreferrer">${tr(socialName(item.social))} <span aria-hidden="true">↗</span></a>`,
+      ].filter(Boolean).join("");
+      const contact = (item.contact || "").trim(), address = (item.address || "").trim();
+      const contactHref = contactLink(contact);
+      const details = [
+        contact && `<div><dt>${t("Contact", "联系方式")}</dt><dd>${contactHref ? `<a href="${esc(contactHref)}">${esc(contact)}</a>` : esc(contact)}</dd></div>`,
+        address && `<div><dt>${t("Address", "地址")}</dt><dd><a href="${esc(mapLink(address))}" target="_blank" rel="noopener noreferrer">${esc(address)}</a></dd></div>`,
+      ].filter(Boolean).join("");
+      const tiers = [item.annual && tr(annualTitle(sponsors)), item.more && tr(sponsors.moreTitle)].filter(Boolean);
+      // The description is usually several paragraphs: one per line or blank-line break.
+      const paragraphs = String(item.body?.[+zh] || item.body?.[+!zh] || "").split(/\n+/).map((line) => line.trim()).filter(Boolean);
+      const dark = partnerBackground(item) === "black" ? " is-dark" : "";
+      dialog.innerHTML = `<button type="button" class="partner-close" aria-label="${t("Close", "关闭")}">×</button>
+        <div class="partner-profile-grid">
+          <aside class="partner-profile-side">
+            <div class="partner-dialog-logo${dark}">${photo(item) || `<span class="partner-wordmark">${tr(item.title)}</span>`}</div>
+            ${links ? `<div class="partner-dialog-links">${links}</div>` : ""}
+            ${details ? `<dl class="partner-dialog-details">${details}</dl>` : ""}
+          </aside>
+          <article class="partner-profile-main">
+            ${tiers.length ? `<p class="partner-dialog-tier">${tiers.join(" · ")}</p>` : ""}
+            <h2 id="partner-name">${tr(item.title)}</h2>
+            <div class="partner-profile-text" tabindex="0">${paragraphs.map((line) => `<p>${esc(line)}</p>`).join("") ||
+              `<p class="partner-profile-empty">${t("More about this partner is coming soon.", "更多介绍即将更新。")}</p>`}</div>
+          </article>
+        </div>`;
       dialog.querySelector(".partner-close").onclick = () => dialog.close();
       dialog.onclick = e => { if (e.target === dialog) dialog.close(); };
       dialog.onclose = () => dialog.remove();
