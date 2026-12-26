@@ -58,10 +58,19 @@ export const sitePages = [
   ["about", "About", "关于我们", "about"],
   ["events", "Events", "活动", "events"],
   ["resources", "Resources", "资源", "directory"],
-  ["sponsor", "Sponsor", "赞助", "partners"],
+  ["sponsor", "Partners", "合作伙伴", "partners"],
   ["contact", "Contact", "联系我们", "join"],
-  ["forum", "Forum", "论坛"],
+  ["forum", "Student Hub", "学生之家"],
 ];
+
+// The menu and footer links, in order. Contact stays reachable from links on the site.
+export const menuPages = (layout) => ["about", "events", "forum", "resources", "sponsor"]
+  .map((slug) => layout.pages.find((page) => page.slug === slug));
+
+// Names these pages had before. A saved name that was never changed gets the new one.
+const earlierTitles = { sponsor: ["Sponsor", "赞助"], forum: ["Forum", "论坛"] };
+const pageTitle = (slug, saved, names) =>
+  !saved || (earlierTitles[slug] && earlierTitles[slug].every((name, i) => saved[i] === name)) ? names : saved;
 
 export const sharedSection = (slug) => sitePages.find(([key]) => key === slug)?.[3];
 
@@ -71,7 +80,7 @@ export function layoutFor(data) {
     pages: sitePages.map(([slug, en, zh], i) => {
       const saved = data.layout?.pages.find((page) => page.slug === slug);
       return { id: "p-" + String(i + 1).padStart(8, "0"), slug, nav: true,
-        title: saved?.title ?? [en, zh], sections: saved?.sections ?? [],
+        title: pageTitle(slug, saved?.title, [en, zh]), sections: saved?.sections ?? [],
         ...(slug === "events" && { calendar: saved?.calendar ?? defaultCalendar() }),
         ...(saved?.search && { search: saved.search }) };
     }),

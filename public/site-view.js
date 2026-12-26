@@ -1,4 +1,4 @@
-import { annualTitle, contactLink, homeBlocks, homeSections, mapLink, partnerBackground, sponsorDefaults, partnerList, partnerStats, newSponsors, layoutFor, pageUrl, sharedSection, rednoteUrl, socialName } from "./layout.js";
+import { annualTitle, contactLink, homeBlocks, homeSections, mapLink, partnerBackground, sponsorDefaults, partnerList, partnerStats, newSponsors, layoutFor, menuPages, pageUrl, sharedSection, rednoteUrl, socialName } from "./layout.js";
 import { aboutHtml, bindAbout } from "./organization-page.js";
 import { groupedResources } from "./resource-groups.js";
 import { openPartnerForm } from "./partner-form.js";
@@ -41,6 +41,18 @@ const socialIcons = {
       <path fill="none" stroke="white" stroke-width="1.9" stroke-linejoin="round" d="M7 12v11H5M4 15l-1 6m7-6 1 6m5-9-3 5h3m1-2-4 6h4m-5 3 5-1m1-9h5m-2.5 0v9M17 23h7m0-9h6v4m-7 0h10v5h-3m-4-11v13m6-12v2"/>
     </svg>`,
 };
+
+// Student Hub: a house with a kite tied to it. The kite flies while the link is pointed at.
+const hubIcon = `<svg class="hub-icon" viewBox="0 0 84 50" aria-hidden="true">
+    <g class="hub-kite"><g class="hub-sway">
+      <path class="hub-string" d="M57 36Q80 37 89 13"/>
+      <path class="hub-tail" d="M85 19q-6 3-2 8t-4 8"/>
+      <path fill="#f05418" d="M96-6 99 9 85 19 80 3Z"/><path class="hub-spars" d="M96-6 85 19M99 9 80 3"/>
+    </g></g>
+    <path fill="#fff" stroke="#09285a" stroke-width="2.4" stroke-linejoin="round" d="M27 26v21h30V26"/>
+    <path fill="#09285a" d="M17 27.5Q32 24 42 9Q52 24 67 27.5Q66 31 62 30.5H22Q18 31 17 27.5Z"/>
+    <path class="hub-window" d="M31.5 35h6v6h-6z"/><path fill="#09285a" d="M44 47V37q0-3 3.5-3t3.5 3v10z"/>
+  </svg>`;
 
 const validHttps = (value) => typeof value === "string" && /^https:\/\//i.test(value);
 
@@ -126,8 +138,12 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   const home = pageUrl(lang);
   const layout = layoutFor(data);
   const visible = new Set(layout.home.filter((section) => section.type === "builtin" && !section.hidden).map((section) => section.id));
-  const links = layout.pages.map((entry) =>
-    `<a href="${pageUrl(lang, entry)}"${page?.slug === entry.slug ? ' aria-current="page" class="active"' : ""}>${tr(entry.title)}<span class="nav-indicator" aria-hidden="true"></span></a>`);
+  const menu = menuPages(layout);
+  const links = menu.map((entry) => {
+    const current = page?.slug === entry.slug;
+    const hub = entry.slug === "forum";
+    return `<a href="${pageUrl(lang, entry)}"${hub || current ? ` class="${[hub && "nav-hub", current && "active"].filter(Boolean).join(" ")}"` : ""}${current ? ' aria-current="page"' : ""}>${hub ? hubIcon : ""}<span>${tr(entry.title)}</span><span class="nav-indicator" aria-hidden="true"></span></a>`;
+  });
   const header = `<div class="wrap bar">
     <a class="brand" aria-label="${t("UF Chinese Student Association home", "佛大中国学生会首页")}" href="${home}">${logo}</a>
     <nav>${links.join("")}</nav>
@@ -142,7 +158,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
       <img src="/csa.svg" width="54" height="54" alt="">
       <span><strong>UFCSA</strong>${t("Chinese Student Association", "佛大中国学生会")}<br>${t("University of Florida", "佛罗里达大学")}</span>
     </a>
-    <section><h2>${t("Explore", "探索")}</h2><div class="footer-links">${layout.pages.map((entry) =>
+    <section><h2>${t("Explore", "探索")}</h2><div class="footer-links">${menu.map((entry) =>
       `<a href="${pageUrl(lang, entry)}">${tr(entry.title)}</a>`).join("")}</div></section>
     <section><h2>${t("Connect", "联系我们")}</h2>
       <a href="mailto:${esc(data.email)}">${esc(data.email)}</a>
@@ -197,7 +213,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   if (page?.slug === "forum") heading = `<div class="forum-banner"><div class="wrap">
     <div class="label">UF CSA</div><h1>${tr(page.title)}</h1>
     <p>${t("Share a resource, find a friend or start a conversation.", "分享实用资源，结识志同道合的朋友，聊聊校园生活。")}</p>
-    </div></div><section class="wrap forum"></section>`;
+    </div></div><h2 class="wrap forum-title">${t("Forum", "论坛")}</h2><section class="wrap forum"></section>`;
   const slides = [data.hero, ...(visible.has("events") ? signature.slice(0, 2) : [])];
   // Older saved layouts use the directory slot on Home and Resources.
   // Keep the two sections' visibility and data independent.
@@ -304,7 +320,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
         t("See the program", "了解项目"), pageUrl(lang, { slug: "resources" }) + "#mentor-mentee"],
       ["checkin", t("Volunteer with us", "成为志愿者"), t("Perform, work backstage or help plan an event.", "上台表演、参与幕后，或一起策划活动。"),
         t("Email us", "发送邮件"), `mailto:${esc(data.email)}?subject=${encodeURIComponent(t("Volunteering with UFCSA", "UFCSA 志愿者"))}`],
-      ["forum", t("Ask the community", "问问大家"), t("Post a question or share a resource in the forum.", "在论坛提问，或分享实用资源。"),
+      ["forum", t("Ask the community", "问问大家"), t("Post a question or share a resource in the Student Hub forum.", "在学生之家的论坛提问，或分享实用资源。"),
         t("Visit the forum", "前往论坛"), pageUrl(lang, { slug: "forum" })],
     ];
     return `<section id="involve" ${marker}><div class="wrap block home-involve">

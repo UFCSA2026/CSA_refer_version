@@ -117,6 +117,26 @@ nav .active .nav-indicator {
     from { opacity: 0; transform: translateY(4px); }
   }
 }
+/* Student Hub in the middle of the menu: the kite rests by the house and flies on hover. */
+nav .nav-hub { display: grid; justify-items: center; font-size: .82em; line-height: 1.2; }
+.hub-icon { width: 70px; height: 41px; margin: 0 -4px; overflow: visible; }
+.hub-string, .hub-tail, .hub-spars { fill: none; stroke: #09285a; stroke-width: 1.1; stroke-linecap: round; }
+.hub-tail { stroke: #f05418; stroke-width: 1.8; }
+.hub-spars { stroke: #ffd9c6; }
+.hub-window { fill: #c9d8ec; transition: fill .3s; }
+.hub-kite, .hub-sway { transform-origin: 57px 36px; }
+.hub-kite { transform: rotate(58deg) scale(.4); transition: transform .7s cubic-bezier(.3, 1.5, .5, 1); }
+.nav-hub:is(:hover, :focus-visible, .active) .hub-kite { transform: none; }
+.nav-hub:is(:hover, :focus-visible, .active) .hub-window { fill: #ffc24d; }
+nav .nav-hub .nav-indicator { bottom: -5px; }
+@media (hover: none) { .hub-kite { transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .nav-hub:is(:hover, :focus-visible) .hub-sway { animation: hub-sway 1.9s ease-in-out .35s infinite alternate; }
+  .nav-hub:is(:hover, :focus-visible) .hub-tail { transform-origin: 85px 19px; animation: hub-tail .45s ease-in-out infinite alternate; }
+  @keyframes hub-sway { 0% { transform: none; } 35% { transform: rotate(-13deg) scale(1.07); } 70% { transform: rotate(9deg) scale(.95); } 100% { transform: rotate(-6deg) scale(1.1); } }
+  @keyframes hub-tail { from { transform: rotate(-14deg); } to { transform: rotate(16deg); } }
+}
+@media (prefers-reduced-motion: reduce) { .hub-kite, .hub-window { transition: none; } }
 nav a:hover,
 .row a:hover,
 summary:hover {

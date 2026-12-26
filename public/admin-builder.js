@@ -611,7 +611,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       } else {
         const feature = draft[entry.id];
         if (!pageId && entry.id === "partners") content.append(node("p", "search-help",
-          "The title is the button under the statistics. It opens a message form that shows this title and description, as does the button on the Sponsor page. Messages go to the partnership email under Sponsors & partners, or the site email. The photo appears on the Sponsor page."));
+          "The title is the button under the statistics. It opens a message form that shows this title and description, as does the button on the Partners page. Messages go to the partnership email under Sponsors & partners, or the site email. The photo appears on the Partners page."));
         if (!pageId && entry.id === "join") content.append(node("p", "search-help",
           "The home page shows this title and your social media accounts. The description and photo appear on the Contact page. Edit the links under Footer & links."));
         content.append(bilingual(feature, "title", "Title"), bilingual(feature, "body", "Description", true), photoField(feature));
@@ -1045,7 +1045,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       body.querySelector("input:not([type=file])")?.focus();
     }
 
-    // Headings, the contact button and the Sponsor page text are edited in the website
+    // Headings, the contact button and the Partners page text are edited in the website
     // editor only; the dashboard tab just manages the partners.
     const more = node("div", "builder-partner-settings");
     if (inEditor) more.append(
@@ -1057,17 +1057,17 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       }),
       bilingual(settings, "platinumTitle", t("Annual Partners heading", "年度合作伙伴标题"), false, annualTitle(settings), draw),
       bilingual(settings, "moreTitle", t("More Partners heading", "更多合作伙伴标题"), false, sponsorDefaults.moreTitle, draw),
-      bilingual(settings, "action", t("Sponsor page button text", "赞助页按钮文字"), false, sponsorDefaults.action),
+      bilingual(settings, "action", t("Partners page button text", "合作伙伴页按钮文字"), false, sponsorDefaults.action),
       bilingual(settings, "contact", t("Contact message", "联系说明"), true, sponsorDefaults.contact),
       field(t("Contact email (defaults to site email)", "联系邮箱（默认使用网站邮箱）"), settings.email, (value) => { settings.email = value.trim(); },
         { type: "email", placeholder: draft.email }),
-      node("h3", "", t("Sponsor page · ways to partner", "赞助页 · 合作方式")),
+      node("h3", "", t("Partners page · ways to partner", "合作伙伴页 · 合作方式")),
       bilingual(settings, "visibility", t("Brand visibility", "品牌展示"), true, sponsorDefaults.visibility),
       bilingual(settings, "community", t("Student outreach", "走近学生"), true, sponsorDefaults.community),
       bilingual(settings, "events", t("Event support", "活动支持"), true, sponsorDefaults.events),
     );
     const intro = node("p", "search-help", inEditor
-      ? t("Home and Sponsor share these partners. Tick where each one shows.", "首页和赞助页共用这些合作伙伴。勾选每个伙伴的展示位置。")
+      ? t("Home and Sponsor share these partners. Tick where each one shows.", "首页和合作伙伴页共用这些合作伙伴。勾选每个伙伴的展示位置。")
       : t("Tick where each partner shows. Headings and other text are in Edit website. Publish site applies all changes in the shared website draft.",
         "勾选每个合作伙伴的展示位置。标题等文字请在“编辑网站”中修改。发布网站会应用共享草稿中的所有更改。"));
     box.append(intro, toolbar, filters, grid);
