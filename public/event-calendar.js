@@ -159,11 +159,14 @@ export function eventTerm(day, t) {
 }
 
 export function validCoverCrop(value) {
-  return Array.isArray(value) && value.length === 3 && value.every((part, index) =>
-    Number.isInteger(part) && part >= (index === 2 ? 100 : 0) && part <= (index === 2 ? 200 : 100));
+  return Array.isArray(value) && [3, 5].includes(value.length) && value.every((part, index) =>
+    Number.isFinite(part) && (index === 2 ? part > 0 && Number.isFinite(1 / part) :
+      index > 2 || (part >= 0 && part <= 100)));
 }
 
 export function galleryCropStyle(crop) {
-  const [x, y, zoom] = validCoverCrop(crop) ? crop : [50, 50, 100];
-  return `object-position:${x}% ${y}%;transform-origin:${x}% ${y}%;scale:${zoom / 100}`;
+  const value = validCoverCrop(crop) ? crop : [50, 50, 100];
+  const [x, y, zoom, offsetX, offsetY] = value;
+  return `object-position:${x}% ${y}%;transform-origin:${x}% ${y}%;scale:${zoom / 100}` +
+    (value.length === 5 ? `;translate:${offsetX}% ${offsetY}%` : "");
 }

@@ -1,5 +1,6 @@
 import { api } from "./members.js";
 import { optimizeImage } from "./photo-upload.js";
+import { bindCoverCrop, zoomCoverCrop } from "./crop-gestures.js";
 import { confirmDeletion, pickPhoto, resolvePhoto } from "./media-library.js";
 import { annualTitle, partnerBackground, partnerList, partnerTypes, homeBlocks, sponsorDefaults, partnerStats, newSponsors, newPartner, partnerLimit, socialName, upgradeSponsors, blockId, bundledPhotos, homeSections, layoutFor, mediaId, mediaReferences, newItem, newSection, pageUrl, previewChannel, sectionTemplates, siteSizeLimit, sharedSection, rednoteUrl } from "./layout.js";
 import { partnerProblem, problemAt, valid } from "./schema.js";
@@ -995,23 +996,35 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     const circle = node("div", "builder-gallery-crop-circle");
     const preview = node("img");
     preview.alt = t("Gallery circle preview", "相册圆形预览");
+    preview.draggable = false;
     circle.append(preview);
+    circle.tabIndex = 0;
+    circle.setAttribute("role", "img");
+    circle.setAttribute("aria-label", t("Drag to position. Scroll or pinch to zoom. Arrow keys move; plus and minus zoom.", "拖动调整位置，滚轮或双指捏合缩放。方向键移动，加减键缩放。"));
     const controls = node("div", "builder-gallery-crop-controls");
-    const position = [...(entry.coverCrop || [50, 50, 100])];
+    let position = [...(entry.coverCrop || [50, 50, 100])];
+    const percent = node("output");
+    const change = value => {
+      position = value;
+      entry.coverCrop = [...value];
+      preview.style.cssText = galleryCropStyle(value);
+      percent.textContent = Number(value[2].toPrecision(4)) + "%";
+      changed();
+    };
     preview.style.cssText = galleryCropStyle(position);
-    const labels = [t("Horizontal", "水平"), t("Vertical", "垂直"), t("Zoom", "缩放")];
-    labels.forEach((label, axis) => {
-      const control = field(label, position[axis], value => {
-        position[axis] = Number(value);
-        entry.coverCrop = [...position];
-        preview.style.cssText = galleryCropStyle(position);
-      }, { type: "range" });
-      const range = control.querySelector("input");
-      range.min = axis === 2 ? 100 : 0;
-      range.max = axis === 2 ? 200 : 100;
-      range.value = position[axis];
-      controls.append(control);
-    });
+    percent.textContent = Number(position[2].toPrecision(4)) + "%";
+    controls.append(node("p", "", t("Click and drag to position. Scroll or pinch to zoom.", "点击并拖动调整位置，滚动鼠标滚轮或双指捏合缩放。")));
+    const actions = node("div", "builder-gallery-crop-actions");
+    actions.append(
+      button("−", () => change(zoomCoverCrop(position, 1 / 1.15))),
+      percent,
+      button("+", () => change(zoomCoverCrop(position, 1.15))),
+      button(t("Reset", "重置"), () => change([50, 50, 100, 0, 0])),
+    );
+    actions.querySelector("button").setAttribute("aria-label", t("Zoom out", "缩小"));
+    actions.querySelectorAll("button")[1].setAttribute("aria-label", t("Zoom in", "放大"));
+    controls.append(actions);
+    bindCoverCrop(circle, () => position, change);
     crop.append(node("legend", "", t("Gallery circle crop", "相册圆形裁剪")), circle, controls);
     const show = (source) => {
       crop.hidden = !source;
@@ -1177,7 +1190,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       drawGallery();
     }
     // Each gallery event can have its own wheel picture and crop. Panels are kept between
-    // redraws so sliders and uploads keep working while the list refreshes.
+    // redraws so crops and uploads keep working while the list refreshes.
     const pictureEditors = new Map();
     const openEditors = new Set();
     function pictureEditor(item) {
@@ -1192,8 +1205,14 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
         picker, crop,
       );
       refresh();
-      // Redraw the list (and its thumbnail) once a slider is released or a picture changes.
+      // Redraw the list once a picture changes.
       panel.addEventListener("change", () => setTimeout(drawGallery));
+      // Cropping only restyles the row's thumbnail: a redraw would interrupt the drag.
+      const syncThumb = () => setTimeout(() => {
+        const thumb = panel.closest(".builder-calendar-row")?.querySelector(".builder-wheel-thumb img");
+        if (thumb) thumb.style.cssText = galleryCropStyle(item.coverCrop);
+      });
+      for (const type of ["pointermove", "wheel", "keydown", "click"]) crop.addEventListener(type, syncThumb, { passive: true });
       pictureEditors.set(item, panel);
       return panel;
     }
@@ -1323,7 +1342,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     };
     refreshCalendarLists = () => {
       if (!upcomingBox.isConnected) return (refreshCalendarLists = null);
-      // Don't move the picture editor while someone is dragging one of its sliders.
+      // Don't move the picture editor while someone is using it.
       if ([...pictureEditors.values()].some((panel) => panel.contains(document.activeElement))) return;
       drawUpcoming();
       drawGallery();
@@ -1721,7 +1740,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       publishButton.disabled = true;
       note.textContent = "Uploading…";
       try {
-        const converted = await optimizeImage(file);
+        const converted = await optimizeImage(file, { t });
         const response = await fetch("/api/media", {
           method: "POST",
           headers: { ...auth, "Content-Type": converted.type },

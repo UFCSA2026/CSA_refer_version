@@ -673,3 +673,26 @@ dialog.media-edit {
   line-height: 1.4;
   color: #40556d;
 }
+
+.photo-review { width: min(760px, calc(100vw - 28px)); max-height: 94dvh; overflow: auto; border: 1px solid #dbe4ef; border-radius: 18px; padding: 22px; color: #18304c; background: white; }
+.photo-review::backdrop { background: #10213b99; }
+.photo-review-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.photo-review-heading h2 { font-size: clamp(22px, 4vw, 30px); margin: 0; }
+.photo-review button { cursor: pointer; }
+.photo-review-frame { position: relative; width: fit-content; max-height: 44dvh; max-width: 100%; margin-inline: auto; background: #e9eff6; overflow: hidden; }
+.photo-review-frame canvas { display: block; width: auto; height: auto; max-width: 100%; max-height: 44dvh; touch-action: none; cursor: grab; }
+.photo-review-frame canvas:active { cursor: grabbing; }
+.photo-review-controls { display: grid; gap: 14px; margin-block: 18px; }
+.photo-review-controls label { display: grid; gap: 6px; font-size: 14px; }
+.photo-review-controls input, .photo-review-controls select { width: 100%; min-width: 0; }
+.photo-review-actions { position: sticky; bottom: -22px; display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; padding: 14px 0; background: white; }
+.photo-review-actions button { padding: 10px 14px; border: 1px solid #cedbeb; border-radius: 9px; font-size: 14px; }
+.photo-review-actions .btn { background: #09377a; color: white; }
+.photo-review p { font-size: 14px; line-height: 1.5; }
+.photo-review-grid { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .15s; background: linear-gradient(to right, transparent calc(33.333% - .5px), #fff9 33.333%, transparent calc(33.333% + .5px), transparent calc(66.666% - .5px), #fff9 66.666%, transparent calc(66.666% + .5px)), linear-gradient(to bottom, transparent calc(33.333% - .5px), #fff9 33.333%, transparent calc(33.333% + .5px), transparent calc(66.666% - .5px), #fff9 66.666%, transparent calc(66.666% + .5px)); }
+.photo-review-frame.is-adjusting .photo-review-grid { opacity: 1; }
+.photo-review-zoom { display: flex; justify-content: center; align-items: center; gap: 16px; margin-top: 12px; }
+.photo-review-zoom button { width: 40px; height: 40px; border: 1px solid #cedbeb; border-radius: 50%; font-size: 22px; }
+.photo-review-zoom output { min-width: 48px; text-align: center; font-size: 14px; font-variant-numeric: tabular-nums; }
+.photo-review canvas:focus-visible { outline: 3px solid #3188db; outline-offset: -3px; }
+@media (max-width: 480px) { .photo-review { padding: 16px; } .photo-review-controls { grid-template-columns: 1fr; gap: 10px; } .photo-review-actions { bottom: -16px; } }

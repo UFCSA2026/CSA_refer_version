@@ -228,8 +228,13 @@ function editMedia(row, access, t, onSave, video, folders, current) {
     row ? t("Save URL", "保存网址") : t("Upload", "上传"),
   );
   let previewURL;
-  file.onchange = () => {
+  let prepared = new Map(), preparing = false;
+  const adjust = action(form, t("Adjust crop", "调整裁剪"), () => file.onchange(), "outlined");
+  adjust.hidden = !!row || video;
+  adjust.disabled = true;
+  file.onchange = async () => {
     const picked = file.files[0];
+    prepared = new Map();
     if (previewURL) URL.revokeObjectURL(previewURL);
     preview.hidden = !picked;
     if (!picked) return;
@@ -243,13 +248,40 @@ function editMedia(row, access, t, onSave, video, folders, current) {
         .slice(0, 80)
         .replace(/^-|-$/g, "") || "photo-" + Date.now();
     status.textContent = "";
+    if (!video) {
+      preparing = true;
+      save.disabled = true;
+      adjust.disabled = true;
+      file.disabled = true;
+      try {
+        for (const selected of file.files) {
+          const photo = await optimizeImage(selected, { t });
+          if (!dialog.isConnected) return;
+          prepared.set(selected, photo);
+        }
+        URL.revokeObjectURL(previewURL);
+        previewURL = URL.createObjectURL(prepared.get(picked));
+        preview.src = previewURL;
+        status.textContent = t("Photo preview ready. Upload when you are happy with the crop.", "图片预览已准备好，确认裁剪后点击上传。");
+      } catch (error) {
+        prepared.clear();
+        file.value = "";
+        preview.hidden = true;
+        status.textContent = error.name === "AbortError" ? t("Photo editing cancelled.", "已取消图片编辑。") :
+          t("Could not prepare this image. Try another file.", "无法处理此图片，请尝试其他文件。");
+      } finally {
+        preparing = false;
+        save.disabled = file.disabled = false;
+        adjust.disabled = !file.files.length;
+      }
+    }
   };
   dialog.addEventListener("close", () => {
     if (previewURL) URL.revokeObjectURL(previewURL);
   });
   form.onsubmit = async (event) => {
     event.preventDefault();
-    if (save.disabled) return;
+    if (save.disabled || preparing) return;
     const name = slug.value;
     const invalid = t(
       "Choose a short, unique URL using letters, numbers and single hyphens.",
@@ -283,8 +315,9 @@ function editMedia(row, access, t, onSave, video, folders, current) {
         for (const [index, selected] of files.entries()) {
           status.textContent = `${index + 1} / ${files.length}`;
           try {
-            onSave(await upload(await optimizeImage(selected), "", makePublic, current));
-          } catch {
+            onSave(await upload(prepared.get(selected), "", makePublic, current));
+          } catch (error) {
+            if (error.name === "AbortError") throw error;
             failed++;
           }
         }
@@ -297,7 +330,7 @@ function editMedia(row, access, t, onSave, video, folders, current) {
       const saved = row
         ? await api("library", { action: "rename", id: row.id, slug: name })
         : await upload(
-            video ? file.files[0] : await optimizeImage(file.files[0]),
+            video ? file.files[0] : prepared.get(file.files[0]),
             name,
             makePublic,
             destination.value,
@@ -305,6 +338,10 @@ function editMedia(row, access, t, onSave, video, folders, current) {
       onSave(saved);
       dialog.close();
     } catch (error) {
+      if (error.name === "AbortError") {
+        status.textContent = t("Upload cancelled. You can choose another image or try again.", "已取消上传，可以重新选择图片或再次尝试。");
+        return;
+      }
       status.textContent =
         error.message === "taken"
           ? t("That URL is taken. Choose another.", "此网址已被使用，请更换。")

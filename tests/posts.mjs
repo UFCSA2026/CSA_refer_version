@@ -21,6 +21,7 @@ const owner = (await request("/api/login", null, {
 
 const slug = "test-" + Date.now();
 const draft = { action: "save", title: "Mid-Autumn Gala 中秋晚会", subtitle: "Lanterns and mooncakes", summary: "Join us.",
+  english: { title: "Mid-Autumn Celebration", subtitle: "Lanterns and mooncakes", summary: "Join us." },
   cover: "/board-games.svg", coverAlt: "", slug, status: "draft", body: fixture("xiumi-layout.html") };
 
 // Visitors and anonymous writers.
@@ -61,6 +62,8 @@ const scheduled = await request("/api/posts", owner,
 await request("/api/posts/" + slug, null, null, 404);
 
 // Published now: listed newest first and readable.
+const olderFixture = await request("/api/posts", owner,
+  { ...draft, slug: slug + "-older", status: "published", publishAt: Date.now() - 10000 }, 201);
 const live = await request("/api/posts", owner,
   { ...draft, id: created.post.id, updated: scheduled.post.updated, status: "published", publishAt: Date.now() - 1000 });
 const list = (await request("/api/posts")).items;
@@ -69,11 +72,14 @@ assert.equal(list[0].body, undefined, "list omits bodies");
 assert.equal(list[0].status, undefined, "list omits editor fields");
 const article = await request("/api/posts/" + slug);
 assert.equal(article.title, draft.title);
+assert.deepEqual(article.english, draft.english);
 assert.ok(article.body.includes("display: flex"));
 
 // The article page carries its own title.
 const page = await request("/en/posts/" + slug);
-assert.match(page, /<title>UFCSA \| Mid-Autumn Gala/);
+assert.match(page, /<title>UFCSA \| Mid-Autumn Celebration/);
+assert.match(page, /<meta name="description" content="Join us\."/);
+assert.match(await request("/zh/posts/" + slug), /<title>UFCSA \| Mid-Autumn Gala 中秋晚会<\/title>/);
 await request("/en/posts/missing-" + slug, null, null, 404);
 
 // Up to two posts can be pinned; pinned posts lead the list. Clear pins left by earlier runs first.
@@ -99,7 +105,8 @@ for (const post of pinsBefore) await request("/api/posts", owner, { action: "pin
 const copy = await request("/api/posts", owner, { action: "duplicate", id: live.post.id }, 201);
 assert.equal(copy.status, "draft");
 assert.ok(copy.body.includes("display: flex"));
+assert.deepEqual(copy.english, draft.english);
 
-for (const id of [copy.id, live.post.id]) await request("/api/posts", owner, { action: "delete", id });
+for (const id of [copy.id, live.post.id, olderFixture.post.id]) await request("/api/posts", owner, { action: "delete", id });
 await request("/api/posts/" + slug, null, null, 404);
 console.log("posts: ok");
