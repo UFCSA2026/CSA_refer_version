@@ -131,6 +131,12 @@
   body:has(main .event-stage) .bar { gap: 8px; }
   body:has(main .event-stage) .profile-menu .first-name { max-width: clamp(0px, 100vw - 350px, 48px); }
 }
+@media (max-width: 720px) {
+  main.about-page > .ask-ufcsa {
+    position: static;
+    margin: 24px max(7%, calc((100% - 1260px) / 2)) 16px auto;
+  }
+}
 @media (max-height: 540px) {
   .ask-launcher[aria-expanded="true"] img { width: 65px; }
   .ask-panel { height: min(425px, calc(100dvh - 110px)); }

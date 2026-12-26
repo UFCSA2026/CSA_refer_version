@@ -796,6 +796,40 @@ summary {
 .content-block :is(p, figcaption) {
   white-space: pre-line;
 }
+.about-structure {
+  padding-top: 24px;
+}
+.about-info-grid {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+}
+@media (max-width: 690px) {
+  .about-info-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.about-info-card {
+  padding: clamp(20px, 3vw, 34px);
+  background: white;
+  border: 1px solid #175b9b2b;
+  border-radius: 12px;
+}
+.about-info-card h2 {
+  font-size: clamp(30px, 3.2vw, 48px);
+  margin-top: 10px;
+}
+.about-info-card p {
+  max-width: 70ch;
+}
+.about-info-card a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #063e98;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .content-gallery,
 .content-resources {
   display: grid;
