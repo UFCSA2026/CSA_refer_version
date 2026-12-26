@@ -10,6 +10,10 @@ import { choice, looks, plainLook, slots, tidyLook, wardrobe, wear } from "../pu
 import { parts, sculpt } from "../public/gator-model.js";
 import { riddle } from "../hub-riddles.js";
 
+/* Animations have names of their own: a second one with the same name silently replaces the first on every page that loads both. */
+const motions = globSync("public/*.css").flatMap((file) => [...readFileSync(file, "utf8").matchAll(/@keyframes ([\w-]+)/g)].map(([, name]) => name));
+assert.deepEqual(motions.filter((name, at) => motions.indexOf(name) !== at), [], "no two animations share a name");
+
 /* The wardrobe: every item is complete, in both languages, and can be sculpted. */
 const used = new Set();
 for (const [slot] of slots) for (const [key, item] of Object.entries(wardrobe[slot])) {

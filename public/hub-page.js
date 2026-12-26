@@ -22,7 +22,7 @@ export const stallUrl = (lang, key, more = "") => `${hubUrl(lang)}?stall=${key}$
 export function hubHtml(lang, title) {
   const zh = lang === "zh", t = (en, cn) => zh ? cn : en;
   const place = ([key, name, about, landmark, [x, y, scale = 1]]) => {
-    const [width, height] = landmarkSize(key).map((side) => Math.round(side * scale));
+    const [width, height] = landmarkSize(key).map((side) => Math.round(side * scale * .92));
     return `<a class="hub-place" href="${stallUrl(lang, key)}" data-stall="${key}" style="--x:${x};--y:${y};--w:${width};--h:${height}">${art(key)}
       <span class="hub-plaque"><span>${t(...name)}</span> <small lang="${zh ? "en" : "zh-Hans"}">${name[+!zh]}</small><b class="hub-count" hidden></b></span>
       <span class="hub-live"><em>${t(...landmark)}</em> <span>${t(...about)}</span></span></a>`;
