@@ -27,6 +27,8 @@
   height: var(--gator);
   filter: drop-shadow(0 4px 5px #102c5233);
 }
+/* The 3D mascot draws its own shadow on the ground. */
+.ask-launcher canvas { filter: none; }
 .ask-launcher.is-3d img, .ask-launcher:not(.is-3d) canvas { display: none; }
 .ask-launcher img:not([hidden]) ~ .ask-name { display: none; }
 .ask-name {

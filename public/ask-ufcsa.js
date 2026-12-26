@@ -8,6 +8,7 @@ const remarks = {
   look: [["Looking for the next event?", "在找下一个活动吗？"]],
   jump: [["Go Gators!", "Go Gators！加油！"]],
   dance: [["Want to join UFCSA? Ask me how!", "想加入学生会？问问我！"]],
+  shy: [["You can ask me anything!", "什么都可以问我哦！"]],
   yawn: [["So quiet… come say hi!", "好安静呀…来聊聊天吧！"]],
 };
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
