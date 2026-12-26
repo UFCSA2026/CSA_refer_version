@@ -27,7 +27,7 @@ const tasks = [
     title: ["Meet other students", "认识新同学"], icon: "people",
     description: [
       "Pick a UFCSA event to attend or find a mentor to ask about classes and life in Gainesville.",
-      "挑一场感兴趣的活动加入日历，也可以找学长学姐聊聊选课和在盖城的生活。",
+      "挑一场感兴趣的活动加入日历，也可以找学长学姐聊聊选课和在甘村的生活。",
     ],
     links: [
       ["Upcoming events", "近期活动", "/events"],

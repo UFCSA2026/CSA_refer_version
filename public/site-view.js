@@ -337,7 +337,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     const cards = [
       ["book", t("New to UF?", "刚到佛大？"), t("Follow the checklist for your first week on campus.", "跟着清单，安排好开学第一周。"),
         t("Open the guide", "打开指南"), "/first-week?lang=" + lang],
-      ["people", t("Find a mentor", "寻找导师"), t("Ask another student about classes and life in Gainesville.", "和学长学姐聊聊选课和在盖城的生活。"),
+      ["people", t("Find a mentor", "寻找导师"), t("Ask another student about classes and life in Gainesville.", "和学长学姐聊聊选课和在甘村的生活。"),
         t("See the program", "了解项目"), pageUrl(lang, { slug: "resources" }) + "#mentor-mentee"],
       ["checkin", t("Volunteer with us", "成为志愿者"), t("Perform, work backstage or help plan an event.", "上台表演、参与幕后，或一起策划活动。"),
         t("Email us", "发送邮件"), `mailto:${esc(data.email)}?subject=${encodeURIComponent(t("Volunteering with UFCSA", "UFCSA 志愿者"))}`],
