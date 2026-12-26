@@ -5,7 +5,8 @@ import { homeSections, partnerList, sectionTemplates } from "./layout.js";
 const fieldNames = {
   title: ["name or title", "名称或标题"],
   body: ["description", "简介"],
-  details: ["time and place", "时间地点"],
+  details: ["details", "详情"],
+  when: ["time and place", "时间地点"],
   date: ["date text", "日期文字"],
   image: ["picture", "图片"],
   alt: ["picture description", "图片描述"],

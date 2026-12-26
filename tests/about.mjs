@@ -15,10 +15,12 @@ const about = newAboutPage();
 for (const [lang, index, unnamed] of [["en", 0, "To be announced"], ["zh", 1, "即将公布"]]) {
   const html = render(lang);
   assert.equal(html.match(/<h1>/g).length, 1);
-  assert(html.includes(`<h1>${about.title[index]}</h1>`));
+  assert(html.includes(`<h1>${pages.about.title[index]}</h1>`));
+  assert(html.includes(`<h2>${about.title[index]}</h2>`));
+  assert.match(html, /about-hero"><img src="\/campus.jpg"/, "the banner has a photo before one is chosen");
   assert(!html.includes("page-heading"));
   // Order: story, board, departments, clubs, annual events.
-  const order = ["story", "board", "departments", "clubs", "events"].map((id) => html.indexOf(`id="about-${id}"`));
+  const order = ["story", "board", "departments", "clubs", "events"].map((id) => html.indexOf(`about-${id}"`));
   assert(order.every((at, i) => at > (order[i - 1] ?? 0)), lang);
   assert(html.includes("1985") && html.includes("2014"));
   for (const list of ["board", "departments", "clubs", "major", "other"])
@@ -27,13 +29,23 @@ for (const [lang, index, unnamed] of [["en", 0, "To be announced"], ["zh", 1, "�
   for (const slug of ["events", "sponsor"]) assert(!siteMarkup(data, { lang, page: pages[slug] }).main.includes("about-board"));
 }
 // Every photo starts empty: the layout shows placeholders until photos are uploaded.
-assert(![about, ...about.board, ...about.clubs, ...about.major, ...about.other].some((item) => item.image));
+assert(![about, ...about.board, ...about.departments, ...about.clubs, ...about.major, ...about.other].some((item) => item.image));
 
 data.aboutPage = aboutPageFor(data);
 assert(valid(data), JSON.stringify(problemAt(data)));
 Object.assign(data.aboutPage.board[0], { name: "<b>Ada", image: "/1.jpg" });
 assert(valid(data));
-assert.match(render("en"), /about-portrait"><img src="\/1.jpg"[^>]*><\/div>\s*<h3>&lt;b>Ada<\/h3>/);
+assert.match(render("en"), /about-window"><div><img src="\/1.jpg"[^>]*><\/div><\/div>\s*<h3>&lt;b>Ada<\/h3>/);
+// Pages saved before departments had photos and events had details stay valid.
+data.aboutPage.lead = ["", ""];
+for (const item of data.aboutPage.departments) { delete item.image; delete item.alt; }
+for (const item of data.aboutPage.major) { delete item.when; delete item.details; delete item.link; }
+assert(valid(data), JSON.stringify(problemAt(data)));
+assert.match(render("en"), /data-about-event="major-0"/);
+data.aboutPage.major[0].link = "javascript:alert(1)";
+assert(!valid(data));
+data.aboutPage.major[0].link = "https://example.com";
+assert(valid(data));
 data.aboutPage.clubs = [];
 assert(!render("en").includes("about-clubs"), "an empty list hides its section");
 data.aboutPage.major[1].title = ["Welcome Party", ""];

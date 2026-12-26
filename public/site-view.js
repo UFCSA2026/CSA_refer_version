@@ -1,5 +1,5 @@
 import { annualTitle, contactLink, homeBlocks, homeSections, mapLink, partnerBackground, sponsorDefaults, partnerList, partnerStats, newSponsors, layoutFor, pageUrl, sharedSection, rednoteUrl, socialName } from "./layout.js";
-import { aboutHtml } from "./organization-page.js";
+import { aboutHtml, bindAbout } from "./organization-page.js";
 import { groupedResources } from "./resource-groups.js";
 import { openPartnerForm } from "./partner-form.js";
 import { campusShortcuts, studentIcon } from "./student-resources.js";
@@ -215,6 +215,8 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     bindCalendar(main, calendar, lang, images);
     mountPostFeed(main, lang);
     animateStats(main);
+    const about = main.querySelector(".about");
+    if (about) bindAbout(about, data, { lang, tr, esc, photo });
     const showcase = main.querySelector(".sponsor-page, .partner-showcase");
     if (showcase) bindPartners(showcase);
     main.querySelectorAll("[data-event]").forEach((button) => {
@@ -256,7 +258,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
       const middle = postFeedHtml(lang, posts) + (visible.has("join") ? socialSection(data.join, 'data-builder-section="join"') : "");
       return calendarHtml(calendar, lang, images, undefined, true, middle) || middle;
     }
-    if (id === "about") return aboutHtml(data, { lang, marker, tr, esc, photo,
+    if (id === "about") return aboutHtml(data, { lang, marker, heading: tr(page?.title), tr, esc, photo,
       contact: visible.has("join") ? pageUrl(lang, { slug: "contact" }) : "mailto:" + esc(data.email) });
     if (id === "events") return `<section class="wrap block" id="events" ${marker}>
       <div class="label">${t("Campus life", "校园生活")}</div>

@@ -698,8 +698,8 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
 
   function aboutEditor(container, about) {
     const part = (heading, ...controls) => container.append(node("h3", "", heading), ...controls);
-    part(t("Banner", "页首横幅"), bilingual(about, "title", t("Title", "标题")), bilingual(about, "lead", t("Introduction", "简介"), true), photoField(about));
-    part(t("Our story", "学联故事"), bilingual(about, "storyTitle", t("Heading", "标题")),
+    part(t("Banner", "页首横幅"), photoField(about));
+    part(t("Our story", "学联故事"), bilingual(about, "title", t("Organization name", "组织名称")), bilingual(about, "storyTitle", t("Heading", "标题")),
       list("milestones", t("Milestone", "大事记"), () => ({ year: "", body: ["", ""] }),
         (item, rename) => [field(t("Year", "年份"), item.year, (value) => { item.year = value; rename(); }, { maxLength: 20 }), bilingual(item, "body", t("What happened", "内容"))]),
       bilingual(about, "story", t("Story", "正文"), true), bilingual(about, "quote", t("Closing quote", "结尾引语"), true));
@@ -709,16 +709,20 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
           bilingual(item, "title", t("Role", "职位"), false, undefined, rename), photoField(item)]));
     part(t("Departments", "部门"), bilingual(about, "departmentsTitle", t("Heading", "标题")),
       list("departments", t("Department", "部门"), () => ({ title: ["New department", "新部门"], body: ["", ""] }),
-        (item, rename) => [bilingual(item, "title", t("Name", "名称"), false, undefined, rename), bilingual(item, "body", t("Description", "简介"), true)]));
+        (item, rename) => [bilingual(item, "title", t("Name", "名称"), false, undefined, rename), bilingual(item, "body", t("Description", "简介"), true), photoField(item)]));
     part(t("Clubs", "社团"), bilingual(about, "clubsTitle", t("Heading", "标题")), bilingual(about, "clubsBody", t("Introduction", "简介"), true),
       withPhoto("clubs", t("Club", "社团"), ["New club", "新社团"]));
     part(t("Annual events", "年度活动"), bilingual(about, "eventsTitle", t("Heading", "标题")), bilingual(about, "eventsBody", t("Introduction", "简介"), true),
-      bilingual(about, "majorTitle", t("Signature events heading", "年度大型活动标题")), withPhoto("major", t("Signature event", "大型活动"), ["New event", "新活动"]),
-      bilingual(about, "otherTitle", t("Other events heading", "其他活动标题")), withPhoto("other", t("Other event", "其他活动"), ["New event", "新活动"]));
+      bilingual(about, "majorTitle", t("Signature events heading", "年度大型活动标题")), withPhoto("major", t("Signature event", "大型活动"), ["New event", "新活动"], true),
+      bilingual(about, "otherTitle", t("Other events heading", "其他活动标题")), withPhoto("other", t("Other event", "其他活动"), ["New event", "新活动"], true));
 
-    function withPhoto(key, label, title) {
+    function withPhoto(key, label, title, event) {
       return list(key, label, () => ({ title: [...title], body: ["", ""], image: "", alt: ["", ""] }),
-        (item, rename) => [bilingual(item, "title", t("Name", "名称"), false, undefined, rename), bilingual(item, "body", t("Description", "简介"), true), photoField(item)]);
+        (item, rename) => [bilingual(item, "title", t("Name", "名称"), false, undefined, rename), bilingual(item, "body", event ? t("Short description", "短介绍") : t("Description", "简介"), true),
+          ...(event ? [node("p", "search-help", t("Visitors see the rest after they click the event.", "访客点击活动后会看到以下内容。")),
+            bilingual(item, "when", t("Time and place (optional)", "时间地点（可选）")), bilingual(item, "details", t("Details", "详细介绍"), true),
+            field(t("Link (optional)", "链接（可选）"), item.link, (value) => { item.link = value.trim(); }, { type: "url", placeholder: "https://" })] : []),
+          photoField(item)]);
     }
 
     function list(key, label, make, controls) {

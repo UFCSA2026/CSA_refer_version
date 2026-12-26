@@ -93,19 +93,20 @@ const sponsors = value => fields(value, {}, {
   email: email => email === "" || (text(email) && /^[\w.+-]+@[\w.-]+\.[a-z]+$/i.test(email)),
 });
 const line = (max) => (value) => typeof value === "string" && value.length <= max;
-const aboutItems = (list) => (items) => arrayOf(items, aboutLimits[list], (value) => fields(value, { title: pair, body: optionalPair, ...photo }));
+const aboutItems = (list) => (items) => arrayOf(items, aboutLimits[list], (value) => fields(value, { title: pair, body: optionalPair, ...photo },
+  { when: optionalPair, details: optionalPair, link: optionalLink }));
 const aboutPage = (value) => fields(value, {
-  title: pair, lead: optionalPair, ...photo,
+  title: pair, ...photo,
   milestones: (items) => arrayOf(items, aboutLimits.milestones, (entry) => fields(entry, { year: line(20), body: optionalPair })),
   storyTitle: pair, story: optionalPair, quote: optionalPair,
   boardTitle: pair,
   board: (items) => arrayOf(items, aboutLimits.board, (entry) => fields(entry, { title: pair, name: line(100), ...photo })),
   departmentsTitle: pair,
-  departments: (items) => arrayOf(items, aboutLimits.departments, (entry) => fields(entry, { title: pair, body: optionalPair })),
+  departments: (items) => arrayOf(items, aboutLimits.departments, (entry) => fields(entry, { title: pair, body: optionalPair }, photo)),
   clubsTitle: pair, clubsBody: optionalPair, clubs: aboutItems("clubs"),
   eventsTitle: pair, eventsBody: optionalPair,
   majorTitle: pair, major: aboutItems("major"), otherTitle: pair, other: aboutItems("other"),
-});
+}, { lead: optionalPair });
 const eventFields = { title: pair, body: optionalPair, date: optionalPair, image, link: optionalLink };
 const event = (value) => fields(value, eventFields, { alt: optionalPair });
 const resource = (value) => fields(value, { title: pair, body: optionalPair, link: optionalLink });

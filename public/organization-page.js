@@ -1,15 +1,13 @@
 // The About page. Sites use these defaults until someone edits the page in the website editor.
 const item = (en, zh, enBody = "", zhBody = "", image = "") => ({ title: [en, zh], body: [enBody, zhBody], image, alt: ["", ""] });
+const event = (en, zh, enBody, zhBody, enDetails = "", zhDetails = "") => ({ ...item(en, zh, enBody, zhBody), when: ["", ""], details: [enDetails, zhDetails], link: "" });
 const member = (en, zh) => ({ title: [en, zh], name: "", image: "", alt: ["", ""] });
 
 export const aboutLimits = { milestones: 8, board: 40, departments: 12, clubs: 30, major: 20, other: 30 };
 
 export const newAboutPage = () => ({
-  // Chinese titles wrap only at spaces, so the space marks the line break.
-  title: ["University of Florida Chinese Student Association", "佛罗里达大学 中国学生会"],
-  lead: ["The largest and best-resourced Chinese student association at UF, and a second home for students far from their own.",
-    "佛罗里达大学规模最大、资源最丰富的华人学生会，也是留学生们在异国他乡的第二个家。"],
-  // Photos are added in the website editor. Each one has a placeholder until then.
+  title: ["University of Florida Chinese Student Association", "佛罗里达大学中国学生会"],
+  // The banner uses the original About photo until one is chosen. Other photos have placeholders.
   image: "",
   alt: ["", ""],
   milestones: [
@@ -36,10 +34,10 @@ export const newAboutPage = () => ({
   ],
   departmentsTitle: ["Our four departments", "四大部门"],
   departments: [
-    { title: ["Event Department", "活动部"], body: ["Plans and runs our events, from the first idea to the last chair put away.", "负责活动的策划与执行，从最初的创意到散场收尾。"] },
-    { title: ["Tech Department", "技术部"], body: ["Builds and looks after this website and the tools behind our events.", "开发并维护学联网站，为各项活动提供技术支持。"] },
-    { title: ["Media Department", "媒体部"], body: ["Tells our story through photography, video, design and social media.", "用摄影、视频、设计和社交媒体记录并分享学联的故事。"] },
-    { title: ["PR Department", "公关部"], body: ["Connects UFCSA with sponsors, local businesses and other organizations.", "联络赞助商、本地商家与其他组织，拓展对外合作。"] },
+    { title: ["Event Department", "活动部"], body: ["Plans and runs our events, from the first idea to the last chair put away.", "负责活动的策划与执行，从最初的创意到散场收尾。"], image: "", alt: ["", ""] },
+    { title: ["Tech Department", "技术部"], body: ["Builds and looks after this website and the tools behind our events.", "开发并维护学联网站，为各项活动提供技术支持。"], image: "", alt: ["", ""] },
+    { title: ["Media Department", "媒体部"], body: ["Tells our story through photography, video, design and social media.", "用摄影、视频、设计和社交媒体记录并分享学联的故事。"], image: "", alt: ["", ""] },
+    { title: ["PR Department", "公关部"], body: ["Connects UFCSA with sponsors, local businesses and other organizations.", "联络赞助商、本地商家与其他组织，拓展对外合作。"], image: "", alt: ["", ""] },
   ],
   clubsTitle: ["10+ affiliated clubs", "10+ 附属社团"],
   clubsBody: ["Whatever you love doing, there are people here who love it too.", "无论你热爱什么，这里都有志同道合的伙伴。"],
@@ -59,19 +57,29 @@ export const newAboutPage = () => ({
     "每一年，UFCSA 都会精心策划并举办丰富多彩的校园活动，让你的留学生活不止于课堂。我们致力于为每一位同学打造展示自我、结交好友、释放热爱的平台。"],
   majorTitle: ["Signature annual events", "年度大型活动"],
   major: [
-    item("Spring Festival Gala", "春节联欢晚会", "Ring in the Lunar New Year with a night of performances.", "歌舞齐聚，一起在佛大过大年。"),
-    item("Welcome Party", "开学迎新会", "Meet your new friends at the start of the year.", "新学期的第一站，认识新朋友。"),
-    item("Mid-Autumn Gala", "中秋晚会", "Share the full moon with the people around you.", "月圆之夜，与身边的人共度佳节。"),
-    item("Top Ten Singers Competition", "十佳歌手大赛", "Take the microphone and let the campus hear you.", "拿起话筒，让全校听见你的声音。"),
-    item("Esports Tournament", "电竞大赛", "Bring your team and play for the title.", "带上你的战队，向冠军发起冲击。"),
+    event("Welcome Party", "开学迎新会", "Meet your new friends at the start of the year.", "新学期的第一站，认识新朋友。",
+      "New to UF, or just new to UFCSA? Start here. Meet the board, find out what each department and club does, and leave with a few people to have lunch with.",
+      "刚到佛大，或是第一次接触学联？就从这里开始。认识学联成员，了解各部门和社团，也认识几个可以一起吃饭的新朋友。"),
+    event("Mid-Autumn Gala", "中秋晚会", "Share the full moon with the people around you.", "月圆之夜，与身边的人共度佳节。",
+      "Mid-Autumn is a night for reunion. When home is an ocean away, we spend it together.",
+      "中秋是团圆的日子。家在大洋彼岸，我们就在佛大一起过节。"),
+    event("Spring Festival Gala", "春节联欢晚会", "Ring in the Lunar New Year with a night of performances.", "歌舞齐聚，一起在佛大过大年。",
+      "Our clubs and members take the stage to welcome the Lunar New Year. Come to watch, perform or help behind the scenes.",
+      "社团和同学们登台演出，一起迎接农历新年。欢迎来看演出、报名表演，或到幕后帮忙。"),
+    event("Top Ten Singers", "十佳歌手大赛", "Take the microphone and let the campus hear you.", "拿起话筒，让全校听见你的声音。",
+      "A singing competition for anyone at UF who loves to sing. Enter on your own, or come and cheer for your friends.",
+      "面向所有热爱唱歌的佛大同学。欢迎报名参赛，也欢迎来现场为朋友加油。"),
+    event("Esports Tournament", "电竞大赛", "Bring your team and play for the title.", "带上你的战队，向冠军发起冲击。",
+      "Form a team or join one, then play your way through to the final.",
+      "自己组队或加入队伍，一路打进决赛。"),
   ],
   otherTitle: ["More to join", "其他活动"],
   other: [
-    item("River Tubing", "户外漂流", "", ""),
-    item("Board Game Night", "桌游夜", "", ""),
-    item("Photography Contest", "摄影大赛"),
-    item("Basketball Tournament", "篮球比赛"),
-    item("Badminton Tournament", "羽毛球比赛"),
+    event("River Tubing", "户外漂流", "An afternoon floating down a clear Florida spring.", "在清澈的佛州泉水里漂一个下午。"),
+    event("Board Game Night", "桌游夜", "Pull up a chair. Someone will teach you the rules.", "拉把椅子坐下，不会玩也有人教。"),
+    event("Photography Contest", "摄影大赛", "Show us Gainesville through your lens.", "用镜头记录你眼中的盖恩斯维尔。"),
+    event("Basketball Tournament", "篮球比赛", "Bring a team or find one on the court.", "带队参赛，或到场上找队友。"),
+    event("Badminton Tournament", "羽毛球比赛", "Singles, doubles and a lot of noise from the sidelines.", "单打、双打，还有场边的加油声。"),
   ],
 });
 
@@ -82,9 +90,9 @@ export function aboutText(data, index) {
   const about = aboutPageFor(data);
   const names = (items) => items.map((entry) => entry.title[index]).join(index ? "、" : ", ");
   return {
-    summary: about.story[index] || about.lead[index],
+    summary: about.story[index],
     full: [
-      about.title[index], about.lead[index],
+      about.title[index],
       ...about.milestones.map((entry) => entry.year + ": " + entry.body[index]),
       about.story[index], about.quote[index],
       about.boardTitle[index] + ": " + about.board.filter((entry) => entry.name.trim()).map((entry) => entry.title[index] + " " + entry.name).join("; "),
@@ -92,75 +100,196 @@ export function aboutText(data, index) {
       about.clubsTitle[index] + ": " + names(about.clubs),
       about.majorTitle[index] + ": " + names(about.major),
       about.otherTitle[index] + ": " + names(about.other),
+      ...[...about.major, ...about.other].map((entry) => [entry.title[index], entry.when?.[index], entry.details?.[index]].filter(Boolean).join(" · ")),
     ].filter(Boolean).join("\n"),
   };
 }
 
-const person = `<svg viewBox="0 0 80 80" fill="currentColor" aria-hidden="true"><circle cx="40" cy="30" r="14"/><path d="M12 76c2-18 13-27 28-27s26 9 28 27z"/></svg>`;
-const departmentIcons = ["M4 6h16v14H4z M4 10h16 M8 3v5 M16 3v5 M9 15l2 2 4-4", "m8 7-5 5 5 5 M16 7l5 5-5 5 M14 4l-4 16",
-  "M3 7h4l2-3h6l2 3h4v13H3z M12 9a4 4 0 1 0 0 8 4 4 0 0 0 0-8", "M8 12l4-4 4 4 M3 8l4-3 5 3 5-3 4 3v8l-9 5-9-5z"];
+const person = `<svg viewBox="0 0 80 80" fill="currentColor" aria-hidden="true"><circle cx="40" cy="32" r="14"/><path d="M12 80c2-19 13-28 28-28s26 9 28 28z"/></svg>`;
 
-export function aboutHtml(data, { lang, marker, tr, esc, photo, contact }) {
+// The logo is a cube seen from one corner. These are its three faces, laid flat.
+const face = (matrix, paths) => `<svg viewBox="0 0 100 100" aria-hidden="true"><g transform="matrix(${matrix})">${paths.map(([fill, d]) => `<path fill="${fill}" d="${d}"/>`).join("")}</g></svg>`;
+const blue = "#284582", red = "#d9212b", dark = "#35282e";
+const logoFaces = {
+  left: face(".5319 -.2762 0 .4808 -101.06 -90.3", [[red, "M190 317Q190 297 209 307L361 395Q379 405 378 428V436Q378 453 358 443L249 381Q231 372 231 391V471Q231 492 251 504L362 565Q379 575 378 595V604Q378 620 360 610L208 525Q190 515 190 494Z"]]),
+  front: face(".5405 .2807 0 .4808 -205.4 -302.8", [
+    [blue, "M402 591V429Q402 407 422 394L544 324Q565 310 565 333V347Q565 362 548 371L465 418Q443 429 443 450V459Q443 477 462 468L544 423Q565 410 565 433V441Q565 458 549 467L462 514Q443 524 443 543V561C443 588 402 617 402 591Z"],
+    [red, "M525 520V355Q525 334 545 323Q565 311 565 332V493C565 519 525 546 525 520Z"],
+    [dark, "M525 384V355Q525 334 545 323Q565 311 565 332V347Q565 362 548 371Z"], [dark, "M525 480V433L544 423Q565 410 565 433V441Q565 458 549 467Z"]]),
+  top: face(".2667 .2667 -.4673 .4673 87.2 -188.5", [
+    [blue, "M223 278 360 198C385 184 420 202 396 217L302 271C280 285 307 306 337 294L429 239C453 224 497 249 472 262L336 341Q318 350 300 341L224 298Q208 289 223 278Z"],
+    [red, "M468 283 429 261Q414 251 430 240Q450 227 473 241L547 285Q563 295 547 305L412 384C389 398 344 379 368 362L468 303Q480 293 468 283Z"],
+    [dark, "M451 273 429 261Q414 251 430 240Q450 227 473 241Q488 253 472 262Z"]]),
+};
+
+export function aboutHtml(data, { lang, marker, heading, tr, esc, photo, contact }) {
   const zh = lang === "zh";
   const t = (en, cn) => zh ? cn : en;
   const about = aboutPageFor(data);
   const paragraphs = (pair) => tr(pair).split(/\n+/).filter((line) => line.trim()).map((line) => `<p>${line}</p>`).join("");
   // The logo marks where a photo will go.
   const picture = (entry) => photo(entry) || `<span class="about-no-photo"><img src="/csa.svg" alt=""></span>`;
-  const sections = [
-    ["story", t("Our story", "学联故事"), true],
-    ["board", t("Board", "理事会"), about.board.length],
-    ["departments", t("Departments", "部门"), about.departments.length],
-    ["clubs", t("Clubs", "社团"), about.clubs.length],
-    ["events", t("Events", "活动"), about.major.length || about.other.length],
-  ].filter(([, , shown]) => shown);
-  const has = (id) => sections.some(([key]) => key === id);
+  const year = (entry) => entry ? `<strong>${esc(entry.year)}</strong><span>${tr(entry.body)}</span>` : "<strong>UFCSA</strong>";
+  const middle = (about.major.length - 1) / 2;
+  const banner = photo(about.image ? about : { image: data.about.image || "/campus.jpg" }, true);
 
   return `<div id="about" class="about" ${marker}>
-    <section class="about-hero">
-      <div class="wrap about-hero-grid">
-        <div>
-          <p class="sponsor-kicker">${t("About us", "关于我们")}</p>
-          <h1>${tr(about.title)}</h1>
-          <p class="about-lead">${tr(about.lead)}</p>
-          <nav class="about-jump" aria-label="${t("On this page", "本页内容")}">${sections.map(([id, label]) => `<a href="#about-${id}">${label}</a>`).join("")}</nav>
+    <section class="about-hero">${banner}<div class="wrap"><h1>${heading}</h1></div></section>
+    <section class="about-wrap about-story">
+      <div class="about-story-text">
+        <h2>${tr(about.title)}</h2>
+        ${about.milestones.length ? `<ol>${about.milestones.map((entry) => `<li><strong>${esc(entry.year)}</strong> ${tr(entry.body)}</li>`).join("")}</ol>` : ""}
+        <h3>${tr(about.storyTitle)}</h3>
+        ${paragraphs(about.story)}
+      </div>
+      <div class="about-cube-side">
+        <div class="about-cube-stage" tabindex="0" role="group" aria-label="${t("UFCSA logo cube. Drag it or use the arrow keys to turn it.", "学联标志立方体，可拖动或用方向键旋转。")}">
+          <div class="about-cube" aria-hidden="true">
+            <div class="is-front">${logoFaces.front}</div><div class="is-left">${logoFaces.left}</div><div class="is-top">${logoFaces.top}</div>
+            <div class="is-right">${year(about.milestones[0])}</div><div class="is-back">${year(about.milestones[1])}</div><div class="is-bottom"><strong>UFCSA</strong></div>
+          </div>
         </div>
-        <div class="about-hero-photo">${photo(about, true) || `<div class="about-hero-blank" aria-hidden="true"><img src="/csa.svg" alt=""></div>`}</div>
+        <p class="about-cube-hint">${t("Go on, give it a spin", "拖一拖，转转看")}</p>
       </div>
+      ${tr(about.quote) ? `<blockquote>${tr(about.quote)}</blockquote>` : ""}
     </section>
-    <section id="about-story" class="wrap about-section about-story">
-      <div>
-        <h2>${tr(about.storyTitle)}</h2>
-        ${about.milestones.length ? `<ol class="about-milestones">${about.milestones.map((entry) =>
-          `<li><strong>${esc(entry.year)}</strong><span>${tr(entry.body)}</span></li>`).join("")}</ol>` : ""}
-      </div>
-      <div class="about-story-text">${paragraphs(about.story)}${tr(about.quote) ? `<blockquote>${tr(about.quote)}</blockquote>` : ""}</div>
-    </section>
-    ${has("board") ? `<section id="about-board" class="about-board"><div class="wrap about-section">
+    ${about.board.length ? `<section class="about-wrap about-board">
       <h2>${tr(about.boardTitle)}</h2>
-      <ul>${about.board.map((entry) => `<li>
-        <div class="about-portrait">${photo(entry) || person}</div>
+      <ul>${about.board.map((entry) => `<li data-tilt>
+        <div class="about-window"><div>${photo(entry) || person}</div></div>
         <h3>${entry.name.trim() ? esc(entry.name) : t("To be announced", "即将公布")}</h3>
         <p>${tr(entry.title)}</p></li>`).join("")}</ul>
-    </div></section>` : ""}
-    ${has("departments") ? `<section id="about-departments" class="wrap about-section about-departments">
+    </section>` : ""}
+    ${about.departments.length ? `<section class="about-departments"><div class="about-wrap">
       <h2>${tr(about.departmentsTitle)}</h2>
-      <ul>${about.departments.map((entry, i) => `<li>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${departmentIcons[i % departmentIcons.length]}"/></svg>
-        <h3>${tr(entry.title)}</h3><p>${tr(entry.body)}</p></li>`).join("")}</ul>
-    </section>` : ""}
-    ${has("clubs") ? `<section id="about-clubs" class="about-clubs"><div class="wrap about-section">
-      <div class="about-intro"><h2>${tr(about.clubsTitle)}</h2><p>${tr(about.clubsBody)}</p></div>
-      ${about.clubs.map((entry) => `<article class="about-club"><div class="about-picture">${picture(entry)}</div>
-        <div class="about-club-text"><h3>${tr(entry.title)}</h3>${paragraphs(entry.body)}</div></article>`).join("")}
-      <p class="about-more"><a class="btn" href="${contact}">${t("Ask about joining a club", "咨询加入社团")} <span aria-hidden="true">→</span></a></p>
+      <ul class="about-screen">${about.departments.map((entry) => `<li>
+        <div class="about-picture">${picture(entry)}</div>
+        <div><h3>${tr(entry.title)}</h3>${paragraphs(entry.body)}</div></li>`).join("")}</ul>
     </div></section>` : ""}
-    ${has("events") ? `<section id="about-events" class="wrap about-section about-events">
-      <div class="about-intro"><h2>${tr(about.eventsTitle)}</h2><p>${tr(about.eventsBody)}</p></div>
-      ${about.major.length ? `<h3 class="about-group">${tr(about.majorTitle)}</h3>
-      <ul class="about-major">${about.major.map((entry) => `<li>${picture(entry)}<div><h4>${tr(entry.title)}</h4>${paragraphs(entry.body)}</div></li>`).join("")}</ul>` : ""}
-      ${about.other.length ? `<h3 class="about-group">${tr(about.otherTitle)}</h3>
-      <ul class="about-other">${about.other.map((entry) => `<li><div class="about-picture">${picture(entry)}</div><h4>${tr(entry.title)}</h4>${paragraphs(entry.body)}</li>`).join("")}</ul>` : ""}
+    ${about.clubs.length ? `<section class="about-wrap about-clubs">
+      <h2>${tr(about.clubsTitle)}</h2><p class="about-note">${tr(about.clubsBody)}</p>
+      ${about.clubs.map((entry, i) => `${i ? `<svg class="about-thread" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M20 0C20 70 80 30 80 100"/></svg>` : ""}
+      <article class="about-club"><div class="about-picture" data-tilt>${picture(entry)}</div>
+        <div><h3>${tr(entry.title)}</h3>${paragraphs(entry.body)}</div></article>`).join("")}
+      <a class="about-ask" href="${contact}">${t("Ask about joining a club", "咨询加入社团")} <span aria-hidden="true">→</span></a>
     </section>` : ""}
+    ${about.major.length || about.other.length ? `<section class="about-events"><div class="about-wrap">
+      <h2>${tr(about.eventsTitle)}</h2><div class="about-note">${paragraphs(about.eventsBody)}</div>
+      ${about.major.length ? `<h3>${tr(about.majorTitle)}</h3>
+      <ul class="about-fan${about.major.length > 6 ? " is-wrapped" : ""}">${about.major.map((entry, i) => `<li style="--turn:${i - middle};--drop:${(i - middle) ** 2}">
+        <button type="button" aria-haspopup="dialog" data-about-event="major-${i}"><span class="about-picture">${picture(entry)}</span><strong>${tr(entry.title)}</strong><span>${tr(entry.body)}</span></button></li>`).join("")}</ul>` : ""}
+      ${about.other.length ? `<div class="about-other"><h3>${tr(about.otherTitle)}</h3>
+      <ul>${about.other.map((entry, i) => `<li><button type="button" aria-haspopup="dialog" data-about-event="other-${i}">
+        <span class="about-picture">${picture(entry)}</span><strong>${tr(entry.title)}</strong><span>${tr(entry.body)}</span><b aria-hidden="true">→</b></button></li>`).join("")}</ul></div>` : ""}
+    </div></section>` : ""}
   </div>`;
+}
+
+export function bindAbout(root, data, { lang, tr, esc, photo }) {
+  const zh = lang === "zh";
+  const t = (en, cn) => zh ? cn : en;
+  const about = aboutPageFor(data);
+  for (const button of root.querySelectorAll("[data-about-event]")) button.onclick = () => {
+    const [list, index] = button.dataset.aboutEvent.split("-");
+    const entry = about[list][index];
+    const text = tr(entry.details) || tr(entry.body);
+    const dialog = document.createElement("dialog");
+    dialog.className = "about-dialog";
+    dialog.setAttribute("aria-labelledby", "about-event-name");
+    dialog.innerHTML = `<button type="button" aria-label="${t("Close", "关闭")}">×</button>
+      ${photo(entry)}
+      <div><h2 id="about-event-name">${tr(entry.title)}</h2>
+      ${tr(entry.when) ? `<p class="about-when">${tr(entry.when)}</p>` : ""}
+      ${text.split(/\n+/).filter((line) => line.trim()).map((line) => `<p>${line}</p>`).join("")}
+      ${/^https:\/\//i.test(entry.link || "") ? `<a class="btn" href="${esc(entry.link)}" target="_blank" rel="noopener noreferrer">${t("Learn more", "了解更多")} <span aria-hidden="true">↗</span></a>` : ""}</div>`;
+    dialog.querySelector("button").onclick = () => dialog.close();
+    dialog.onclick = (event) => { if (event.target === dialog) dialog.close(); };
+    dialog.onclose = () => dialog.remove();
+    root.append(dialog);
+    dialog.showModal();
+  };
+
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!still && matchMedia("(hover: hover)").matches) for (const card of root.querySelectorAll("[data-tilt]")) {
+    card.onpointermove = (event) => {
+      const box = card.getBoundingClientRect();
+      card.style.setProperty("--tilt-y", ((event.clientX - box.left) / box.width - .5) * 26 + "deg");
+      card.style.setProperty("--tilt-x", (.5 - (event.clientY - box.top) / box.height) * 26 + "deg");
+    };
+    card.onpointerleave = () => { card.style.removeProperty("--tilt-x"); card.style.removeProperty("--tilt-y"); };
+  }
+  bindCube(root.querySelector(".about-cube-stage"), still);
+}
+
+// Rests in the logo's own angle. It can be thrown, and settles back after a while.
+function bindCube(stage, still) {
+  if (!stage) return;
+  const cube = stage.firstElementChild;
+  const rest = { x: -35.26, y: 45 };
+  let x = rest.x, y = rest.y, speedX = 0, speedY = 0, drag, frame, released = 0;
+  const draw = () => { cube.style.transform = `rotateX(${x}deg) rotateY(${y}deg)`; };
+  const run = () => { frame ||= requestAnimationFrame(step); };
+  function step(now) {
+    frame = 0;
+    if (!stage.isConnected) return;
+    if (!drag) {
+      x = Math.max(-90, Math.min(90, x + speedX));
+      y += speedY;
+      speedX *= .95;
+      speedY *= .95;
+      if (now - released > 2500) {
+        // The nearest full turn, so it never unwinds.
+        const home = rest.y + Math.round((y - rest.y) / 360) * 360;
+        x += (rest.x - x) * .05;
+        y += (home - y) * .05;
+        if (Math.abs(x - rest.x) + Math.abs(y - home) < .05) { ({ x, y } = rest); return draw(); }
+      }
+    }
+    draw();
+    run();
+  }
+  const turn = (dx, dy) => {
+    if (still) { x = Math.max(-90, Math.min(90, x - dy)); y += dx; return draw(); }
+    speedX = -dy / 8;
+    speedY = dx / 8;
+    released = performance.now();
+    run();
+  };
+  stage.onpointerdown = (event) => {
+    if (event.button) return;
+    drag = { x: event.clientX, y: event.clientY };
+    speedX = speedY = 0;
+    stage.setPointerCapture(event.pointerId);
+  };
+  stage.onpointermove = (event) => {
+    if (!drag) return;
+    speedY = (event.clientX - drag.x) * .5;
+    speedX = -(event.clientY - drag.y) * .5;
+    x = Math.max(-90, Math.min(90, x + speedX));
+    y += speedY;
+    drag = { x: event.clientX, y: event.clientY };
+    draw();
+  };
+  stage.onpointerup = stage.onpointercancel = () => {
+    if (!drag) return;
+    drag = undefined;
+    released = performance.now();
+    if (still) speedX = speedY = 0;
+    else run();
+  };
+  stage.onkeydown = (event) => {
+    const move = { ArrowLeft: [-45, 0], ArrowRight: [45, 0], ArrowUp: [0, -30], ArrowDown: [0, 30] }[event.key];
+    if (!move) return;
+    event.preventDefault();
+    turn(...move);
+  };
+  draw();
+  // One turn when it first comes into view shows that it moves.
+  if (!still) new IntersectionObserver((entries, observer) => {
+    if (!entries.some((entry) => entry.isIntersecting)) return;
+    observer.disconnect();
+    speedY = 14;
+    released = performance.now() - 1200;
+    run();
+  }, { threshold: .6 }).observe(stage);
 }
