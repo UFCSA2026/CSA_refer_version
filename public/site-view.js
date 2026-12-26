@@ -89,6 +89,7 @@ export function showSite(data, options) {
   };
   if (admin) return;
   const main = $("main");
+  main.classList.toggle("about-page", page?.slug === "about");
   if (!hydrate) main.innerHTML = view.main;
   view.bind?.(main);
 }
@@ -189,10 +190,39 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     if (!block) return false;
     if (!page && block.id === "directory") return !sponsors.hidden;
     return !block.hidden || (!page && block.id === "events");
-  })
-    .map((block) => block.type === "builtin" ? builtinBlock(block) : contentBlock(block)).join("");
+  }).map((block) => block.type === "builtin" ? builtinBlock(block) : contentBlock(block)).join("")
+    + (page?.slug === "about" ? aboutSections() : "");
 
   return { header, footer, main, bind };
+
+  function aboutSections() {
+    const contact = (subject) => `mailto:${esc(data.email)}?subject=${encodeURIComponent(subject)}`;
+    return `
+      <section class="wrap block about-structure" aria-label="${t("Departments, Board, and affiliated student organizations", "部门、理事会及关联学生组织")}">
+        <div class="about-info-grid">
+          <article class="about-info-card">
+            <div class="label">${t("Get involved", "参与其中")}</div>
+            <h2>${t("Departments", "部门")}</h2>
+            <p>${t("Department names and details will be added here once verified.",
+              "各部门名称及相关信息将在核实后补充。")}</p>
+            <a href="${contact("UFCSA volunteer opportunities")}">${t("Ask about volunteering", "咨询志愿活动")} <span aria-hidden="true">→</span></a>
+          </article>
+          <article class="about-info-card">
+            <div class="label">${t("Student leadership", "学生组织")}</div>
+            <h2>${t("Board", "理事会")}</h2>
+            <p>${t("Current Board names and details will be added here when confirmed.",
+              "现任理事会成员姓名及相关信息将在核实后补充。")}</p>
+            <a href="${contact("UFCSA board")}">${t("Contact the board", "联系理事会")} <span aria-hidden="true">→</span></a>
+          </article>
+          <article class="about-info-card">
+            <div class="label">${t("Student organizations", "学生组织")}</div>
+            <h2>${t("Affiliated Student Organizations", "关联学生组织")}</h2>
+            <p>${t("Verified names and details of affiliated student organizations will be added here when available. No organizations are listed here yet.",
+              "经核实的关联学生组织名称及介绍将在此补充；目前本页面尚未列出相关组织。")}</p>
+          </article>
+        </div>
+      </section>`;
+  }
 
   function bind(main) {
     bindCalendar(main, calendar, lang, images);
