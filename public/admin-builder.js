@@ -1067,7 +1067,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       bilingual(settings, "events", t("Event support", "活动支持"), true, sponsorDefaults.events),
     );
     const intro = node("p", "search-help", inEditor
-      ? t("Home and Sponsor share these partners. Tick where each one shows.", "首页和合作伙伴页共用这些合作伙伴。勾选每个伙伴的展示位置。")
+      ? t("Home and Partners share these partners. Tick where each one shows.", "首页和合作伙伴页共用这些合作伙伴。勾选每个伙伴的展示位置。")
       : t("Tick where each partner shows. Headings and other text are in Edit website. Publish site applies all changes in the shared website draft.",
         "勾选每个合作伙伴的展示位置。标题等文字请在“编辑网站”中修改。发布网站会应用共享草稿中的所有更改。"));
     box.append(intro, toolbar, filters, grid);

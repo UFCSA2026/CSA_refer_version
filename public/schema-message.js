@@ -114,7 +114,7 @@ export function describeProblem(data, problem, lang = "en") {
     } else if (["hero", "about", "join", "partners", "homePage", "poster", "wheelPhoto", "search", "suborgs"].includes(key) && i < path.length - 1) {
       step();
       const names = { hero: ["Home banner", "首页横幅"], about: ["About Us", "关于我们"], join: ["Join Us", "加入我们"],
-        partners: ["Sponsor page cover", "赞助页封面"], homePage: ["Home page settings", "首页设置"], poster: ["poster", "海报"],
+        partners: ["Partners page cover", "合作伙伴页封面"], homePage: ["Home page settings", "首页设置"], poster: ["poster", "海报"],
         wheelPhoto: ["gallery wheel picture", "相册转盘图片"], search: ["search appearance", "搜索外观"], suborgs: ["sub-organizations", "下属组织"] };
       place.push(pick(names[key]));
     } else break;

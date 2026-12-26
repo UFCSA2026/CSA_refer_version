@@ -189,7 +189,7 @@ for (const text of order) {
   last = index;
 }
 assert.doesNotMatch(home, /Explore UFCSA|id="programs"/);
-// The home page has no sponsor button; the Sponsor page keeps its own.
+// The home page has no sponsor button; the Partners page keeps its own.
 assert.doesNotMatch(home, /partner-contact|Become a sponsor/);
 assert.match(await markup("/en/sponsor"), /partner-contact[^>]*data-partner-form>Become a sponsor/);
 for (const id of ["wechat-open", "wechat-official", "rednotes-open"]) assert(home.includes(`data-social="${id}"`));
