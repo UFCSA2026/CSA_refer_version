@@ -111,7 +111,7 @@ const calendar = (value) => fields(value, {
 function section(value, home) {
   if (!isRecord(value)) return false;
   if (value.type === "builtin") {
-    const customTitle = ["events", "directory"].includes(value.id) ? { title: pair } : {};
+    const customTitle = ["events", "directory", "involve"].includes(value.id) ? { title: pair } : {};
     if (value.id === "directory") customTitle.suborgs = directoryItem;
     if (value.id === "partners") customTitle.counts = values => Array.isArray(values) && values.length === 3 &&
       values.every(n => Number.isSafeInteger(n) && n >= 0 && n <= 99999);
@@ -152,7 +152,8 @@ function layout(value) {
   }, { search, ...(item?.slug === "events" && { calendar }) });
   return fields(value, {
     home: (blocks) => arrayOf(blocks, 32, (block) => section(block, true)) && unique(blocks, "id") &&
-      Object.keys(homeSections).every((id) => blocks.some((block) => block.id === id && block.type === "builtin") ||
+      // Sites saved before the Get involved section don't have it yet; layoutFor adds it.
+      Object.keys(homeSections).every((id) => id === "involve" || blocks.some((block) => block.id === id && block.type === "builtin") ||
         note({ reason: "missing-section", section: id })),
     pages: (pages) => arrayOf(pages, 24, page) && unique(pages, "id") && unique(pages, "slug"),
   });

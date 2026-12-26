@@ -2021,7 +2021,7 @@ button.timeline-item:hover { background: #eff5ff; }
 }
 
 /* Home section headings share one scale. Keep the hero and dialog titles separate. */
-main:has(> #top) > :is(.event-calendar, .partner-showcase, #join, #partners, .content-block) h2:not(dialog h2) {
+main:has(> #top) > :is(.event-calendar, .partner-showcase, #join, #partners, #involve, .content-block) h2:not(dialog h2) {
   font-size: clamp(27px, 2.7vw, 38px);
   line-height: 1.15;
 }
@@ -2606,4 +2606,64 @@ dialog.check-in-preview {
 }
 @media (max-width: 360px) {
   .campus-banner:lang(en) a span { display: none; }
+}
+
+/* Home: social media accounts and ways to get involved */
+.home-social, .home-involve { padding-block: clamp(36px, 4.4vw, 64px); text-align: center; }
+.home-social ul {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.home-social :is(a, button) {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  min-height: 150px;
+  padding: 20px 12px;
+  color: white;
+  border: 1px solid #ffffff38;
+  border-radius: 14px;
+  background: #ffffff0d;
+}
+.home-social :is(a, button):is(:hover, :focus-visible) { border-color: #ffae83; background: #ffffff1c; }
+.home-social svg { display: block; width: 38px; height: 38px; margin-bottom: 8px; }
+.home-social strong { font-size: 17px; line-height: 1.3; }
+.home-social small { color: #c4d7ef; font-size: 14px; letter-spacing: normal; text-transform: none; }
+.involve-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 28px;
+  text-align: left;
+}
+.involve-cards a {
+  display: flex;
+  flex-direction: column;
+  padding: 24px;
+  color: var(--blue);
+  background: white;
+  border: 1px solid #09285a24;
+  border-radius: 14px;
+}
+.involve-cards a:is(:hover, :focus-visible) { border-color: var(--orange); }
+.involve-cards svg { width: 30px; height: 30px; }
+.involve-cards h3 { margin: 14px 0 6px; font-size: 20px; line-height: 1.3; }
+.involve-cards p { margin: 0 0 16px; color: #405571; font-size: 16px; line-height: 1.5; }
+.involve-cards a > span { margin-top: auto; font-size: 15px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 920px) {
+  .home-social ul, .involve-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 580px) {
+  .home-social ul { gap: 12px; }
+  .home-social :is(a, button) { min-height: 132px; padding: 16px 8px; }
+  .home-social strong { font-size: 15px; }
+  .involve-cards { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .involve-cards a { padding: 18px 20px; }
 }

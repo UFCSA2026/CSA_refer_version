@@ -180,7 +180,7 @@ for (const invalid of [0, 1, 5.5, 61, "5"]) {
 delete saved.items[0].hidden;
 delete saved.items[0].linkLabel;
 for (const key of Object.keys(settings)) delete saved[key];
-const order = ['id="top"', "Upcoming Events", "Gallery", "Annual Partners", "More Partners", "Become a sponsor", "Join our community", "Partner with us", "partner-stats"];
+const order = ['id="top"', "Upcoming Events", "Gallery", "Annual Partners", "More Partners", "Partner with us", "partner-stats", "Join our community", "Get involved"];
 let last = -1;
 for (const text of order) {
   const index = home.indexOf(text);
@@ -188,6 +188,26 @@ for (const text of order) {
   last = index;
 }
 assert.doesNotMatch(home, /Explore UFCSA|id="programs"/);
+// The home page has no sponsor button; the Sponsor page keeps its own.
+assert.doesNotMatch(home, /partner-contact|Become a sponsor/);
+assert.match(await markup("/en/sponsor"), /partner-contact[^>]*>Become a sponsor/);
+for (const id of ["wechat-open", "wechat-official", "rednotes-open"]) assert(home.includes(`data-social="${id}"`));
+assert.match(await markup("/en/contact"), /id="join".*Email us/s);
+{
+  // Older layouts move Partner with us up once. A saved order is then left alone.
+  const block = (id) => ({ id, type: "builtin", hidden: id === "join" });
+  const ids = (home) => layoutFor({ layout: { home, pages: [] } }).home.map((item) => item.id);
+  const old = ["hero", "events", "directory", "about", "join", "partners"].map(block);
+  assert.deepEqual(ids(old), ["hero", "events", "directory", "about", "partners", "join", "involve"]);
+  assert.equal(old.length, 6, "the saved layout itself isn't changed");
+  const chosen = ["hero", "involve", "join", "partners", "events", "directory", "about"].map(block);
+  assert.deepEqual(ids(chosen), chosen.map((item) => item.id));
+  const { layout } = data;
+  data.layout = { ...layout, home: old };
+  assert(valid(data), "sites saved before the new section stay valid");
+  data.layout = layout;
+  assert(valid(data));
+}
 assert.doesNotMatch(home, /id="(about|conference|gator-games|stem-connect|interns|career-team|web-dev|sports)"/);
 assert.match(await markup("/en/resources"), /id="sports"/);
 assert.match(await markup("/en/about"), /id="about"/);

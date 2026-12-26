@@ -1,4 +1,4 @@
-import { annualTitle, contactLink, homeBlocks, mapLink, partnerBackground, sponsorDefaults, partnerList, partnerStats, newSponsors, layoutFor, pageUrl, sharedSection, rednoteUrl, socialName } from "./layout.js";
+import { annualTitle, contactLink, homeBlocks, homeSections, mapLink, partnerBackground, sponsorDefaults, partnerList, partnerStats, newSponsors, layoutFor, pageUrl, sharedSection, rednoteUrl, socialName } from "./layout.js";
 import { groupedResources } from "./resource-groups.js";
 import { campusShortcuts, studentIcon } from "./student-resources.js";
 import { searchSettings, siteName } from "./search-settings.js";
@@ -17,6 +17,28 @@ const logo = `<img src="/csa.svg" alt="" />
       <text x="118" y="289" textLength="720" lengthAdjust="spacingAndGlyphs" font-size="49" letter-spacing="5">UNIVERSITY OF FLORIDA</text>
     </g>
   </svg>`;
+
+// Used in the footer and in Join our community.
+const socialIcons = {
+  instagram: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <rect x="2" y="2" width="20" height="20" rx="6"/>
+      <circle cx="12" cy="12" r="4.6"/>
+      <circle cx="17.7" cy="6.3" r="1.25" fill="currentColor" stroke="none"/>
+    </svg>`,
+  wechat: `<svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M9.3 16.3a10 10 0 0 1-3.8-.7l-3.3 1.7.9-3A6.5 6.5 0 0 1 .4 9.1c0-4 4-7.2 8.9-7.2 4.5 0 8.2 2.7 8.8 6.2-5.1-.7-9.6 2.8-8.8 8.2Z"/>
+      <path d="M23.7 15c0-3.3-3.1-6-6.9-6s-6.8 2.7-6.8 6 3 5.9 6.8 5.9c1 0 2-.2 2.9-.5l2.7 1.6-.7-2.6a5.7 5.7 0 0 0 2-4.4Z"/>
+      <g fill="var(--blue)"><circle cx="6" cy="7" r="1.1"/><circle cx="12" cy="7" r="1.1"/><circle cx="14.5" cy="13.5" r=".9"/><circle cx="19.3" cy="13.5" r=".9"/></g>
+    </svg>`,
+  official: `<svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <circle cx="12" cy="12" r="10.5"/>
+      <path fill="var(--blue)" d="M5 12a4 4 0 0 1 4-4h2v2H9a2 2 0 1 0 2 2 4 4 0 1 1 4 4h-2v-2h2a2 2 0 1 0-2-2 4 4 0 0 1-8 0Z"/>
+    </svg>`,
+  rednote: `<svg width="23" height="23" viewBox="0 0 36 36" aria-hidden="true">
+      <rect width="36" height="36" rx="9" fill="#ff2442"/>
+      <path fill="none" stroke="white" stroke-width="1.9" stroke-linejoin="round" d="M7 12v11H5M4 15l-1 6m7-6 1 6m5-9-3 5h3m1-2-4 6h4m-5 3 5-1m1-9h5m-2.5 0v9M17 23h7m0-9h6v4m-7 0h10v5h-3m-4-11v13m6-12v2"/>
+    </svg>`,
+};
 
 const validHttps = (value) => typeof value === "string" && /^https:\/\//i.test(value);
 
@@ -124,33 +146,19 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
       <a href="mailto:${esc(data.email)}">${esc(data.email)}</a>
       <a class="footer-instagram" href="${esc(data.instagram)}" target="_blank" rel="noopener noreferrer"
         aria-label="${t("UFCSA on Instagram (opens in a new tab)", "UFCSA 的 Instagram（在新标签页打开）")}">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <rect x="2" y="2" width="20" height="20" rx="6"/>
-          <circle cx="12" cy="12" r="4.6"/>
-          <circle cx="17.7" cy="6.3" r="1.25" fill="currentColor" stroke="none"/>
-        </svg>
+        ${socialIcons.instagram}
         Instagram <span class="arrow" aria-hidden="true">→</span>
       </a>
       <button id="wechat-open" type="button" aria-haspopup="dialog" class="social-link">
-        <svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d="M9.3 16.3a10 10 0 0 1-3.8-.7l-3.3 1.7.9-3A6.5 6.5 0 0 1 .4 9.1c0-4 4-7.2 8.9-7.2 4.5 0 8.2 2.7 8.8 6.2-5.1-.7-9.6 2.8-8.8 8.2Z"/>
-          <path d="M23.7 15c0-3.3-3.1-6-6.9-6s-6.8 2.7-6.8 6 3 5.9 6.8 5.9c1 0 2-.2 2.9-.5l2.7 1.6-.7-2.6a5.7 5.7 0 0 0 2-4.4Z"/>
-          <g fill="var(--blue)"><circle cx="6" cy="7" r="1.1"/><circle cx="12" cy="7" r="1.1"/><circle cx="14.5" cy="13.5" r=".9"/><circle cx="19.3" cy="13.5" r=".9"/></g>
-        </svg>
+        ${socialIcons.wechat}
         ${t("WeChat", "微信")}
       </button>
       <button id="wechat-official" type="button" aria-haspopup="dialog" class="social-link">
-        <svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <circle cx="12" cy="12" r="10.5"/>
-          <path fill="var(--blue)" d="M5 12a4 4 0 0 1 4-4h2v2H9a2 2 0 1 0 2 2 4 4 0 1 1 4 4h-2v-2h2a2 2 0 1 0-2-2 4 4 0 0 1-8 0Z"/>
-        </svg>
+        ${socialIcons.official}
         ${t("WeChat Official Account", "微信公众号")}
       </button>
       <button id="rednotes-open" type="button" aria-haspopup="dialog" class="social-link">
-        <svg width="23" height="23" viewBox="0 0 36 36" aria-hidden="true">
-          <rect width="36" height="36" rx="9" fill="#ff2442"/>
-          <path fill="none" stroke="white" stroke-width="1.9" stroke-linejoin="round" d="M7 12v11H5M4 15l-1 6m7-6 1 6m5-9-3 5h3m1-2-4 6h4m-5 3 5-1m1-9h5m-2.5 0v9M17 23h7m0-9h6v4m-7 0h10v5h-3m-4-11v13m6-12v2"/>
-        </svg>
+        ${socialIcons.rednote}
         ${t("RedNote", "小红书")}
       </button>
     </section>
@@ -241,6 +249,9 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     for (const link of main.querySelectorAll('.resource-action[href^="#"]')) {
       link.onclick = () => { document.getElementById(link.hash.slice(1)).open = true; };
     }
+    for (const button of main.querySelectorAll("[data-social]")) {
+      button.onclick = () => document.getElementById(button.dataset.social)?.click();
+    }
     $("#search")?.addEventListener("input", filterDirectory);
     bindHero(0);
     if (selected) {
@@ -270,6 +281,9 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
       <div class="label">${t("Campus life", "校园生活")}</div>
       <div class="row"><h2>${block.title ? tr(block.title) : t("Signature Events", "特色活动")}</h2><a href="${page ? csaEventsUrl : pageUrl(lang, { slug: "events" })}">${t("Event updates", "活动动态")} <span class="arrow" aria-hidden="true">→</span></a></div>${imageCards(id, signature)}</section>`;
     if (id === "directory") return page ? directory(block, marker) : sponsorSection(marker);
+    if (id === "involve") return involveSection(block, marker);
+    // The Contact page keeps the introduction and email button of this section.
+    if (!page && id === "join") return socialSection(data.join, marker);
     const item = data[id];
     const joinLink = id === "about" && visible.has("join");
     const link = joinLink ? pageUrl(lang, { slug: "contact" }) : "mailto:" + esc(data.email) + "?subject=" + encodeURIComponent(item.title[+zh]);
@@ -280,6 +294,41 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     if (id === "partners" && page?.slug === "sponsor") return sponsorPage(item, marker, stats);
     return `<section id="${id}" ${marker}><div class="wrap block split">${photo(item)}<div><h2>${tr(item.title)}</h2><p>${tr(item.body)}</p>
       <a class="btn" href="${link}">${joinLink ? t("Get involved", "参与活动") : t("Email us", "发送邮件")} <span class="arrow" aria-hidden="true">→</span></a></div></div>${stats}</section>`;
+  }
+
+  function socialSection(item, marker) {
+    const handle = /^https:\/\/(?:www\.)?instagram\.com\/([\w.]+)/i.exec(data.instagram)?.[1];
+    const text = (icon, name, note) => `<span class="social-icon" aria-hidden="true">${socialIcons[icon]}</span>
+      <strong>${name}</strong><small>${note}</small>`;
+    // These open the same QR cards as the footer.
+    const card = (target, icon, name, note) =>
+      `<li><button type="button" aria-haspopup="dialog" data-social="${target}">${text(icon, name, note)}</button></li>`;
+    return `<section id="join" ${marker}><div class="wrap block home-social">
+      <h2>${tr(item.title)}</h2>
+      <ul>
+        <li><a href="${esc(data.instagram)}" target="_blank" rel="noopener noreferrer">${text("instagram", "Instagram", handle ? "@" + esc(handle) : t("Open profile", "打开主页"))}</a></li>
+        ${card("wechat-open", "wechat", t("WeChat", "微信"), "UF_CSA")}
+        ${card("wechat-official", "official", t("WeChat Official Account", "微信公众号"), t("Scan the QR code", "扫码关注"))}
+        ${card("rednotes-open", "rednote", t("RedNote", "小红书"), "UFCSA2026")}
+      </ul></div></section>`;
+  }
+
+  function involveSection(block, marker) {
+    const cards = [
+      ["book", t("New to UF?", "刚到佛大？"), t("Follow the checklist for your first week on campus.", "跟着清单，安排好开学第一周。"),
+        t("Open the guide", "打开指南"), "/first-week?lang=" + lang],
+      ["people", t("Find a mentor", "寻找导师"), t("Ask another student about classes and life in Gainesville.", "和学长学姐聊聊选课和在盖城的生活。"),
+        t("See the program", "了解项目"), pageUrl(lang, { slug: "resources" }) + "#mentor-mentee"],
+      ["checkin", t("Volunteer with us", "成为志愿者"), t("Perform, work backstage or help plan an event.", "上台表演、参与幕后，或一起策划活动。"),
+        t("Email us", "发送邮件"), `mailto:${esc(data.email)}?subject=${encodeURIComponent(t("Volunteering with UFCSA", "UFCSA 志愿者"))}`],
+      ["forum", t("Ask the community", "问问大家"), t("Post a question or share a resource in the forum.", "在论坛提问，或分享实用资源。"),
+        t("Visit the forum", "前往论坛"), pageUrl(lang, { slug: "forum" })],
+    ];
+    return `<section id="involve" ${marker}><div class="wrap block home-involve">
+      <h2>${tr(block.title || homeSections.involve)}</h2>
+      <div class="involve-cards">${cards.map(([icon, title, body, action, href]) => `<a href="${href}">
+        ${studentIcon(icon)}<h3>${title}</h3><p>${body}</p><span>${action} <span aria-hidden="true">→</span></span></a>`).join("")}</div>
+    </div></section>`;
   }
 
   function sponsorPage(item, marker, stats) {
@@ -334,7 +383,6 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
       ${more ? `<div class="partner-window"><div class="partner-track"><div class="partner-logos">${more}</div></div></div>`
         : `<p>${t("We welcome partnerships with local businesses and campus organizations.", "欢迎本地商家和校园组织与我们合作。")}</p>`}
       ` : ""}
-      ${page ? "" : `<button type="button" class="btn partner-contact" aria-haspopup="dialog">${tr(sponsors.action)} <span aria-hidden="true">→</span></button>`}
     </section>`;
   }
 

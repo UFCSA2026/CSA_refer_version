@@ -592,12 +592,17 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     const content = node("div", "builder-fields");
     inspector.append(content);
     if (entry.type === "builtin") {
-      if (entry.id === "events" || entry.id === "directory") {
+      if (entry.id === "involve") {
+        content.append(bilingual(entry, "title", "Section title", false, homeSections.involve),
+          node("p", "search-help", "Four cards link to the first-week guide, mentoring, volunteering by email and the forum."));
+      } else if (entry.id === "events" || entry.id === "directory") {
         const defaults = entry.id === "events" ? homeSections.events : ["Find what you need", "查找所需资源"];
         content.append(bilingual(entry, "title", "Section title", false, defaults));
         content.append(entry.id === "events" ? collection(draft.events, "events", 60) : collection(draft.directory, "directory", 80));
       } else {
         const feature = draft[entry.id];
+        if (!pageId && entry.id === "join") content.append(node("p", "search-help",
+          "The home page shows this title and your social media accounts. The description and photo appear on the Contact page. Edit the links under Footer & links."));
         content.append(bilingual(feature, "title", "Title"), bilingual(feature, "body", "Description", true), photoField(feature));
         if (entry.id === "partners") {
           content.append(node("h3", "", "Partner statistics"));
@@ -971,7 +976,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       }),
       bilingual(settings, "platinumTitle", t("Annual Partners heading", "年度合作伙伴标题"), false, annualTitle(settings), draw),
       bilingual(settings, "moreTitle", t("More Partners heading", "更多合作伙伴标题"), false, sponsorDefaults.moreTitle, draw),
-      bilingual(settings, "action", t("Button text", "按钮文字"), false, sponsorDefaults.action),
+      bilingual(settings, "action", t("Sponsor page button text", "赞助页按钮文字"), false, sponsorDefaults.action),
       bilingual(settings, "contact", t("Contact message", "联系说明"), true, sponsorDefaults.contact),
       field(t("Contact email (defaults to site email)", "联系邮箱（默认使用网站邮箱）"), settings.email, (value) => { settings.email = value.trim(); },
         { type: "email", placeholder: draft.email }),

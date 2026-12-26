@@ -15,6 +15,7 @@ const icons = {
   housing: '<path d="m2 11 10-9 10 9m-17-2v12h14V9m-10 12v-8h6v8"/>',
   dining: '<path d="M4 2v6q0 4 3.5 4T11 8V2M7.5 2v20M20 2c-4 2-5 7-5 12h5m0-12v20"/>',
   checkin: '<path d="M4 3h16v18H4zM9 3v3h6V3M8 13l3 3 5-6"/>',
+  forum: '<path d="M3 4h18v13H11l-5 4v-4H3zM8 9h8m-8 4h5"/>',
   people: '<circle cx="9" cy="8" r="4"/><path d="M2 21v-2c0-6 14-6 14 0v2m0-17a4 4 0 0 1 0 8m2 3c3 0 4 2 4 4v2"/>',
 };
 

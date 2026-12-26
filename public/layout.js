@@ -5,9 +5,21 @@ export const homeSections = {
   events: ["Signature Events", "特色活动"],
   directory: ["Programs & Resources", "项目和资源"],
   about: ["About Us", "关于我们"],
-  join: ["Join Us", "加入我们"],
   partners: ["Sponsors", "合作赞助"],
+  join: ["Join Us", "加入我们"],
+  involve: ["Get involved", "参与进来"],
 };
+
+// Layouts saved before the Get involved section kept Partner with us below Join our
+// community. Move it up once and add the new section; later saves keep their own order.
+function upgradeHome(home) {
+  if (home.some((block) => block.id === "involve") || home.length >= 32) return home;
+  const next = [...home];
+  const at = (id) => next.findIndex((block) => block.id === id);
+  if (at("partners") > at("join") && at("join") >= 0) next.splice(at("join"), 0, next.splice(at("partners"), 1)[0]);
+  next.splice(at("join") >= 0 ? at("join") + 1 : next.length, 0, { id: "involve", type: "builtin", hidden: false });
+  return next;
+}
 
 export const sectionTemplates = {
   story: { name: ["Text & image", "图文介绍"], hint: ["Tell a story or make an announcement.", "介绍故事或发布公告。"] },
@@ -55,7 +67,7 @@ export const sharedSection = (slug) => sitePages.find(([key]) => key === slug)?.
 
 export function layoutFor(data) {
   return {
-    home: data.layout?.home ?? Object.keys(homeSections).map((id) => ({ id, type: "builtin", hidden: false })),
+    home: data.layout?.home ? upgradeHome(data.layout.home) : Object.keys(homeSections).map((id) => ({ id, type: "builtin", hidden: false })),
     pages: sitePages.map(([slug, en, zh], i) => {
       const saved = data.layout?.pages.find((page) => page.slug === slug);
       return { id: "p-" + String(i + 1).padStart(8, "0"), slug, nav: true,
