@@ -117,30 +117,67 @@ nav .active .nav-indicator {
     from { opacity: 0; transform: translateY(4px); }
   }
 }
-/* Student Hub in the middle of the menu: the kite rests by the house and flies on hover. */
+/* Student Hub in the middle of the menu: on hover an alligator walks past and birds fly over. */
 nav .nav-hub { display: block; }
-.hub-icon { display: block; width: 88px; height: 58px; overflow: visible; }
-.hub-sign { fill: #c43e0c; stroke: #fff; stroke-width: 1; }
-.hub-name { fill: #fff; font-weight: 800; text-anchor: middle; dominant-baseline: central; }
-.hub-string, .hub-tail, .hub-spars { fill: none; stroke: #09285a; stroke-width: 1.1; stroke-linecap: round; }
-.hub-tail { stroke: #f05418; stroke-width: 1.8; }
-.hub-spars { stroke: #ffd9c6; }
-.hub-window { fill: #c9d8ec; transition: fill .3s; }
-.hub-kite, .hub-sway { transform-origin: 79px 42px; }
-.hub-kite { transform: rotate(52deg) scale(.42); transition: transform .7s cubic-bezier(.3, 1.5, .5, 1); }
-.nav-hub:is(:hover, :focus-visible, .active) .hub-kite { transform: scale(.86); }
-.nav-hub:is(:hover, :focus-visible, .active) .hub-window { fill: #ffc24d; }
 nav .nav-hub .nav-indicator { bottom: -8px; }
-@media (max-width: 1150px) { .hub-icon { width: 114px; height: 75px; } }
-@media (hover: none) { .hub-kite { transform: scale(.86); } }
+.hub-icon { display: block; width: 88px; height: 58px; overflow: visible; }
+.hub-name { fill: #ffe0a0; font-weight: 800; text-anchor: middle; dominant-baseline: central; }
+.hub-window { fill: #dbe5f1; transition: fill .3s; }
+.nav-hub:is(:hover, :focus-visible, .active) .hub-window { fill: #ffc24d; }
+.hub-bird { fill: #24508f; }
+.hub-bird-1 { transform: translate(77px, 1px); }
+.hub-bird-2 { transform: translate(-3px, 9px) scale(.75); }
+.hub-gator { transform: translate(66px, 58px); }
+.hub-legs { fill: none; stroke: #4fae45; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transform-box: fill-box; transform-origin: 50% 0; }
+.hub-legs-far { stroke: #35822f; }
 @media (min-width: 1151px) { nav .nav-hub { margin-inline: 14px; } }
+@media (max-width: 1150px) { .hub-icon { width: 114px; height: 75px; } }
 @media (prefers-reduced-motion: no-preference) {
-  .nav-hub:is(:hover, :focus-visible) .hub-sway { animation: hub-sway 1.9s ease-in-out .35s infinite alternate; }
-  .nav-hub:is(:hover, :focus-visible) .hub-tail { transform-origin: 103px 26px; animation: hub-tail .45s ease-in-out infinite alternate; }
-  @keyframes hub-sway { 0% { transform: none; } 35% { transform: rotate(-13deg) scale(1.07); } 70% { transform: rotate(9deg) scale(.95); } 100% { transform: rotate(-6deg) scale(1.1); } }
-  @keyframes hub-tail { from { transform: rotate(-14deg); } to { transform: rotate(16deg); } }
+  .nav-hub:is(:hover, :focus-visible) {
+    .hub-gator { animation: hub-walk 4.2s linear infinite; }
+    .hub-legs { animation: hub-step .24s ease-in-out infinite alternate; }
+    .hub-legs-far { animation-direction: alternate-reverse; }
+    .hub-bird-1 { animation: hub-fly 2.8s linear infinite; }
+    .hub-bird-2 { animation: hub-fly-low 3.6s linear infinite; }
+    .hub-wing { animation: hub-flap .17s ease-in-out infinite alternate; }
+  }
+  /* Touch screens have no hover, so the open menu plays it. */
+  @media (hover: none) and (max-width: 1150px) {
+    .hub-gator { animation: hub-walk 4.2s linear infinite; }
+    .hub-legs { animation: hub-step .24s ease-in-out infinite alternate; }
+    .hub-legs-far { animation-direction: alternate-reverse; }
+    .hub-bird-1 { animation: hub-fly 2.8s linear infinite; }
+    .hub-bird-2 { animation: hub-fly-low 3.6s linear infinite; }
+    .hub-wing { animation: hub-flap .17s ease-in-out infinite alternate; }
+  }
+  /* Each one leaves on the left and comes back in from the right. */
+  @keyframes hub-walk {
+    0% { transform: translate(66px, 58px); }
+    76% { transform: translate(-13px, 58px); opacity: 1; }
+    84% { transform: translate(-21px, 58px); opacity: 0; }
+    84.1% { transform: translate(80px, 58px); opacity: 0; }
+    100% { transform: translate(66px, 58px); opacity: 1; }
+  }
+  @keyframes hub-step { from { transform: rotate(-24deg); } to { transform: rotate(24deg); } }
+  @keyframes hub-fly {
+    0% { transform: translate(77px, 1px); }
+    35% { transform: translate(44px, -7px) rotate(4deg); }
+    70% { transform: translate(-4px, 2px) rotate(-6deg); opacity: 1; }
+    82% { transform: translate(-18px, 0) rotate(5deg); opacity: 0; }
+    82.1% { transform: translate(93px, 6px) rotate(8deg); opacity: 0; }
+    100% { transform: translate(77px, 1px); opacity: 1; }
+  }
+  @keyframes hub-fly-low {
+    0% { transform: translate(-3px, 9px) scale(.75); opacity: 1; }
+    16% { transform: translate(-19px, 3px) rotate(10deg) scale(.75); opacity: 0; }
+    16.1% { transform: translate(95px, 14px) rotate(12deg) scale(.75); opacity: 0; }
+    30% { transform: translate(78px, 8px) rotate(12deg) scale(.75); opacity: 1; }
+    62% { transform: translate(36px, -8px) scale(.75); }
+    100% { transform: translate(-3px, 9px) rotate(-8deg) scale(.75); }
+  }
+  @keyframes hub-flap { from { transform: none; } to { transform: scaleY(-.7); } }
 }
-@media (prefers-reduced-motion: reduce) { .hub-kite, .hub-window { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .hub-window { transition: none; } }
 nav a:hover,
 .row a:hover,
 summary:hover {
