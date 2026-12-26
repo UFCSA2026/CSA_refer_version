@@ -82,6 +82,11 @@ Keep the existing Worker, custom domain, DNS, and storage bindings. After deploy
 - Department and role changes appear in Version history. Cloudflare stores the settings in the CMS and mirrors revisions to D1 (`ufcsa_management`) and the backup bucket (`management/`). Reverting a website version leaves access and department settings unchanged.
 - The header shows the signed-in user's photo and first name. Use the menu for profile, forum identity, password changes or sign-out. The ENG and 中 control switches languages. Back and Forward restore public pages without waiting for the forward animation.
 
+## Ask UFCSA mascot · 吉祥物
+
+- The 3D gator in the bottom right corner is made in code, following the UFCSA mascot design sheet. `public/gator-model.js` holds its shape, `public/gator.js` its colors and animations, and `public/ask-ufcsa.js` decides when it waves, plays a random animation or shows a chat bubble (the bilingual lines are at the top of that file).
+- `public/ask-gator.webp` is a picture of the same gator. Visitors see it until the 3D version is ready, or instead of it when their browser has no WebGL.
+
 ## Forum and media · 论坛与媒体
 
 - The English and Chinese forums share four boards. Anyone can read. An active, unmuted member account can post and delete its own threads or replies. At `/account#forum-settings`, members choose a web name or localized real name. An empty web name gets a Gator nickname. Changes apply to past posts. Email stays private, and deleted accounts leave posts under a nickname. The forum lives in D1 independently of site version history.

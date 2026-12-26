@@ -1,4 +1,16 @@
 let transcript = [];
+let greeted = false;
+
+const greeting = ["Hi! Got a question? Ask me!", "你好！有问题就问我吧！"];
+// What the mascot may say while it plays a random animation.
+const remarks = {
+  wave: [greeting, ["New to UF? I can help!", "刚到佛大？我来帮你！"]],
+  look: [["Looking for the next event?", "在找下一个活动吗？"]],
+  jump: [["Go Gators!", "Go Gators！加油！"]],
+  dance: [["Want to join UFCSA? Ask me how!", "想加入学生会？问问我！"]],
+  yawn: [["So quiet… come say hi!", "好安静呀…来聊聊天吧！"]],
+};
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 export function mountAskUfcsa(root, lang) {
   const t = (en, zh) => lang === "zh" ? zh : en;
@@ -7,8 +19,9 @@ export function mountAskUfcsa(root, lang) {
   widget.innerHTML = `
     <button class="ask-launcher" type="button" aria-label="Ask UFCSA"
       aria-expanded="false" aria-controls="ask-ufcsa-panel">
-      <img src="/ask-ufcsa-mascot.png" alt="" width="152" height="152">
-      <span>Ask UFCSA</span>
+      <img src="/ask-gator.webp" alt="" width="168" height="200">
+      <span class="ask-name">Ask UFCSA</span>
+      <span class="ask-bubble" aria-hidden="true"></span>
     </button>
     <section class="ask-panel" id="ask-ufcsa-panel" aria-labelledby="ask-ufcsa-title" hidden>
       <div class="ask-heading">
@@ -37,6 +50,48 @@ export function mountAskUfcsa(root, lang) {
   const mascot = launcher.querySelector("img");
   mascot.addEventListener("error", () => { mascot.hidden = true; }, { once: true });
 
+  // The 3D mascot replaces its picture once it is ready. Without 3D the picture stays.
+  const bubble = launcher.querySelector(".ask-bubble");
+  const moving = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let gator, idleActions, bubbleTimer, previous;
+  function say(words, time = 5000) {
+    clearTimeout(bubbleTimer);
+    if (words && !panel.hidden) return;
+    if (words) bubble.textContent = t(...words);
+    bubble.classList.toggle("show", Boolean(words));
+    if (words) bubbleTimer = setTimeout(say, time);
+  }
+  const act = (name) => { if (moving) gator?.play(name); };
+  function idle() {
+    if (!widget.isConnected) return;
+    if (panel.hidden && !document.hidden && !gator.busy && !bubble.classList.contains("show")) {
+      previous = pick(idleActions.filter((name) => name !== previous));
+      act(previous);
+      if (remarks[previous] && Math.random() < .5) say(pick(remarks[previous]));
+    }
+    setTimeout(idle, 6000 + Math.random() * 6000);
+  }
+  (window.requestIdleCallback || setTimeout)(async () => {
+    try {
+      const model = await import("./gator.js");
+      idleActions = model.idleActions;
+      gator = await model.loadGator();
+    } catch { /* The picture stays. */ }
+    if (!widget.isConnected) return;
+    if (gator) {
+      gator.enter(launcher, moving);
+      launcher.classList.add("is-3d");
+      if (moving) setTimeout(idle, 9000);
+    }
+    if (!greeted) setTimeout(() => { act("wave"); say(greeting, 6000); }, 900);
+    greeted = true;
+  });
+  launcher.addEventListener("pointerenter", (event) => {
+    if (event.pointerType !== "mouse" || !panel.hidden) return;
+    act("wave");
+    say(greeting);
+  });
+
   function scrollToLatest() {
     thread.scrollTop = thread.scrollHeight;
   }
@@ -63,10 +118,13 @@ export function mountAskUfcsa(root, lang) {
   function setOpen(open) {
     panel.hidden = !open;
     launcher.setAttribute("aria-expanded", String(open));
+    say();
     if (open) {
+      act("nod");
       input.focus();
       scrollToLatest();
     } else {
+      gator?.rest();
       launcher.focus();
     }
   }
@@ -86,6 +144,7 @@ export function mountAskUfcsa(root, lang) {
     send.disabled = true;
     const pending = renderMessage({ answer: t("Checking UFCSA’s website…", "正在查找 UFCSA 官网资料…") });
     scrollToLatest();
+    act("think");
     try {
       const response = await fetch("/api/ask-ufcsa", {
         method: "POST",
@@ -98,7 +157,9 @@ export function mountAskUfcsa(root, lang) {
         if (!response.ok) throw new Error("Ask UFCSA unavailable");
         appendMessage(await response.json());
       }
+      act("talk");
     } catch {
+      gator?.rest();
       appendMessage({ answer: t("Ask UFCSA is temporarily unavailable. Please try again.", "Ask UFCSA 暂时不可用，请稍后再试。") });
     } finally {
       pending.remove();

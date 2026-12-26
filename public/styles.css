@@ -120,7 +120,7 @@ nav .active .nav-indicator {
 /* Student Hub in the middle of the menu: on hover an alligator walks past and birds fly over. */
 nav .nav-hub { display: block; }
 nav .nav-hub .nav-indicator { bottom: -8px; }
-.hub-icon { display: block; width: 64px; height: 42px; overflow: visible; }
+.hub-icon { display: block; width: 88px; height: 58px; overflow: visible; }
 .hub-name { fill: #ffe0a0; font-weight: 800; text-anchor: middle; dominant-baseline: central; }
 .hub-window { fill: #dbe5f1; transition: fill .3s; }
 .nav-hub:is(:hover, :focus-visible, .active) .hub-window { fill: #ffc24d; }
@@ -133,8 +133,8 @@ nav .nav-hub .nav-indicator { bottom: -8px; }
 .hub-gator { transform: translate(66px, 58px); }
 .hub-legs { fill: none; stroke: #4fae45; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transform-box: fill-box; transform-origin: 50% 0; }
 .hub-legs-far { stroke: #35822f; }
-@media (min-width: 1151px) { nav .nav-hub { margin-inline: 6px; } }
-@media (max-width: 1150px) { .hub-icon { width: 82px; height: 54px; } }
+@media (min-width: 1151px) { nav .nav-hub { margin-inline: 14px; } }
+@media (max-width: 1150px) { .hub-icon { width: 114px; height: 75px; } }
 @media (prefers-reduced-motion: no-preference) {
   .nav-hub:is(:hover, :focus-visible) {
     .hub-gator { animation: hub-walk 4.2s linear infinite; }
@@ -2368,7 +2368,6 @@ main:has(> #top) > :is(.event-calendar, .partner-showcase, #join, #partners, #in
   .sponsor-options { grid-template-columns: 1fr; gap: 28px; }
   .sponsor-invite { flex-direction: column; align-items: flex-start; }
   .sponsor-page .partner-stats dt { font-size: 12px; }
-  body:has(.sponsor-page) .ask-launcher img { width: clamp(48px, 10dvh, 72px); }
   .sponsor-ways { padding-bottom: 94px; }
 }
 
@@ -2547,7 +2546,7 @@ dialog.check-in-preview {
 .guide-shortcut:focus-visible { outline: 3px solid white; outline-offset: 5px; }
 /* Leave the carousel arrows clear of the floating Ask UFCSA button. */
 @media (min-width: 769px) and (max-width: 1050px) {
-  main:has(.ask-launcher) #top .controls { padding-right: 42px; }
+  main:has(.ask-launcher) #top .controls { padding-right: calc(158px - 5vw); }
 }
 @media (min-width: 1051px) {
   main:has(.ask-launcher) #top .controls { padding-right: max(0px, 184px - (100% - min(90%, 1340px)) / 2); }
