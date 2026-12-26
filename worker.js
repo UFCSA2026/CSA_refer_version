@@ -20,6 +20,7 @@ import {
 import { mediaLibrary, resolveMedia, publishImages, serveMedia, storeMedia, ensureEventFolders, withEventMedia, dropDeletedPartnerLogos } from "./editor-media.js";
 
 import { enqueue, copyPending, backups, historyPage, validSnapshotId } from "./editor-backups.js";
+import { partnerMessage } from "./partner-message.js";
 import { excludedPage, pageResponse, publicPage, robots, sitemap, stripEditorStyles } from "./site-search.js";
 
 export class SiteEditor extends DurableObject {
@@ -111,6 +112,10 @@ export class SiteEditor extends DurableObject {
         });
         return this.postsReady;
       });
+    }
+    if (path === "/api/partner-message") {
+      const site = (await db.get("site")) ?? { data: model };
+      return partnerMessage(request, db, this.env, site.data);
     }
     if (path === "/api/library") {
       const credentials = await sessionCredentials(request);
@@ -328,7 +333,7 @@ export default {
     if (request.method === "POST" || request.method === "PUT") {
       const size = Number(request.headers.get("content-length") ?? -1);
       const limit =
-        pathname === "/api/forum" ? 20000 : pathname === "/api/posts" ? postRequestLimit : pathname === "/api/me"
+        pathname === "/api/forum" || pathname === "/api/partner-message" ? 20000 : pathname === "/api/posts" ? postRequestLimit : pathname === "/api/me"
           ? 230000
           : pathname === "/api/media"
             ? request.headers.get("content-type")?.startsWith("video/")
@@ -341,13 +346,13 @@ export default {
     }
     if (
       request.method === "POST" &&
-      (isAuthRoute(pathname) || ["/api/password", "/api/management", "/api/accounts", "/api/me", "/api/forum"].includes(pathname))
+      (isAuthRoute(pathname) || ["/api/password", "/api/management", "/api/accounts", "/api/me", "/api/forum", "/api/partner-message"].includes(pathname))
     ) {
       if (request.headers.get("content-type")?.split(";")[0].trim() !== "application/json")
         return reply(null, 415);
       const ip = request.headers.get("CF-Connecting-IP") || "local";
       const { success } = await env.AUTH_LIMIT.limit({
-        key: (pathname === "/api/forum" ? "forum:" : isAuthRoute(pathname) ? "ip:" : "management:") + ip,
+        key: (pathname === "/api/forum" ? "forum:" : pathname === "/api/partner-message" ? "partner:" : isAuthRoute(pathname) ? "ip:" : "management:") + ip,
       });
       if (!success) return reply({ error: "limit" }, 429);
     }

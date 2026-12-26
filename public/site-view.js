@@ -1,5 +1,6 @@
 import { annualTitle, contactLink, homeBlocks, homeSections, mapLink, partnerBackground, sponsorDefaults, partnerList, partnerStats, newSponsors, layoutFor, pageUrl, sharedSection, rednoteUrl, socialName } from "./layout.js";
 import { groupedResources } from "./resource-groups.js";
+import { openPartnerForm } from "./partner-form.js";
 import { campusShortcuts, studentIcon } from "./student-resources.js";
 import { searchSettings, siteName } from "./search-settings.js";
 import { csaEventsUrl, namedEvent } from "./event-calendar.js";
@@ -249,6 +250,8 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     for (const link of main.querySelectorAll('.resource-action[href^="#"]')) {
       link.onclick = () => { document.getElementById(link.hash.slice(1)).open = true; };
     }
+    const inquiry = main.querySelector("[data-partner-form]");
+    if (inquiry) inquiry.onclick = () => openPartnerForm(inquiry, { lang, title: data.partners.title[+zh], body: data.partners.body[+zh], email: sponsors.email || data.email });
     for (const button of main.querySelectorAll("[data-social]")) {
       button.onclick = () => document.getElementById(button.dataset.social)?.click();
     }
@@ -292,6 +295,9 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
       return `<div><dt>${tr(label)}</dt><dd><span data-count="${count}">${count}</span>${unit || ""}+</dd></div>`;
     }).join("")}</dl>` : "";
     if (id === "partners" && page?.slug === "sponsor") return sponsorPage(item, marker, stats);
+    // On Home the title and introduction are in the pop-up.
+    if (id === "partners") return `<section id="partners" class="home-partners" aria-label="${tr(item.title)}" ${marker}>${stats}
+      <button type="button" class="btn" aria-haspopup="dialog" data-partner-form>${tr(item.title)} <span aria-hidden="true">→</span></button></section>`;
     return `<section id="${id}" ${marker}><div class="wrap block split">${photo(item)}<div><h2>${tr(item.title)}</h2><p>${tr(item.body)}</p>
       <a class="btn" href="${link}">${joinLink ? t("Get involved", "参与活动") : t("Email us", "发送邮件")} <span class="arrow" aria-hidden="true">→</span></a></div></div>${stats}</section>`;
   }

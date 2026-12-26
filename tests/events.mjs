@@ -180,7 +180,7 @@ for (const invalid of [0, 1, 5.5, 61, "5"]) {
 delete saved.items[0].hidden;
 delete saved.items[0].linkLabel;
 for (const key of Object.keys(settings)) delete saved[key];
-const order = ['id="top"', "Upcoming Events", "Gallery", "Annual Partners", "More Partners", "Partner with us", "partner-stats", "Join our community", "Get involved"];
+const order = ['id="top"', "Upcoming Events", "Gallery", "Annual Partners", "More Partners", "partner-stats", "data-partner-form", "Partner with us <span", "Join our community", "Get involved"];
 let last = -1;
 for (const text of order) {
   const index = home.indexOf(text);

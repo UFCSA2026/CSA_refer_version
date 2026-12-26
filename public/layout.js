@@ -215,3 +215,14 @@ export const partnerStats = [
   { value: 15, label: ["Social media followers", "社交媒体关注者"], unit: "K" },
   { value: 30, label: ["Selected team members", "选拔入队的成员"] },
 ];
+
+// The "Partner with us" form on the home page. The server checks against the same lists.
+export const partnerInquiries = [
+  ["event", ["Event", "活动合作"]],
+  ["social", ["Social media ad", "社交媒体广告"]],
+  ["fundraiser", ["Fundraiser", "筹款活动"]],
+  ["sponsorship", ["Sponsorship", "赞助"]],
+  ["discount", ["Student discount", "学生优惠"]],
+  ["other", ["Other", "其他"]],
+];
+export const partnerMessageLimits = { name: 100, organization: 150, email: 200, message: 3000 };

@@ -601,6 +601,8 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
         content.append(entry.id === "events" ? collection(draft.events, "events", 60) : collection(draft.directory, "directory", 80));
       } else {
         const feature = draft[entry.id];
+        if (!pageId && entry.id === "partners") content.append(node("p", "search-help",
+          "The title is the button under the statistics. It opens a message form that shows this title and description. Messages go to the partnership email under Sponsors & partners, or the site email. The photo appears on the Sponsor page."));
         if (!pageId && entry.id === "join") content.append(node("p", "search-help",
           "The home page shows this title and your social media accounts. The description and photo appear on the Contact page. Edit the links under Footer & links."));
         content.append(bilingual(feature, "title", "Title"), bilingual(feature, "body", "Description", true), photoField(feature));
