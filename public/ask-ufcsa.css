@@ -31,6 +31,9 @@
 .ask-launcher canvas { filter: none; }
 .ask-launcher.is-3d img, .ask-launcher:not(.is-3d) canvas { display: none; }
 .ask-launcher img:not([hidden]) ~ .ask-name { display: none; }
+/* While the mascot is on the Student Hub's stage, its name keeps the place in the corner. */
+body:has(.hub-spot.is-3d) .ask-launcher img { display: none; }
+body:has(.hub-spot.is-3d) .ask-launcher .ask-name { display: block; box-shadow: 0 4px 14px #102c5240; }
 .ask-name {
   display: block;
   padding: 9px 14px;

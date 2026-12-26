@@ -26,6 +26,8 @@ const accountPage =
   admin ||
   requestPage ||
   /^\/(?:(?:en|zh)\/)?account\/?$/.test(location.pathname);
+// The Student Hub while its page is open.
+let hub;
 let lang = /^\/zh(?:\/|$)/.test(location.pathname) ||
   (accountPage && !/^\/en(?:\/|$)/.test(location.pathname) && localStorage.lang === "zh")
   ? "zh" : "en";
@@ -59,9 +61,8 @@ if (isPreview) {
       onLanguage: () => toBuilder({ type: "language" }),
     });
     if (page?.slug === "forum") {
-      const { mountForum } = await import("./forum.js");
-      const root = main.querySelector(".forum");
-      if (root) mountForum(root, message.lang, null, null);
+      const { mountHub } = await import("./hub.js");
+      mountHub(main, { lang: message.lang, me: () => null });
     }
     if (message.focus === "top") scrollTo(0, 0);
     else if (message.focus === "footer")
@@ -213,6 +214,12 @@ function enableNavigation(data) {
     if (url.origin !== location.origin || !route ||
         (route.slug && !sitePages.some(([key]) => key === route.slug))) return;
 
+    // Links between the Student Hub's stalls only change the stall.
+    if (hub?.root.isConnected && url.pathname === location.pathname && !url.searchParams.has("show")) {
+      event.intercept({ scroll: "manual", focusReset: "manual", handler: async () => hub.go() });
+      return;
+    }
+
     // Let the browser own URLs, keyboard focus, history and scroll restoration.
     event.intercept({
       scroll: "manual",
@@ -281,13 +288,16 @@ async function render(data, hydrate = false, site) {
       login();
     };
     if (page?.slug === "forum") {
-      const root = main.querySelector(".forum");
-      // Load forum data outside the view transition so the header stays responsive.
-      import("./forum.js").then(({ mountForum }) => {
-        refresh = () => mountForum(root, lang, me, login);
-        if (root.isConnected) refresh();
+      const root = main.querySelector(".hub");
+      // Coming back, or switching language, keeps the place on the page.
+      const arriving = !hub || window.navigation?.transition?.navigationType === "push";
+      // Load the hub outside the view transition so the header stays responsive.
+      import("./hub.js").then(({ mountHub }) => {
+        if (!root.isConnected) return;
+        hub = mountHub(main, { lang, me: () => me, login, arriving, calendar: layoutFor(data).pages.find((item) => item.slug === "events")?.calendar });
+        refresh = () => hub.go(false);
       }).catch(() => {
-        if (root.isConnected) root.textContent = t("Unable to load the forum. Please reload.", "论坛加载失败，请刷新。");
+        if (root.isConnected) root.querySelector(".hub-stall").textContent = t("Unable to load the Student Hub. Please reload.", "学生中心加载失败，请刷新。");
       });
     }
   }

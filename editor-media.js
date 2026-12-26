@@ -237,6 +237,13 @@ async function mediaUses(tx, env, id, info) {
     } catch (error) {
       if (!/no such table/i.test(String(error?.message))) throw error;
     }
+    try {
+      // Pictures of contestants in Student Hub votes.
+      const { results } = await env.DB.prepare("SELECT data FROM ufcsa_hub_items WHERE kind='vote' AND data LIKE ?").bind("%/media/" + id + "%").all();
+      for (const row of results) { const { title } = JSON.parse(row.data); where.push("vote:" + (title[0] || title[1])); }
+    } catch (error) {
+      if (!/no such table/i.test(String(error?.message))) throw error;
+    }
   }
   return { where, partners: [...partners], updates };
 }

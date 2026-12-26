@@ -699,7 +699,7 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
         const places = where.map((place) =>
           place === "live" ? t("the published website", "已发布的网站")
             : place === "draft" ? t("the website draft", "网站草稿")
-              : t("the post “", "文章“") + place.slice(5) + t("”", "”"));
+              : (place.startsWith("vote:") ? t("the Student Hub vote “", "学生中心评选“") : t("the post “", "文章“")) + place.slice(5) + t("”", "”"));
         feedback.textContent = t(
           "Still used on " + places.join(", ") + ". Remove it there first (and publish), then try again.",
           "仍在" + places.join("、") + "中使用。请先在那里移除（并发布），再删除。",

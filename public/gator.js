@@ -1,5 +1,6 @@
-// Draws and animates the 3D mascot beside Ask UFCSA. One canvas is shared by every page view.
-import { eyeAt, headCentre, hinge, neck } from "./gator-model.js";
+// Draws and animates the 3D mascot, beside Ask UFCSA and on the Student Hub stage. One canvas
+// is shared by every page view, and moves to wherever the mascot is needed.
+import { eyeAt, headCentre, hinge, neck, parts } from "./gator-model.js";
 
 const { sin, cos, PI, min, max, abs, exp, random } = Math;
 const clamp = (v, a, b) => min(max(v, a), b);
@@ -26,6 +27,7 @@ const looks = {
   shadow: [11, 0], body: [6, 1], feet: [6, 1], claws: [3, 1], shirt: [7, 1], head: [0, 0], jaw: [1, 0], tongue: [2, 0], teeth: [12, 0], lowerTeeth: [13, 0],
   eye: [4, 0], lid: [5, 0], sleeve: [8, 2], arm: [9, 2], hand: [9, 2], nails: [3, 2], tail: [10, 3],
 };
+const spare = [0, 0, 0, 0];
 
 const vertexShader = `
 attribute vec3 point, normal; attribute float shade;
@@ -56,17 +58,34 @@ void main() {
     turn(q.zx, m.zx, flex.x * smoothstep(0., .55, far) + flex.y * smoothstep(.35, 1.05, far));
     turn(q.yz, m.yz, flex.z * smoothstep(0., .8, far));
   }
+  else if (bends == 4) {
+    // A cape hangs from the shoulders, swings behind every movement and ripples.
+    float free = smoothstep(1.05, .15, q.y);
+    q.z -= free * (flex.x + .028 * sin(step2.x * 2.3 + q.y * 7. + q.x * 5.)); q.x += free * free * flex.y;
+  }
   world = mat3(model) * m;
   at = (model * vec4(q, 1.)).xyz;
   gl_Position = view * vec4(at, 1.);
 }`;
-const fragmentShader = `
+const setup = `
 #extension GL_OES_standard_derivatives : enable
 precision highp float;
 uniform int skin; uniform vec2 look; uniform sampler2D logo;
-varying vec3 p, n, world, at; varying float light;
-const vec3 green = vec3(.085, .30, .035), deep = vec3(.035, .175, .022), cream = vec3(.95, .78, .47),
-  navy = vec3(.006, .024, .125), red = vec3(.74, .018, .022), white = vec3(.94), dark = vec3(.012);
+varying vec3 p, n, world, at; varying float light;`;
+const lighting = `
+  vec3 sun = normalize(vec3(-.45, .75, .62)), eye = vec3(0., .05, 1.);
+  float wrap = smoothstep(-.45, 1.05, dot(m, sun)), sky = .5 + .5 * m.y, edge = 1. - max(dot(m, eye), 0.);
+  vec3 lit = colour * (wrap * vec3(1.16, 1.08, .97) + mix(vec3(.24, .22, .2), vec3(.4, .45, .52), sky) + .16 * max(dot(m, vec3(.75, .1, .55)), 0.));
+  // A little light passes through the thin skin, so shadows stay warm and soft.
+  lit += colour * colour * .3 * (1. - wrap);
+  lit *= mix(vec3(.42, .38, .36), vec3(1.), light);
+  float shine = max(dot(m, normalize(sun + eye)), 0.);
+  lit += gloss * (.55 * pow(shine, 10.) + .7 * pow(shine, 48.)) * light;
+  lit += (colour * .45 + .03) * pow(edge, 3.) * sky * light;`;
+const skinShader = `${setup}
+uniform vec3 green, deep, cream, white, navy; uniform int mask;
+const vec3 red = vec3(.74, .018, .022), dark = vec3(.012), pale = vec3(.94);
+float inside(float d) { return smoothstep(.005, -.005, d); }
 float below(float edge, float v) { return smoothstep(edge + .007, edge - .007, v); }
 float band(float a, float b, float v) { return below(b, v) * (1. - below(a, v)); }
 float lip(float z) { return -.2 + .165 * smoothstep(.62, .1, z) - .011 * cos(24. * (z - .68)) * smoothstep(.2, .4, z); }
@@ -95,6 +114,33 @@ void main() {
     colour = mix(colour, deep * .6, (1. - smoothstep(.006, .013, corner)) * smoothstep(.035, .06, p.z) * smoothstep(.13, .1, p.z));
     colour = mix(colour, dark, 1. - smoothstep(.017, .029, length((a - vec3(.086, .04, .884)) * vec3(.9, 1.2, .8))));
     scaly = (1. - below(edge + .02, p.y)) * mix(.3, 1., smoothstep(.55, .15, p.z)) * (1. - .75 * smoothstep(.1, .2, p.z) * smoothstep(.14, .24, p.y));
+    // Face paint. The sides of the face are seen in (forwards, up), the front in (sideways, up).
+    vec3 paint = vec3(0.); float on = 0.; vec2 cheek = vec2((p.z - a.x) * .72 + .04, p.y - .055); float side = step(.13, a.x) * step(-.1, p.z);
+    if (mask == 1) {
+      vec2 h = vec2(abs(cheek.x), cheek.y - .75 * abs(cheek.x) + .012); paint = vec3(.93, .1, .2); on = inside(length(h) - .058) * side;
+    } else if (mask == 2) {
+      paint = mix(vec3(.93, .09, .008), vec3(.005, .06, .5), step(0., cheek.y)); on = step(abs(abs(cheek.y) - .026), .019) * step(abs(cheek.x), .1) * side;
+    } else if (mask == 3) {
+      // A red face with white cheeks and swept black brows.
+      float eyes = length((a.xy - vec2(.2, .25)) * vec2(1., .9) - vec2(.06, .05) * smoothstep(.2, .45, a.x));
+      paint = vec3(.68, .012, .015); on = smoothstep(-.12, -.1, p.z);
+      paint = mix(paint, pale, inside(abs(eyes - .165) - .016) + inside(max(a.x - .026, .03 - p.y)));
+      paint = mix(paint, dark, inside(eyes - .15) + inside(max(a.x - .01, .1 - p.y)));
+      paint = mix(paint, pale, inside(max(abs(cheek.y + .3 * cheek.x + .02) - .02, abs(cheek.x) - .16)) * step(.28, a.x));
+      paint = mix(paint, vec3(.87, .47, .024), inside(length(p.xz - vec2(0., .5)) - .03) * step(0., n.y));
+    } else if (mask == 4) {
+      vec2 f = vec2(p.x, p.y - .2); float t = atan(f.y, f.x);
+      paint = mix(vec3(.8, .02, .04), vec3(.9, .55, .05), inside(length(f) - .014)); on = inside(length(f) - .056 * (.62 + .38 * abs(sin(t * 2.5 + .785)))) * step(.1, p.z);
+      on = max(on, inside(length(cheek * vec2(1., 1.2)) - .055) * .45 * side);
+    } else if (mask == 5) {
+      paint = dark; on = inside(max(abs(p.y - .215 + .08 * a.x) - .115, -.2 - p.z)) * step(p.z, .42);
+    } else if (mask == 6) {
+      paint = dark; for (int i = -1; i < 2; i++) on = max(on, inside(max(abs(cheek.y + .01 - float(i) * (.04 - .15 * cheek.x)) - .0065, abs(cheek.x) - .1)) * side);
+      float nose = inside(length((p - vec3(0., -.03, .95)) * vec3(1., 1.25, 1.)) - .085); on = max(on, nose); paint = mix(paint, vec3(.85, .18, .25), nose);
+      on *= 1. - (1. - smoothstep(.017, .029, length((a - vec3(.086, .04, .884)) * vec3(.9, 1.2, .8))));
+    }
+    on *= step(lip(p.z) + .02, p.y) * step(edge, p.y + .2);
+    colour = mix(colour, paint, on); scaly *= 1. - .8 * on;
     // Fine ridges across the roof of the mouth.
     float ribs = .8 + .2 * sin(p.z * 95.);
     float inside = max(smoothstep(.75, .95, -n.y) * smoothstep(.13, .16, p.z), smoothstep(.6, .85, n.z) * smoothstep(.17, .13, p.z)) * step(p.y, lip(p.z) + .02) * step(.08, p.z) * smoothstep(.42, .38, a.x);
@@ -116,7 +162,7 @@ void main() {
     // Amber eyes with fine rays and a darker rim.
     vec2 ray = e.xy - normalize(vec3(look, 1.)).xy;
     vec3 iris = mix(vec3(.33, .13, .02), vec3(.13, .045, .01), smoothstep(.68, .86, d)) * (.82 + .18 * sin(atan(ray.y, ray.x) * 26.));
-    colour = mix(iris, white, smoothstep(.83, .89, d));
+    colour = mix(iris, pale, smoothstep(.83, .89, d));
     colour = mix(dark, colour, smoothstep(.62, .72, d));
     float glint = 1. - smoothstep(.2, .27, distance(e, normalize(vec3(look + vec2(-.24, .32), 1.))));
     glint += .5 * (1. - smoothstep(.08, .14, distance(e, normalize(vec3(look + vec2(.25, -.25), 1.)))));
@@ -145,7 +191,7 @@ void main() {
   } else if (skin == 9) {
     // A paler palm with soft pads.
     float palm = smoothstep(.25, .75, n.z) * smoothstep(.4, .46, -p.y);
-    colour = mix(green, vec3(.3, .5, .13), palm);
+    colour = mix(green, green * .9 + cream * .24, palm);
     scaly = (1. - palm) * mix(1., .55, smoothstep(.5, .6, -p.y)); fine = 21.;
   } else if (skin == 10) {
     float top = smoothstep(-.6, -.42, n.y);
@@ -163,15 +209,7 @@ void main() {
     colour *= mix(1., (.87 + .13 * scale.x) * (.95 + .1 * scale.y), scaly);
   }
 #endif
-  vec3 sun = normalize(vec3(-.45, .75, .62)), eye = vec3(0., .05, 1.);
-  float wrap = smoothstep(-.45, 1.05, dot(m, sun)), sky = .5 + .5 * m.y, edge = 1. - max(dot(m, eye), 0.);
-  vec3 lit = colour * (wrap * vec3(1.16, 1.08, .97) + mix(vec3(.24, .22, .2), vec3(.4, .45, .52), sky) + .16 * max(dot(m, vec3(.75, .1, .55)), 0.));
-  // A little light passes through the thin skin, so shadows stay warm and soft.
-  lit += colour * colour * .3 * (1. - wrap);
-  lit *= mix(vec3(.42, .38, .36), vec3(1.), light);
-  float shine = max(dot(m, normalize(sun + eye)), 0.);
-  lit += gloss * (.55 * pow(shine, 10.) + .7 * pow(shine, 48.)) * light;
-  lit += (colour * .45 + .03) * pow(edge, 3.) * sky * light;
+  ${lighting}
   gl_FragColor = vec4(pow(lit / (1. + max(lit - .75, 0.) * .5), vec3(1. / 2.2)), 1.);
 }`;
 
@@ -187,6 +225,8 @@ const joints = {
   tail: [.34, 38, .4], tip: [0, 26, .3], tailUp: [0, 50, .4], lids: [.05, 260, .9], lookX: [0, 900, 1], lookY: [0, 900, 1],
 };
 const rest = Object.fromEntries(Object.entries(joints).map(([name, [value]]) => [name, value]));
+// Holding something: the near arm bends and the fist closes with the thumb up.
+const holding = { gripL: 1.15, palmL: -1.45, curlL: 1.25, outL: .42, frontL: .12, bendL: .1, wristL: 0 };
 
 // Slow, never quite repeating drift.
 const drift = (t, seed) => (sin(t + seed) + sin(t * 1.71 + seed * 2.3) + sin(t * .53 + seed * 5.1)) / 3;
@@ -264,27 +304,44 @@ let stage;
 // Resolves to the shared mascot, or to null where 3D isn't available.
 export const loadGator = () => stage ||= build().catch(() => null);
 
+// What the visitor dressed the mascot in, kept in this browser.
+const lookKey = "ufcsa.gator";
+export function savedLook() {
+  try { return JSON.parse(localStorage.getItem(lookKey)) || {}; } catch { return {}; }
+}
+export function saveLook(look) {
+  try { localStorage.setItem(lookKey, JSON.stringify(look)); } catch { /* It lasts until the page closes. */ }
+}
+// Colours are mixed in linear light.
+const paintOf = (hex) => [1, 3, 5].map((at) => (parseInt(hex.slice(at, at + 2), 16) / 255) ** 2.2);
+
 async function build() {
   const canvas = document.createElement("canvas");
   const gl = canvas.getContext("webgl", { alpha: true, antialias: true, powerPreference: "low-power" });
   if (!gl) return null;
   gl.getExtension("OES_standard_derivatives");
-  const program = gl.createProgram();
-  for (const [type, source] of [[gl.VERTEX_SHADER, vertexShader], [gl.FRAGMENT_SHADER, fragmentShader]]) {
-    const shader = gl.createShader(type);
-    gl.shaderSource(shader, source);
-    gl.compileShader(shader);
-    gl.attachShader(program, shader);
-  }
-  gl.linkProgram(program);
-  // Asking for the result right away would hold up the page, so let the browser finish in the background first.
   const parallel = gl.getExtension("KHR_parallel_shader_compile");
-  while (parallel && !gl.isContextLost() && !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)) await new Promise((resolve) => setTimeout(resolve, 40));
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
-  gl.useProgram(program);
-  const uniform = Object.fromEntries(["view", "model", "bends", "flex", "step2", "skin", "look", "logo"].map((name) => [name, gl.getUniformLocation(program, name)]));
-  const inputs = [["points", "point", 3], ["normals", "normal", 3], ["shade", "shade", 1]].map(([key, name, size]) => [key, gl.getAttribLocation(program, name), size]);
-  inputs.forEach(([, at]) => gl.enableVertexAttribArray(at));
+  const inputs = [["points", "point", 3], ["normals", "normal", 3], ["shade", "shade", 1]];
+  async function compile(source) {
+    const program = gl.createProgram();
+    for (const [type, text] of [[gl.VERTEX_SHADER, vertexShader], [gl.FRAGMENT_SHADER, source]]) {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, text);
+      gl.compileShader(shader);
+      gl.attachShader(program, shader);
+    }
+    inputs.forEach(([, name], at) => gl.bindAttribLocation(program, at, name));
+    gl.linkProgram(program);
+    // Asking for the result right away would hold up the page, so let the browser finish in the background first.
+    while (parallel && !gl.isContextLost() && !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)) await new Promise((resolve) => setTimeout(resolve, 40));
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error("Shader: " + gl.getProgramInfoLog(program));
+    const uniform = {};
+    for (let i = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS) - 1; i >= 0; i--) { const { name } = gl.getActiveUniform(program, i); uniform[name] = gl.getUniformLocation(program, name); }
+    return { program, uniform };
+  }
+  const skinPaint = await compile(skinShader);
+  let wearPaint;
+  inputs.forEach((input, at) => gl.enableVertexAttribArray(at));
 
   const meshes = {};
   const upload = (kind, data) => { const buffer = gl.createBuffer(); gl.bindBuffer(kind, buffer); gl.bufferData(kind, data, gl.STATIC_DRAW); return buffer; };
@@ -296,16 +353,21 @@ async function build() {
     points: new Float32Array([-.7, 0, -.6, .7, 0, -.6, .7, 0, .6, -.7, 0, .6]), normals: new Float32Array(12).fill(1),
     shade: new Float32Array(4).fill(1), index: new Uint16Array([0, 1, 2, 0, 2, 3]),
   });
-  await new Promise((resolve, reject) => {
-    const worker = new Worker(new URL("./gator-worker.js", import.meta.url), { type: "module" });
-    worker.onerror = reject;
-    worker.onmessage = ({ data: { name, mesh, done } }) => {
-      if (done) { worker.terminate(); return resolve(); }
-      keep(name, mesh);
-    };
-  });
+  // The worker sculpts what is asked for, one order after another. The first is the mascot itself.
+  let queue = Promise.resolve();
+  function order(names) {
+    return queue = queue.catch(() => {}).then(() => new Promise((resolve, reject) => {
+      const worker = new Worker(new URL("./gator-worker.js", import.meta.url), { type: "module" });
+      worker.onerror = (error) => { worker.terminate(); reject(error); };
+      worker.onmessage = ({ data: { name, mesh, done } }) => {
+        if (done) { worker.terminate(); return resolve(); }
+        keep(name, mesh);
+      };
+      worker.postMessage(names.filter((name) => !meshes[name]));
+    }));
+  }
+  await order(Object.keys(parts));
   await printShirt(gl);
-  gl.uniform1i(uniform.logo, 0);
   gl.enable(gl.DEPTH_TEST);
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -314,7 +376,41 @@ async function build() {
   const pose = { ...rest, y: 0, spin: 0, breath: 0, blink: 0 }, speed = Object.fromEntries(Object.keys(rest).map((name) => [name, 0]));
   let moves = false, action, started = 0, last = 0, clock = random() * 60, frame, lost = false;
   let blinkAt = 1.5, glanceAt = 0, glance = [0, 0], gaze = [0, 0], gazeUntil = 0;
-  canvas.addEventListener("webglcontextlost", () => { lost = true; cancelAnimationFrame(frame); canvas.closest(".ask-launcher")?.classList.remove("is-3d"); });
+  let worn = [], tones, tee = true, bare = false, mask = 0, wide = 0, tall = 0, held = null, turnHeld = [0, 0, 0], friend = false, onStage = false, turned = 0, asked = 0;
+  const swing = [0, 0];
+
+  // Puts on a look: { slot: "piece" or "piece.colour" }. Resolves once everything is there.
+  async function dress(look) {
+    const mine = ++asked;
+    const { choice, wardrobe } = await import("./gator-wardrobe.js");
+    const picks = Object.fromEntries(Object.keys(wardrobe).map((slot) => [slot, choice(slot, look[slot])]));
+    const layers = Object.values(picks).flatMap(({ item, colour }) => (item.layers || []).map(([mesh, frame, finish, tint]) => {
+      const colours = item.colours?.[colour] || ["#ffffff", "#ffffff"];
+      return { mesh, frame, finish, main: paintOf(typeof tint === "string" ? tint : colours[tint]), second: paintOf(colours[1]) };
+    }));
+    if (layers.length) {
+      wearPaint ||= import("./gator-paint.js").then(({ wearShader }) => compile(wearShader(setup, lighting)));
+      wearPaint = await wearPaint;
+      if (layers.some(({ mesh }) => !meshes[mesh])) await order([...new Set(layers.map(({ mesh }) => mesh))]);
+    }
+    if (mine !== asked) return;
+    // See-through pieces are drawn last.
+    worn = layers.sort((a, b) => (a.finish === 22) - (b.finish === 22));
+    tones = picks.skin.key === "classic" ? null : picks.skin.item.tones.map(paintOf);
+    const { item, colour } = picks.top;
+    tee = item.tee && colour ? item.colours[colour].map(paintOf) : Boolean(item.tee);
+    bare = !item.layers;
+    wide = item.wide || 0;
+    mask = picks.face.item.paint || 0;
+    tall = max(...Object.values(picks).map((pick) => pick.item.tall || 0));
+    const { twist = 0, tilt = -.18, lean = 0, lift = 0, layers: carried } = picks.hand.item;
+    held = carried && { ...holding, outL: holding.outL + lift, bendL: holding.bendL - lift * .4, frontL: holding.frontL + lift * .5 };
+    turnHeld = [twist, tilt, lean];
+    friend = Boolean(picks.friend.item.layers);
+    if (!moves) still();
+  }
+  const still = () => { Object.assign(pose, rest, actions.wave[1](1.55), { tail: 0, blink: 0, jaw: .13 }, held); draw(); };
+  canvas.addEventListener("webglcontextlost", () => { lost = true; cancelAnimationFrame(frame); canvas.parentElement?.classList.remove("is-3d"); });
   addEventListener("pointermove", (event) => {
     if (!canvas.isConnected) return;
     const box = canvas.getBoundingClientRect(), reach = (v) => v / (abs(v) + 260);
@@ -325,44 +421,65 @@ async function build() {
   function draw() {
     const { clientWidth: w, clientHeight: h } = canvas;
     if (!w || !h || lost) return;
-    const dense = min(devicePixelRatio || 1, 2), width = Math.round(w * dense), height = Math.round(h * dense);
+    const dense = min(devicePixelRatio || 1, 2);
+    paint(w, h, Math.round(w * dense), Math.round(h * dense));
+  }
+  function paint(w, h, width, height) {
     if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
     gl.viewport(0, 0, width, height);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    const far = 7.4, zoom = far / 1.32;
+    // The stage shows more room around the mascot; tall hats need some in the corner too.
+    const far = 7.4, half = onStage ? 1.45 : tall > 1 ? 1.55 : tall ? 1.42 : 1.32, middle = onStage ? 1.3 : half - .15, zoom = far / half;
     const lens = [zoom * h / w, 0, 0, 0, 0, zoom, 0, 0, 0, 0, -1.6, -1, 0, 0, -11, 0];
-    gl.uniformMatrix4fv(uniform.view, false, chain(lens, move(0, 0, -far), turnX(.09), move(.03, -1.17, 0)));
+    const view = chain(lens, move(0, 0, -far), turnX(.09), move(onStage ? 0 : .03, -middle, 0));
+    let now;
+    const use = (kit) => {
+      if (now === kit) return;
+      now = kit;
+      gl.useProgram(kit.program);
+      gl.uniformMatrix4fv(kit.uniform.view, false, view);
+      gl.uniform1i(kit.uniform.logo, 0);
+    };
+    use(skinPaint);
+    const { uniform } = skinPaint;
+    const [green, deep, cream] = tones || [[.085, .30, .035], [.035, .175, .022], [.95, .78, .47]];
+    const [white, navy] = Array.isArray(tee) ? tee : [[.94, .94, .94], [.006, .024, .125]];
+    for (const [name, value] of Object.entries({ green, deep, cream, white, navy })) gl.uniform3fv(uniform[name], value);
+    gl.uniform1i(uniform.mask, mask);
 
     const p = pose;
-    const ground = turnY(p.yaw + p.spin), root = chain(move(0, p.y, 0), ground);
+    const ground = turnY(p.yaw + p.spin + turned), root = chain(move(0, p.y, 0), ground);
     // Where the spine carries whatever is attached at this height; the vertex shader bends the body the same way.
     const spine = (y) => {
       const up = smooth(.2, 1.1, y), hips = smooth(.06, .5, y);
       return chain(root, move(p.shift * hips, .4 - p.crouch * hips, 0), turnY(p.twist * up), turnX(p.pitch * up), turnZ(p.lean * up), move(0, -.4, 0));
     };
-    const part = (name, model, flex = [0, 0, 0, 0], step = [0, 0, 0, 0]) => {
-      const mesh = meshes[name], [material, bends] = looks[name];
+    const mesh = (name, { uniform }, finish, bends, model, flex, step) => {
+      const { count, index, ...data } = meshes[name];
       gl.uniformMatrix4fv(uniform.model, false, model);
-      gl.uniform1i(uniform.skin, material);
+      gl.uniform1i(uniform.skin, finish);
       gl.uniform1i(uniform.bends, bends);
       gl.uniform4fv(uniform.flex, flex);
       gl.uniform4fv(uniform.step2, step);
-      for (const [key, at, size] of inputs) { gl.bindBuffer(gl.ARRAY_BUFFER, mesh[key]); gl.vertexAttribPointer(at, size, gl.FLOAT, false, 0, 0); }
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.index);
-      gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+      inputs.forEach(([key, , size], at) => { gl.bindBuffer(gl.ARRAY_BUFFER, data[key]); gl.vertexAttribPointer(at, size, gl.FLOAT, false, 0, 0); });
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, index);
+      gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
     };
+    const part = (name, model, flex = spare, step = spare) => mesh(name, skinPaint, ...looks[name], model, flex, step);
     const under = 1 - p.y * 1.4;
     gl.depthMask(false);
     part("shadow", chain(ground, move(p.shift * .5, 0, .02), scale(under, 1, under)));
+    const beside = friend && onStage && chain(move(-1.12, abs(sin(clock * 2.6)) * .035, .28), turnY(.42), turnZ(.05 * sin(clock * 2.6)), scale(1.12, 1.12, 1.12));
+    if (beside) part("shadow", chain(move(-1.12, 0, .28), scale(.55, 1, .5)));
     gl.depthMask(true);
     const flex = [p.lean, p.pitch, p.twist, p.shift], step = [p.crouch, p.liftL, p.liftR, p.breath];
-    for (const name of ["body", "feet", "claws", "shirt"]) part(name, root, flex, step);
+    for (const name of ["body", "feet", "claws", ...(tee ? ["shirt"] : [])]) part(name, root, flex, step);
     // The head keeps itself fairly level while the body leans under it.
     const head = chain(spine(neck[1]), move(...neck), turnY(p.headYaw), turnZ(p.headTilt - p.lean * .6), turnX(-p.headUp - p.pitch * .5), scale(1.06, 1.06, 1.06), move(...headCentre.map((v, i) => v - neck[i])));
     const jaw = chain(head, move(...hinge), turnX(max(p.jaw, 0) - .022), move(...hinge.map((v) => -v)));
     for (const name of ["head", "teeth"]) part(name, head);
     for (const name of ["jaw", "tongue", "lowerTeeth"]) part(name, jaw);
-    const lids = clamp(max(p.lids, p.blink), 0, 1);
+    const lids = clamp(max(p.lids, p.blink), 0, 1), arms = [];
     for (const side of [-1, 1]) {
       const eye = chain(head, move(side * eyeAt[0], eyeAt[1], eyeAt[2]), turnY(side * .16));
       gl.uniform2f(uniform.look, p.lookX - side * .2, p.lookY);
@@ -371,9 +488,29 @@ async function build() {
       const s = side < 0 ? "R" : "L";
       const arm = chain(spine(1), scale(side, 1, 1), move(.31, .985 + p.breath * .5, 0), turnX(-p["front" + s]), turnZ(p["out" + s]));
       const bend = [p["bend" + s], p["curl" + s], p["wrist" + s], p["palm" + s]], grip = [p["grip" + s], 0, 0, 0];
-      for (const name of ["sleeve", "arm", "hand", "nails"]) part(name, arm, bend, grip);
+      arms.push([arm, bend, grip]);
+      for (const name of [...(tee ? ["sleeve"] : []), "arm", "hand", "nails"]) part(name, arm, bend, grip);
     }
     part("tail", chain(spine(.44), move(0, .42, -.17), scale(.88, .92, .86)), [clamp(p.tail, -.25, 1.2), clamp(p.tip, -.7, .8), p.tailUp, 0]);
+    if (!worn.length) return;
+
+    // Everything it wears, each piece carried by the part of the body it sits on.
+    use(wearPaint);
+    const back = chain(spine(.95), move(0, p.breath * .5, 0));
+    const fist = () => chain(arms[1][0], move(0, -.25, 0), turnZ(p.bendL), turnX(-p.curlL), turnY(p.palmL), move(0, -.18, 0), turnZ(p.wristL), move(0, -.128, .058), turnZ(-PI / 2), turnZ(turnHeld[2]), turnX(turnHeld[1]), turnY(turnHeld[0]));
+    const wing = (side) => chain(back, scale(side * 1.3, 1.3, 1.3), move(.05, .74, -.29), turnY(.34 + .24 * sin(clock * (action ? 9 : 2.4))), turnZ(.05 * sin(clock * 2.4 - .6)));
+    const frames = {
+      head: () => [[head]], body: () => [[root, 1, flex, step]], arms: () => arms.map(([arm, bend, grip]) => [arm, 2, bend, grip]),
+      back: () => [[back]], cape: () => [[back, 4, [.05 + swing[0], swing[1], 0, 0], [clock, 0, 0, 0]]], wings: () => [[wing(1)], [wing(-1)]], held: () => [[fist()]],
+      propeller: () => [[chain(head, move(0, 0, -.1), turnY(clock * (action ? 24 : 7)), move(0, 0, .1))]],
+      fire: () => [[chain(back, move(0, .53, 0), scale(1, (action ? 1.35 : .85) + .16 * sin(clock * 31) + .1 * sin(clock * 47), 1), move(0, -.53, 0))]],
+      friend: () => beside ? [[beside]] : [], paw: () => beside ? [[chain(beside, move(-.16, .3, .07), turnX(.35 + .45 * sin(clock * 4)))]] : [],
+    };
+    for (const { mesh: name, frame, finish, main, second } of worn) {
+      gl.uniform3fv(wearPaint.uniform.main1, main);
+      gl.uniform3fv(wearPaint.uniform.main2, second);
+      for (const [model, bends = 0, bend = spare, extra = spare] of frames[frame]()) mesh(name, wearPaint, finish, bends, model, bend, extra);
+    }
   }
 
   // What the mascot does when nothing else is going on: breathe, shift its weight and look about.
@@ -406,6 +543,9 @@ async function build() {
       const [length, act] = actions[action], t = time / 1000 - started;
       if (t > length) { action = null; pose.spin = 0; } else Object.assign(goal, act(t));
     }
+    // Whatever it holds stays upright, and wide clothes keep the arms a little further out.
+    if (held) for (const name in held) goal[name] = mix(held[name], goal[name], action === "dance" || action === "jump" ? .3 : .12);
+    goal.outL += .1 * wide; goal.outR += .1 * wide;
     // Jumps and turns follow their curve; if one is cut short it glides back.
     const follow = action ? 1 : 1 - exp(-passed * 12);
     pose.y += (goal.y - pose.y) * follow;
@@ -426,6 +566,9 @@ async function build() {
       }
     }
     pose.breath = .011 * sin(clock * 2.1);
+    // A cape swings out behind every rise, turn and step.
+    swing[0] += (clamp(.32 * max(-rise, 0) - .05 * rise + abs(pose.spin % (2 * PI)) * .05 + .07 * abs(speed.twist + speed.yaw), -.06, .5) - swing[0]) * min(passed * 6, 1);
+    swing[1] += (clamp(-(speed.yaw + speed.twist) * .1 - speed.shift * .25, -.25, .25) - swing[1]) * min(passed * 5, 1);
     // Quick down, slower up, and now and then twice.
     const since = clock - blinkAt;
     if (blinkAt < clock - 60) blinkAt = clock + 1;
@@ -436,18 +579,37 @@ async function build() {
 
   new ResizeObserver(() => { if (!moves) draw(); }).observe(canvas);
 
+  await dress(savedLook()).catch(() => {});
   return {
-    canvas,
+    canvas, dress,
     play(name) { action = name; started = performance.now() / 1000; pose.spin %= 2 * PI; },
     rest() { action = null; },
     get busy() { return Boolean(action); },
-    // Moves the mascot into a page. With motion turned off it is drawn once, waving.
-    enter(host, moving) {
-      host.prepend(canvas);
+    // Turns the mascot around, on top of its own movement.
+    get turned() { return turned; },
+    set turned(angle) { turned = angle; if (!moves) draw(); },
+    // Moves the mascot into a place on the page. With motion turned off it is drawn once, waving.
+    enter(host, moving, stage = false) {
+      if (canvas.parentElement !== host) {
+        canvas.parentElement?.classList.remove("is-3d");
+        host.prepend(canvas);
+      }
+      host.classList.add("is-3d");
+      onStage = stage;
+      if (!stage) turned = 0;
       moves = moving;
       cancelAnimationFrame(frame);
       if (moving) frame = requestAnimationFrame(tick);
-      else { action = null; Object.assign(pose, rest, actions.wave[1](1.55), { tail: 0, blink: 0, jaw: .13 }); draw(); }
+      else { action = null; still(); }
+    },
+    // A picture of the mascot as it stands now.
+    photo(width, height) {
+      paint(width, height, width, height);
+      const copy = document.createElement("canvas");
+      copy.width = width; copy.height = height;
+      copy.getContext("2d").drawImage(canvas, 0, 0);
+      draw();
+      return copy;
     },
   };
 }

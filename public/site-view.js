@@ -1,6 +1,7 @@
 import { annualTitle, contactLink, homeBlocks, homeSections, mapLink, partnerBackground, sponsorDefaults, partnerList, partnerStats, newSponsors, layoutFor, menuPages, pageUrl, sharedSection, rednoteUrl, socialName } from "./layout.js";
 import { aboutHtml, bindAbout } from "./organization-page.js";
 import { groupedResources } from "./resource-groups.js";
+import { hubHtml } from "./hub-page.js";
 import { openPartnerForm } from "./partner-form.js";
 import { campusShortcuts, studentIcon } from "./student-resources.js";
 import { searchSettings, siteName } from "./search-settings.js";
@@ -233,10 +234,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     <a href="mailto:${esc(data.email)}">${esc(data.email)} ↗</a>
     <a href="${esc(data.instagram)}">Instagram ↗</a>
     <a href="${esc(rednoteUrl(data))}">${t("RedNote", "小红书")} ↗</a></section>`;
-  if (page?.slug === "forum") heading = `<div class="forum-banner"><div class="wrap">
-    <div class="label">UF CSA</div><h1>${tr(page.title)}</h1>
-    <p>${t("Share a resource, find a friend or start a conversation.", "分享实用资源，结识志同道合的朋友，聊聊校园生活。")}</p>
-    </div></div><h2 class="wrap forum-title">${t("Forum", "论坛")}</h2><section class="wrap forum"></section>`;
+  if (page?.slug === "forum") heading = hubHtml(lang, tr(page.title));
   const slides = [data.hero, ...(visible.has("events") ? signature.slice(0, 2) : [])];
   // Older saved layouts use the directory slot on Home and Resources.
   // Keep the two sections' visibility and data independent.

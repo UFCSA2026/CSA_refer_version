@@ -1,6 +1,7 @@
 import { askUfcsa } from "./ask-ufcsa.js";
 import { localizedPost } from "./public/post-language.js";
 import { forum, prepareForum } from "./forum.js";
+import { hub, prepareHub } from "./hub.js";
 import { posts, preparePosts } from "./posts.js";
 import { postRequestLimit } from "./public/post-policy.js";
 import { queueSync, initializeSync, runSync, syncStatus } from "./editor-sync.js";
@@ -102,6 +103,15 @@ export class SiteEditor extends DurableObject {
           throw error;
         });
         return this.forumReady;
+      });
+    }
+    if (path === "/api/hub") {
+      return hub(request, db, this.env.DB, () => {
+        this.hubReady ??= prepareHub(this.env.DB, db).catch((error) => {
+          this.hubReady = null;
+          throw error;
+        });
+        return this.hubReady;
       });
     }
     if (path === "/api/posts" || path.startsWith("/api/posts/")) {
@@ -333,7 +343,7 @@ export default {
     if (request.method === "POST" || request.method === "PUT") {
       const size = Number(request.headers.get("content-length") ?? -1);
       const limit =
-        pathname === "/api/forum" || pathname === "/api/partner-message" ? 20000 : pathname === "/api/posts" ? postRequestLimit : pathname === "/api/me"
+        pathname === "/api/forum" || pathname === "/api/partner-message" ? 20000 : pathname === "/api/posts" ? postRequestLimit : pathname === "/api/hub" ? 120000 : pathname === "/api/me"
           ? 230000
           : pathname === "/api/media"
             ? request.headers.get("content-type")?.startsWith("video/")
@@ -346,13 +356,14 @@ export default {
     }
     if (
       request.method === "POST" &&
-      (isAuthRoute(pathname) || ["/api/password", "/api/management", "/api/accounts", "/api/me", "/api/forum", "/api/partner-message"].includes(pathname))
+      (isAuthRoute(pathname) || ["/api/password", "/api/management", "/api/accounts", "/api/me", "/api/forum", "/api/hub", "/api/partner-message"].includes(pathname))
     ) {
       if (request.headers.get("content-type")?.split(";")[0].trim() !== "application/json")
         return reply(null, 415);
       const ip = request.headers.get("CF-Connecting-IP") || "local";
       const { success } = await env.AUTH_LIMIT.limit({
-        key: (pathname === "/api/forum" ? "forum:" : pathname === "/api/partner-message" ? "partner:" : isAuthRoute(pathname) ? "ip:" : "management:") + ip,
+        // A whole event may vote from one campus address, so the hub counts each account there by itself.
+        key: (pathname === "/api/hub" ? "hub:" + (request.headers.get("authorization") || "").split(".").slice(0, -1).join(".").slice(0, 280) + ":" : pathname === "/api/forum" ? "forum:" : pathname === "/api/partner-message" ? "partner:" : isAuthRoute(pathname) ? "ip:" : "management:") + ip,
       });
       if (!success) return reply({ error: "limit" }, 429);
     }

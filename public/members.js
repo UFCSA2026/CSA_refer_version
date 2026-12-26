@@ -389,6 +389,9 @@ export async function directory(root, me, t, mediaType) {
     { key: "posts", name: t("Posts", "文章"), items: [
       tool("posts", t("All posts", "所有文章"), access.edit),
     ] },
+    { key: "hub", name: t("Student Hub", "学生中心"), items: [
+      tool("hub", t("Run the hub", "学生中心管理"), access.edit),
+    ] },
     { key: "media", name: t("Media Library", "媒体库"), items: [
       tool("library", t("Categories", "分类"), access.edit),
     ] },
@@ -546,6 +549,9 @@ export async function directory(root, me, t, mediaType) {
       } else if (type === "posts") {
         const { mountPosts } = await import("./post-editor.js");
         if (panel.isConnected) closeEditor = mountPosts(panel, { access, t, lang: t("en", "zh") });
+      } else if (type === "hub") {
+        const { mountHubDesk } = await import("./hub-manage.js");
+        if (panel.isConnected) await mountHubDesk(panel, { access, t, zh: t(false, true) });
       } else if (type === "history") {
         const { mountHistory } = await import("./dashboard-history.js");
         if (panel.isConnected) await mountHistory(panel, t);

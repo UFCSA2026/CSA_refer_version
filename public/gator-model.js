@@ -217,6 +217,8 @@ function tail(x, y, z) {
   return d;
 }
 
+// Shared with the wardrobe in gator-wardrobe.js.
+export { ball, block, clamp, cut, ease, egg, join, mix, shirt, skull, stick };
 export const neck = [0, 1.13, 0];
 export const headCentre = [0, 1.5, .03];
 const headAbove = (x, y, z) => face(x, y - headCentre[1], z - headCentre[2]);

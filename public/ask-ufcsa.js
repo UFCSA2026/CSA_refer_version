@@ -65,7 +65,7 @@ export function mountAskUfcsa(root, lang) {
   const act = (name) => { if (moving) gator?.play(name); };
   function idle() {
     if (!widget.isConnected) return;
-    if (panel.hidden && !document.hidden && !gator.busy && !bubble.classList.contains("show")) {
+    if (panel.hidden && !document.hidden && !gator.busy && gator.canvas.parentElement === launcher && !bubble.classList.contains("show")) {
       previous = pick(idleActions.filter((name) => name !== previous));
       act(previous);
       if (remarks[previous] && Math.random() < .5) say(pick(remarks[previous]));
@@ -80,8 +80,8 @@ export function mountAskUfcsa(root, lang) {
     } catch { /* The picture stays. */ }
     if (!widget.isConnected) return;
     if (gator) {
-      gator.enter(launcher, moving);
-      launcher.classList.add("is-3d");
+      // On the Student Hub the mascot stands on the stage while that is in view.
+      if (!document.querySelector(".hub-spot.is-3d")) gator.enter(launcher, moving);
       if (moving) setTimeout(idle, 9000);
     }
     if (!greeted) setTimeout(() => { act("wave"); say(greeting, 6000); }, 900);
