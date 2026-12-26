@@ -2,7 +2,8 @@ import { api } from "./members.js";
 import { optimizeImage } from "./photo-upload.js";
 import { confirmDeletion, pickPhoto, resolvePhoto } from "./media-library.js";
 import { annualTitle, partnerBackground, partnerList, partnerTypes, homeBlocks, sponsorDefaults, partnerStats, newSponsors, newPartner, partnerLimit, socialName, upgradeSponsors, blockId, bundledPhotos, homeSections, layoutFor, mediaId, mediaReferences, newItem, newSection, pageUrl, previewChannel, sectionTemplates, siteSizeLimit, sharedSection, rednoteUrl } from "./layout.js";
-import { valid } from "./schema.js";
+import { partnerProblem, problemAt, valid } from "./schema.js";
+import { describeProblem } from "./schema-message.js";
 import { canonicalPath, homeName, searchDescriptionLimit, searchSettings, searchTitleLimit } from "./search-settings.js";
 import { resourceGroup, resourceGroups } from "./resource-groups.js";
 import { calendarDefaults, eventPictures, eventRef, eventTerm, galleryCropStyle, galleryEvents, galleryLimit, eventTime, groupEvents, namedEvent, validDay, validTime, validInterval, schedule } from "./event-calendar.js";
@@ -293,7 +294,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     clearTimeout(draftTimer);
     draftTimer = setTimeout(() => {
       saveDraft();
-      if (!valid(draft)) return setStatus("Complete required fields for cloud backup.", true);
+      if (!valid(draft)) return setStatus(t("Not backed up to the cloud yet. ", "尚未备份到云端。") + describeProblem(draft, problemAt(draft), lang), true);
       const snapshot = structuredClone(draft);
       const base = version;
       syncing = syncing.then(async () => {
@@ -352,6 +353,8 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       if (response.status === 401 || response.status === 403) return setStatus("Sign in again to publish your draft.", true);
       if (!response.ok) {
         const result = await response.json().catch(() => null);
+        if (result?.error === "invalid" && result.problem)
+          return setStatus(t("The website refused this update. ", "网站拒绝了此次更新。") + describeProblem(draft, result.problem, lang), true);
         return setStatus(result?.error === "image-unavailable" ? "A draft photo is unavailable. Upload it again or remove it." : "Couldn’t publish this update. Try again.", true);
       }
       const published = await response.json();
@@ -382,18 +385,21 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     if (!validInterval(calendar.seconds ?? calendarDefaults.seconds))
       return "Set the event slide interval to a whole number from 2 to 60 seconds.";
     const events = calendar.items;
-    if (events.some((item) => !validDay(item.day)))
-      return "Choose a date for each event in Events → Event calendar.";
-    if (events.some(item => item.start !== undefined && !validTime(item.start)))
-      return "Choose a Gainesville start time for each new event.";
-    if (events.some((item) => item.photos.some((photo) => !photo.image)))
-      return "Add a photo or remove the empty image in Events → Event calendar.";
-    if (pages.some((item) => !item.slug) || new Set(pages.map((item) => item.slug)).size !== pages.length)
-      return "Give each page a unique web address.";
-    if ([...draft.layout.home, ...pages.flatMap((item) => item.sections)].some((entry) =>
-      entry.type === "gallery" && entry.items.some((item) => !item.image)))
-      return "Add an image to each gallery photo or remove the empty photo.";
-    if (!valid(draft)) return "Check that every title has both languages, required fields are filled, and website links start with https://.";
+    const named = (item) => "“" + (item.title?.[lang === "zh" ? 1 : 0] || item.title?.[0] || item.title?.[1] || t("Untitled event", "未命名活动")) + "”";
+    const undated = events.find((item) => !validDay(item.day));
+    if (undated) return t(`Choose a date for ${named(undated)} in Events → Event calendar.`, `请在“活动 → 活动日历”中为${named(undated)}选择日期。`);
+    const untimed = events.find((item) => item.start !== undefined && !validTime(item.start));
+    if (untimed) return t(`Choose a Gainesville start time for ${named(untimed)} in Events → Event calendar.`, `请为${named(untimed)}选择盖恩斯维尔开始时间。`);
+    const emptyPhoto = events.find((item) => item.photos.some((photo) => !photo.image));
+    if (emptyPhoto) return t(`${named(emptyPhoto)} has an empty photo. Add a picture or remove it in Events → Event calendar.`, `${named(emptyPhoto)}有空白图片，请在“活动 → 活动日历”中添加或删除。`);
+    const noAddress = pages.find((item) => !item.slug);
+    if (noAddress) return t(`Give the page “${noAddress.title?.[0] || "Untitled"}” a web address.`, `请为页面“${noAddress.title?.[1] || noAddress.title?.[0] || "未命名"}”设置网址。`);
+    const repeated = pages.find((item, index) => pages.findIndex((other) => other.slug === item.slug) !== index);
+    if (repeated) return t(`Two pages use the web address “/${repeated.slug}”. Give each page a different one.`, `有两个页面使用了网址“/${repeated.slug}”，请分别修改。`);
+    const gallery = [...draft.layout.home, ...pages.flatMap((item) => item.sections)].find((entry) =>
+      entry.type === "gallery" && entry.items.some((item) => !item.image));
+    if (gallery) return t(`The photo gallery “${gallery.title?.[0] || "Untitled"}” has an empty photo. Add a picture or remove it.`, `照片集“${gallery.title?.[1] || gallery.title?.[0] || "未命名"}”有空白图片，请添加或删除。`);
+    if (!valid(draft)) return t("Can't publish yet. ", "暂时无法发布。") + describeProblem(draft, problemAt(draft), lang);
     return "";
   }
 
@@ -760,6 +766,14 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
           places.append(check);
         }
         if (!item.annual && !item.more) places.append(node("span", "builder-event-tag builder-partner-tag", t("Not displayed", "未显示")));
+        // A partner that would stop the site publishing says what to fix, on its card.
+        const issue = partnerProblem(item);
+        if (issue) {
+          card.classList.add("is-invalid");
+          const text = describeProblem({ sponsors: { partners: [item] } }, { ...issue, path: ["sponsors", "partners", 0, ...issue.path] }, lang);
+          const fix = button(t("Fix: ", "需修改：") + text.slice(text.indexOf(": ") + 2), () => openPartner(index), "builder-partner-problem");
+          info.append(fix);
+        }
         const tools = node("div", "builder-partner-tools");
         const step = (by) => {
           const target = index + by;

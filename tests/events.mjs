@@ -4,7 +4,8 @@ import { readFileSync } from "node:fs";
 import { calendarHtml } from "../public/calendar-view.js";
 import { defaultCalendar, groupEvents, namedEvent, orientationPoster, validDay } from "../public/event-calendar.js";
 import { contactLink, layoutFor, mapLink, mediaReferences, newItem, newPartner, newSponsors, partnerBackground, partnerList, upgradeSponsors } from "../public/layout.js";
-import { valid } from "../public/schema.js";
+import { partnerProblem, problemAt, valid } from "../public/schema.js";
+import { describeProblem } from "../public/schema-message.js";
 import { pageResponse, publicPage } from "../site-search.js";
 
 const seed = JSON.parse(readFileSync(new URL("../public/content.json", import.meta.url)));
@@ -271,6 +272,31 @@ assert.match(mapLink("1 W University Ave"), /query=1%20W%20University%20Ave$/);
   data.sponsors.partners[0].types = [];
   assert(valid(data));
   delete data.sponsors.partners[0].types;
+}
+// A failed check names the item and field to fix.
+{
+  const copy = structuredClone(data);
+  assert.equal(problemAt(copy), null);
+  copy.sponsors.partners[2].title = ["Scrolling friend", ""];
+  assert.deepEqual(problemAt(copy).path, ["sponsors", "partners", 2, "title"]);
+  assert.equal(describeProblem(copy, problemAt(copy)),
+    "Partners → “Scrolling friend” (#3 of 3): Chinese name is empty (English: “Scrolling friend”).");
+  assert.match(describeProblem(copy, problemAt(copy), "zh"), /合作伙伴 → “Scrolling friend” \(#3\/3\)：?: ?中文名称为空/);
+  copy.sponsors.partners[2].title = ["Scrolling friend", "滚动伙伴"];
+  copy.sponsors.partners[0].social = "http://example.org";
+  assert.match(describeProblem(copy, problemAt(copy)), /#1 of 3\): social media link must be a full link that starts with https:\/\/ \(now: “http:\/\/example.org”\)/);
+  assert.deepEqual(partnerProblem(copy.sponsors.partners[0]).path, ["social"]);
+  copy.sponsors.partners[0].social = "";
+  copy.sponsors.partners[0].ribbon = true;
+  assert.equal(problemAt(copy).reason, "unknown");
+  assert.match(describeProblem(copy, problemAt(copy)), /doesn't know \(“ribbon”\)/);
+  delete copy.sponsors.partners[0].ribbon;
+  copy.sponsors.email = "nope";
+  assert.match(describeProblem(copy, problemAt(copy)), /^Sponsors & partners: partnership contact email “nope” isn't a valid address/);
+  copy.sponsors.email = "partners@example.org";
+  const events = copy.layout.pages.find((page) => page.slug === "events");
+  events.calendar.items[0].title = ["", "中文"];
+  assert.match(describeProblem(copy, problemAt(copy)), /^Page “Events” → Event calendar → “中文” \(\d{4}-\d\d-\d\d\): English event title is empty/);
 }
 for (const bad of [{ social: "http://example.org" }, { annual: "yes" }, { title: ["", ""] }]) {
   const copy = structuredClone(data);

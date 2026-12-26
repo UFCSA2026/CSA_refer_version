@@ -6,7 +6,7 @@ import { queueSync, initializeSync, runSync, syncStatus } from "./editor-sync.js
 import { logActivity, sectionsChanged } from "./editor-activity.js";
 import { DurableObject } from "cloudflare:workers";
 import model from "./public/content.json";
-import { valid } from "./public/schema.js";
+import { problemAt, valid } from "./public/schema.js";
 import { mediaId, mediaSizeLimit, videoSizeLimit, siteSizeLimit } from "./public/layout.js";
 import {
   accountRequest,
@@ -213,7 +213,8 @@ export class SiteEditor extends DurableObject {
       if (snapshot && !access.admins) return reply(null, 403);
       const version = payload?.version;
       const data = snapshot ? snapshot.data : payload?.data;
-      if (!valid(data)) return reply(null, 400);
+      // Say where the data is invalid, so the editor can name the field to fix.
+      if (!valid(data)) return reply({ error: "invalid", problem: problemAt(data) }, 400);
       const previous = (await tx.get("site")) ?? { version: 0, data: model };
       if (previous.version !== version) return reply(null, 409);
       // Restores append a publication without consuming any editor's draft.

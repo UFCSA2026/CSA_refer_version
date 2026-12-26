@@ -24,10 +24,25 @@ function image(value, optional = true) {
   return bundledPhotos.includes(value) || Boolean(mediaId(value)) || https(value, optional);
 }
 
+// While problemAt runs, each check that fails notes where, from the inside out,
+// so the editor can name the exact item and field instead of a general message.
+let trail = null;
+const note = (step) => {
+  trail?.push(step);
+  return false;
+};
+
 function fields(value, shape, optional = {}) {
-  if (!isRecord(value) || !Object.keys(value).every((key) => Object.hasOwn(shape, key) || Object.hasOwn(optional, key))) return false;
-  return Object.entries(shape).every(([key, check]) => Object.hasOwn(value, key) && check(value[key])) &&
-    Object.entries(optional).every(([key, check]) => !Object.hasOwn(value, key) || check(value[key]));
+  if (!isRecord(value)) return note({ reason: "type" });
+  const extra = Object.keys(value).find((key) => !Object.hasOwn(shape, key) && !Object.hasOwn(optional, key));
+  if (extra !== undefined) return note({ key: extra, reason: "unknown" });
+  for (const [key, check] of Object.entries(shape)) {
+    if (!Object.hasOwn(value, key)) return note({ key, reason: "missing" });
+    if (!check(value[key])) return note({ key });
+  }
+  for (const [key, check] of Object.entries(optional))
+    if (Object.hasOwn(value, key) && !check(value[key])) return note({ key });
+  return true;
 }
 
 const optionalPair = (value) => pair(value, false);
@@ -42,7 +57,12 @@ const homePage = (value) => fields(value, { title: pair }, {
 });
 const optionalLink = (value) => https(value, true);
 const noBlank = (value) => text(value) && value.trim() !== "";
-const arrayOf = (value, max, check) => Array.isArray(value) && value.length <= max && value.every(check);
+function arrayOf(value, max, check) {
+  if (!Array.isArray(value)) return note({ reason: "type" });
+  if (value.length > max) return note({ reason: "too-many", max });
+  const index = value.findIndex((item) => !check(item));
+  return index < 0 || note({ key: index });
+}
 const photo = { image, alt: optionalPair };
 const feature = (value) => fields(value, { title: pair, body: pair }, photo);
 const directoryItem = (value) => fields(value, { title: pair, body: optionalPair, link: optionalLink }, {
@@ -119,7 +139,7 @@ function section(value, home) {
 }
 
 function unique(values, key) {
-  return new Set(values.map((value) => value[key])).size === values.length;
+  return new Set(values.map((value) => value[key])).size === values.length || note({ reason: "duplicate", field: key });
 }
 
 function layout(value) {
@@ -132,7 +152,8 @@ function layout(value) {
   }, { search, ...(item?.slug === "events" && { calendar }) });
   return fields(value, {
     home: (blocks) => arrayOf(blocks, 32, (block) => section(block, true)) && unique(blocks, "id") &&
-      Object.keys(homeSections).every((id) => blocks.some((block) => block.id === id && block.type === "builtin")),
+      Object.keys(homeSections).every((id) => blocks.some((block) => block.id === id && block.type === "builtin") ||
+        note({ reason: "missing-section", section: id })),
     pages: (pages) => arrayOf(pages, 24, page) && unique(pages, "id") && unique(pages, "slug"),
   });
 }
@@ -150,3 +171,19 @@ export function valid(data) {
       Object.entries(value).every(([id, entry]) => slug(id) && directoryItem(entry)),
   }, { layout, homePage, sponsors, rednote: optionalLink, links: https });
 }
+
+// Where data fails validation, or null when it is valid. The path runs from the top,
+// such as ["sponsors", "partners", 3, "title"]; the last step may carry a reason.
+export function problemAt(data, check = valid) {
+  trail = [];
+  try {
+    if (check(data)) return null;
+    const steps = trail.reverse();
+    return { path: steps.filter((step) => step.key !== undefined).map((step) => step.key),
+      ...steps.findLast((step) => step.reason) };
+  } finally {
+    trail = null;
+  }
+}
+// One partner on its own, for marking cards in the Partners list.
+export const partnerProblem = (item) => problemAt(item, partner);
