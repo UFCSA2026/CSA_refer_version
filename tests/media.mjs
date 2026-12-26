@@ -80,7 +80,13 @@ try {
   const publish = { id: shared.id, action: "publish" };
   await request("/api/library", editor, publish, 403);
   assert.deepEqual(await request("/api/media/" + shared.id, owner), photo);
-  const list = (await request("/api/library", editor)).items;
+  // The library comes in pages of 100, in ID order.
+  const list = [];
+  for (let after = ""; after !== undefined;) {
+    const part = await request("/api/library" + (after && "?after=" + after), editor);
+    list.push(...part.items);
+    after = part.after || undefined;
+  }
   assert(!list.some((row) => row.id === draft.id));
   assert(list.some((row) => row.id === shared.id));
   await request("/api/library", owner, publish);
