@@ -1,5 +1,6 @@
 import { annualTitle, contactLink, homeBlocks, mapLink, partnerBackground, sponsorDefaults, partnerList, partnerStats, newSponsors, layoutFor, pageUrl, sharedSection, rednoteUrl, socialName } from "./layout.js";
 import { groupedResources } from "./resource-groups.js";
+import { campusShortcuts, studentIcon } from "./student-resources.js";
 import { searchSettings, siteName } from "./search-settings.js";
 import { csaEventsUrl, namedEvent } from "./event-calendar.js";
 import { bindCalendar, calendarHtml } from "./calendar-view.js";
@@ -169,10 +170,14 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   if (page) heading = `<div class="page-heading"><div class="wrap"><h1>${tr(page.title)}</h1></div></div>`;
   if (page?.slug === "sponsor" && builtIn && !builtIn.hidden) heading = "";
   if (page?.calendar) heading += calendarHtml(page.calendar, lang, images);
-  if (page?.slug === "resources") heading += `<section class="wrap first-week-entry">
-    <div><h2>${t("First Week at UF", "新生第一周指南")}</h2>
-    <p>${t("A checklist for checking in, exploring campus, and meeting other students.", "用这份清单完成报到、熟悉校园、认识新同学。")}</p></div>
-    <a class="btn" href="/first-week?lang=${lang}">${t("Open the guide", "打开指南")} →</a>
+  if (page?.slug === "resources") heading = `<section class="wrap first-week-entry">
+    <div class="campus-banner">
+      <h1>${tr(page.title)}</h1>
+      <h2>${t("First Week at UF", "新生第一周指南")}</h2>
+      <p>${t("Check in, find your classroom and meet other Gators.", "报到、找教室、认识同学，跟着清单熟悉校园。")}</p>
+      <a href="/first-week?lang=${lang}">${studentIcon("book")}${t("Open the guide", "打开指南")} <span aria-hidden="true">→</span></a>
+    </div>
+    ${campusShortcuts(zh)}
   </section>`;
   if (page?.slug === "contact") heading += `<section class="wrap contact-links">
     <a href="mailto:${esc(data.email)}">${esc(data.email)} ↗</a>
@@ -519,7 +524,9 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     const explore = visible.has("events") ? `<a class="btn" href="${pageUrl(lang, { slug: "events" })}">${t("Explore Events", "浏览活动")} →</a>` : "";
     const about = visible.has("about") ? `<a class="btn outline" href="${pageUrl(lang, { slug: "about" })}">${t("About Us", "关于我们")}</a>` : "";
     const checkIn = `<button type="button" class="btn outline" data-check-in-preview>${t("New Student Check-In", "新生报到")}</button>`;
-    return `${photo(item, true) || photo(data.hero, true)}<div class="wrap intro"><div class="label">${slide ? tr(item.date) : t("University of Florida", "佛罗里达大学")}</div>
+    const lead = slide ? `<div class="label">${tr(item.date)}</div>`
+      : `<a class="guide-shortcut" href="/first-week?lang=${lang}">${studentIcon("book")}${t("New Student Guide", "新生第一周指南")} <span aria-hidden="true">→</span></a>`;
+    return `${photo(item, true) || photo(data.hero, true)}<div class="wrap intro">${lead}
       <h1>${heroTitle(tr(item.title))}</h1><p>${tr(item.body)}</p><div class="actions">${slide ? `<button class="btn" id="more">${t("View details", "查看详情")} →</button>` : explore + about + checkIn}</div></div>
       ${slides.length > 1 ? `<div class="wrap controls">${slides.map((_, i) => `<button aria-label="${t("Slide", "幻灯片")} ${i + 1}" class="${i === slide ? "on" : ""}"></button>`).join("")}<button aria-label="${t("Previous", "上一张")}">←</button><button aria-label="${t("Next", "下一张")}">→</button></div>` : ""}`;
   }

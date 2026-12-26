@@ -96,6 +96,13 @@ Chinese text uses 汇文正楷 (Huiwen ZhengKai), split into small chunks so pag
 - Paste articles straight from Xiumi (秀米) or WeChat. The editor keeps their inline layout, lets you import external images to the media library, previews desktop and mobile, and saves drafts, publishes, or schedules for a later time. Animated Xiumi H5 pages are embedded from a link instead of the article body.
 - Posts are stored in D1 (`ufcsa_posts`) and are not part of website version history. See [docs/posts.md](docs/posts.md) for the schema, sanitizing rules, setup and the Xiumi features that cannot be kept.
 
+## First week and event links · 新生指南与活动入口
+
+- Open the checklist from Resources or after check-in. Both languages share the four checks saved in this browser. The links on `/first-week?lang=en` and `/first-week?lang=zh` point to UF services.
+- In **Event calendar → Registration and links**, use the organizer’s HTTPS URL and enter link text in both languages. Use “RSVP” only when that page accepts registrations. Include the time zone when entering a deadline. Leave unconfirmed fields empty.
+- Put the building and room in **Location**. A Reitz Union map opens the building address. The card and calendar copy keep the room. Enter Gainesville times. An event without an end time offers a start-only `.ics` file. Older date-only events offer an all-day reminder. A saved event won’t update automatically or register anyone.
+- Run `node tests/event-actions.mjs` for calendar exports and `node tests/first-week.mjs` against local Wrangler. Check the actual guide and Resources links in both languages after a release. The app can return HTTP 200 even when a page is missing.
+
 ## Backups and checks · 备份与检查
 
 - **Advanced → Version history** shows published versions and activity. Preview an old version and use **Revert to this version** to publish it as a new version. In the editor, **Backups** provides checkpoints, comparisons, and draft recovery. Download a copy of the live site after important updates and store it outside Cloudflare. The portable JSON contains public content and referenced photos. Back up videos and library folders separately.
