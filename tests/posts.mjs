@@ -77,6 +77,7 @@ assert.ok(article.body.includes("display: flex"));
 
 // The article page carries its own title.
 const page = await request("/en/posts/" + slug);
+assert.doesNotMatch(page, /(?:admin-builder|media-library)\.css/);
 assert.match(page, /<title>UFCSA \| Mid-Autumn Celebration/);
 assert.match(page, /<meta name="description" content="Join us\."/);
 assert.match(await request("/zh/posts/" + slug), /<title>UFCSA \| Mid-Autumn Gala 中秋晚会<\/title>/);

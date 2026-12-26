@@ -116,3 +116,28 @@ test("ambiguous or unsupported event questions never select an unrelated event",
     assert.equal(body.links[0].href, `/${lang}/contact`, question);
   }
 });
+
+{
+  // The mascot: every part is a closed surface with outward normals, inside its box.
+  const { parts, sculpt } = await import("../public/gator-model.js");
+  for (const [name, part] of Object.entries(parts)) {
+    const { points, normals, shade, index } = sculpt(part);
+    assert(index.length > 300 && shade.length < 65536, name);
+    assert.equal(points.length, shade.length * 3, name);
+    assert(points.every(Number.isFinite) && normals.every(Number.isFinite), name);
+    const edges = new Set();
+    let volume = 0;
+    for (let i = 0; i < index.length; i += 3) {
+      const [a, b, c] = index.subarray(i, i + 3);
+      for (const [from, to] of [[a, b], [b, c], [c, a]]) edges.add(from * 65536 + to);
+      const [ax, ay, az, bx, by, bz, cx, cy, cz] = [a, b, c].flatMap((v) => [...points.subarray(v * 3, v * 3 + 3)]);
+      volume += ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx);
+    }
+    const open = [...edges].filter((edge) => !edges.has(edge % 65536 * 65536 + Math.floor(edge / 65536))).length;
+    assert(open < edges.size * .01, `${name} has ${open} open edges`);
+    assert(volume > 0, name);
+    const [, low, high, cell] = part;
+    points.forEach((value, i) => assert(value > low[i % 3] - cell / 2 && value < high[i % 3] + cell / 2, name));
+  }
+  console.log("Mascot model passed.");
+}

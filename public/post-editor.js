@@ -33,7 +33,7 @@ async function request(path, payload) {
   return result;
 }
 
-async function uploadImage(blob, t) {
+export async function uploadImage(blob, t) {
   const reviewed = await reviewImage(blob, { t });
   const file = reviewed.type === "image/gif" && reviewed.size <= mediaSizeLimit ? reviewed :
     await optimizeImage(reviewed, { review: false });
@@ -52,7 +52,7 @@ async function uploadImage(blob, t) {
 const privateMedia = new Map();
 const blobPaths = new Map();
 const mediaPattern = /\/media\/([0-9a-f]{32})(?![0-9a-f])/g;
-function displayUrl(id) {
+export function displayUrl(id) {
   if (!privateMedia.has(id)) privateMedia.set(id, fetch("/api/media/" + id, { headers: auth() })
     .then((response) => (response.ok ? response.blob() : null))
     .then((blob) => {

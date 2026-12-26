@@ -1,0 +1,242 @@
+// Run only against disposable local Wrangler state. Nothing in production changes.
+// TEST_MANAGER_PASSWORD=... node tests/hub.mjs
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { globSync, readFileSync } from "node:fs";
+import { setTimeout as delay } from "node:timers/promises";
+import { ufLocalMinute } from "../public/event-calendar.js";
+import { heartsEachMonth, itemKinds, postLimits } from "../public/hub-fields.js";
+import { choice, looks, plainLook, slots, tidyLook, wardrobe, wear } from "../public/gator-wardrobe.js";
+import { parts, sculpt } from "../public/gator-model.js";
+import { riddle } from "../hub-riddles.js";
+
+/* Animations have names of their own: a second one with the same name silently replaces the first on every page that loads both. */
+const motions = globSync("public/*.css").flatMap((file) => [...readFileSync(file, "utf8").matchAll(/@keyframes ([\w-]+)/g)].map(([, name]) => name));
+assert.deepEqual(motions.filter((name, at) => motions.indexOf(name) !== at), [], "no two animations share a name");
+
+/* The wardrobe: every item is complete, in both languages, and can be sculpted. */
+const used = new Set();
+for (const [slot] of slots) for (const [key, item] of Object.entries(wardrobe[slot])) {
+  assert(item.name.length === 2 && item.name.every(Boolean), slot + " " + key + " has both names");
+  for (const pair of item.colours || []) for (const hex of pair) assert.match(hex, /^#([0-9a-f]{3}){1,2}$/i);
+  for (const [mesh, , , tint] of item.layers || []) {
+    assert(wear[mesh], "missing shape " + mesh);
+    assert(typeof tint === "string" ? /^#[0-9a-f]{6}$/i.test(tint) : tint === 0 || tint === 1);
+    used.add(mesh);
+  }
+}
+assert.deepEqual(Object.keys(wear).filter((mesh) => !used.has(mesh) || parts[mesh]), [], "every shape is worn, under a name of its own");
+for (const mesh of ["crown", "longGown", "blade"]) assert(sculpt(wear[mesh]).index.length > 900);
+for (const { name, wear: pieces } of Object.values(looks)) {
+  assert(name.every(Boolean));
+  for (const [slot, value] of Object.entries(pieces)) assert.equal(tidyLook(pieces)[slot], value, slot + " " + value);
+}
+assert.deepEqual(tidyLook({ hat: "nothing", top: "hoodie.99", __proto__: { back: "cape" }, scene: "toString" }), { ...plainLook(), top: "hoodie." + (wardrobe.top.hoodie.colours.length - 1), back: "cape" });
+assert.equal(choice("hat", "constructor").key, "none");
+
+/* Riddles: one a day, forgiving about spelling, never sent with the answer. */
+for (const zh of [false, true]) for (let i = 0; i < 40; i++) {
+  const puzzle = riddle(new Date(Date.UTC(2026, 8, 1 + i)).toISOString().slice(0, 10), zh);
+  assert(puzzle.question && puzzle.solves(puzzle.answer) && puzzle.solves(` ${puzzle.answer.toUpperCase()}! `) && !puzzle.solves("") && !puzzle.solves(null));
+}
+
+const base = "http://localhost:" + (Number(process.env.TEST_PORT) || 8787);
+let calls = 0;
+async function call(path, body, token, status = 200, retry = true) {
+  const response = await fetch(base + "/api/" + path, {
+    method: body === undefined ? "GET" : "POST", redirect: "error",
+    // A new address each time, as this suite sends more in a minute than one person would.
+    headers: { "Content-Type": "application/json", "CF-Connecting-IP": "10.0." + (++calls >> 8) + "." + (calls & 255), ...(token && { Authorization: "Bearer " + token }) }, body: JSON.stringify(body),
+  });
+  if (response.status === 429 && retry) {
+    await delay(61000);
+    return call(path, body, token, status, false);
+  }
+  const text = await response.text();
+  assert.equal(response.status, status, `${path} ${JSON.stringify(body)?.slice(0, 120)} ${text.slice(0, 200)}`);
+  return JSON.parse(text);
+}
+const view = (query, token, status) => call("hub?view=" + query, undefined, token, status);
+const act = (body, token, status) => call("hub", body, token, status);
+
+const files = () => globSync(".wrangler/tmp/email/*/email-text/*.txt");
+async function student(english) {
+  const email = randomUUID() + "@ufl.edu", password = randomUUID(), before = new Set(files());
+  await call("signup", { email, portal: "student" });
+  let code;
+  for (let i = 0; i < 40 && !code; i++) {
+    await delay(150);
+    for (const file of files()) if (!before.has(file)) code ||= readFileSync(file, "utf8").match(/form: (\w+)/)?.[1];
+  }
+  await call("verify-email", { email, english, degree: "Undergrad", year: "2027", major: "Physics", gender: "Female", password, confirmation: password, code }, null, 201);
+  const { token } = await call("login", { username: email, password });
+  return { email, token };
+}
+const [amy, ben, cam] = [await student("Amy Private"), await student("Ben Private"), await student("Cam Private")];
+const { token: owner } = await call("login", { username: process.env.TEST_MANAGER || "President", password: process.env.TEST_MANAGER_PASSWORD, portal: "admin" });
+const now = ufLocalMinute(new Date()), today = now.slice(0, 10), tag = randomUUID().slice(0, 6);
+const after = (days) => new Date(Date.parse(today + "T00:00Z") + days * 864e5).toISOString().slice(0, 10);
+
+/* Boards. */
+const ride = { action: "post", kind: "carpool", category: "offer", from: "UF Reitz Union", to: "Orlando MCO " + tag, day: after(3), time: "09:30", seats: 1, price: "$15", body: "One suitcase each", contact: "wechat-amy" };
+await act(ride, undefined, 401);
+await act(ride, owner, 401);
+for (const [field, value] of Object.entries({ kind: "taxi", category: "sell", from: " ", day: after(-1), time: "25:00", seats: 0, contact: "", price: "x".repeat(postLimits.price + 1), body: 7 }))
+  assert.equal((await act({ ...ride, [field]: value }, amy.token, 400)).field, field);
+const { id } = await act(ride, amy.token, 201);
+const find = async (token, zh) => (await view("board&kind=carpool" + (zh ? "&lang=zh" : ""), token)).items.find((item) => item.id === id);
+const visitor = await find();
+assert.deepEqual([visitor.to, visitor.seats, visitor.joined, visitor.mine, visitor.inside], [ride.to, 1, 0, false, false]);
+assert(!("contact" in visitor) && !("people" in visitor), "visitors don't see contact details");
+assert(!("contact" in await find(ben.token)), "nor do members who haven't joined");
+for (const secret of [amy.email, "Amy Private", ride.contact]) assert(!JSON.stringify(visitor).includes(secret));
+await act({ action: "join", id, note: "me" }, amy.token, 409);
+await act({ action: "join", id, note: "" }, ben.token, 400);
+const seats = await Promise.all([ben, cam].map(({ token }) => fetch(base + "/api/hub", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ action: "join", id, note: "wechat-rider" }) })));
+assert.deepEqual(seats.map((r) => r.status).sort(), [200, 409], "the last seat goes to one person");
+const rider = seats[0].ok ? ben : cam, other = rider === ben ? cam : ben;
+assert.equal((await find(rider.token)).contact, ride.contact);
+assert(!("people" in await find(rider.token)));
+assert.deepEqual((await find(amy.token)).people.map((person) => person.note), ["wechat-rider"]);
+await act({ action: "leave", id }, rider.token);
+await act({ action: "close", id, closed: true }, rider.token, 404);
+await act({ action: "close", id, closed: true }, amy.token);
+await act({ action: "join", id, note: "late" }, other.token, 409);
+await act({ action: "delete", id }, ben.token, 404);
+await act({ action: "moderate", target: "post", id }, amy.token, 401);
+await act({ action: "moderate", target: "post", id }, owner);
+assert.equal(await find(), undefined);
+const buddy = await act({ action: "post", kind: "buddy", category: "food", title: "Hot pot " + tag, seats: 3, contact: "amy" }, amy.token, 201);
+assert.equal((await view("home")).latest.buddy, "Hot pot " + tag);
+assert((await view("board&kind=buddy&category=food")).items.some((item) => item.id === buddy.id));
+assert(!(await view("board&kind=buddy&category=game")).items.some((item) => item.id === buddy.id));
+await view("board&kind=buddy&category=offer", undefined, 400);
+await act({ action: "delete", id: buddy.id }, amy.token);
+for (let i = 0; i < 5; i++) await act({ action: "post", kind: "market", category: "sell", title: "Lamp " + i + tag, price: "$5", contact: "amy" }, amy.token, 201);
+assert.equal((await act({ action: "post", kind: "market", category: "sell", title: "Lamp", contact: "amy" }, amy.token, 409)).error, "full");
+for (const item of (await view("board&kind=market", amy.token)).items) if (item.mine) await act({ action: "delete", id: item.id }, amy.token);
+
+/* What the board runs. Drafts stay private; opening and closing decide what members can do. */
+const made = [];
+const create = async (kind, data, more = {}) => {
+  const saved = await act({ action: "save", kind, status: "open", data: { title: [kind + " " + tag, ""], ...data }, ...more }, owner, 201);
+  made.push(saved.id);
+  return saved;
+};
+const item = async (kind, id, token) => (await view("items&kind=" + kind, token)).items.find((entry) => entry.id === id);
+await act({ action: "save", kind: "news", data: { title: ["x", ""] } }, amy.token, 401);
+await view("manage", amy.token, 401);
+await view("manage", undefined, 401);
+for (const [kind, field, data] of [["news", "title", { title: ["", ""] }], ["news", "link", { title: ["a", ""], link: "javascript:alert(1)" }], ["raffle", "prizes", { title: ["a", ""], prizes: [] }],
+  ["vote", "options", { title: ["a", ""], options: [{ id: "a", title: ["A", ""] }], max: 1, policy: "live" }], ["survey", "questions", { title: ["a", ""], questions: [{ type: "one", title: ["Q", ""], choices: [["one", ""]] }] }]])
+  assert.equal((await act({ action: "save", kind, data }, owner, 400)).field, field);
+const news = await create("news", { body: ["Bring a friend", "带上朋友"], link: "/en/events" }, { status: "draft" });
+// The front page also has the newest line for every tile.
+{
+  const { latest } = await view("home");
+  assert.ok(latest.games);
+  for (const [kind, line] of Object.entries(latest)) assert.ok(["games", "forum", "eats", "vote", "raffle", "survey", "buddy", "carpool", "market"].includes(kind) && line, kind);
+}
+const headline = async () => (await view("home")).news.find((entry) => entry.id === news.id);
+assert.equal(await headline(), undefined);
+await act({ action: "status", id: news.id, status: "open" }, owner);
+await act({ action: "pin", id: news.id, pinned: true }, owner);
+assert.deepEqual([(await headline()).pinned, (await headline()).body[1]], [true, "带上朋友"]);
+
+const option = (id) => ({ id, title: ["Singer " + id, ""], body: ["", ""], image: "" });
+const contest = { options: ["a", "b", "c"].map(option), max: 2, policy: "voted" };
+const vote = await create("vote", contest);
+assert.equal((await view("home")).latest.vote[0], "vote " + tag);
+await act({ action: "vote", id: vote.id, picks: ["a"] }, undefined, 401);
+for (const picks of [[], ["a", "a"], ["a", "b", "c"], ["z"], "a"]) await act({ action: "vote", id: vote.id, picks }, amy.token, 400);
+await act({ action: "vote", id: vote.id, picks: ["a", "b"] }, amy.token);
+await act({ action: "vote", id: vote.id, picks: ["b"] }, amy.token);
+await act({ action: "vote", id: vote.id, picks: ["b", "c"] }, ben.token);
+assert.equal((await item("vote", vote.id, cam.token)).tally, undefined, "results wait for your own vote");
+const voted = await item("vote", vote.id, amy.token);
+assert.deepEqual([voted.tally, voted.total, voted.picks], [{ b: 2, c: 1 }, 2, ["b"]], "a changed vote counts once");
+assert.equal((await view("show&id=" + vote.id)).item.tally, undefined);
+assert.equal((await act({ action: "save", id: vote.id, updated: 1, data: { title: ["x", ""], ...contest } }, owner, 409)).error, "stale");
+await act({ action: "status", id: vote.id, status: "closed" }, owner);
+await act({ action: "vote", id: vote.id, picks: ["a"] }, cam.token, 409);
+assert.deepEqual((await view("show&id=" + vote.id)).item.tally, { b: 2, c: 1 });
+assert.deepEqual((await view("results&id=" + vote.id, owner)).tally, { b: 2, c: 1 });
+
+// A contestant's picture goes public with the vote, and can't be removed while the vote uses it.
+const upload = await fetch(base + "/api/media?library=1&publish=0", { method: "POST", headers: { "Content-Type": "image/jpeg", Authorization: "Bearer " + owner }, body: readFileSync(new URL("../public/1.jpg", import.meta.url)) });
+const picture = await upload.json(), seenBy = () => fetch(base + picture.path).then((response) => response.status);
+assert.equal(upload.status, 201);
+const album = await create("vote", { ...contest, options: [{ ...option("a"), image: picture.path }, option("b")] }, { status: "draft" });
+assert.notEqual(await seenBy(), 200);
+await act({ action: "status", id: album.id, status: "open" }, owner);
+assert.equal(await seenBy(), 200);
+assert.deepEqual((await call("library", { action: "delete", id: picture.id }, owner, 409)).where, ["vote:vote " + tag]);
+await act({ action: "discard", id: album.id }, owner);
+made.splice(made.indexOf(album.id), 1);
+await call("library", { action: "delete", id: picture.id }, owner);
+
+const raffle = await create("raffle", { prizes: [{ name: ["Boba card", "奶茶卡"], count: 2 }] });
+for (const { token } of [amy, ben]) await act({ action: "enter", id: raffle.id, on: true }, token);
+await act({ action: "enter", id: raffle.id, on: true }, amy.token);
+await act({ action: "enter", id: raffle.id, on: true }, cam.token);
+await act({ action: "enter", id: raffle.id, on: false }, cam.token);
+assert.equal((await act({ action: "draw", id: raffle.id, prize: 0 }, owner, 409)).error, "open");
+await act({ action: "status", id: raffle.id, status: "closed" }, owner);
+await act({ action: "draw", id: raffle.id, prize: 0 }, amy.token, 401);
+const first = await act({ action: "draw", id: raffle.id, prize: 0 }, owner);
+await act({ action: "undraw", id: raffle.id, prize: 0, code: first.winner.code }, owner);
+const second = await act({ action: "draw", id: raffle.id, prize: 0 }, owner);
+assert.notEqual(second.winner.code, first.winner.code);
+assert.equal((await act({ action: "draw", id: raffle.id, prize: 0 }, owner, 409)).error, "empty", "nobody wins twice, and a returned prize goes to somebody else");
+const seen = await Promise.all([amy, ben, cam].map(async ({ token }) => (await item("raffle", raffle.id, token)).winners));
+assert.equal(seen[2].length, 1);
+assert.deepEqual(seen.map((list) => list.filter((winner) => winner.me && winner.code === second.winner.code).length).sort(), [0, 0, 1], "only the winner sees the claim code");
+assert(!JSON.stringify(await view("show&id=" + raffle.id)).includes(second.winner.code));
+
+const survey = await create("survey", { questions: [
+  { type: "one", title: ["How was it?", ""], required: true, choices: [["Great", ""], ["OK", ""]] }, { type: "many", title: ["Snacks", ""], choices: [["A", ""], ["B", ""], ["C", ""]] },
+  { type: "stars", title: ["Rate it", ""] }, { type: "text", title: ["Ideas", ""] }] });
+for (const answers of [[null, [], null, ""], [2, [], null, ""], [0, [0, 0], null, ""], [0, [], 6, ""], [0, [], null, 5], [0]]) await act({ action: "answer", id: survey.id, answers }, amy.token, 400);
+await act({ action: "answer", id: survey.id, answers: [0, [0, 2], 5, "More dumplings"] }, amy.token);
+const report = await view("results&id=" + survey.id, owner);
+assert.deepEqual([report.answers, report.people], [[[0, [0, 2], 5, "More dumplings"]], undefined], "answers come without names");
+const kept = (await view("manage", owner)).items.find((entry) => entry.id === survey.id);
+assert.equal((await act({ action: "save", id: survey.id, updated: kept.updated, data: { ...kept.data, questions: kept.data.questions.slice(1) } }, owner, 409)).error, "answered");
+
+const code = "GALA-" + tag.toUpperCase();
+const stamp = await create("stamp", { icon: "🏮" }, { code });
+assert.equal((await act({ action: "save", kind: "stamp", data: { title: ["Copy", ""] }, code }, owner, 409)).error, "code-taken");
+await act({ action: "stamp", code: "nope" }, amy.token, 404);
+await act({ action: "stamp", code: code.toLowerCase() }, amy.token);
+await act({ action: "stamp", code }, amy.token);
+const games = await view("games", amy.token);
+assert(games.stamps.find((entry) => entry.id === stamp.id).got && !JSON.stringify(games).includes(code));
+
+/* Restaurants and games. */
+const place = { action: "eat", name: ["Noodle " + tag, "面 " + tag], cuisine: "northern", price: 2, dish: "Beef noodles", address: "" };
+await act({ ...place, price: 5 }, amy.token, 400);
+const eat = await act(place, amy.token, 201);
+assert.equal((await act({ ...place, name: ["", "面" + tag] }, ben.token, 409)).error, "taken");
+const more = [];
+for (let i = 0; i < heartsEachMonth; i++) more.push((await act({ ...place, name: [`Place ${i} ${tag}`, ""] }, ben.token, 201)).id);
+await act({ action: "heart", id: eat.id, on: true }, cam.token);
+await act({ action: "heart", id: eat.id, on: true }, cam.token);
+for (const [i, other] of more.entries()) await act({ action: "heart", id: other, on: true }, cam.token, i < heartsEachMonth - 1 ? 200 : 409);
+const list = await view("eats", cam.token), entry = list.items.find((item) => item.id === eat.id);
+assert.deepEqual([list.left, entry.recent, entry.total, entry.hearted, entry.mine], [0, 1, 1, true, false]);
+await act({ action: "uneat", id: eat.id }, ben.token, 404);
+await act({ action: "uneat", id: eat.id }, amy.token);
+for (const other of more) await act({ action: "moderate", target: "eat", id: other }, owner);
+assert.equal((await act({ action: "riddle", guess: "no idea" }, amy.token)).solved, false);
+assert.equal((await view("games", ben.token)).riddle.answer, undefined);
+assert.equal((await act({ action: "riddle", lang: "zh", guess: riddle(today, true).answer }, amy.token)).solved, true);
+assert((await view("games", amy.token)).solvers.some((row) => row.me));
+await act({ action: "score", score: 100000 }, amy.token, 400);
+await act({ action: "score", score: 40 }, amy.token);
+await act({ action: "score", score: 12 }, amy.token);
+assert.equal((await view("games", amy.token)).best, 40);
+
+for (const id of made) await act({ action: "discard", id }, owner);
+assert(!(await view("manage", owner)).items.some((entry) => made.includes(entry.id)));
+assert.equal(Object.keys(itemKinds).length, 5);
+console.log("Student Hub wardrobe, boards, votes, raffles, surveys, stamps, restaurants and games passed.");

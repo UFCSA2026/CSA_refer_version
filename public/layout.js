@@ -5,9 +5,21 @@ export const homeSections = {
   events: ["Signature Events", "特色活动"],
   directory: ["Programs & Resources", "项目和资源"],
   about: ["About Us", "关于我们"],
-  join: ["Join Us", "加入我们"],
   partners: ["Sponsors", "合作赞助"],
+  join: ["Join Us", "加入我们"],
+  involve: ["Get involved", "参与进来"],
 };
+
+// Layouts saved before the Get involved section kept Partner with us below Join our
+// community. Move it up once and add the new section; later saves keep their own order.
+function upgradeHome(home) {
+  if (home.some((block) => block.id === "involve") || home.length >= 32) return home;
+  const next = [...home];
+  const at = (id) => next.findIndex((block) => block.id === id);
+  if (at("partners") > at("join") && at("join") >= 0) next.splice(at("join"), 0, next.splice(at("partners"), 1)[0]);
+  next.splice(at("join") >= 0 ? at("join") + 1 : next.length, 0, { id: "involve", type: "builtin", hidden: false });
+  return next;
+}
 
 export const sectionTemplates = {
   story: { name: ["Text & image", "图文介绍"], hint: ["Tell a story or make an announcement.", "介绍故事或发布公告。"] },
@@ -46,20 +58,29 @@ export const sitePages = [
   ["about", "About", "关于我们", "about"],
   ["events", "Events", "活动", "events"],
   ["resources", "Resources", "资源", "directory"],
-  ["sponsor", "Sponsor", "赞助", "partners"],
+  ["sponsor", "Partners", "合作伙伴", "partners"],
   ["contact", "Contact", "联系我们", "join"],
-  ["forum", "Forum", "论坛"],
+  ["forum", "Student Hub", "学生中心"],
 ];
+
+// The menu and footer links, in order. Contact stays reachable from links on the site.
+export const menuPages = (layout) => ["about", "events", "forum", "resources", "sponsor"]
+  .map((slug) => layout.pages.find((page) => page.slug === slug));
+
+// Names these pages had before. A saved name that was never changed gets the new one.
+const earlierTitles = { sponsor: [["Sponsor", "赞助"]], forum: [["Forum", "论坛"], ["Student Hub", "学生之家"]] };
+const pageTitle = (slug, saved, names) =>
+  !saved || earlierTitles[slug]?.some((title) => title.every((name, i) => saved[i] === name)) ? names : saved;
 
 export const sharedSection = (slug) => sitePages.find(([key]) => key === slug)?.[3];
 
 export function layoutFor(data) {
   return {
-    home: data.layout?.home ?? Object.keys(homeSections).map((id) => ({ id, type: "builtin", hidden: false })),
+    home: data.layout?.home ? upgradeHome(data.layout.home) : Object.keys(homeSections).map((id) => ({ id, type: "builtin", hidden: false })),
     pages: sitePages.map(([slug, en, zh], i) => {
       const saved = data.layout?.pages.find((page) => page.slug === slug);
       return { id: "p-" + String(i + 1).padStart(8, "0"), slug, nav: true,
-        title: saved?.title ?? [en, zh], sections: saved?.sections ?? [],
+        title: pageTitle(slug, saved?.title, [en, zh]), sections: saved?.sections ?? [],
         ...(slug === "events" && { calendar: saved?.calendar ?? defaultCalendar() }),
         ...(saved?.search && { search: saved.search }) };
     }),
@@ -137,6 +158,13 @@ export const newPartner = (values = {}) => ({
   title: ["", ""], body: ["", ""], image: "", alt: ["", ""], link: "", social: "", contact: "", address: "",
   background: "white", annual: true, more: false, ...values,
 });
+// Kinds of partner, ticked in the dashboard (any, several or none). They sort the
+// dashboard list; the home page keeps showing partners by Annual and More rows.
+export const partnerTypes = [
+  ["sponsor", ["Sponsors", "赞助商"], ["Businesses that fund or sponsor UFCSA", "资助或赞助学生会的商家"]],
+  ["organization", ["Organizations", "组织机构"], ["Student groups, schools and associations", "学生组织、学校与协会"]],
+  ["local", ["Local Partners", "本地伙伴"], ["Gainesville shops and businesses", "盖恩斯维尔本地商家"]],
+];
 // The colour behind a partner's logo: "white" or "black". The AUIA logo was always shown on dark.
 export const partnerBackground = (item) =>
   item.background === "black" || (!item.background && item.image === "/auia.png") ? "black" : "white";
@@ -196,3 +224,14 @@ export const partnerStats = [
   { value: 15, label: ["Social media followers", "社交媒体关注者"], unit: "K" },
   { value: 30, label: ["Selected team members", "选拔入队的成员"] },
 ];
+
+// The "Partner with us" form on the home page. The server checks against the same lists.
+export const partnerInquiries = [
+  ["event", ["Event", "活动合作"]],
+  ["social", ["Social media ad", "社交媒体广告"]],
+  ["fundraiser", ["Fundraiser", "筹款活动"]],
+  ["sponsorship", ["Sponsorship", "赞助"]],
+  ["discount", ["Student discount", "学生优惠"]],
+  ["other", ["Other", "其他"]],
+];
+export const partnerMessageLimits = { name: 100, organization: 150, email: 200, message: 3000 };

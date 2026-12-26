@@ -80,7 +80,13 @@ try {
   const publish = { id: shared.id, action: "publish" };
   await request("/api/library", editor, publish, 403);
   assert.deepEqual(await request("/api/media/" + shared.id, owner), photo);
-  const list = (await request("/api/library", editor)).items;
+  // The library comes in pages of 100, in ID order.
+  const list = [];
+  for (let after = ""; after !== undefined;) {
+    const part = await request("/api/library" + (after && "?after=" + after), editor);
+    list.push(...part.items);
+    after = part.after || undefined;
+  }
   assert(!list.some((row) => row.id === draft.id));
   assert(list.some((row) => row.id === shared.id));
   await request("/api/library", owner, publish);
@@ -185,9 +191,47 @@ try {
       action: "save", title: "Media delete test", status: "draft", body: `<p><img src="${used.path}" alt=""></p>`,
     }, 201);
     const refused = await request("/api/library", owner, { action: "delete", id: used.id }, 409);
-    assert.deepEqual(refused, { error: "media-in-use", where: ["post:Media delete test"] });
+    assert.deepEqual(refused, { error: "media-in-use", where: ["post:Media delete test"], partners: [] });
     await request("/api/posts", owner, { action: "delete", id: post.post.id });
     await request("/api/library", owner, { action: "delete", id: used.id });
+  }
+  // A photo used only as partner logos is taken out of them (live site and drafts) and removed.
+  {
+    const put = (path, body) => fetch(base + path, {
+      method: "PUT", headers: { Authorization: "Bearer " + owner, "Content-Type": "application/json" }, body: JSON.stringify(body),
+    });
+    const logo = await request("/api/media?library=1&publish=1", owner, photo, 201);
+    const partner = (name, image) => ({ title: [name, name], body: ["", ""], image, alt: ["", ""], link: "", social: "",
+      annual: true, more: false });
+    const live = await request("/api/site", owner);
+    const original = structuredClone(live.data);
+    const data = structuredClone(live.data);
+    data.sponsors = { ...data.sponsors, partners: [partner("Logo partner", logo.path), partner("Kept partner", "/1.jpg")] };
+    delete data.sponsors.platinum;
+    delete data.sponsors.more;
+    let draft = await request("/api/draft", owner);
+    assert.equal((await put("/api/site", { version: live.version, data, revision: draft?.revision ?? null })).status, 200);
+    data.sponsors.partners.push(partner("Draft partner", logo.path));
+    assert.equal((await put("/api/draft", { version: live.version + 1, data, revision: null })).status, 200);
+    draft = await request("/api/draft", owner);
+    const removed = await request("/api/library", owner, { action: "delete", id: logo.id });
+    assert.deepEqual(removed.partners.sort(), ["Draft partner", "Logo partner"]);
+    const site = await request("/api/site", owner);
+    assert.equal(site.version, live.version + 1);
+    assert.deepEqual(site.data.sponsors.partners.map((item) => item.image), ["", "/1.jpg"]);
+    const after = await request("/api/draft", owner);
+    assert.deepEqual(after.data.sponsors.partners.map((item) => item.image), ["", "/1.jpg", ""]);
+    assert.notEqual(after.revision, draft.revision);
+    assert.equal((await put("/api/draft", { version: site.version, data, revision: draft.revision })).status, 409);
+    // A copy that still holds the deleted logo saves and publishes without it.
+    assert.equal((await put("/api/draft", { version: site.version, data, revision: after.revision })).status, 200);
+    const resaved = await request("/api/draft", owner);
+    assert.equal(resaved.data.sponsors.partners[2].image, "");
+    assert.equal((await put("/api/site", { version: site.version, data, revision: resaved.revision })).status, 200);
+    assert.equal((await request("/api/site", owner)).data.sponsors.partners[0].image, "");
+    assert.doesNotMatch(await (await fetch(base + "/en")).text(), new RegExp(logo.id));
+    const restore = await request("/api/site", owner);
+    assert.equal((await put("/api/site", { version: restore.version, data: original, revision: null })).status, 200);
   }
   console.log(
     "Media permissions, drafts, publication, URL collision, durable aliases and removal passed",

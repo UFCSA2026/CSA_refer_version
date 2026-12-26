@@ -2,6 +2,7 @@
   --ask-navy: #102c52;
   --ask-blue: #eaf1fa;
   --ask-orange: #ef531d;
+  --gator: 200px;
   position: fixed;
   right: max(16px, env(safe-area-inset-right));
   bottom: max(14px, env(safe-area-inset-bottom));
@@ -20,25 +21,69 @@
   border-radius: 14px;
   cursor: pointer;
 }
-.ask-launcher img {
+.ask-launcher :is(img, canvas) {
   display: block;
-  width: clamp(108px, 14vw, 152px);
-  height: auto;
-  filter: drop-shadow(0 4px 6px #102c5240);
+  width: calc(var(--gator) * .84);
+  height: var(--gator);
+  filter: drop-shadow(0 4px 5px #102c5233);
 }
-.ask-launcher img:not([hidden]) + span { display: none; }
-.ask-launcher span {
+/* The 3D mascot draws its own shadow on the ground. */
+.ask-launcher canvas { filter: none; }
+.ask-launcher.is-3d img, .ask-launcher:not(.is-3d) canvas { display: none; }
+.ask-launcher img:not([hidden]) ~ .ask-name { display: none; }
+/* While the mascot is on the Student Hub's stage, only its name is in the corner, and nothing while it is being dressed. */
+body:has(.hub-spot.is-3d) :is(.ask-launcher img, .ask-bubble), body:has(.hub.is-dressing[data-view="home"]) .ask-launcher { display: none; }
+body:has(.hub-spot.is-3d) .ask-launcher .ask-name { display: block; box-shadow: 0 4px 14px #102c5240; }
+.ask-name {
   display: block;
   padding: 9px 14px;
   border-radius: 8px;
-  background: #784522;
+  background: var(--ask-navy);
   color: #fff;
   font-weight: 750;
 }
+/* What the mascot says, above its head. */
+.ask-bubble {
+  position: absolute;
+  right: 6px;
+  bottom: 91%;
+  width: max-content;
+  max-width: 210px;
+  text-wrap: balance;
+  padding: 10px 14px;
+  border: 1px solid #d8e1ee;
+  border-radius: 17px;
+  background: #fff;
+  box-shadow: 0 6px 20px #102c5229;
+  color: var(--ask-navy);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(8px) scale(.6);
+  transform-origin: calc(100% - var(--gator) * .42) 100%;
+  transition: opacity .18s, transform .3s cubic-bezier(.3, 1.6, .5, 1), visibility .3s;
+}
+.ask-bubble::after {
+  content: "";
+  position: absolute;
+  right: calc(var(--gator) * .42 - 14px);
+  bottom: -7px;
+  width: 12px;
+  height: 12px;
+  border: solid #d8e1ee;
+  border-width: 0 1px 1px 0;
+  background: #fff;
+  transform: rotate(45deg);
+}
+.ask-bubble.show { opacity: 1; visibility: visible; transform: none; }
+@media (prefers-reduced-motion: reduce) { .ask-bubble { transition: none; } }
 .ask-panel {
   grid-row: 1;
   width: min(360px, calc(100vw - 32px));
-  height: min(470px, calc(100dvh - 180px));
+  height: min(470px, calc(100dvh - var(--gator) - 32px));
   min-height: 160px;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
@@ -114,7 +159,7 @@
 }
 .ask-form button:disabled { opacity: .6; cursor: wait; }
 .ask-ufcsa :focus-visible { outline: 3px solid var(--ask-orange); outline-offset: 2px; }
-@media (max-height: 540px) {
-  .ask-launcher[aria-expanded="true"] img { width: 65px; }
-  .ask-panel { height: min(425px, calc(100dvh - 110px)); }
-}
+/* The mascot stays in the bottom right corner on every page and screen, smaller on small screens. */
+@media (max-width: 1050px) { .ask-ufcsa { --gator: 150px; } }
+@media (max-width: 720px) { .ask-ufcsa { --gator: 118px; } .ask-bubble { max-width: 180px; font-size: 14px; } }
+@media (max-height: 540px) { .ask-ufcsa { --gator: 96px; } }

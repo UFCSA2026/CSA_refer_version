@@ -1,4 +1,4 @@
-import { ensureEventFolders } from "./editor-media.js";
+import { dropDeletedPartnerLogos, ensureEventFolders } from "./editor-media.js";
 import { queueSync } from "./editor-sync.js";
 import { logActivity, sectionsChanged } from "./editor-activity.js";
 import { reply, checkSession } from "./editor-auth.js";
@@ -44,6 +44,7 @@ export async function copyPending(db, archive) {
     for (const id of await archive.missingPhotos(batch)) {
       const info = await db.get("media:" + id);
       const bytes = await db.get("media-bytes:" + id);
+      if (!info && (await db.get("deleted-media:" + id))) continue; // Removed from the media library on purpose.
       if (!info?.published || !bytes) throw Error("Missing published photo");
       await archive.storePhoto(id, info.type, bytes);
     }
@@ -84,6 +85,7 @@ export async function backups(request, db, archive, credentials) {
       const current = await tx.get(key);
       if (live !== body.version || (current?.revision ?? null) !== body.revision) return reply(null, 409);
       if (!(await ensureEventFolders(tx, body.data, true))) return reply({ error: "event-folder" }, 400);
+      await dropDeletedPartnerLogos(tx, body.data);
       await queueSync(tx, "draft", credentials.user);
       const revision = crypto.randomUUID();
       await tx.put(key, { version: live, data: body.data, revision, saved: Date.now() });

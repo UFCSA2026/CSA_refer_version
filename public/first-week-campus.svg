@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 700 320" fill="none">
+  <title>Century Tower on the UF campus</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#e8f4ff"/><stop offset=".32" stop-color="#c6e5fb"/><stop offset=".67" stop-color="#ffebcc"/><stop offset="1" stop-color="#fee2ac"/>
+    </linearGradient>
+    <linearGradient id="fade">
+      <stop stop-color="#e8f4ff"/><stop offset="1" stop-color="#e8f4ff" stop-opacity="0"/>
+    </linearGradient>
+    <path id="arch" d="M0 35V8Q0 3 5 0q5 3 5 8v27z" fill="#203e58" stroke="#fee2b7" stroke-width="1.8"/>
+    <g id="palm">
+      <path d="M-4 0q7-62 0-120h6Q9-63 5 0z" fill="#855043"/>
+      <path d="M2-116q-13-40-40-31 18 6 29 23-34-26-54 2 19-7 41 0l-10 2q-17 7-14 30 14-22 36-22-23 9-13 41l22-40q14 10 15 34 15-24-4-37 19-1 38 22-1-26-25-30 25 0 39 7-16-28-51-8 9-16 30-24-25-6-39 31z" fill="currentColor"/>
+    </g>
+    <g id="oak">
+      <path d="M-5 0 0-54l-29-33 5-2L0-68l-5-42 5-1 7 43 32-33 3 4-34 47L7 0z" fill="#244860"/>
+      <path d="M-56-91q-10-20 8-28 0-26 25-23 14-30 44-7 23-9 31 14 32 3 27 33 17 22-20 32l-1 14-4-16-7 8-3-11q-14 9-30-2-16 15-31-1l-3 23-2-19-6 8-3-13q-31 12-25-12z" fill="currentColor"/>
+      <path d="M-55-104q-6-23 17-23 1-19 23-12 19-19 37-2 19-7 24 14c-38-12-21 14-50 9-20-6-18 15-51 14z" fill="#fff5ca" opacity=".18"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h700v320H0z"/>
+  <circle cx="534" cy="115" r="70" fill="#ffc473"/>
+  <circle cx="534" cy="115" r="78" stroke="#fff7e4" stroke-width="1.5"/>
+  <path fill="#fff9ee" d="M90 95h250q-15-11-40-8-4-22-34-18-23-29-53-4-32-2-38 19-70 3-85 11M496 65h207V32q-29-9-41 10-35-27-56 10-26-7-31 4-44-1-79 9M434 143h239q-46-10-76-7-21-20-43-3-49-3-120 10"/>
+  <path d="M260 51q8-1 11 5 4-9 14-9m21-14q5 0 8 4 4-6 10-6m161 65q8 1 12 6 4-6 12-6" stroke="#366187" stroke-width="2" stroke-linecap="round"/>
+  <path fill="#91abb1" d="M100 244q25-60 67-45 24-46 56-18 53-57 87-2 44-31 82 18l63-26q46-27 92 11 27-52 68-32 30-26 85-19v149H100z"/>
+  <g transform="translate(253 220)">
+    <path d="M-87 55V0L16-40 91 3v52z" fill="#af6250"/>
+    <path d="M-98 0-66-36H44L86 0z" fill="#bb503a"/>
+    <path d="M-98 0H86" stroke="#fff1c9" stroke-width="5"/>
+    <path d="M-63 14v29m23-29v29m23-29v29m23-29v29m23-29v29" stroke="#2c526b" stroke-width="8"/>
+  </g>
+  <!-- Belltower with sunlit brick piers and recessed arches. -->
+  <g transform="translate(333 0)">
+    <path d="M4 259 8 53 40 41l41 12 5 206z" fill="#a14330"/>
+    <path d="M40 42 82 53l4 206H40z" fill="#e78b54"/>
+    <path d="M10 110h27v141H8zm38 0h26l3 142H48z" fill="#73352e" opacity=".55"/>
+    <path d="M9 102 7 250m31-150 1 153m7-151 1 151m33-149 3 149" stroke="#ffd697" stroke-width="4"/>
+    <path d="M19 114 18 236m9-122v122m30-122v121m9-120 1 120" stroke="#e4935c" stroke-width="3"/>
+    <path d="M13 111v123m36-120v114" stroke="#612f32" stroke-width="2"/>
+    <path d="M6 55V38l30-8 46 9v17L39 45z" fill="#994230"/>
+    <path d="m39 29 43 10v17L39 46z" fill="#df7949"/>
+    <path d="M4 42 39 32l46 10M5 55l34-10 46 10M4 98l35-6 47 7M4 104l35-6 47 7" stroke="#ffe5b9" stroke-width="4"/>
+    <path d="M8 50V28m31 14V17m42 34V30" stroke="#944334" stroke-width="6"/>
+    <path d="M8 36V25m31 3V14m42 25V27" stroke="#fff1d1" stroke-width="4"/>
+    <use xlink:href="#arch" x="10" y="59"/><use xlink:href="#arch" x="24" y="56"/>
+    <use xlink:href="#arch" x="45" y="55"/><use xlink:href="#arch" x="59" y="57"/><use xlink:href="#arch" x="72" y="60"/>
+    <path d="M37 47v46M4 54v44m80-45v46" stroke="#ffd496" stroke-width="3"/>
+    <path d="M3 260v-15l36-7 48 8v14z" fill="#e4b17a"/>
+  </g>
+  <g transform="translate(478 152)">
+    <path fill="#a64434" d="M-37 117V55L29 0h113l50 57v60z"/>
+    <path fill="#cd5332" d="M28 0h119l49 55H86z"/>
+    <path fill="#f69b5e" d="M30 8 85 56v61H-27V52z"/>
+    <path d="M-34 56 30-2l60 58h102M-27 107H92" stroke="#ffe6b5" stroke-width="5"/>
+    <path d="M4 101V62q0-21 25-33 24 12 24 33v39z" fill="#27516d" stroke="#ffe7ba" stroke-width="5"/>
+    <path d="M16 100V44m13 55V30m13 70V44M4 64h47M4 78h47m-75-31v66m106-63v65" stroke="#ffe2ad" stroke-width="3.5"/>
+    <path d="M104 65v40m24-40v40m23-40v40" stroke="#3b4659" stroke-width="8"/>
+  </g>
+  <path fill="#91ae78" d="M64 257q172-19 399 1 120-14 237 4v58H64z"/>
+  <path fill="#659581" d="M94 277q258-14 342-11l-134 19 322-14 76 49H40z"/>
+  <path fill="#ffe0af" d="M461 256q-144 26 65 64H320q-27-37 130-64z"/>
+  <path d="M437 264q-56 20 46 46" stroke="#e99a69" stroke-width="3"/>
+  <use xlink:href="#oak" transform="translate(253 269) scale(.72)" color="#397874"/>
+  <use xlink:href="#palm" transform="translate(324 266) scale(.58)" color="#204e55"/>
+  <use xlink:href="#palm" transform="translate(427 262) scale(.45)" color="#266361"/>
+  <use xlink:href="#palm" transform="translate(589 265) scale(.86)" color="#24565a"/>
+  <use xlink:href="#oak" transform="translate(680 287) scale(1.31)" color="#1c5155"/>
+  <use xlink:href="#oak" transform="translate(155 302) scale(1.04)" color="#265971"/>
+  <path d="M0 320v-61l96 5q35-37 77 7 44-8 54 13 35-13 45 5 27-10 61 31zm502 0q16-29 46-25 18-30 47-15 28-48 61-23l44-26v89z" fill="#123b54"/>
+  <path d="m535 320 8-20 2 13 17-17-11 24m54-7 4-28 5 17 14-42-2 36 16-12-8 26m-384 8-24-25 21 10-3-16 16 19 12-10-2 23" fill="#427d71"/>
+  <path d="M0 0h252v320H0z" fill="url(#fade)"/>
+</svg>
