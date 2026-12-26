@@ -195,13 +195,16 @@ assert.match(await markup("/en/sponsor"), /partner-contact[^>]*data-partner-form
 for (const id of ["wechat-open", "wechat-official", "rednotes-open"]) assert(home.includes(`data-social="${id}"`));
 {
   // The menu: Student Hub in the middle, Contact only reachable from links.
-  const menu = (html) => [.../<nav>(.*?)<\/nav>/s.exec(html)[1].matchAll(/href="([^"]+)".*?<span>([^<]*)<\/span>/gs)].map((link) => link.slice(1).join(" "));
+  const menu = (html) => [.../<nav>(.*?)<\/nav>/s.exec(html)[1].matchAll(/href="([^"]+)".*?<(?:span|text[^>]*)>([^<]*)<\//gs)].map((link) => link.slice(1).join(" "));
   const header = (lang, site = data) => siteMarkup(site, { lang }).header;
   assert.deepEqual(menu(header("en")), ["/en/about About", "/en/events Events", "/en/forum Student Hub", "/en/resources Resources", "/en/sponsor Partners"]);
-  assert.deepEqual(menu(header("zh")).map((link) => link.split(" ")[1]), ["关于我们", "活动", "学生之家", "资源", "合作伙伴"]);
+  assert.deepEqual(menu(header("zh")).map((link) => link.split(" ")[1]), ["关于我们", "活动", "学生中心", "资源", "合作伙伴"]);
   // Saved sites that kept the earlier names get the new ones; a chosen name stays.
   const saved = structuredClone(data);
   saved.layout.pages.find((page) => page.slug === "forum").title = ["Forum", "论坛"];
+  assert.equal(menu(header("zh", saved))[2], "/zh/forum 学生中心");
+  saved.layout.pages.find((page) => page.slug === "forum").title = ["Student Hub", "学生之家"];
+  assert.equal(menu(header("zh", saved))[2], "/zh/forum 学生中心");
   saved.layout.pages.find((page) => page.slug === "sponsor").title = ["Friends", "朋友"];
   assert.deepEqual(menu(header("en", saved)).filter((link) => /forum|sponsor/.test(link)), ["/en/forum Student Hub", "/en/sponsor Friends"]);
 }

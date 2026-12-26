@@ -60,7 +60,7 @@ export const sitePages = [
   ["resources", "Resources", "资源", "directory"],
   ["sponsor", "Partners", "合作伙伴", "partners"],
   ["contact", "Contact", "联系我们", "join"],
-  ["forum", "Student Hub", "学生之家"],
+  ["forum", "Student Hub", "学生中心"],
 ];
 
 // The menu and footer links, in order. Contact stays reachable from links on the site.
@@ -68,9 +68,9 @@ export const menuPages = (layout) => ["about", "events", "forum", "resources", "
   .map((slug) => layout.pages.find((page) => page.slug === slug));
 
 // Names these pages had before. A saved name that was never changed gets the new one.
-const earlierTitles = { sponsor: ["Sponsor", "赞助"], forum: ["Forum", "论坛"] };
+const earlierTitles = { sponsor: [["Sponsor", "赞助"]], forum: [["Forum", "论坛"], ["Student Hub", "学生之家"]] };
 const pageTitle = (slug, saved, names) =>
-  !saved || (earlierTitles[slug] && earlierTitles[slug].every((name, i) => saved[i] === name)) ? names : saved;
+  !saved || earlierTitles[slug]?.some((title) => title.every((name, i) => saved[i] === name)) ? names : saved;
 
 export const sharedSection = (slug) => sitePages.find(([key]) => key === slug)?.[3];
 

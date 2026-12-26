@@ -42,17 +42,24 @@ const socialIcons = {
     </svg>`,
 };
 
-// Student Hub: a house with a kite tied to it. The kite flies while the link is pointed at.
-const hubIcon = `<svg class="hub-icon" viewBox="0 0 84 50" aria-hidden="true">
+// Student Hub: a house with its name on a signboard and a kite tied to it.
+// The kite flies while the link is pointed at.
+function hubIcon(name, zh) {
+  const width = [...name].reduce((sum, letter) => sum + (letter > "\u2e7f" ? 1 : .58), 0);
+  const size = Math.min(zh ? 12.5 : 9.4, 60 / width).toFixed(1);
+  return `<svg class="hub-icon" viewBox="0 0 88 58" aria-hidden="true">
     <g class="hub-kite"><g class="hub-sway">
-      <path class="hub-string" d="M57 36Q80 37 89 13"/>
-      <path class="hub-tail" d="M85 19q-6 3-2 8t-4 8"/>
-      <path fill="#f05418" d="M96-6 99 9 85 19 80 3Z"/><path class="hub-spars" d="M96-6 85 19M99 9 80 3"/>
+      <path class="hub-string" d="M79 42Q99 42 107 20"/>
+      <path class="hub-tail" d="M103 26q-6 3-2 8t-4 8"/>
+      <path fill="#f05418" d="M114 1 117 16 103 26 98 10Z"/><path class="hub-spars" d="M114 1 103 26M117 16 98 10"/>
     </g></g>
-    <path fill="#fff" stroke="#09285a" stroke-width="2.4" stroke-linejoin="round" d="M27 26v21h30V26"/>
-    <path fill="#09285a" d="M17 27.5Q32 24 42 9Q52 24 67 27.5Q66 31 62 30.5H22Q18 31 17 27.5Z"/>
-    <path class="hub-window" d="M31.5 35h6v6h-6z"/><path fill="#09285a" d="M44 47V37q0-3 3.5-3t3.5 3v10z"/>
+    <path fill="#fff" stroke="#09285a" stroke-width="2.2" stroke-linejoin="round" d="M12 20v36h64V20"/><path stroke="#09285a" stroke-width="2.2" d="M11 56h66"/>
+    <path fill="#09285a" d="M1 19Q27 15 44 1Q61 15 87 19Q86 23 81 22.5H7Q2 23 1 19Z"/>
+    <rect class="hub-sign" x="9" y="24.5" width="70" height="15" rx="2.5"/>
+    <text class="hub-name" x="44" y="32.3" font-size="${size}">${esc(name)}</text>
+    <path class="hub-window" d="M19 43.5h9v8h-9zM60 43.5h9v8h-9z"/><path fill="#09285a" d="M38 56V46q0-3 3-3h6q3 0 3 3v10z"/>
   </svg>`;
+}
 
 const validHttps = (value) => typeof value === "string" && /^https:\/\//i.test(value);
 
@@ -142,7 +149,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   const links = menu.map((entry) => {
     const current = page?.slug === entry.slug;
     const hub = entry.slug === "forum";
-    return `<a href="${pageUrl(lang, entry)}"${hub || current ? ` class="${[hub && "nav-hub", current && "active"].filter(Boolean).join(" ")}"` : ""}${current ? ' aria-current="page"' : ""}>${hub ? hubIcon : ""}<span>${tr(entry.title)}</span><span class="nav-indicator" aria-hidden="true"></span></a>`;
+    return `<a href="${pageUrl(lang, entry)}"${hub ? ` aria-label="${tr(entry.title)}"` : ""}${hub || current ? ` class="${[hub && "nav-hub", current && "active"].filter(Boolean).join(" ")}"` : ""}${current ? ' aria-current="page"' : ""}>${hub ? hubIcon(entry.title[+zh], zh) : `<span>${tr(entry.title)}</span>`}<span class="nav-indicator" aria-hidden="true"></span></a>`;
   });
   const header = `<div class="wrap bar">
     <a class="brand" aria-label="${t("UF Chinese Student Association home", "佛大中国学生会首页")}" href="${home}">${logo}</a>
@@ -320,7 +327,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
         t("See the program", "了解项目"), pageUrl(lang, { slug: "resources" }) + "#mentor-mentee"],
       ["checkin", t("Volunteer with us", "成为志愿者"), t("Perform, work backstage or help plan an event.", "上台表演、参与幕后，或一起策划活动。"),
         t("Email us", "发送邮件"), `mailto:${esc(data.email)}?subject=${encodeURIComponent(t("Volunteering with UFCSA", "UFCSA 志愿者"))}`],
-      ["forum", t("Ask the community", "问问大家"), t("Post a question or share a resource in the Student Hub forum.", "在学生之家的论坛提问，或分享实用资源。"),
+      ["forum", t("Ask the community", "问问大家"), t("Post a question or share a resource in the Student Hub forum.", "在学生中心的论坛提问，或分享实用资源。"),
         t("Visit the forum", "前往论坛"), pageUrl(lang, { slug: "forum" })],
     ];
     return `<section id="involve" ${marker}><div class="wrap block home-involve">

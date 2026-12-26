@@ -118,21 +118,25 @@ nav .active .nav-indicator {
   }
 }
 /* Student Hub in the middle of the menu: the kite rests by the house and flies on hover. */
-nav .nav-hub { display: grid; justify-items: center; font-size: .82em; line-height: 1.2; }
-.hub-icon { width: 70px; height: 41px; margin: 0 -4px; overflow: visible; }
+nav .nav-hub { display: block; }
+.hub-icon { display: block; width: 88px; height: 58px; overflow: visible; }
+.hub-sign { fill: #c43e0c; stroke: #fff; stroke-width: 1; }
+.hub-name { fill: #fff; font-weight: 800; text-anchor: middle; dominant-baseline: central; }
 .hub-string, .hub-tail, .hub-spars { fill: none; stroke: #09285a; stroke-width: 1.1; stroke-linecap: round; }
 .hub-tail { stroke: #f05418; stroke-width: 1.8; }
 .hub-spars { stroke: #ffd9c6; }
 .hub-window { fill: #c9d8ec; transition: fill .3s; }
-.hub-kite, .hub-sway { transform-origin: 57px 36px; }
-.hub-kite { transform: rotate(58deg) scale(.4); transition: transform .7s cubic-bezier(.3, 1.5, .5, 1); }
-.nav-hub:is(:hover, :focus-visible, .active) .hub-kite { transform: none; }
+.hub-kite, .hub-sway { transform-origin: 79px 42px; }
+.hub-kite { transform: rotate(52deg) scale(.42); transition: transform .7s cubic-bezier(.3, 1.5, .5, 1); }
+.nav-hub:is(:hover, :focus-visible, .active) .hub-kite { transform: scale(.86); }
 .nav-hub:is(:hover, :focus-visible, .active) .hub-window { fill: #ffc24d; }
-nav .nav-hub .nav-indicator { bottom: -5px; }
-@media (hover: none) { .hub-kite { transform: none; } }
+nav .nav-hub .nav-indicator { bottom: -8px; }
+@media (max-width: 1150px) { .hub-icon { width: 114px; height: 75px; } }
+@media (hover: none) { .hub-kite { transform: scale(.86); } }
+@media (min-width: 1151px) { nav .nav-hub { margin-inline: 14px; } }
 @media (prefers-reduced-motion: no-preference) {
   .nav-hub:is(:hover, :focus-visible) .hub-sway { animation: hub-sway 1.9s ease-in-out .35s infinite alternate; }
-  .nav-hub:is(:hover, :focus-visible) .hub-tail { transform-origin: 85px 19px; animation: hub-tail .45s ease-in-out infinite alternate; }
+  .nav-hub:is(:hover, :focus-visible) .hub-tail { transform-origin: 103px 26px; animation: hub-tail .45s ease-in-out infinite alternate; }
   @keyframes hub-sway { 0% { transform: none; } 35% { transform: rotate(-13deg) scale(1.07); } 70% { transform: rotate(9deg) scale(.95); } 100% { transform: rotate(-6deg) scale(1.1); } }
   @keyframes hub-tail { from { transform: rotate(-14deg); } to { transform: rotate(16deg); } }
 }
