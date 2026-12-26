@@ -73,8 +73,9 @@ precision highp float;
 uniform int skin; uniform vec2 look; uniform sampler2D logo;
 varying vec3 p, n, world, at; varying float light;`;
 const lighting = `
+  // Never below 0: a power of a negative number is a black spot on many graphics cards.
   vec3 sun = normalize(vec3(-.45, .75, .62)), eye = vec3(0., .05, 1.);
-  float wrap = smoothstep(-.45, 1.05, dot(m, sun)), sky = .5 + .5 * m.y, edge = 1. - max(dot(m, eye), 0.);
+  float wrap = smoothstep(-.45, 1.05, dot(m, sun)), sky = .5 + .5 * m.y, edge = clamp(1. - dot(m, eye), 0., 1.);
   vec3 lit = colour * (wrap * vec3(1.16, 1.08, .97) + mix(vec3(.24, .22, .2), vec3(.4, .45, .52), sky) + .16 * max(dot(m, vec3(.75, .1, .55)), 0.));
   // A little light passes through the thin skin, so shadows stay warm and soft.
   lit += colour * colour * .3 * (1. - wrap);

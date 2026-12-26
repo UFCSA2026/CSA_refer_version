@@ -28,7 +28,7 @@ void main() {
     colour *= mix(.42, 1.25, smoothstep(-.35, .75, up)) * (1. - .45 * smoothstep(.16, .02, abs(up - .08)));
     gloss = .75; shimmer = .4;
   } else if (skin == 22) {
-    float pale = dot(main1, vec3(.33)), edge = 1. - abs(m.z);
+    float pale = dot(main1, vec3(.33)), edge = max(1. - abs(m.z), 0.);
     colour = mix(main1, main1 * 2.2 + .05, smoothstep(.12, .38, p.y));
     alpha = clamp(mix(.95, .2, smoothstep(.35, .75, pale)) + .5 * pow(edge, 3.), 0., 1.); gloss = .8;
     float streak = p.y - .25 + (a.x - .19) * .9;
