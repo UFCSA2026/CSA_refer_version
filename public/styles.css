@@ -117,7 +117,7 @@ nav .active .nav-indicator {
     from { opacity: 0; transform: translateY(4px); }
   }
 }
-/* Student Hub in the middle of the menu: an alligator and two birds wait beside it. They set off on hover, and never stop on the Student Hub page itself. */
+/* Student Hub in the middle of the menu: an alligator walks past and birds fly over on hover, and all the time on the Student Hub page itself. */
 nav .nav-hub { display: block; }
 nav .nav-hub .nav-indicator { bottom: -8px; }
 .hub-icon { display: block; width: 88px; height: 58px; overflow: visible; }
@@ -125,6 +125,9 @@ nav .nav-hub .nav-indicator { bottom: -8px; }
 .hub-window { fill: #dbe5f1; transition: fill .3s; }
 .nav-hub:is(:hover, :focus-visible, .active) .hub-window { fill: #ffc24d; }
 .hub-bird { fill: #24508f; }
+.hub-bird, .hub-gator { opacity: 0; transition: opacity .25s; }
+.nav-hub:is(:hover, :focus-visible, .active) :is(.hub-bird, .hub-gator) { opacity: 1; }
+@media (hover: none) and (max-width: 1150px) { .hub-bird, .hub-gator { opacity: 1; } }
 .hub-bird-1 { transform: translate(77px, 1px); }
 .hub-bird-2 { transform: translate(-3px, 9px) scale(.75); }
 .hub-gator { transform: translate(66px, 58px); }
@@ -133,13 +136,14 @@ nav .nav-hub .nav-indicator { bottom: -8px; }
 @media (min-width: 1151px) { nav .nav-hub { margin-inline: 14px; } }
 @media (max-width: 1150px) { .hub-icon { width: 114px; height: 75px; } }
 @media (prefers-reduced-motion: no-preference) {
-  /* script.js adds is-moving on hover, and takes it off once each animal is back in its place. */
-  .nav-hub.active .hub-gator, .hub-gator.is-moving { animation: hub-walk 4.2s linear infinite; }
-  .nav-hub.active .hub-bird-1, .hub-bird-1.is-moving { animation: hub-fly 2.8s linear infinite; }
-  .nav-hub.active .hub-bird-2, .hub-bird-2.is-moving { animation: hub-fly-low 3.6s linear infinite; }
-  :is(.nav-hub.active, .is-moving) .hub-legs { animation: hub-step .24s ease-in-out infinite alternate; }
-  :is(.nav-hub.active, .is-moving) .hub-legs-far { animation-direction: alternate-reverse; }
-  :is(.nav-hub.active, .is-moving) .hub-wing { animation: hub-flap .17s ease-in-out infinite alternate; }
+  .nav-hub:is(:hover, :focus-visible, .active) {
+    .hub-gator { animation: hub-walk 4.2s linear infinite; }
+    .hub-legs { animation: hub-step .24s ease-in-out infinite alternate; }
+    .hub-legs-far { animation-direction: alternate-reverse; }
+    .hub-bird-1 { animation: hub-fly 2.8s linear infinite; }
+    .hub-bird-2 { animation: hub-fly-low 3.6s linear infinite; }
+    .hub-wing { animation: hub-flap .17s ease-in-out infinite alternate; }
+  }
   /* Touch screens have no hover, so the open menu plays it. */
   @media (hover: none) and (max-width: 1150px) {
     .hub-gator { animation: hub-walk 4.2s linear infinite; }

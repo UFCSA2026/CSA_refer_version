@@ -419,13 +419,6 @@ function profileMenu(icon) {
   return toggle;
 }
 
-// The alligator and birds by the Student Hub set off on hover, then finish their lap and settle.
-for (const type of ["pointerover", "focusin"]) document.addEventListener(type, ({ target }) => {
-  target.closest?.(".nav-hub")?.querySelectorAll(".hub-gator, .hub-bird").forEach((animal) => animal.classList.add("is-moving"));
-});
-document.addEventListener("animationiteration", ({ target }) => {
-  if (target.matches(".is-moving") && !target.closest(".nav-hub").matches(":hover, :focus-visible")) target.classList.remove("is-moving");
-});
 document.addEventListener("pointerdown", (event) => {
   const menu = document.querySelector(".profile-menu");
   if (menu && !menu.contains(event.target)) menu.querySelector('[aria-expanded="true"]')?.click();
