@@ -226,7 +226,7 @@ function bindCube(stage, still) {
   if (!stage) return;
   const cube = stage.firstElementChild;
   const rest = { x: -35.26, y: 45 };
-  let x = rest.x, y = rest.y, speedX = 0, speedY = 0, drag, frame, released = 0;
+  let x = rest.x, y = rest.y, speedX = 0, speedY = 0, drag, frame, released = 0, settled;
   const draw = () => { cube.style.transform = `rotateX(${x}deg) rotateY(${y}deg)`; };
   const run = () => { frame ||= requestAnimationFrame(step); };
   function step(now) {
@@ -242,7 +242,7 @@ function bindCube(stage, still) {
         const home = rest.y + Math.round((y - rest.y) / 360) * 360;
         x += (rest.x - x) * .05;
         y += (home - y) * .05;
-        if (Math.abs(x - rest.x) + Math.abs(y - home) < .05) { ({ x, y } = rest); return draw(); }
+        if (Math.abs(x - rest.x) + Math.abs(y - home) < .05) { ({ x, y } = rest); speedX = speedY = 0; draw(); return settled?.(); }
       }
     }
     draw();
@@ -284,12 +284,24 @@ function bindCube(stage, still) {
     turn(...move);
   };
   draw();
-  // One turn when it first comes into view shows that it moves.
-  if (!still) new IntersectionObserver((entries, observer) => {
-    if (!entries.some((entry) => entry.isIntersecting)) return;
-    observer.disconnect();
-    speedY = 14;
-    released = performance.now() - 1200;
+  if (still) return;
+  // Every few seconds, while on screen and left alone, it suddenly spins once around.
+  let visible = false, timer, way = 1;
+  function wait(delay) {
+    clearTimeout(timer);
+    if (visible) timer = setTimeout(spin, delay);
+  }
+  function spin() {
+    if (!stage.isConnected || !visible || drag || frame) return;
+    // Slowing by 5% a frame, a speed of 18 adds up to one full turn.
+    speedY = 18 * way;
+    way = -way;
+    released = performance.now() - 1000;
     run();
+  }
+  settled = () => wait(2000);
+  new IntersectionObserver((entries) => {
+    visible = entries.at(-1).isIntersecting;
+    if (!frame && !drag) wait(400);
   }, { threshold: .6 }).observe(stage);
 }
