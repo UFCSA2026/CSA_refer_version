@@ -628,7 +628,7 @@ export const wardrobe = {
   },
   // Backdrops are drawn by hub.css.
   scene: {
-    moon: { name: ["Moon gate", "月洞门"] }, opera: { name: ["Opera house", "戏台"] }, bamboo: { name: ["Bamboo forest", "竹林"] }, lanterns: { name: ["Lantern night", "灯会"] }, swamp: { name: ["The Swamp", "沼泽"] },
+    moon: { name: ["Campus sun", "校园日出"] }, opera: { name: ["Opera house", "戏台"] }, bamboo: { name: ["Bamboo forest", "竹林"] }, lanterns: { name: ["Lantern night", "灯会"] }, swamp: { name: ["The Swamp", "沼泽"] },
     beach: { name: ["Beach day", "海边"] }, snowy: { name: ["Snow", "雪景"] }, disco: { name: ["Dance floor", "舞池"] }, space: { name: ["Space", "太空"] },
   },
 };

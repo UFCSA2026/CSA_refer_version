@@ -10,12 +10,12 @@ const bamboo = (x, width, colour, salt) => `<g fill="${colour}">${many(6, (i) =>
 const floor = (colour, line) => `<path d="M0 352h600v68H0z" fill="${colour}"/><path d="M0 353h600" stroke="${line}" stroke-width="3"/>`;
 
 const drawings = {
-  moon: () => `${sky("hub-moon", "#a9d8e0", "#d6ebe6", "#fbe9da")}<defs><linearGradient id="hub-disc" x2="0" y2="1"><stop stop-color="#ff6a45"/><stop offset="1" stop-color="#ffb58e"/></linearGradient></defs>
+  moon: () => `${sky("hub-moon", "#ffe9c4", "#ffdcab", "#ffc98f")}<defs><linearGradient id="hub-disc" x2="0" y2="1"><stop stop-color="#fa4616"/><stop offset="1" stop-color="#ff9a4d"/></linearGradient></defs>
     <circle cx="300" cy="212" r="158" fill="#fff" opacity=".45"/><circle cx="300" cy="212" r="140" fill="url(#hub-disc)"/>
-    <path d="M0 296q70-74 134-40t96-12 90 36 104-46 82 20 94-24v190H0Z" fill="#8cc5bf"/><path d="M0 326q92-52 170-16t150-10 140 6 140-22v136H0Z" fill="#4f9f9b"/><path d="M0 352q150-26 300-8t300-10v86H0Z" fill="#1f6f73"/>
-    <ellipse cx="300" cy="366" rx="150" ry="19" fill="#155a60"/><ellipse cx="300" cy="359" rx="150" ry="19" fill="#f7f3ea"/>
+    <path d="M0 296q70-74 134-40t96-12 90 36 104-46 82 20 94-24v190H0Z" fill="#6fa6d8"/><path d="M0 326q92-52 170-16t150-10 140 6 140-22v136H0Z" fill="#2f62c4"/><path d="M0 352q150-26 300-8t300-10v86H0Z" fill="#123a96"/>
+    <ellipse cx="300" cy="366" rx="150" ry="19" fill="#0b2a78"/><ellipse cx="300" cy="359" rx="150" ry="19" fill="#f7f3ea"/>
     <g fill="#fff"><path d="M52 128h92a13 13 0 0 1 0 26H98a11 11 0 0 1 0 22H30a11 11 0 0 1 0-22h22a13 13 0 0 1 0-26Z" opacity=".85"/><path d="M470 84h74a11 11 0 0 1 0 22h-22a10 10 0 0 1 0 20h-76a10 10 0 0 1 0-20h24a11 11 0 0 1 0-22Z" opacity=".85"/></g>
-    <g fill="none" stroke="#24506b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M96 206q9-11 18 0 9-11 18 0M136 184q6-8 12 0 6-8 12 0"/></g>`,
+    <g fill="none" stroke="#0b2a78" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M96 206q9-11 18 0 9-11 18 0M136 184q6-8 12 0 6-8 12 0"/></g>`,
   opera: () => `<rect width="600" height="420" fill="#a92418"/>
     ${many(16, (i) => `<path d="M${i * 40} 0h20v420h-20z" fill="#94190f" opacity=".55"/>`)}
     <circle cx="300" cy="196" r="142" fill="#f6dfae"/><circle cx="300" cy="196" r="132" fill="none" stroke="#c98a2b" stroke-width="3"/>
@@ -62,6 +62,3 @@ const drawings = {
     <path d="M0 362q300-38 600 0v58H0Z" fill="#8f90b8"/><path d="M0 362q300-38 600 0" stroke="#c9cae6" stroke-width="3" fill="none"/>${many(7, (i) => `<ellipse cx="${40 + i * 88}" cy="${384 + spot(i) * 20}" rx="${14 + spot(i, 2) * 16}" ry="6" fill="#74759f"/>`)}`,
 };
 export const sceneArt = (name) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 420" width="600" height="420" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${drawings[name]()}</svg>`;
-
-// Behind these the title is white.
-export const darkScenes = ["opera", "lanterns", "disco", "space"];

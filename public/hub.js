@@ -1,7 +1,8 @@
-// The Student Hub: a front page with the stage and a tile for every feature. ?stall= in the address opens one of them.
+// The Student Hub: a painted campus with the mascot, where every landmark is a feature. ?stall= in the address opens one of them.
 import { groupEvents, schedule, ufLocalMinute } from "./event-calendar.js";
 import { boards, cuisines, heartsEachMonth, itemLimits, postLimits, resultPolicies, say } from "./hub-fields.js";
 import { art } from "./hub-art.js";
+import { ridge } from "./hub-campus.js";
 import { hubUrl, stalls, stallUrl } from "./hub-page.js";
 import { busy, dayText, el, errorText, field, minuteText, read, send, showError, shuffled, timeText } from "./hub-ui.js";
 
@@ -10,7 +11,7 @@ export function mountHub(main, { lang, me, login, calendar }) {
   const root = main.querySelector(".hub");
   if (!root) return null;
   const zh = lang === "zh", t = (en, cn) => zh ? cn : en, tr = (pair) => say(pair, zh);
-  const panel = root.querySelector(".hub-stall"), tiles = [...root.querySelectorAll(".hub-tile")];
+  const panel = root.querySelector(".hub-stall"), tiles = [...root.querySelectorAll(".hub-place")];
   const params = () => new URLSearchParams(location.search);
   // Nothing in the address means the front page. Forum links from before the hub have only a section.
   const stallNow = () => {
@@ -23,12 +24,12 @@ export function mountHub(main, { lang, me, login, calendar }) {
   const askLogin = (words) => el("button", { type: "button", class: "btn", onclick: login }, words || t("Log in to join", "登录后参与"));
 
   function heading() {
-    const [key, name, about] = stallNow();
+    const [key, name, about, landmark] = stallNow();
     const strip = el("div", { class: "hub-strip", role: "navigation", "aria-label": t("Student Hub", "学生中心") }, stalls.map(([other, label]) => el("a", { href: stallUrl(lang, other), "aria-current": other === key && "page" }, t(...label))));
     strip.prepend(el("a", { class: "hub-back", href: hubUrl(lang) }, el("span", { "aria-hidden": "true" }, "←"), t("Hub", "首页")));
     requestAnimationFrame(() => { const now = strip.querySelector("[aria-current]"); strip.scrollLeft = now.offsetLeft - strip.clientWidth / 2 + now.offsetWidth / 2; });
-    const head = el("div", { class: "hub-head", "data-stall": key }, el("div", {}, el("h2", { tabindex: "-1" }, t(...name)), el("p", {}, t(...about))));
-    head.insertAdjacentHTML("beforeend", art(key));
+    const head = el("div", { class: "hub-head", "data-stall": key }, el("div", {}, el("h2", { tabindex: "-1" }, t(...name)), el("p", {}, t(...about)), el("small", {}, t(...landmark))));
+    head.insertAdjacentHTML("beforeend", ridge() + art(key));
     return [strip, head];
   }
   async function open(clear = true) {
@@ -75,8 +76,8 @@ export function mountHub(main, { lang, me, login, calendar }) {
       else tiles.find((tile) => tile.dataset.stall === from)?.focus({ preventScroll: true });
     };
     if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return change();
-    // The tile grows into the heading of its page, and back.
-    const tile = tiles.find((item) => item.dataset.stall === (next || from)), name = (node, value) => { if (node) node.style.viewTransitionName = value; };
+    // The landmark moves into the heading of its page, and back.
+    const tile = tiles.find((item) => item.dataset.stall === (next || from)), name = (node, value) => { const drawing = node?.querySelector(".hub-art"); if (drawing) drawing.style.viewTransitionName = value; };
     if (from) name(panel.querySelector(".hub-head"), from && next ? "" : "hub-open"); else name(tile, "hub-open");
     const moving = document.startViewTransition(() => {
       change();
@@ -89,8 +90,9 @@ export function mountHub(main, { lang, me, login, calendar }) {
   // After signing in or out.
   const refresh = () => { open(); notices(); };
 
-  /* The next event, and what is new on every tile. */
+  /* The next event, and what is new at every landmark. The mascot tells some of it too. */
   let home;
+  const tips = [];
   const fetchHome = async () => (home = await read("home", { lang }));
   async function notices() {
     const badge = root.querySelector(".hub-next"), next = groupEvents(calendar?.items || []).upcoming[0];
@@ -110,11 +112,13 @@ export function mountHub(main, { lang, me, login, calendar }) {
       ...Object.fromEntries(["vote", "raffle", "survey"].map((key) => [key, latest[key] && tr(latest[key])])),
     }, totals = { ...counts, news: news.length };
     for (const tile of tiles) {
-      const key = tile.dataset.stall, line = tile.querySelector(".hub-tile-live"), count = tile.querySelector(".hub-count"), total = totals[key] || 0;
+      const key = tile.dataset.stall, line = tile.querySelector(".hub-live > span"), count = tile.querySelector(".hub-count"), total = totals[key] || 0;
       line.textContent = lines[key] || t(...stalls.find(([name]) => name === key)[2]);
       count.hidden = !total;
-      count.textContent = key === "news" ? t(total + " new", total + " 条") : t(total + " open", total + " 个进行中");
+      count.textContent = total;
+      count.title = key === "news" ? t(total + " new", total + " 条") : t(total + " open", total + " 个进行中");
     }
+    tips.splice(0, Infinity, ...Object.entries(lines).filter(([, words]) => words));
   }
 
   const kinds = {
@@ -323,8 +327,11 @@ export function mountHub(main, { lang, me, login, calendar }) {
   }
   open();
   notices();
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, front = root.querySelector(".hub-home");
+  // The layers of the picture move a little with the pointer.
+  if (!calm && matchMedia("(hover: hover)").matches) front.onpointermove = ({ clientX }) => front.style.setProperty("--look", (clientX / innerWidth - .5).toFixed(3));
   if (login) {
-    import("./hub-dresser.js").then(({ mountDresser }) => root.isConnected && mountDresser(root, lang)).catch(() => { /* The picture stays on the stage. */ });
+    import("./hub-dresser.js").then(({ mountDresser }) => root.isConnected && mountDresser(root, lang, tips)).catch(() => { /* The picture stays on the stage. */ });
   }
   return { root, go, refresh };
 }

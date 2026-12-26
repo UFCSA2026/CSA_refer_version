@@ -2,7 +2,7 @@
 import { loadGator, savedLook, saveLook } from "./gator.js";
 import { choice, looks, pictureColumns, pictures, plainLook, slots, tidyLook, wardrobe } from "./gator-wardrobe.js";
 import { icon } from "./hub-art.js";
-import { darkScenes, sceneArt } from "./hub-scenes.js";
+import { sceneArt } from "./hub-scenes.js";
 import { el } from "./hub-ui.js";
 
 const lines = {
@@ -17,17 +17,17 @@ const tricks = ["wave", "jump", "dance", "laugh", "twirl", "wag", "shy"];
 const asLink = (look) => { const plain = plainLook(); return Object.entries(look).filter(([slot, value]) => value !== plain[slot]).map((pair) => pair.join("-")).join("~"); };
 const fromLink = (text) => Object.fromEntries(text.split("~").map((part) => part.split("-")).filter((pair) => pair.length === 2));
 
-export async function mountDresser(root, lang) {
+export async function mountDresser(root, lang, tips = []) {
   const zh = lang === "zh", t = (en, cn) => zh ? cn : en;
   const spot = root.querySelector(".hub-spot"), scene = root.querySelector(".hub-scene"), line = root.querySelector(".hub-line"), panel = root.querySelector(".hub-dresser"), controls = root.querySelector(".hub-controls"), opener = root.querySelector(".hub-dress");
   const shared = new URLSearchParams(location.search).get("gator");
   let look = tidyLook(shared ? fromLink(shared) : savedLook()), quiet;
   const setScene = () => {
     const { key } = choice("scene", look.scene);
-    spot.toggleAttribute("data-dark", darkScenes.includes(key));
     if (spot.dataset.scene === key) return;
     spot.dataset.scene = key;
-    scene.innerHTML = sceneArt(key);
+    // The campus has a sun of its own; other backdrops show in its place.
+    scene.innerHTML = key === "moon" ? "" : sceneArt(key);
   };
   setScene();
   const gator = await loadGator();
@@ -98,6 +98,7 @@ export async function mountDresser(root, lang) {
   const buttons = {
     hanger: () => showRoom(panel.hidden),
     dance: () => act(pick(tricks)),
+    time: () => root.toggleAttribute("data-night"),
     camera: () => souvenir().catch(() => say(["The camera jammed. Try again.", "相机卡住了，再试一次。"])),
     async share() {
       const url = `${location.origin}/${lang}/forum?gator=${asLink(look)}`;
@@ -154,7 +155,7 @@ export async function mountDresser(root, lang) {
     if (!open) return opener.focus({ preventScroll: true });
     // The mascot stays in view beside the panel, or above it on small screens.
     draw(true);
-    scrollTo({ top: Math.max(0, spot.getBoundingClientRect().top + scrollY - parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-h")) - 12), behavior: moving ? "smooth" : "auto" });
+    scrollTo({ top: innerWidth > 1080 ? 0 : Math.max(0, spot.getBoundingClientRect().top + scrollY - parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-h")) - 12), behavior: moving ? "smooth" : "auto" });
     panel.querySelector("h2").focus({ preventScroll: true });
   }
   root.addEventListener("keydown", (event) => { if (event.key === "Escape" && !panel.hidden) showRoom(false); });
@@ -202,4 +203,14 @@ export async function mountDresser(root, lang) {
   // A look that came with a link is shown, and only kept once something is changed or it is worn as an outfit.
   if (shared) wear(look, { keep: false, words: ["A friend dressed me up. Like it?", "这是朋友帮我搭的，好看吗？"], trick: "wave" });
   else setTimeout(() => { if (root.isConnected) { act("wave"); say(["Welcome to the Student Hub!", "欢迎来到学生中心！"], 4500); } }, 900);
+  // Between other things, the mascot points out what is new around campus.
+  let next = 0;
+  const guide = setInterval(() => {
+    if (!root.isConnected) return clearInterval(guide);
+    if (!tips.length || !onStage || !panel.hidden || document.hidden || line.classList.contains("show") || root.dataset.view !== "home") return;
+    const [key, words] = tips[next++ % tips.length], place = root.querySelector(`.hub-place[data-stall="${key}"]`);
+    say([words, words], 5200);
+    place.classList.add("is-told");
+    setTimeout(() => place.classList.remove("is-told"), 5200);
+  }, 8000);
 }
