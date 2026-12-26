@@ -46,7 +46,7 @@ const socialIcons = {
 // While the link is pointed at, an alligator walks past from right to left and birds fly over.
 function hubIcon(name, zh) {
   const width = [...name].reduce((sum, letter) => sum + (letter > "\u2e7f" ? 1 : .58), 0);
-  const size = Math.min(zh ? 11.5 : 8.8, 55 / width).toFixed(1);
+  const size = Math.min(zh ? 14 : 11.8, 75 / width).toFixed(1);
   const bird = (n) => `<g class="hub-bird hub-bird-${n}"><path class="hub-wing" d="M6-.2Q5-5.5 9.5-7.5 9-3 8.5-.2Z"/><path d="M0 .6 2.3-.8Q6-1.5 9-.4L15-2 11.5.3 15 2 8.5 1.7Q4 2.4 2.3.7Z"/></g>`;
   const lantern = (x) => `<g><path stroke="#d9a441" d="M${x} 33v13.5"/><ellipse cx="${x}" cy="39" rx="3" ry="3.4" fill="#d8321f"/><path stroke="#ffd36b" stroke-width=".8" d="M${x - 1.5} 35.8h3m-3 6.4h3"/></g>`;
   return `<svg class="hub-icon" viewBox="0 0 88 58" aria-hidden="true">
@@ -63,8 +63,8 @@ function hubIcon(name, zh) {
     <path fill="#09285a" d="M31 3h26Q63 9 76 8.5 74 13.5 68 13.5H20Q14 13.5 12 8.5 25 9 31 3Z"/>
     <path fill="none" stroke="#d9a441" stroke-width=".9" d="M20 12.3h48M36 5l-4 6m9-6-2 6m8-6 2 6m3-6 4 6"/>
     <path fill="#d9a441" d="M30 1.2q2-.2 2.5 1h23q.5-1.2 2.5-1V4H30z"/><circle cx="44" cy="1" r="1.8" fill="#d8321f"/>
-    <rect x="13" y="14.5" width="62" height="13" rx="1.5" fill="#09285a" stroke="#e2b04e" stroke-width="1.3"/>
-    <text class="hub-name" x="44" y="21.3" font-size="${size}">${esc(name)}</text>
+    <rect x="3" y="12.5" width="82" height="16" rx="2" fill="#09285a" stroke="#e2b04e" stroke-width="1.3"/>
+    <text class="hub-name" x="44" y="${zh ? 21.6 : 20.8}" font-size="${size}">${esc(name)}</text>
     ${bird(1)}${bird(2)}
     <g class="hub-gator">
       <g class="hub-legs"><path d="M13-4v3.2h-2M23-4v3.2h-2"/></g><g class="hub-legs hub-legs-far"><path d="M16-4v3.2h-2M20-4v3.2h-2"/></g>

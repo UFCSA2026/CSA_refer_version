@@ -120,18 +120,21 @@ nav .active .nav-indicator {
 /* Student Hub in the middle of the menu: on hover an alligator walks past and birds fly over. */
 nav .nav-hub { display: block; }
 nav .nav-hub .nav-indicator { bottom: -8px; }
-.hub-icon { display: block; width: 88px; height: 58px; overflow: visible; }
+.hub-icon { display: block; width: 64px; height: 42px; overflow: visible; }
 .hub-name { fill: #ffe0a0; font-weight: 800; text-anchor: middle; dominant-baseline: central; }
 .hub-window { fill: #dbe5f1; transition: fill .3s; }
 .nav-hub:is(:hover, :focus-visible, .active) .hub-window { fill: #ffc24d; }
 .hub-bird { fill: #24508f; }
+.hub-bird, .hub-gator { opacity: 0; transition: opacity .25s; }
+.nav-hub:is(:hover, :focus-visible) :is(.hub-bird, .hub-gator) { opacity: 1; }
+@media (hover: none) and (max-width: 1150px) { .hub-bird, .hub-gator { opacity: 1; } }
 .hub-bird-1 { transform: translate(77px, 1px); }
 .hub-bird-2 { transform: translate(-3px, 9px) scale(.75); }
 .hub-gator { transform: translate(66px, 58px); }
 .hub-legs { fill: none; stroke: #4fae45; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transform-box: fill-box; transform-origin: 50% 0; }
 .hub-legs-far { stroke: #35822f; }
-@media (min-width: 1151px) { nav .nav-hub { margin-inline: 14px; } }
-@media (max-width: 1150px) { .hub-icon { width: 114px; height: 75px; } }
+@media (min-width: 1151px) { nav .nav-hub { margin-inline: 6px; } }
+@media (max-width: 1150px) { .hub-icon { width: 82px; height: 54px; } }
 @media (prefers-reduced-motion: no-preference) {
   .nav-hub:is(:hover, :focus-visible) {
     .hub-gator { animation: hub-walk 4.2s linear infinite; }
