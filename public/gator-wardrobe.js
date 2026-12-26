@@ -628,7 +628,7 @@ export const wardrobe = {
   },
   // Backdrops are drawn by hub.css.
   scene: {
-    opera: { name: ["Opera house", "戏台"] }, bamboo: { name: ["Bamboo forest", "竹林"] }, lanterns: { name: ["Lantern night", "灯会"] }, swamp: { name: ["The Swamp", "沼泽"] },
+    moon: { name: ["Moon gate", "月洞门"] }, opera: { name: ["Opera house", "戏台"] }, bamboo: { name: ["Bamboo forest", "竹林"] }, lanterns: { name: ["Lantern night", "灯会"] }, swamp: { name: ["The Swamp", "沼泽"] },
     beach: { name: ["Beach day", "海边"] }, snowy: { name: ["Snow", "雪景"] }, disco: { name: ["Dance floor", "舞池"] }, space: { name: ["Space", "太空"] },
   },
 };
@@ -638,7 +638,7 @@ export const looks = {
   classic: { name: ["Classic", "经典"], wear: {} },
   wuxia: { name: ["Wuxia hero", "江湖侠客"], wear: { hat: "topknot", top: "wuxia", back: "sword", hand: "fan", scene: "bamboo" } },
   wanderer: { name: ["Wanderer", "独行剑客"], wear: { hat: "bamboo.1", top: "wuxia.1", back: "cape.1", hand: "sword", scene: "bamboo" } },
-  emperor: { name: ["Emperor", "皇上驾到"], wear: { hat: "emperor", top: "emperor", neck: "jade", hand: "envelope", friend: "lion", scene: "opera" } },
+  emperor: { name: ["Emperor", "皇上驾到"], wear: { hat: "emperor", top: "emperor", neck: "jade", hand: "envelope", friend: "lion", scene: "moon" } },
   opera: { name: ["Opera star", "京剧名角"], wear: { hat: "peony", face: "opera", top: "wuxia.3", back: "flags", hand: "pennant.2", scene: "opera" } },
   newyear: { name: ["Lunar New Year", "新春快乐"], wear: { hat: "tiger.1", top: "tang", neck: "scarf", hand: "lantern", friend: "lion", scene: "lanterns" } },
   scholar: { name: ["Graduate", "毕业快乐"], wear: { hat: "grad", eyes: "round", top: "gown", neck: "medal", hand: "bouquet", scene: "swamp" } },
@@ -648,10 +648,10 @@ export const looks = {
   spring: { name: ["Spring outing", "春日汉服"], wear: { skin: "sakura", hat: "flowers", face: "bridal", top: "hanfu", hand: "umbrella.2", friend: "panda", scene: "bamboo" } },
   pirate: { name: ["Captain", "船长"], wear: { hat: "straw", eyes: "patch", top: "kungfu.3", back: "cape", hand: "trophy", friend: "duck", scene: "beach" } },
   wizard: { name: ["Wizard", "大法师"], wear: { hat: "wizard", eyes: "round", top: "gown.1", hand: "wand", friend: "cat.2", scene: "space" } },
-  chef: { name: ["Dumpling chef", "饺子大厨"], wear: { hat: "chef", top: "labcoat", neck: "kerchief", hand: "dumpling", friend: "cat", scene: "opera" } },
+  chef: { name: ["Dumpling chef", "饺子大厨"], wear: { hat: "chef", top: "labcoat", neck: "kerchief", hand: "dumpling", friend: "cat", scene: "moon" } },
 };
 
-const defaults = { skin: "classic", top: "tee", scene: "opera" };
+const defaults = { skin: "classic", top: "tee", scene: "moon" };
 export const plainLook = () => Object.fromEntries(slots.map(([slot]) => [slot, defaults[slot] || "none"]));
 // "crown.2" is the crown in its third colour. Anything unknown falls back to the default.
 export const choice = (slot, value) => {

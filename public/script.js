@@ -214,9 +214,9 @@ function enableNavigation(data) {
     if (url.origin !== location.origin || !route ||
         (route.slug && !sitePages.some(([key]) => key === route.slug))) return;
 
-    // Links between the Student Hub's stalls only change the stall.
+    // Links inside the Student Hub only change what it shows.
     if (hub?.root.isConnected && url.pathname === location.pathname && !url.searchParams.has("show")) {
-      event.intercept({ scroll: "manual", focusReset: "manual", handler: async () => hub.go() });
+      event.intercept({ scroll: "manual", focusReset: "manual", handler: async () => hub.go(event.navigationType === "traverse") });
       return;
     }
 
@@ -289,13 +289,13 @@ async function render(data, hydrate = false, site) {
     };
     if (page?.slug === "forum") {
       const root = main.querySelector(".hub");
-      // Coming back, or switching language, keeps the place on the page.
-      const arriving = !hub || window.navigation?.transition?.navigationType === "push";
+      // The page's own script does this when the server renders it.
+      if (/[?&](stall|section|thread)=/.test(location.search)) root.dataset.view = "stall";
       // Load the hub outside the view transition so the header stays responsive.
       import("./hub.js").then(({ mountHub }) => {
         if (!root.isConnected) return;
-        hub = mountHub(main, { lang, me: () => me, login, arriving, calendar: layoutFor(data).pages.find((item) => item.slug === "events")?.calendar });
-        refresh = () => hub.go(false);
+        hub = mountHub(main, { lang, me: () => me, login, calendar: layoutFor(data).pages.find((item) => item.slug === "events")?.calendar });
+        refresh = () => hub.refresh();
       }).catch(() => {
         if (root.isConnected) root.querySelector(".hub-stall").textContent = t("Unable to load the Student Hub. Please reload.", "学生中心加载失败，请刷新。");
       });

@@ -72,14 +72,14 @@ function catcher({ t, me, askLogin, reload, fresh }, data, box, ranks) {
   const lead = () => 1 + clock / 28;
   function draw() {
     const sky = ink.createLinearGradient(0, 0, 0, height);
-    sky.addColorStop(0, "#fdeccb"); sky.addColorStop(1, "#f7c9a0");
+    sky.addColorStop(0, "#bfe2ee"); sky.addColorStop(1, "#fbe9da");
     ink.fillStyle = sky; ink.fillRect(0, 0, width, height);
-    ink.fillStyle = "#8e2015"; ink.fillRect(0, height - 22, width, 22); ink.fillStyle = "#f0c04f"; ink.fillRect(0, height - 25, width, 4);
+    ink.fillStyle = "#1f6f73"; ink.fillRect(0, height - 25, width, 25);
     if (sprite) ink.drawImage(sprite, x - 96, height - 206, 192, 192);
     else { ink.font = "76px sans-serif"; ink.textAlign = "center"; ink.fillText("🐊", x, height - 42); }
     ink.font = "34px sans-serif"; ink.textAlign = "center";
     for (const thing of things) ink.fillText(thing.face, thing.x, thing.y);
-    ink.font = 'bold 22px "Huiwen ZhengKai", Arial, sans-serif'; ink.fillStyle = flash > 0 ? "#c8321f" : "#5d1e0e";
+    ink.font = 'bold 22px "Huiwen ZhengKai", Arial, sans-serif'; ink.fillStyle = flash > 0 ? "#d93d22" : "#1b2b4b";
     ink.textAlign = "left"; ink.fillText(t("Score ", "得分 ") + score, 16, 32);
     ink.textAlign = "right"; ink.fillText("❤️".repeat(Math.max(0, lives)), width - 14, 32);
   }
@@ -135,7 +135,7 @@ function wheel({ t }, box) {
   let saved = "";
   try { saved = localStorage.getItem(key) || ""; } catch { /* Nothing kept. */ }
   const input = field(t("One choice per line", "每行一个选项"), "wheel", { type: "textarea", maxlength: 2000, value: saved || t("Sing a song\nBoba\nTell a joke\nSticker\nDance\nTry again", "唱首歌\n奶茶一杯\n讲个笑话\n贴纸\n跳支舞\n再来一次") }), text = input.querySelector("textarea");
-  const choices = () => linesOf(text.value).slice(0, 40), colours = ["#c8321f", "#f0c04f", "#2f7a72", "#f58220", "#175b9b", "#f3e2c0"];
+  const choices = () => linesOf(text.value).slice(0, 40), colours = ["#d93d22", "#ffd45c", "#1f7a78", "#ff9a5c", "#2f6bd8", "#dccffa"];
   let angle = 0;
   function draw() {
     const list = choices(), slice = 2 * Math.PI / Math.max(1, list.length), middle = size / 2;
@@ -145,10 +145,10 @@ function wheel({ t }, box) {
     list.forEach((choice, i) => {
       const from = angle + i * slice, tone = i % colours.length === 0 && i === list.length - 1 && list.length > 1 ? 1 : i % colours.length;
       ink.beginPath(); ink.moveTo(middle, middle); ink.arc(middle, middle, middle - 10, from, from + slice); ink.fillStyle = colours[tone]; ink.fill();
-      ink.save(); ink.translate(middle, middle); ink.rotate(from + slice / 2); ink.fillStyle = tone === 1 || tone === 5 ? "#5d1e0e" : "#fff"; ink.fillText(choice.length > 14 ? choice.slice(0, 13) + "…" : choice, middle - 24, 0, middle - 62); ink.restore();
+      ink.save(); ink.translate(middle, middle); ink.rotate(from + slice / 2); ink.fillStyle = tone === 1 || tone === 5 ? "#1b2b4b" : "#fff"; ink.fillText(choice.length > 14 ? choice.slice(0, 13) + "…" : choice, middle - 24, 0, middle - 62); ink.restore();
     });
-    ink.lineWidth = 8; ink.strokeStyle = "#8e2015"; ink.beginPath(); ink.arc(middle, middle, middle - 9, 0, 7); ink.stroke();
-    ink.fillStyle = "#8e2015"; ink.beginPath(); ink.arc(middle, middle, 26, 0, 7); ink.fill();
+    ink.lineWidth = 8; ink.strokeStyle = "#1b2b4b"; ink.beginPath(); ink.arc(middle, middle, middle - 9, 0, 7); ink.stroke();
+    ink.fillStyle = "#1b2b4b"; ink.beginPath(); ink.arc(middle, middle, 26, 0, 7); ink.fill();
   }
   text.oninput = () => { draw(); try { localStorage.setItem(key, text.value); } catch { /* Fine. */ } };
   const spin = el("button", { type: "button", class: "btn", onclick: () => busy(spin, async () => {

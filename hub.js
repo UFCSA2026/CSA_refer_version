@@ -108,14 +108,24 @@ export async function hub(request, storage, db, initialize) {
 async function memberView(view, params, { storage, db, now, zh, me }) {
   const today = now.slice(0, 10);
   if (view === "home") {
-    const [news, items, counts] = await db.batch([
+    const live = "status='open' AND opens<=? AND (closes='' OR closes>?)";
+    const [news, items, counts, latestItems, latestPosts, favorite] = await db.batch([
       db.prepare("SELECT * FROM ufcsa_hub_items WHERE kind='news' AND status='open' AND opens<=? AND (closes='' OR closes>?) ORDER BY pinned DESC, created DESC LIMIT 20").bind(now, now),
       db.prepare("SELECT kind, COUNT(*) AS total FROM ufcsa_hub_items WHERE kind<>'news' AND status='open' AND opens<=? AND (closes='' OR closes>?) GROUP BY kind").bind(now, now),
       db.prepare("SELECT kind, COUNT(*) AS total FROM ufcsa_hub_posts WHERE closed=0 AND expires>=? GROUP BY kind").bind(today),
+      db.prepare(`SELECT kind, data FROM ufcsa_hub_items WHERE id IN (SELECT MAX(id) FROM ufcsa_hub_items WHERE kind IN ('vote','raffle','survey') AND ${live} GROUP BY kind)`).bind(now, now),
+      db.prepare("SELECT kind, title, data FROM ufcsa_hub_posts WHERE id IN (SELECT MAX(id) FROM ufcsa_hub_posts WHERE closed=0 AND expires>=? GROUP BY kind)").bind(today),
+      db.prepare("SELECT e.data FROM ufcsa_hub_eats e JOIN ufcsa_hub_hearts h ON h.eat=e.id AND h.month=? GROUP BY e.id ORDER BY COUNT(*) DESC, e.created LIMIT 1").bind(now.slice(0, 7)),
     ]);
+    // The forum keeps its own table, which may not exist before its first visit.
+    const topic = await db.prepare("SELECT title FROM ufcsa_forum WHERE parent IS NULL ORDER BY id DESC LIMIT 1").first().catch(() => null);
+    // One line for each tile on the hub's front page.
+    const latest = { games: riddle(today, zh).question, ...(topic && { forum: topic.title }), ...(favorite.results[0] && { eats: JSON.parse(favorite.results[0].data).name }) };
+    for (const row of latestItems.results) latest[row.kind] = JSON.parse(row.data).title;
+    for (const row of latestPosts.results) { const { from, to, day } = JSON.parse(row.data); latest[row.kind] = from ? { from, to, day } : row.title; }
     return reply({
       now, news: news.results.map((row) => ({ id: row.id, pinned: Boolean(row.pinned), created: row.created, ...JSON.parse(row.data) })),
-      counts: Object.fromEntries([...items.results, ...counts.results].map(({ kind, total }) => [kind, total])),
+      counts: Object.fromEntries([...items.results, ...counts.results].map(({ kind, total }) => [kind, total])), latest,
     });
   }
   if (view === "board") {

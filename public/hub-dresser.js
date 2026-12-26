@@ -1,7 +1,8 @@
 // The Student Hub's stage and dressing room. Whatever is picked goes onto the 3D mascot right away, here and in the corner.
 import { loadGator, savedLook, saveLook } from "./gator.js";
 import { choice, looks, pictureColumns, pictures, plainLook, slots, tidyLook, wardrobe } from "./gator-wardrobe.js";
-import { sceneArt } from "./hub-scenes.js";
+import { icon } from "./hub-art.js";
+import { darkScenes, sceneArt } from "./hub-scenes.js";
 import { el } from "./hub-ui.js";
 
 const lines = {
@@ -18,11 +19,12 @@ const fromLink = (text) => Object.fromEntries(text.split("~").map((part) => part
 
 export async function mountDresser(root, lang) {
   const zh = lang === "zh", t = (en, cn) => zh ? cn : en;
-  const spot = root.querySelector(".hub-spot"), scene = root.querySelector(".hub-scene"), line = root.querySelector(".hub-line"), panel = root.querySelector(".hub-dresser"), steps = root.querySelector(".hub-steps");
+  const spot = root.querySelector(".hub-spot"), scene = root.querySelector(".hub-scene"), line = root.querySelector(".hub-line"), panel = root.querySelector(".hub-dresser"), controls = root.querySelector(".hub-controls"), opener = root.querySelector(".hub-dress");
   const shared = new URLSearchParams(location.search).get("gator");
   let look = tidyLook(shared ? fromLink(shared) : savedLook()), quiet;
   const setScene = () => {
     const { key } = choice("scene", look.scene);
+    spot.toggleAttribute("data-dark", darkScenes.includes(key));
     if (spot.dataset.scene === key) return;
     spot.dataset.scene = key;
     scene.innerHTML = sceneArt(key);
@@ -31,7 +33,8 @@ export async function mountDresser(root, lang) {
   const gator = await loadGator();
   if (!root.isConnected) return;
   if (!gator) {
-    steps.append(el("p", {}, t("Dressing up needs 3D graphics, which this browser has turned off.", "换装需要 3D 图形，当前浏览器未开启。")));
+    controls.hidden = false;
+    controls.replaceChildren(el("p", {}, t("Dressing up needs 3D graphics, which this browser has turned off.", "换装需要 3D 图形，当前浏览器未开启。")));
     return;
   }
   const moving = !matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -90,27 +93,22 @@ export async function mountDresser(root, lang) {
     drag = null;
   };
   spot.onpointercancel = () => { drag = null; };
-  const turnBy = (angle) => { gator.turned += angle; };
 
-  /* The buttons on the stage steps. */
-  const button = (mark, label, onclick) => el("button", { type: "button", onclick, title: label }, el("span", { "aria-hidden": "true" }, mark), label);
-  const share = button("🔗", t("Share", "分享"), async () => {
-    const url = `${location.origin}/${lang}/forum?gator=${asLink(look)}`;
-    try {
-      if (navigator.share && matchMedia("(pointer: coarse)").matches) await navigator.share({ title: t("My UFCSA gator", "我的学联小鳄鱼"), url });
-      else { await navigator.clipboard.writeText(url); say(["Link copied!", "链接已复制！"]); }
-    } catch (error) { if (error.name !== "AbortError") prompt(t("Copy this link:", "复制这个链接："), url); }
-  });
-  steps.append(
-    button("↺", t("Turn left", "左转"), () => turnBy(-.7)),
-    button("🎲", t("Random", "随机搭配"), () => wear(randomLook(), { words: pick(cheers), trick: "twirl" })),
-    button("💃", t("Perform", "表演"), () => act(pick(tricks))),
-    button("📷", t("Photo", "拍照"), () => souvenir().catch(() => say(["The camera jammed. Try again.", "相机卡住了，再试一次。"]))),
-    share,
-    button("↻", t("Turn right", "右转"), () => turnBy(.7)),
-  );
-  steps.firstChild.classList.add("is-turn");
-  steps.lastChild.classList.add("is-turn");
+  /* The buttons under the mascot. */
+  const buttons = {
+    hanger: () => showRoom(panel.hidden),
+    dance: () => act(pick(tricks)),
+    camera: () => souvenir().catch(() => say(["The camera jammed. Try again.", "相机卡住了，再试一次。"])),
+    async share() {
+      const url = `${location.origin}/${lang}/forum?gator=${asLink(look)}`;
+      try {
+        if (navigator.share && matchMedia("(pointer: coarse)").matches) await navigator.share({ title: t("My UFCSA gator", "我的学联小鳄鱼"), url });
+        else { await navigator.clipboard.writeText(url); say(["Link copied!", "链接已复制！"]); }
+      } catch (error) { if (error.name !== "AbortError") prompt(t("Copy this link:", "复制这个链接："), url); }
+    },
+  };
+  for (const button of controls.children) button.onclick = buttons[button.dataset.act];
+  controls.hidden = false;
   function randomLook() {
     const next = {};
     for (const [slot] of slots) {
@@ -130,10 +128,9 @@ export async function mountDresser(root, lang) {
     const width = 1200, height = 1200, card = el("canvas", { width, height }), ink = card.getContext("2d");
     ink.drawImage(back, (width - 1440) / 2, 60, 1440, 1008);
     ink.drawImage(gator.photo(1200, 1008), 0, 60);
-    ink.fillStyle = "#8e2015";
-    ink.fillRect(0, 0, width, 60); ink.fillRect(0, 1068, width, 132); ink.fillRect(0, 0, 40, height); ink.fillRect(1160, 0, 40, height);
-    ink.strokeStyle = "#f0c04f"; ink.lineWidth = 6; ink.strokeRect(20, 20, 1160, 1160); ink.strokeRect(43, 63, 1114, 1002);
-    ink.fillStyle = "#ffe9b5"; ink.textAlign = "center"; ink.font = '52px "Huiwen ZhengKai", "Kaiti SC", serif';
+    ink.fillStyle = "#fff";
+    ink.fillRect(0, 0, width, 48); ink.fillRect(0, 1056, width, 144); ink.fillRect(0, 0, 48, height); ink.fillRect(1152, 0, 48, height);
+    ink.fillStyle = "#1b2b4b"; ink.textAlign = "center"; ink.font = 'bold 44px "Huiwen ZhengKai", "Kaiti SC", Arial, sans-serif';
     ink.fillText(t("UFCSA Student Hub · University of Florida", "佛大中国学生会 · 学生中心"), 600, 1142);
     const url = URL.createObjectURL(await new Promise((done) => card.toBlob(done, "image/png")));
     el("a", { href: url, download: "ufcsa-gator.png" }).click();
@@ -143,12 +140,25 @@ export async function mountDresser(root, lang) {
 
   /* The dressing room: a tab for each part, pictures of the items and their colours. */
   const order = pictures(), tabs = [["looks", ["Outfits", "整套"]], ...slots];
-  const marks = { looks: "🎭", skin: "🐊", face: "🎨", hat: "👑", eyes: "🕶️", top: "🧥", neck: "🧣", back: "🪽", hand: "🪭", friend: "🐼", scene: "🏮" };
   let tab = "looks";
   const tabList = el("div", { class: "hub-tabs", role: "tablist", "aria-label": t("Parts to dress", "换装部位") }), items = el("div", { class: "hub-items", role: "tabpanel", id: "hub-items" }), colours = el("div", { class: "hub-colours" });
-  panel.append(el("div", { class: "hub-dresser-head" }, el("h2", {}, t("Dressing room", "更衣间")), el("button", { type: "button", class: "hub-plain", onclick: () => wear({}, { words: lines.classic }) }, t("Take it all off", "全部脱下"))), tabList, items, colours);
-  panel.hidden = false;
-  tabList.append(...tabs.map(([key, name]) => el("button", { type: "button", role: "tab", "data-tab": key, "aria-controls": "hub-items", onclick: () => { tab = key; draw(true); } }, el("span", { "aria-hidden": "true" }, marks[key]), t(...name))));
+  const tool = (name, label, onclick, words = true) => { const node = el("button", { type: "button", class: "hub-tool", onclick, "aria-label": label, title: label }); node.innerHTML = icon(name) + (words ? label : ""); return node; };
+  panel.append(
+    el("div", { class: "hub-dresser-head" }, el("h2", { tabindex: "-1" }, t("Dressing room", "更衣间")),
+      tool("random", t("Random", "随机"), () => wear(randomLook(), { words: pick(cheers), trick: "twirl" })), tool("reset", t("Reset", "还原"), () => wear({}, { words: lines.classic }), false), tool("close", t("Close", "关闭"), () => showRoom(false), false)),
+    tabList, items, colours);
+  function showRoom(open) {
+    panel.hidden = !open;
+    root.classList.toggle("is-dressing", open);
+    opener.setAttribute("aria-expanded", String(open));
+    if (!open) return opener.focus({ preventScroll: true });
+    // The mascot stays in view beside the panel, or above it on small screens.
+    draw(true);
+    scrollTo({ top: Math.max(0, spot.getBoundingClientRect().top + scrollY - parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-h")) - 12), behavior: moving ? "smooth" : "auto" });
+    panel.querySelector("h2").focus({ preventScroll: true });
+  }
+  root.addEventListener("keydown", (event) => { if (event.key === "Escape" && !panel.hidden) showRoom(false); });
+  tabList.append(...tabs.map(([key, name]) => el("button", { type: "button", role: "tab", "data-tab": key, "aria-controls": "hub-items", onclick: () => { tab = key; draw(true); } }, t(...name))));
   tabList.onkeydown = (event) => {
     const way = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
     if (!way) return;

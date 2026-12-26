@@ -103,6 +103,7 @@ await act({ action: "moderate", target: "post", id }, amy.token, 401);
 await act({ action: "moderate", target: "post", id }, owner);
 assert.equal(await find(), undefined);
 const buddy = await act({ action: "post", kind: "buddy", category: "food", title: "Hot pot " + tag, seats: 3, contact: "amy" }, amy.token, 201);
+assert.equal((await view("home")).latest.buddy, "Hot pot " + tag);
 assert((await view("board&kind=buddy&category=food")).items.some((item) => item.id === buddy.id));
 assert(!(await view("board&kind=buddy&category=game")).items.some((item) => item.id === buddy.id));
 await view("board&kind=buddy&category=offer", undefined, 400);
@@ -126,6 +127,12 @@ for (const [kind, field, data] of [["news", "title", { title: ["", ""] }], ["new
   ["vote", "options", { title: ["a", ""], options: [{ id: "a", title: ["A", ""] }], max: 1, policy: "live" }], ["survey", "questions", { title: ["a", ""], questions: [{ type: "one", title: ["Q", ""], choices: [["one", ""]] }] }]])
   assert.equal((await act({ action: "save", kind, data }, owner, 400)).field, field);
 const news = await create("news", { body: ["Bring a friend", "带上朋友"], link: "/en/events" }, { status: "draft" });
+// The front page also has the newest line for every tile.
+{
+  const { latest } = await view("home");
+  assert.ok(latest.games);
+  for (const [kind, line] of Object.entries(latest)) assert.ok(["games", "forum", "eats", "vote", "raffle", "survey", "buddy", "carpool", "market"].includes(kind) && line, kind);
+}
 const headline = async () => (await view("home")).news.find((entry) => entry.id === news.id);
 assert.equal(await headline(), undefined);
 await act({ action: "status", id: news.id, status: "open" }, owner);
@@ -135,6 +142,7 @@ assert.deepEqual([(await headline()).pinned, (await headline()).body[1]], [true,
 const option = (id) => ({ id, title: ["Singer " + id, ""], body: ["", ""], image: "" });
 const contest = { options: ["a", "b", "c"].map(option), max: 2, policy: "voted" };
 const vote = await create("vote", contest);
+assert.equal((await view("home")).latest.vote[0], "vote " + tag);
 await act({ action: "vote", id: vote.id, picks: ["a"] }, undefined, 401);
 for (const picks of [[], ["a", "a"], ["a", "b", "c"], ["z"], "a"]) await act({ action: "vote", id: vote.id, picks }, amy.token, 400);
 await act({ action: "vote", id: vote.id, picks: ["a", "b"] }, amy.token);

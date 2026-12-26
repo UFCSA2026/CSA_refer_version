@@ -1,20 +1,21 @@
-// The Student Hub: the stage in the middle and one open stall below it. ?stall= in the address says which.
+// The Student Hub: a front page with the stage and a tile for every feature. ?stall= in the address opens one of them.
 import { groupEvents, schedule, ufLocalMinute } from "./event-calendar.js";
 import { boards, cuisines, heartsEachMonth, itemLimits, postLimits, resultPolicies, say } from "./hub-fields.js";
-import { stalls, stallUrl } from "./hub-page.js";
+import { art } from "./hub-art.js";
+import { hubUrl, stalls, stallUrl } from "./hub-page.js";
 import { busy, dayText, el, errorText, field, minuteText, read, send, showError, shuffled, timeText } from "./hub-ui.js";
 
 // `me` returns the signed-in student, if any. Without `login` this is a preview in the editor: nothing is loaded.
-export function mountHub(main, { lang, me, login, calendar, arriving }) {
+export function mountHub(main, { lang, me, login, calendar }) {
   const root = main.querySelector(".hub");
   if (!root) return null;
   const zh = lang === "zh", t = (en, cn) => zh ? cn : en, tr = (pair) => say(pair, zh);
-  const panel = root.querySelector(".hub-stall"), signs = [...root.querySelectorAll(".hub-sign")];
+  const panel = root.querySelector(".hub-stall"), tiles = [...root.querySelectorAll(".hub-tile")];
   const params = () => new URLSearchParams(location.search);
+  // Nothing in the address means the front page. Forum links from before the hub have only a section.
   const stallNow = () => {
     const query = params(), key = query.get("stall");
-    // Forum links from before the hub have only a section.
-    return stalls.find(([name]) => name === key) || stalls.find(([name]) => name === (query.has("section") || query.has("thread") ? "forum" : "news"));
+    return stalls.find(([name]) => name === key) || (query.has("section") || query.has("thread") ? stalls.find(([name]) => name === "forum") : null);
   };
   let shown = 0;
   // What a stall's code can use. `fresh` is false once another stall has opened.
@@ -22,18 +23,23 @@ export function mountHub(main, { lang, me, login, calendar, arriving }) {
   const askLogin = (words) => el("button", { type: "button", class: "btn", onclick: login }, words || t("Log in to join", "登录后参与"));
 
   function heading() {
-    const [key, seal, name, about] = stallNow();
-    for (const sign of signs) { if (sign.dataset.stall === key) sign.setAttribute("aria-current", "true"); else sign.removeAttribute("aria-current"); }
-    const strip = el("div", { class: "hub-strip", role: "navigation", "aria-label": t("Stalls", "摊位") }, stalls.map(([other, , label]) => el("a", { href: stallUrl(lang, other), "aria-current": other === key && "page" }, t(...label))));
+    const [key, name, about] = stallNow();
+    const strip = el("div", { class: "hub-strip", role: "navigation", "aria-label": t("Student Hub", "学生中心") }, stalls.map(([other, label]) => el("a", { href: stallUrl(lang, other), "aria-current": other === key && "page" }, t(...label))));
+    strip.prepend(el("a", { class: "hub-back", href: hubUrl(lang) }, el("span", { "aria-hidden": "true" }, "←"), t("Hub", "首页")));
     requestAnimationFrame(() => { const now = strip.querySelector("[aria-current]"); strip.scrollLeft = now.offsetLeft - strip.clientWidth / 2 + now.offsetWidth / 2; });
-    return [strip, el("div", { class: "hub-head" }, el("span", { class: "hub-seal", lang: "zh-Hans", "aria-hidden": "true" }, seal), el("div", {}, el("h2", {}, t(...name)), el("p", {}, t(...about))))];
+    const head = el("div", { class: "hub-head", "data-stall": key }, el("div", {}, el("h2", { tabindex: "-1" }, t(...name)), el("p", {}, t(...about))));
+    head.insertAdjacentHTML("beforeend", art(key));
+    return [strip, head];
   }
   async function open(clear = true) {
     shown++;
-    const [key] = stallNow(), here = context(), body = el("div", { class: "hub-body hub-" + key });
-    if (clear) body.append(el("p", { class: "hub-wait" }, t("Setting up the stall…", "摊位准备中…")));
+    const stall = stallNow();
+    root.dataset.view = stall ? "stall" : "home";
+    if (!stall) return panel.replaceChildren();
+    const [key] = stall, here = context(), body = el("div", { class: "hub-body hub-" + key });
+    if (clear) body.append(el("p", { class: "hub-wait" }, t("Loading…", "加载中…")));
     if (clear) panel.replaceChildren(...heading(), body);
-    if (!login) return body.replaceChildren(el("p", { class: "hub-empty" }, t("Live stalls are hidden in previews.", "预览模式下不显示实时内容。")));
+    if (!login) return body.replaceChildren(el("p", { class: "hub-empty" }, t("Live content is hidden in previews.", "预览模式下不显示实时内容。")));
     const nodes = [];
     try {
       if (key === "forum") {
@@ -48,59 +54,76 @@ export function mountHub(main, { lang, me, login, calendar, arriving }) {
       nodes.splice(0, Infinity, el("div", { class: "hub-empty" }, el("p", {}, errorText(error, t)), el("button", { type: "button", class: "hub-quiet", onclick: () => open() }, t("Try again", "重试"))));
     }
     if (!here.fresh()) return;
-    body.replaceChildren(...nodes);
+    body.replaceChildren(...nodes.filter(Boolean));
     if (panel.lastChild !== body) panel.lastChild.replaceWith(body);
     const focus = clear && params().get("item") && body.querySelector(`[data-item="${Number(params().get("item"))}"]`);
     if (focus) { focus.classList.add("is-target"); focus.scrollIntoView({ block: "center" }); }
   }
   // Called for every link inside the hub, and for back and forward.
-  function go(jump = true) {
-    open();
-    if (jump) {
-      const top = panel.getBoundingClientRect().top;
-      if (top < 60 || top > innerHeight * .55) panel.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-      panel.focus({ preventScroll: true });
-    }
+  let place = stallNow()?.[0], homeScroll = 0;
+  function go(traverse) {
+    const next = stallNow()?.[0], from = place;
+    // Filters and forum sections stay where they are on the page.
+    if (next === from) return void open();
+    place = next;
+    if (!from) homeScroll = scrollY;
+    const change = () => {
+      open();
+      if (!next) notices();
+      scrollTo({ top: !next && traverse ? homeScroll : 0, behavior: "instant" });
+      if (next) panel.querySelector("h2")?.focus({ preventScroll: true });
+      else tiles.find((tile) => tile.dataset.stall === from)?.focus({ preventScroll: true });
+    };
+    if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return change();
+    // The tile grows into the heading of its page, and back.
+    const tile = tiles.find((item) => item.dataset.stall === (next || from)), name = (node, value) => { if (node) node.style.viewTransitionName = value; };
+    if (from) name(panel.querySelector(".hub-head"), from && next ? "" : "hub-open"); else name(tile, "hub-open");
+    const moving = document.startViewTransition(() => {
+      change();
+      name(tile, "");
+      if (!from) name(panel.querySelector(".hub-head"), "hub-open"); else if (!next) name(tile, "hub-open");
+    });
+    moving.ready.catch(() => {});
+    moving.finished.finally(() => { name(tile, ""); name(panel.querySelector(".hub-head"), ""); }).catch(() => {});
   }
+  // After signing in or out.
+  const refresh = () => { open(); notices(); };
 
-  /* The notice strip and the counts on the signs. */
+  /* The next event, and what is new on every tile. */
   let home;
   const fetchHome = async () => (home = await read("home", { lang }));
   async function notices() {
-    const strip = root.querySelector(".hub-notice"), next = groupEvents(calendar?.items || []).upcoming[0], nodes = [];
+    const badge = root.querySelector(".hub-next"), next = groupEvents(calendar?.items || []).upcoming[0];
     if (next) {
       const { start } = schedule(next), clock = /^\d\d:\d\d$/.test(start) ? start : "", away = (Date.parse(next.day + "T" + (clock || "00:00") + "Z") - Date.parse(ufLocalMinute(new Date()) + "Z")) / 36e5;
-      const wait = away < 1 ? t("starting soon", "马上开始") : away < 24 ? t(`in ${Math.round(away)} h`, `还有 ${Math.round(away)} 小时`) : t(`in ${Math.round(away / 24)} d`, `还有 ${Math.round(away / 24)} 天`);
-      nodes.push(el("a", { href: `/${lang}/events` }, el("b", {}, t("Next event", "下场活动")), el("span", {}, tr(next.title)), el("time", {}, `${dayText(next.day, zh)}${clock ? " " + timeText(clock, zh) : ""} · ${wait}`)));
+      const wait = away < 1 ? t("Starting soon", "马上开始") : away < 24 ? t(`In ${Math.round(away)} hours`, `还有 ${Math.round(away)} 小时`) : t(`In ${Math.round(away / 24)} days`, `还有 ${Math.round(away / 24)} 天`);
+      badge.href = `/${lang}/events`;
+      badge.replaceChildren(el("small", {}, wait), el("b", {}, tr(next.title)), el("time", {}, dayText(next.day, zh) + (clock ? " " + timeText(clock, zh) : "")));
     }
-    strip.replaceChildren(...nodes);
+    badge.hidden = !next;
     if (!login) return;
     try { await fetchHome(); } catch { return; }
     if (!root.isConnected) return;
-    const [latest] = home.news;
-    if (latest) strip.prepend(el("a", { href: stallUrl(lang, "news") }, el("b", {}, t("Notice", "公告")), el("span", {}, tr(latest.title))));
-    const totals = { ...home.counts, news: home.news.length };
-    for (const sign of signs) {
-      const badge = sign.querySelector(".hub-count"), total = totals[sign.dataset.stall] || 0;
-      badge.hidden = !total;
-      badge.textContent = total;
+    const { counts, latest, news } = home, lines = {
+      ...latest, news: news[0] && tr(news[0].title), games: t("Today’s riddle: ", "今日灯谜：") + latest.games, eats: latest.eats && t("This month’s favorite: ", "本月人气：") + tr(latest.eats),
+      carpool: latest.carpool && `${latest.carpool.from} → ${latest.carpool.to}, ${dayText(latest.carpool.day, zh)}`,
+      ...Object.fromEntries(["vote", "raffle", "survey"].map((key) => [key, latest[key] && tr(latest[key])])),
+    }, totals = { ...counts, news: news.length };
+    for (const tile of tiles) {
+      const key = tile.dataset.stall, line = tile.querySelector(".hub-tile-live"), count = tile.querySelector(".hub-count"), total = totals[key] || 0;
+      line.textContent = lines[key] || t(...stalls.find(([name]) => name === key)[2]);
+      count.hidden = !total;
+      count.textContent = key === "news" ? t(total + " new", total + " 条") : t(total + " open", total + " 个进行中");
     }
   }
 
   const kinds = {
     async news({ t, tr }) {
-      const { news, counts } = await fetchHome();
-      const open = stalls.filter(([key]) => ["vote", "raffle", "survey", "buddy", "carpool", "market"].includes(key) && counts[key]);
-      return [
-        el("div", { class: "hub-notes" }, news.length ? news.map(({ title, body, link, created, pinned }) => el("article", { class: "hub-note" + (pinned ? " is-pinned" : "") },
-          el("time", {}, (pinned ? t("Pinned · ", "置顶 · ") : "") + new Intl.DateTimeFormat(zh ? "zh-CN" : "en-US", { dateStyle: "medium" }).format(created)),
-          el("h3", {}, tr(title)), tr(body) && el("p", {}, tr(body)), link && el("a", { class: "hub-more", href: link, ...(link[0] !== "/" && { target: "_blank", rel: "noopener" }) }, t("Learn more →", "了解详情 →"))))
-          : el("p", { class: "hub-empty" }, t("No announcements right now. The stalls are open!", "暂时没有公告，去别的摊位逛逛吧！"))),
-        el("aside", { class: "hub-now" }, el("h3", {}, t("Happening now", "正在进行")),
-          open.map(([key, seal, name]) => el("a", { href: stallUrl(lang, key) }, el("span", { class: "hub-seal", lang: "zh-Hans", "aria-hidden": "true" }, seal), t(...name), el("b", {}, counts[key]))),
-          el("a", { href: stallUrl(lang, "games") }, el("span", { class: "hub-seal", lang: "zh-Hans", "aria-hidden": "true" }, "谜"), t("Today’s riddle", "今日灯谜")),
-          el("a", { href: stallUrl(lang, "eats") }, el("span", { class: "hub-seal", lang: "zh-Hans", "aria-hidden": "true" }, "食"), t("Where to eat?", "今天吃什么？"))),
-      ];
+      const { news } = await fetchHome();
+      return news.length ? el("div", { class: "hub-notes" }, news.map(({ title, body, link, created, pinned }) => el("article", { class: "hub-note" + (pinned ? " is-pinned" : "") },
+        el("time", {}, pinned && el("b", {}, t("Pinned", "置顶")), new Intl.DateTimeFormat(zh ? "zh-CN" : "en-US", { dateStyle: "medium" }).format(created)),
+        el("h3", {}, tr(title)), tr(body) && el("p", {}, tr(body)), link && el("a", { class: "hub-more", href: link, ...(link[0] !== "/" && { target: "_blank", rel: "noopener" }) }, t("Learn more →", "了解详情 →")))))
+        : empty(t("No announcements right now.", "暂时没有公告。"));
     },
     buddy: (here) => board("buddy", here), carpool: (here) => board("carpool", here), market: (here) => board("market", here),
     raffle: raffles, vote: votes, survey: surveys, eats,
@@ -296,14 +319,12 @@ export function mountHub(main, { lang, me, login, calendar, arriving }) {
   const query = params();
   if (login && query.has("show")) {
     import("./hub-show.js").then(({ show }) => root.isConnected && show(Number(query.get("show")), lang)).catch(() => {});
-    return { root, go };
+    return { root, go, refresh };
   }
   open();
   notices();
   if (login) {
     import("./hub-dresser.js").then(({ mountDresser }) => root.isConnected && mountDresser(root, lang)).catch(() => { /* The picture stays on the stage. */ });
-    // Links to a stall land on it. The panel has its height by then, so nothing jumps.
-    if (arriving && ["stall", "section", "thread"].some((key) => query.has(key)) && scrollY < 10) requestAnimationFrame(() => panel.scrollIntoView());
   }
-  return { root, go };
+  return { root, go, refresh };
 }
