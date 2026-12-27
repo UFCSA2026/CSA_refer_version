@@ -48,6 +48,8 @@ npx wrangler@4 deploy
 
 Keep the existing Worker, custom domain, DNS, and storage bindings. After deploying, check `/en`, `/zh`, `/admin`, `/api/site`, and `/sitemap.xml`.
 
+While branch pushes update the live site, **the latest push wins**: the site shows only what is on that branch. A push to `main` hides features that are still in an open pull request, and a push to that branch hides whatever is new on `main`. Nothing is lost. Use **Rollback** below to bring a version back, then merge the two branches so that both sets of changes stay online.
+
 ### Roll back a bad deployment
 
 1. For automatic deployments from `main` only, open **Workers & Pages → web2026version2 → Settings → Build → Branch control**. Set **Production branch** to `main`, turn off **Enable Preview Builds** (called **Builds for non-production branches** in older dashboards), and save. [Branch settings](https://developers.cloudflare.com/workers/ci-cd/builds/build-branches/)
