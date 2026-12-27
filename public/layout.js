@@ -82,7 +82,9 @@ export function layoutFor(data) {
       return { id: "p-" + String(i + 1).padStart(8, "0"), slug, nav: true,
         title: pageTitle(slug, saved?.title, [en, zh]), sections: saved?.sections ?? [],
         ...(slug === "events" && { calendar: saved?.calendar ?? defaultCalendar() }),
-        ...(saved?.search && { search: saved.search }) };
+        ...(saved?.search && { search: saved.search }),
+        // The photo behind the title. About and Partners keep theirs with their own content.
+        ...(saved?.banner && { banner: saved.banner }) };
     }),
   };
 }

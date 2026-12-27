@@ -19,7 +19,7 @@ export const stalls = [
 export const hubUrl = (lang) => `/${lang}/forum`;
 export const stallUrl = (lang, key, more = "") => `${hubUrl(lang)}?stall=${key}${more}`;
 
-export function hubHtml(lang, title) {
+export function hubHtml(lang, title, photo = "") {
   const zh = lang === "zh", t = (en, cn) => zh ? cn : en;
   const place = ([key, name, about, landmark, [x, y, scale = 1]]) => {
     const [width, height] = landmarkSize(key).map((side) => Math.round(side * scale * .92));
@@ -31,8 +31,8 @@ export function hubHtml(lang, title) {
   // Links straight to a feature don't show the front page first, and the picture follows the time of day in Gainesville.
   return `<section class="hub" data-view="home"><script>{ const hub = document.currentScript.parentNode, hour = new Date().toLocaleString("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" });
       if (/[?&](stall|section|thread)=/.test(location.search)) hub.dataset.view = "stall"; if (hour < 7 || hour > 18) hub.dataset.night = ""; }</script>
-    <div class="hub-home">
-      ${farCampus()}<div class="hub-scene"></div><div class="hub-life">${skyLife()}</div>${nearCampus()}<div class="hub-life">${groundLife()}</div>
+    <div class="hub-home${photo && " has-photo"}" data-builder-page>
+      ${photo ? `<div class="hub-photo">${photo}</div>` : farCampus()}<div class="hub-scene"></div><div class="hub-life">${skyLife()}</div>${nearCampus()}<div class="hub-life">${groundLife()}</div>
       <div class="hub-spot" data-scene="moon"><img src="/ask-gator.webp" alt="${t("Our gator mascot", "我们的吉祥物小鳄鱼")}" width="168" height="200"><p class="hub-line"></p></div>
       <div class="hub-title"><h1>${title}</h1><span class="hub-stamp" lang="zh-Hans" aria-hidden="true">佛大<br>学联</span><p>${t("Pick a place on campus and step inside.", "甘村上河图，点一处，逛一逛。")}</p></div>
       <a class="hub-next" hidden></a>

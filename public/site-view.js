@@ -218,11 +218,13 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   const blocks = page ? [builtIn, ...page.sections] : homeBlocks(layout.home);
   const calendar = page ? page.calendar : layout.pages.find(item => item.slug === "events").calendar;
   let heading = visible.has("hero") ? "" : '<div id="top" class="top-anchor"></div>';
-  if (page) heading = `<div class="page-heading"><div class="wrap"><h1>${tr(page.title)}</h1></div></div>`;
+  // A photo chosen under Page settings goes behind the page's title.
+  const banner = page?.banner ? photo(page.banner, true) : "";
+  if (page) heading = `<div class="page-heading${banner && " has-photo"}" data-builder-page>${banner}<div class="wrap"><h1>${tr(page.title)}</h1></div></div>`;
   if (["sponsor", "about"].includes(page?.slug) && builtIn && !builtIn.hidden) heading = "";
   if (page?.calendar) heading += calendarHtml(page.calendar, lang, images);
   if (page?.slug === "resources") heading = `<section class="wrap first-week-entry">
-    <div class="campus-banner">
+    <div class="campus-banner${banner && " has-photo"}" data-builder-page>${banner}
       <h1>${tr(page.title)}</h1>
       <h2>${t("First Week at UF", "新生第一周指南")}</h2>
       <p>${t("Check in, find your classroom and meet other Gators.", "报到、找教室、认识同学，跟着清单熟悉校园。")}</p>
@@ -234,7 +236,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     <a href="mailto:${esc(data.email)}">${esc(data.email)} ↗</a>
     <a href="${esc(data.instagram)}">Instagram ↗</a>
     <a href="${esc(rednoteUrl(data))}">${t("RedNote", "小红书")} ↗</a></section>`;
-  if (page?.slug === "forum") heading = hubHtml(lang, tr(page.title));
+  if (page?.slug === "forum") heading = hubHtml(lang, tr(page.title), banner);
   const slides = [data.hero, ...(visible.has("events") ? signature.slice(0, 2) : [])];
   // Older saved layouts use the directory slot on Home and Resources.
   // Keep the two sections' visibility and data independent.

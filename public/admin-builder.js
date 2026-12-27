@@ -270,7 +270,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       setLanguage(lang === "en" ? "zh" : "en");
     }
     const isCalendar = message.id === "calendar" && page()?.calendar;
-    if (message.type === "select" && (isCalendar || blocks().some((entry) => message.id === entry.id) || shared()?.id === message.id) && selected !== message.id) {
+    if (message.type === "select" && (isCalendar || message.id === "page" || blocks().some((entry) => message.id === entry.id) || shared()?.id === message.id) && selected !== message.id) {
       selected = message.id;
       refresh();
     }
@@ -523,7 +523,18 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
         brand.querySelector("input").name = "siteName";
         settings.append(brand);
       }
-      settings.append(node("small", "search-label", "Browser tab"), tab);
+      const slug = page()?.slug;
+      const cover = !pageId ? draft.hero : slug === "about" ? (draft.aboutPage ??= newAboutPage()) : slug === "sponsor" ? draft.partners : (active.banner ??= {});
+      const background = node("section", "builder-search");
+      background.append(node("h3", "", t("Top background", "页首背景")), node("p", "search-help",
+        !pageId ? t("The photo at the top of the home page, for both languages.", "首页顶部的照片，中英文页面共用。")
+          : slug === "resources" ? t("The photo behind First Week at UF, for both languages. Without one, the campus drawing shows.", "“新生第一周指南”背后的照片，中英文页面共用。未选择时显示校园插画。")
+          : slug === "forum" ? t("Replaces the sky and distant hills behind the campus, for both languages. Without one, the painted sky follows the time of day.", "替换校园画面后方的天空与远山，中英文页面共用。未选择时，天空随时间变化。")
+          : ["about", "sponsor"].includes(slug) ? t("The photo behind the title, for both languages. Without one, the original photo shows.", "标题背后的照片，中英文页面共用。未选择时显示原有照片。")
+          : t("The photo behind the title, for both languages. Without one, the title has a plain light blue background.", "标题背后的照片，中英文页面共用。未选择时，标题背景为浅蓝色。")),
+      node("p", "search-help", t("Wide photos of at least 1600 px work best. The top and bottom are cropped.", "建议使用宽度至少 1600 像素的横向照片，上下边缘会被裁切。")),
+      photoField(cover));
+      settings.append(background, node("small", "search-label", "Browser tab"), tab);
       const search = node("section", "builder-search");
       active.search ??= {};
       const preview = node("div", "search-preview");

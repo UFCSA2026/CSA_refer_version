@@ -79,6 +79,7 @@ if (isPreview) {
     const cell = event.target.closest("[data-builder-section]");
     if (cell && !event.target.closest("button,input,summary,dialog"))
       toBuilder({ type: "select", id: cell.dataset.builderSection });
+    else if (event.target.closest("[data-builder-page]") && !event.target.closest("button")) toBuilder({ type: "select", id: "page" });
   });
   toBuilder({ type: "ready" });
 } else {

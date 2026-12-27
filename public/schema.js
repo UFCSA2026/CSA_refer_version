@@ -165,7 +165,7 @@ function layout(value) {
     title: pair,
     nav: bool,
     sections: (sections) => arrayOf(sections, 24, (block) => section(block, false)) && unique(sections, "id"),
-  }, { search, ...(item?.slug === "events" && { calendar }) });
+  }, { search, banner: (value) => fields(value, {}, photo), ...(item?.slug === "events" && { calendar }) });
   return fields(value, {
     home: (blocks) => arrayOf(blocks, 32, (block) => section(block, true)) && unique(blocks, "id") &&
       // Sites saved before the Get involved section don't have it yet; layoutFor adds it.

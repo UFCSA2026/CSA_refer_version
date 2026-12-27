@@ -8,6 +8,11 @@
 .hub[data-night] { --sky1: #06143f; --sky2: #14297a; --sky3: #4a4fa8; --cloud: #33479a; --edge: #9db8ff55; --peak1: #0b2370; --peak2: #1f4f94; --foot: #2f7490; --land1: #235f78; --land2: #1d566f; --land3: #1b566d; --land4: #123f5b; --water1: #3b72bd; --water2: #14398a; --road: #7f8cb8; --leaf: #1d7372; --leg: #c9d6ff; --lit: #ffc95e; --bat: #ffd98a; --sun1: #fff0c4; --sun2: #ffcf7a; }
 .hub-home { --u: clamp(.72px, min(100vw / 1440, (100dvh - var(--header-h)) / 760), 1.7px); position: relative; height: calc(760 * var(--u)); overflow: hidden; isolation: isolate; background: var(--sky2); }
 .hub-far, .hub-near, .hub-life { position: absolute; top: 0; left: 50%; width: calc(2400 * var(--u)); height: calc(760 * var(--u)); margin-left: calc(-1200 * var(--u)); transition: translate .6s cubic-bezier(.2, .7, .3, 1); }
+/* A photo chosen under Page settings stands in for the sky and distant hills. */
+.hub-photo { position: absolute; inset: 0 0 auto; height: calc(570 * var(--u)); }
+.hub-photo img { width: 100%; height: 100%; object-fit: cover; }
+.hub-photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#04163699, transparent 45%); }
+.hub[data-night] .hub-photo img { filter: brightness(.55); }
 .hub-far { translate: calc(var(--look, 0) * 26px) 0; }
 .hub-life { pointer-events: none; }
 .hub-scene { position: absolute; left: 50%; top: calc(162 * var(--u)); width: calc(376 * var(--u)); aspect-ratio: 1; margin-left: calc(-188 * var(--u)); border-radius: 50%; overflow: hidden; background: linear-gradient(var(--sun1), var(--sun2)); box-shadow: 0 0 0 calc(16 * var(--u)) #ffffff4d, 0 0 0 calc(38 * var(--u)) #ffffff26; translate: calc(var(--look, 0) * 14px) 0; transition: translate .6s cubic-bezier(.2, .7, .3, 1); }
@@ -64,6 +69,8 @@
 .hub-title p { grid-column: 1 / -1; margin: 9px 0 0; font-size: clamp(15px, calc(18 * var(--u)), 22px); line-height: 1.3; }
 .hub-stamp { padding: 7px 6px 6px; border-radius: 7px; background: #fa4616; color: #fff; font: 700 clamp(13px, calc(17 * var(--u)), 22px)/1.05 "Huiwen ZhengKai", "Kaiti SC", serif; rotate: -4deg; }
 .hub[data-night] .hub-title { color: #fff3dc; }
+.hub-home.has-photo .hub-title { color: #fff; text-shadow: 0 1px 10px #041636b3; }
+.hub-home.has-photo .hub-stamp { text-shadow: none; }
 .hub { --ticket: #0b2a78; }
 .hub[data-night] { --ticket: #c2330a; }
 .hub[data-night] .hub-next small { color: #fff; }

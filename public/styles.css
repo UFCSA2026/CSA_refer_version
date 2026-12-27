@@ -855,6 +855,12 @@ summary {
   font-size: clamp(38px, 6vw, 72px);
   margin: 0;
 }
+/* A photo behind the title, chosen under Page settings. */
+.page-heading.has-photo { position: relative; height: clamp(170px, 25vh, 300px); padding: 0; overflow: hidden; background: var(--blue); }
+.page-heading.has-photo > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 42%; }
+.page-heading.has-photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #041636a8, #04163640 55%, transparent 85%), linear-gradient(transparent 30%, #04163680); }
+.page-heading.has-photo .wrap { position: relative; z-index: 1; height: 100%; display: flex; align-items: flex-end; }
+.page-heading.has-photo h1 { color: white; font-size: clamp(40px, 4.6vw, 68px); line-height: 1; margin: 0 0 24px; max-width: none; }
 .content-block > p {
   max-width: 75ch;
 }
@@ -2633,6 +2639,18 @@ dialog.check-in-preview {
 }
 @media (max-width: 360px) {
   .campus-banner:lang(en) a span { display: none; }
+}
+.campus-banner.has-photo { position: relative; isolation: isolate; background: var(--blue); }
+.campus-banner.has-photo > img, .campus-banner.has-photo::before { content: ""; position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.campus-banner.has-photo > img { z-index: -2; }
+.campus-banner.has-photo::before { background: linear-gradient(90deg, #041d47f0, #041d47cc 45%, #041d4720 85%); }
+.campus-banner.has-photo :is(h1, h2, p) { color: white; }
+.campus-banner.has-photo a { color: var(--blue); background: white; }
+.campus-banner.has-photo a:hover { background: #e3edfa; }
+@media (max-width: 720px) {
+  .campus-banner.has-photo { padding-right: 20px; }
+  .campus-banner.has-photo::before { background: linear-gradient(90deg, #041d47e6, #041d4799); }
+  .campus-banner.has-photo p { max-width: none; }
 }
 
 /* Home: social media accounts and ways to get involved */

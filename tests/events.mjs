@@ -210,6 +210,27 @@ for (const id of ["wechat-open", "wechat-official", "rednotes-open"]) assert(hom
 }
 assert.match(await markup("/en/contact"), /id="join".*Email us/s);
 {
+  // Each page can have a photo behind its title; without one it looks as before.
+  const image = "/media/0123456789abcdef0123456789abcdef";
+  const site = structuredClone(data);
+  site.layout = layoutFor(site);
+  const main = (slug) => siteMarkup(site, { lang: "zh", page: layoutFor(site).pages.find((page) => page.slug === slug) }).main;
+  for (const slug of ["events", "resources", "contact", "forum"]) {
+    const page = site.layout.pages.find((item) => item.slug === slug);
+    const plain = main(slug);
+    assert(!plain.includes("has-photo"), slug);
+    page.banner = { image, alt: ["Friends", "朋友"] };
+    assert(valid(site));
+    assert(mediaReferences(site).has(image.slice(7)), "the photo is published with the site");
+    assert.match(main(slug), new RegExp(`has-photo" data-builder-page>\\s*(<div class="hub-photo">)?<img src="${image}" alt="朋友"`), slug);
+    page.banner = { image: "" };
+    assert(valid(site));
+    assert.equal(main(slug), plain, slug);
+  }
+  site.layout.pages.find((item) => item.slug === "events").banner = { image: "javascript:1" };
+  assert.match(describeProblem(site, problemAt(site)), /Events.*top background: picture/);
+}
+{
   // Older layouts move Partner with us up once. A saved order is then left alone.
   const block = (id) => ({ id, type: "builtin", hidden: id === "join" });
   const ids = (home) => layoutFor({ layout: { home, pages: [] } }).home.map((item) => item.id);
