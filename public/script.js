@@ -180,7 +180,9 @@ function watchPublications(site) {
       const latest = await loadSite(false);
       if (!latest || latest.version < site.version || document.hidden) return;
       if (latest.version === site.version && JSON.stringify(latest.data) === JSON.stringify(site.data)) return;
-      if (publicRoute(location.pathname)?.slug !== route.slug || document.querySelector("dialog[open]")) return;
+      if (publicRoute(location.pathname)?.slug !== route.slug) return;
+      // The Events picker restores its read-only dialog after a publication.
+      if (document.querySelector("dialog[open]:not(.month-details)")) return;
       if (main.querySelector("input:focus, textarea:focus, .entries details[open], .ask-launcher[aria-expanded=true]")) return;
       // Navigation and language switching both hold a reference to this object.
       for (const key of Object.keys(site.data)) delete site.data[key];

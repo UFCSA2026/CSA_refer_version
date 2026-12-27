@@ -1,7 +1,7 @@
 // No credentials or running Worker required.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { calendarHtml } from "../public/calendar-view.js";
+import { calendarHtml, monthPicker } from "../public/calendar-view.js";
 import { defaultCalendar, groupEvents, namedEvent, orientationPoster, validDay } from "../public/event-calendar.js";
 import { contactLink, layoutFor, mapLink, mediaReferences, newItem, newPartner, newSponsors, partnerBackground, partnerList, upgradeSponsors } from "../public/layout.js";
 import { valid } from "../public/schema.js";
@@ -56,6 +56,10 @@ const timed = ["16:30", "09:30", "12:00"].map(start => ({ ...event("2027-06-05",
 const noon = groupEvents(timed, new Date("2027-06-05T16:00:00Z"));
 assert.deepEqual(names(noon.upcoming), ["16:30"]);
 assert.deepEqual(names(noon.past), ["12:00", "09:30"]);
+const monthHtml = monthPicker({ items: timed }, "en", new Date("2027-06-05T13:00:00Z"));
+assert.equal((monthHtml.match(/data-day=/g) || []).length, 30);
+assert.equal((monthHtml.match(/data-scheduled/g) || []).length, 1);
+assert.match(monthHtml, /data-day="2027-06-05"[^>]*aria-current="date"[^>]*data-scheduled/);
 const timedHtml = calendarHtml({ items: timed }, "en", {}, new Date("2027-06-05T13:00:00Z"));
 assert.match(timedHtml, /id="next-events".*class="event-stage".*class="event-controls".*data-step="1"/s);
 assert.doesNotMatch(timedHtml.split('</section>')[0], /data-play/);

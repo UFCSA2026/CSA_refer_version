@@ -2,7 +2,7 @@ import { annualTitle, contactLink, homeBlocks, mapLink, partnerBackground, spons
 import { groupedResources } from "./resource-groups.js";
 import { searchSettings, siteName } from "./search-settings.js";
 import { csaEventsUrl, namedEvent } from "./event-calendar.js";
-import { bindCalendar, calendarHtml } from "./calendar-view.js";
+import { bindCalendar, calendarHtml, bindMonth, monthPicker } from "./calendar-view.js";
 import { articleShell, mountArticle, mountPostFeed, postFeedHtml } from "./post-render.js";
 
 const $ = (selector) => document.querySelector(selector);
@@ -89,8 +89,12 @@ export function showSite(data, options) {
   };
   if (admin) return;
   const main = $("main");
+  const selection = page?.slug === "events" && !hydrate ? {
+    month: main.querySelector(".month-picker [data-day]")?.dataset.day.slice(0, 7),
+    day: main.querySelector(".month-details[open]")?.dataset.day,
+  } : undefined;
   if (!hydrate) main.innerHTML = view.main;
-  view.bind?.(main);
+  view.bind?.(main, selection);
 }
 
 export function siteMarkup(data, { lang, page, missing, admin, images = {}, selected, post, posts }) {
@@ -166,7 +170,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   const blocks = page ? [builtIn, ...page.sections] : homeBlocks(layout.home);
   const calendar = page ? page.calendar : layout.pages.find(item => item.slug === "events").calendar;
   let heading = visible.has("hero") ? "" : '<div id="top" class="top-anchor"></div>';
-  if (page) heading = `<div class="page-heading"><div class="wrap"><h1>${tr(page.title)}</h1></div></div>`;
+  if (page) heading = `<div class="page-heading"><div class="wrap"><h1>${tr(page.title)}</h1>${page.slug === "events" ? monthPicker(calendar, lang) : ""}</div></div>`;
   if (page?.slug === "sponsor" && builtIn && !builtIn.hidden) heading = "";
   if (page?.calendar) heading += calendarHtml(page.calendar, lang, images);
   if (page?.slug === "resources") heading += `<section class="wrap first-week-entry">
@@ -194,7 +198,8 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
 
   return { header, footer, main, bind };
 
-  function bind(main) {
+  function bind(main, selection) {
+    if (page?.slug === "events") bindMonth(main, calendar, lang, selection);
     bindCalendar(main, calendar, lang, images);
     mountPostFeed(main, lang);
     animateStats(main);

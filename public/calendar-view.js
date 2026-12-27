@@ -48,6 +48,91 @@ function albumWheel(albums) {
   </svg>`;
 }
 
+function monthGrid(calendar, lang, month, now) {
+  const { today, upcoming, past } = groupEvents(calendar.items, now);
+  const zh = lang === "zh";
+  const events = [...past].reverse().concat(upcoming);
+  const active = month || today.slice(0, 7);
+  const first = new Date(active + "-01");
+  const label = first.toLocaleDateString(zh ? "zh-CN" : "en-US", {
+    year: "numeric", month: "long", timeZone: "UTC",
+  });
+  const last = new Date(first);
+  last.setUTCMonth(first.getUTCMonth() + 1, 0);
+  const marked = new Set(events.map(item => item.day));
+  const days = Array.from({ length: last.getUTCDate() }, (_, i) => {
+    const day = active + "-" + String(i + 1).padStart(2, "0");
+    const date = dateFormats[+zh].format(new Date(day));
+    return `<button type="button" data-day="${day}" aria-haspopup="dialog"
+      ${i ? "" : `style="grid-column-start:${first.getUTCDay() + 1}"`}
+      ${today === day ? 'aria-current="date"' : ""}
+      ${marked.has(day) ? "data-scheduled" : ""}
+      aria-label="${date}${marked.has(day) ? (zh ? "，有活动" : ", events scheduled") : ""}">${i + 1}</button>`;
+  });
+  const weekdays = zh ? [..."日一二三四五六"] : "Sun Mon Tue Wed Thu Fri Sat".split(" ");
+  return `<div class="month-nav">
+      <h2>${label}</h2>
+      <button type="button" data-today>${zh ? "今天" : "Today"}</button>
+      <button type="button" data-month="-1" aria-label="${zh ? "上个月" : "Previous month"}">←</button>
+      <button type="button" data-month="1" aria-label="${zh ? "下个月" : "Next month"}">→</button>
+    </div>
+    <div class="month-days">${weekdays.map(day => `<span>${day}</span>`).join("")}${days.join("")}</div>
+    <div class="month-key">${zh ? "有活动" : "Scheduled events"}</div>`;
+}
+
+export function monthPicker(calendar, lang, now) {
+  if (!calendar || calendar.hidden || calendar.showUpcoming === false) return "";
+  return `<div class="month-picker">${monthGrid(calendar, lang, "", now)}</div>`;
+}
+
+export function bindMonth(root, calendar, lang, selection) {
+  const picker = root.querySelector(".month-picker");
+  if (!picker) return;
+  const zh = lang === "zh";
+  let month = selection?.month || "";
+  if (month) picker.innerHTML = monthGrid(calendar, lang, month);
+  function openDay(day) {
+    const { upcoming, past } = groupEvents(calendar.items);
+    const items = past.reverse().concat(upcoming).filter(item => item.day === day);
+    const dialog = document.createElement("dialog");
+    dialog.dataset.day = day;
+    dialog.className = "month-details";
+    dialog.setAttribute("aria-labelledby", "month-date");
+    dialog.innerHTML = `<button type="button" aria-label="${zh ? "关闭" : "Close"}">×</button>
+      <h2 id="month-date">${dateFormats[+zh].format(new Date(day))}</h2>
+      ${items.length ? items.map(item => {
+        const info = schedule(item);
+        const label = item.linkLabel?.[+zh] || (zh ? "活动详情" : "Event details");
+        const link = https(item.link) ? `<a class="calendar-link" target="_blank" rel="noopener noreferrer" href="${esc(item.link)}">${esc(label)} ↗</a>` : "";
+        return `<article><h3>${esc(item.title[+zh])}</h3>
+          <p>${eventTime(info, zh) || (zh ? "时间未公布" : "Time not listed")}<br>
+          ${esc(info.details[+zh]) || (zh ? "地点未公布" : "Location not listed")}</p>${link}</article>`;
+      }).join("") : `<p>${zh ? "当天没有活动。" : "No events on this date."}</p>`}`;
+    picker.after(dialog);
+    dialog.querySelector("button").onclick = () => dialog.close();
+    dialog.onclose = () => dialog.remove();
+    dialog.showModal();
+  }
+  if (selection?.day) {
+    picker.querySelector(`[data-day="${selection.day}"]`)?.focus({ preventScroll: true });
+    openDay(selection.day);
+  }
+  picker.onclick = event => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    const { day, month: step } = button.dataset;
+    if (day) return openDay(day);
+    if (step) {
+      const { today } = groupEvents(calendar.items);
+      const first = new Date((month || today.slice(0, 7)) + "-01");
+      first.setUTCMonth(first.getUTCMonth() + Number(step));
+      month = first.toISOString().slice(0, 7);
+    } else month = "";
+    picker.innerHTML = monthGrid(calendar, lang, month);
+    picker.querySelector(step ? `[data-month="${step}"]` : "[data-today]").focus({ preventScroll: true });
+  };
+}
+
 export function calendarHtml(calendar, lang, images = {}, now, home = false, afterUpcoming = "") {
   if (!calendar || calendar.hidden) return "";
   const zh = lang === "zh";
