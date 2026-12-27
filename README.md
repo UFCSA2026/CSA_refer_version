@@ -20,6 +20,8 @@ Open [localhost:8787](http://localhost:8787). Wrangler emulates storage and emai
 
 ## Commit and open a PR · 提交代码
 
+Using an AI assistant? The team's rules for it are in `AGENTS.md`, and `CLAUDE.md` points to them. If your tool doesn't read either file by itself, start with: “Read AGENTS.md and follow it.”
+
 Start each task from the latest `main`. Use a branch such as `feature/event-gallery`, `fix/mobile-nav`, or `content/sponsor-update`. The example stages a README edit. Use the paths you actually changed.
 
 ```bash
