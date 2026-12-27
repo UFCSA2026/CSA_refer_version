@@ -1297,6 +1297,21 @@ dialog.student-login {
 }
 dialog.student-login:has(.registration) { width: min(92vw, 760px); }
 .student-login .edit.signin { margin: 0; }
+.signin:has(.auth-intro) h2 { margin-bottom: 14px; }
+.signin h2:focus { outline: none; }
+.registration .pair + .btn { margin-top: 14px; }
+.auth-intro { margin: 0 0 14px; padding: 12px 14px; border-radius: 10px; background: #eef4fd; font-weight: 700; }
+.password-field { position: relative; display: block; }
+.password-field input { padding-right: 52px; }
+.password-field button { position: absolute; right: 4px; bottom: 0; display: grid; place-items: center; width: 44px; height: 46px; padding: 0; background: none; color: #465e7c; }
+.password-field button[aria-pressed="true"] { color: var(--blue); }
+.password-field button[aria-pressed="false"] .eye-slash { display: none; }
+.password-rules { margin: 8px 0 4px; padding: 0; list-style: none; font-size: 14px; color: #566880; }
+.password-rules li::before { content: "○"; display: inline-block; width: 1.5em; }
+.password-rules li.is-met { color: #12644f; }
+.password-rules li.is-met::before { content: "✓"; font-weight: 700; }
+.lock-warning { padding: 12px 14px; border-left: 4px solid var(--orange); border-radius: 8px; background: #fff3e9; }
+.is-locked { background: #f0f3f8; color: #465e7c; }
 .student-login h2 { padding-right: 28px; }
 body:has(.student-login[open]) { overflow: hidden; }
 

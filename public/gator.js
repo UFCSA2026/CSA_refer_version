@@ -306,7 +306,8 @@ let stage;
 export const loadGator = () => stage ||= build().catch(() => null);
 
 // What the visitor dressed the mascot in, kept in this browser.
-const lookKey = "ufcsa.gator";
+// A new key puts everyone back in the classic look once.
+const lookKey = "ufcsa.gator-look";
 export function savedLook() {
   try { return JSON.parse(localStorage.getItem(lookKey)) || {}; } catch { return {}; }
 }

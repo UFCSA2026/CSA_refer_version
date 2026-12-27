@@ -30,7 +30,8 @@ export function hubHtml(lang, title, photo = "") {
   const round = (key, label) => `<button type="button" data-act="${key}" aria-label="${label}" title="${label}">${icon(key)}</button>`;
   // Links straight to a feature don't show the front page first, and the picture follows the time of day in Gainesville.
   return `<section class="hub" data-view="home"><script>{ const hub = document.currentScript.parentNode, hour = new Date().toLocaleString("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" });
-      if (/[?&](stall|section|thread)=/.test(location.search)) hub.dataset.view = "stall"; if (hour < 7 || hour > 18) hub.dataset.night = ""; }</script>
+      if (/[?&](stall|section|thread)=/.test(location.search)) hub.dataset.view = "stall"; if (hour < 7 || hour > 18) hub.dataset.night = "";
+      if (!/[?&]show=/.test(location.search) && !sessionStorage.getItem("ufcsa.student")) hub.dataset.locked = ""; }</script>
     <div class="hub-home${photo && " has-photo"}" data-builder-page>
       ${photo ? `<div class="hub-photo">${photo}</div>` : farCampus()}<div class="hub-scene"></div><div class="hub-life">${skyLife()}</div>${nearCampus()}<div class="hub-life">${groundLife()}</div>
       <div class="hub-spot" data-scene="moon"><img src="/ask-gator.webp" alt="${t("Our gator mascot", "我们的吉祥物小鳄鱼")}" width="168" height="200"><p class="hub-line"></p></div>

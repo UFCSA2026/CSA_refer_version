@@ -56,7 +56,8 @@ async function call(path, body, token, status = 200, retry = true) {
   assert.equal(response.status, status, `${path} ${JSON.stringify(body)?.slice(0, 120)} ${text.slice(0, 200)}`);
   return JSON.parse(text);
 }
-const view = (query, token, status) => call("hub?view=" + query, undefined, token, status);
+let reader;
+const view = (query, token = reader, status) => call("hub?view=" + query, undefined, token, status);
 const act = (body, token, status) => call("hub", body, token, status);
 
 const files = () => globSync(".wrangler/tmp/email/*/email-text/*.txt");
@@ -68,11 +69,17 @@ async function student(english) {
     await delay(150);
     for (const file of files()) if (!before.has(file)) code ||= readFileSync(file, "utf8").match(/form: (\w+)/)?.[1];
   }
-  await call("verify-email", { email, english, degree: "Undergrad", year: "2027", major: "Physics", gender: "Female", password, confirmation: password, code }, null, 201);
+  const first = await call("verify-email", { email, password, confirmation: password, code }, null, 201);
+  for (const path of ["hub?view=home", "forum?section=resources"]) await call(path, undefined, first.token, 403);
+  await call("hub", { action: "post" }, first.token, 403);
+  await call("me", { english, degree: "Undergrad", year: "2027", major: "Physics", gender: "Female" }, first.token);
   const { token } = await call("login", { username: email, password });
   return { email, token };
 }
 const [amy, ben, cam] = [await student("Amy Private"), await student("Ben Private"), await student("Cam Private")];
+// Only the big screen can be read without an account.
+for (const query of ["home", "board&kind=buddy", "eats", "games"]) await view(query, null, 401);
+reader = cam.token;
 const { token: owner } = await call("login", { username: process.env.TEST_MANAGER || "President", password: process.env.TEST_MANAGER_PASSWORD, portal: "admin" });
 const now = ufLocalMinute(new Date()), today = now.slice(0, 10), tag = randomUUID().slice(0, 6);
 const after = (days) => new Date(Date.parse(today + "T00:00Z") + days * 864e5).toISOString().slice(0, 10);
@@ -126,7 +133,7 @@ const create = async (kind, data, more = {}) => {
 const item = async (kind, id, token) => (await view("items&kind=" + kind, token)).items.find((entry) => entry.id === id);
 await act({ action: "save", kind: "news", data: { title: ["x", ""] } }, amy.token, 401);
 await view("manage", amy.token, 401);
-await view("manage", undefined, 401);
+await view("manage", null, 401);
 for (const [kind, field, data] of [["news", "title", { title: ["", ""] }], ["news", "link", { title: ["a", ""], link: "javascript:alert(1)" }], ["raffle", "prizes", { title: ["a", ""], prizes: [] }],
   ["vote", "options", { title: ["a", ""], options: [{ id: "a", title: ["A", ""] }], max: 1, policy: "live" }], ["survey", "questions", { title: ["a", ""], questions: [{ type: "one", title: ["Q", ""], choices: [["one", ""]] }] }]])
   assert.equal((await act({ action: "save", kind, data }, owner, 400)).field, field);
@@ -155,11 +162,11 @@ await act({ action: "vote", id: vote.id, picks: ["b", "c"] }, ben.token);
 assert.equal((await item("vote", vote.id, cam.token)).tally, undefined, "results wait for your own vote");
 const voted = await item("vote", vote.id, amy.token);
 assert.deepEqual([voted.tally, voted.total, voted.picks], [{ b: 2, c: 1 }, 2, ["b"]], "a changed vote counts once");
-assert.equal((await view("show&id=" + vote.id)).item.tally, undefined);
+assert.equal((await view("show&id=" + vote.id, null)).item.tally, undefined);
 assert.equal((await act({ action: "save", id: vote.id, updated: 1, data: { title: ["x", ""], ...contest } }, owner, 409)).error, "stale");
 await act({ action: "status", id: vote.id, status: "closed" }, owner);
 await act({ action: "vote", id: vote.id, picks: ["a"] }, cam.token, 409);
-assert.deepEqual((await view("show&id=" + vote.id)).item.tally, { b: 2, c: 1 });
+assert.deepEqual((await view("show&id=" + vote.id, null)).item.tally, { b: 2, c: 1 });
 assert.deepEqual((await view("results&id=" + vote.id, owner)).tally, { b: 2, c: 1 });
 
 // A contestant's picture goes public with the vote, and can't be removed while the vote uses it.
@@ -191,7 +198,7 @@ assert.equal((await act({ action: "draw", id: raffle.id, prize: 0 }, owner, 409)
 const seen = await Promise.all([amy, ben, cam].map(async ({ token }) => (await item("raffle", raffle.id, token)).winners));
 assert.equal(seen[2].length, 1);
 assert.deepEqual(seen.map((list) => list.filter((winner) => winner.me && winner.code === second.winner.code).length).sort(), [0, 0, 1], "only the winner sees the claim code");
-assert(!JSON.stringify(await view("show&id=" + raffle.id)).includes(second.winner.code));
+assert(!JSON.stringify(await view("show&id=" + raffle.id, null)).includes(second.winner.code));
 
 const survey = await create("survey", { questions: [
   { type: "one", title: ["How was it?", ""], required: true, choices: [["Great", ""], ["OK", ""]] }, { type: "many", title: ["Snacks", ""], choices: [["A", ""], ["B", ""], ["C", ""]] },

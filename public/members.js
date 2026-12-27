@@ -1,4 +1,4 @@
-import { choices, forumByline, publicName } from "./member-fields.js";
+import { choices, forumByline, lockedFields, publicName } from "./member-fields.js";
 import { reviewImage } from "./photo-upload.js";
 const esc = (v) =>
   String(v ?? "")
@@ -16,10 +16,10 @@ const current = (t) =>
   );
 const passwords = (t) =>
   input(
-    t("New password (12–128 characters)", "新密码（12–128 位）"),
+    t("New password (12 or more characters, with a letter and a number)", "新密码（至少 12 位，须含字母和数字）"),
     "password",
     "",
-    "required minlength=12 maxlength=128 type=password autocomplete=new-password",
+    "required minlength=12 maxlength=128 type=password autocomplete=new-password pattern='(?=.*[0-9])(?=.*\\p{L}).*'",
   ) +
   input(
     t("Confirm password", "确认密码"),
@@ -32,6 +32,27 @@ export function fields(t, p = {}, optional = false) {
     `<label>${label}<select name="${key}" ${optional ? "" : "required"}><option value="">${t("Select", "请选择")}</option>${choices[key].map((pair) => `<option value="${pair[0]}" ${pair[0] === p[key] ? "selected" : ""}>${t(...pair)}</option>`).join("")}</select></label>`;
   return `<div class="pair">${input(t("English name", "英文名"), "english", p.english, "required maxlength=80 autocomplete=name")}${input(t("Chinese name (optional)", "中文名（选填）"), "chinese", p.chinese, "maxlength=80")}${select(t("Degree / affiliation", "学位 / 身份"), "degree")}${select(t("Class year", "毕业年份"), "year")}${input(t("Major", "专业"), "major", p.major, "maxlength=120 " + (optional ? "" : "required"))}${select(t("Gender", "性别"), "gender")}</div>`;
 }
+const lockedNames = { english: ["English name", "英文名"], chinese: ["Chinese name", "中文名"], degree: ["Degree / affiliation", "学位 / 身份"], year: ["Class year", "毕业年份"], gender: ["Gender", "性别"] };
+// A member's own form. Details that are already saved can only be read.
+export function memberFields(t, p = {}) {
+  const box = document.createElement("div");
+  box.innerHTML = fields(t, p);
+  for (const key of lockedFields) if (p[key]) {
+    const shown = choices[key]?.find(([value]) => value === p[key]);
+    box.querySelector(`[name="${key}"]`).closest("label").outerHTML = `<label>${t(...lockedNames[key])}<input value="${esc(shown ? t(...shown) : p[key])}" readonly class="is-locked"></label>`;
+  }
+  if (!p.english) box.querySelector('[name="english"]').closest("label").outerHTML =
+    input(t("First name", "名（英文 / 拼音）"), "first", "", "required maxlength=39 autocomplete=given-name") +
+    input(t("Last name", "姓（英文 / 拼音）"), "last", "", "required maxlength=40 autocomplete=family-name");
+  return box.innerHTML;
+}
+// The profile to save: what was typed, with the saved details that can't change.
+export function memberValues({ first, last, ...values }, p = {}) {
+  if (first !== undefined) values.english = `${first.trim()} ${last.trim()}`;
+  for (const key of lockedFields) if (p[key]) values[key] = p[key];
+  return values;
+}
+export const lockWarning = (t) => `<p class="lock-warning"><strong>${t("Please enter this carefully.", "请仔细填写。")}</strong> ${t("Your name, gender, class year and degree can’t be changed later.", "姓名、性别、毕业年份和学位保存后无法修改。")}</p>`;
 export const adminPortal = /^\/(?:(?:en|zh)\/)?admin(?:\/|$)/.test(
   location.pathname,
 );
@@ -130,6 +151,7 @@ function bind(form, t, fn) {
       status.textContent = ok === false ? "" : t("Saved", "已保存");
     } catch (error) {
       const errors = {
+        locked: t("Your name, gender, class year and degree can’t be changed.", "姓名、性别、毕业年份和学位无法修改。"),
         muted: t(
           "Your profile is read-only while muted.",
           "禁言期间个人资料为只读。",
@@ -138,8 +160,8 @@ function bind(form, t, fn) {
         realName: t("Check your saved English and Chinese names. Email addresses can’t be used as names.", "请检查已保存的中英文姓名。不能使用邮箱地址作为姓名。"),
         current: t("Check your current password.", "请检查当前密码。"),
         password: t(
-          "Use 12–128 characters and match both passwords.",
-          "请使用 12–128 位密码并确认两次输入一致。",
+          "Use at least 12 characters with a letter and a number, and match both passwords.",
+          "密码至少 12 位，须含字母和数字，且两次输入一致。",
         ),
         duplicate: t(
           "Account already exists. Use the directory to change access.",
@@ -270,7 +292,7 @@ export function profile(root, me, t) {
  <div>${esc(me.user)} · ${role(me, t)} ${esc(me.title)}</div>
  <p>${esc(p.bio)}</p>
  <div class="picks">${photo("avatar", t("Upload photo", "更换头像"))}${photo("banner", t("Change banner", "更换背景"))}</div>
- ${fields(t, p, me.role === "admin")}
+ ${me.role === "admin" ? fields(t, p, true) : memberFields(t, p) + `<p>${t("Your name, gender, class year and degree can’t be changed. If something is wrong, contact UFCSA.", "姓名、性别、毕业年份和学位无法修改。如有错误，请联系学联。")}</p>`}
  <label>${t("About me", "个人简介")}<textarea name="bio" maxlength=600 rows=4>${esc(p.bio)}</textarea></label>
  <button class="btn">${t("Save profile", "保存资料")}</button> <output></output>
  </form>
@@ -330,7 +352,7 @@ export function profile(root, me, t) {
   }
   if (!me.muted)
     bind(form, t, async (values) => {
-      await api("me", { ...values, ...images });
+      await api("me", { ...(me.role === "admin" ? values : memberValues(values, p)), ...images });
       location.reload();
     });
   bind(root.querySelector("#password"), t, async (values) => {

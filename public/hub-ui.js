@@ -26,6 +26,7 @@ export const minuteText = (minute, zh) => dayText(minute.slice(0, 10), zh) + (zh
 export const errorText = (error, t) => ({
   login: t("Log in with your student account first.", "请先登录学生账号。"),
   unauthorized: t("Log in again to continue.", "登录已过期，请重新登录。"),
+  profile: t("Finish your profile first, under My profile.", "请先在“我的资料”中完善个人资料。"),
   muted: t("Posting is disabled for your account.", "您的账号已被禁言。"),
   limit: t("That’s a lot at once. Wait a minute and try again.", "操作太频繁，请稍候一分钟再试。"),
   closed: t("This has already closed.", "已经结束了。"),

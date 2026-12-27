@@ -26,7 +26,8 @@ export async function forum(request, storage, db, initialize) {
   if (!read && request.method !== "POST") return reply(null, 405);
   const credentials = await sessionCredentials(request);
   const member = credentials?.portal === "student" && await forumMember(storage, credentials, !read);
-  if (!read && !member) return reply({ error: "login" }, 401);
+  if (!member) return reply({ error: "login" }, 401);
+  if (!member.ready) return reply({ error: "profile" }, 403);
   const invalid = () => reply({ error: "invalid" }, 400);
   const missing = () => reply({ error: "missing" }, 404);
   if (read) {

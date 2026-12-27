@@ -82,6 +82,11 @@ export async function hub(request, storage, db, initialize) {
       return managerView(view, params, { storage, db, now, zh });
     }
     const member = credentials?.portal === "student" ? await forumMember(storage, credentials, false) : null;
+    // The big screen runs at events without an account. Everything else is for members.
+    if (view !== "show") {
+      if (!member) return reply({ error: "login" }, 401);
+      if (!member.ready) return reply({ error: "profile" }, 403);
+    }
     await initialize();
     return memberView(view, params, { storage, db, now, zh, me: member?.id || "" });
   }
@@ -96,6 +101,7 @@ export async function hub(request, storage, db, initialize) {
   }
   const member = credentials?.portal === "student" && await forumMember(storage, credentials, true);
   if (!member) return reply({ error: "login" }, 401);
+  if (!member.ready) return reply({ error: "profile" }, 403);
   if (!member.id) return reply({ error: "muted" }, 403);
   if (!own(actions, body.action)) return invalid("action");
   // A muted account can still take its own things down, and vote; it can't write for others to read.

@@ -56,7 +56,13 @@ const account = {
 };
 await call("signup", { email: "not-uf@example.org" }, null, 400);
 const code = await message("signup", email, /form: (\w+)/);
-const student = await call("verify-email", { ...account, code }, null, 201);
+// The profile comes after the account, and most of it can only be entered once.
+for (const weak of ["short-1", "a".repeat(14), "1".repeat(14)])
+  await call("verify-email", { email, code, password: weak, confirmation: weak }, null, 400);
+const student = await call("verify-email", { email, code, password: pw, confirmation: pw }, null, 201);
+assert.deepEqual((await call("me", undefined, student.token)).profile, {});
+await call("forum?section=resources", undefined, student.token, 403);
+await call("me", { ...account, gender: "" }, student.token, 400);
 assert.equal(student.canPublish, false);
 await call("accounts", undefined, student.token, 403);
 await call(
@@ -69,6 +75,11 @@ await call(
   student.token,
 );
 assert.equal((await call("me", undefined, student.token)).role, "student");
+for (const change of [{ english: "Someone Else" }, { gender: "Male" }, { year: "2028" }, { degree: "PhD" }])
+  await call("me", { ...account, bio: "Test profile", ...change }, student.token, 400);
+await call("me", { ...account, bio: "Test profile", chinese: "小林" }, student.token);
+await call("me", { ...account, bio: "Test profile" }, student.token, 400);
+account.chinese = "小林";
 await call(
   "password",
   { current: pw, password: replacement, confirmation: replacement },
@@ -220,7 +231,7 @@ assert.equal(
   (await call("me", undefined, outsideUser.token)).access.level,
   "student",
 );
-// Forum reads are public. Only an active user session may post.
+// Only members read and post in the forum.
 const post = {
   action: "post", section: "resources", title: "Study tips",
   body: "Study together? 一起学习", author: "untrusted",
@@ -232,13 +243,13 @@ await call("forum", { ...post, section: "unknown" }, second.token, 400);
 await call("forum", { ...post, body: "  " }, second.token, 400);
 const topic = await call("forum", post, second.token, 201);
 const thread = board + "&thread=" + topic.id;
-const publicView = (await call(thread)).topic;
+const publicView = (await call(thread, undefined, outsideUser.token)).topic;
 assert.equal(publicView.mine, false);
 assert.match(publicView.author, /^Gator [A-F0-9]{8}$/);
 assert(!JSON.stringify(publicView).includes(email));
 assert.equal(publicView.body, post.body);
 assert.equal(publicView.classLabel, "27 undergrad");
-assert.equal((await call(thread + "&lang=zh")).topic.classLabel, "27 本");
+assert.equal((await call(thread + "&lang=zh", undefined, outsideUser.token)).topic.classLabel, "27 本");
 assert(!JSON.stringify(publicView).includes(account.english));
 const web = { action: "forum-settings", mode: "web", webName: "Gator小鱼" };
 const real = { ...web, mode: "real" };
@@ -247,25 +258,24 @@ await call("me", { ...web, webName: email }, second.token, 400);
 await call("me", { ...web, webName: "test＠ufl.edu" }, second.token, 400);
 await call("me", { ...web, mode: "email" }, second.token, 400);
 await call("me", web, second.token);
-assert.equal((await call(thread)).topic.author, web.webName);
+assert.equal((await call(thread, undefined, outsideUser.token)).topic.author, web.webName);
 assert.equal((await call("me", undefined, second.token)).forumSettings.webName, web.webName);
 await call("me", real, second.token);
-assert.equal((await call(thread)).topic.author, account.english);
+assert.equal((await call(thread, undefined, outsideUser.token)).topic.author, account.english);
 await call("me", { ...account, english: email }, second.token, 400);
-await call("me", { ...account, chinese: "小明", degree: "Graduate", year: "2029" }, second.token);
-const chineseView = (await call(thread + "&lang=zh")).topic;
-assert.equal(chineseView.author, "小明");
-assert.equal(chineseView.classLabel, "29 硕");
-assert.equal((await call(board)).items.find((i) => i.id === topic.id).classLabel, "29 grad");
+const chineseView = (await call(thread + "&lang=zh", undefined, outsideUser.token)).topic;
+assert.equal(chineseView.author, "小林");
+assert.equal(chineseView.classLabel, "27 本");
+assert.equal((await call(board, undefined, outsideUser.token)).items.find((i) => i.id === topic.id).classLabel, "27 undergrad");
 await call("me", web, second.token);
 for (const lang of ["en", "zh"]) {
-  const json = JSON.stringify(await call(thread + "&lang=" + lang));
+  const json = JSON.stringify(await call(thread + "&lang=" + lang, undefined, outsideUser.token));
   assert(json.includes(web.webName));
-  for (const privateField of [email, "小明", account.english, account.major])
+  for (const privateField of [email, "小林", account.english, account.major])
     assert(!json.includes(privateField));
 }
 await call("me", { ...web, webName: "" }, second.token);
-assert.equal((await call(thread)).topic.author, publicView.author);
+assert.equal((await call(thread, undefined, outsideUser.token)).topic.author, publicView.author);
 await call("me", account, second.token);
 assert.equal((await call(thread, undefined, second.token)).topic.mine, true);
 const remove = { action: "delete", id: topic.id };
@@ -273,13 +283,14 @@ await call("forum", remove, outsideUser.token, 404);
 const replyPost = { ...post, parent: topic.id };
 await call("forum", { ...replyPost, section: "trending" }, outsideUser.token, 404);
 const answer = await call("forum", replyPost, outsideUser.token, 201);
-assert.equal((await call(board)).items.find((item) => item.id === topic.id).replies, 1);
-assert.equal((await call(thread)).items[0].id, answer.id);
+assert.equal((await call(board, undefined, outsideUser.token)).items.find((item) => item.id === topic.id).replies, 1);
+assert.equal((await call(thread, undefined, outsideUser.token)).items[0].id, answer.id);
 await call("me", web, outsideUser.token);
-assert.equal((await call(thread)).items[0].author, web.webName);
-assert.equal((await call(thread)).items[0].classLabel, "27 undergrad");
+assert.equal((await call(thread, undefined, outsideUser.token)).items[0].author, web.webName);
+assert.equal((await call(thread, undefined, outsideUser.token)).items[0].classLabel, "27 undergrad");
 await call("forum", remove, second.token);
-await call(thread, undefined, null, 404);
+await call(thread, undefined, null, 401);
+await call(thread, undefined, second.token, 404);
 await call("forum", { ...remove, id: answer.id }, outsideUser.token, 404);
 await requests(outsideUser.token, 403);
 assert(!(await requests(token)).some((r) => r.user === outside));

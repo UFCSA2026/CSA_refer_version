@@ -8,7 +8,8 @@ import {
   sessionKey,
   adminPortal as admin,
 } from "./members.js";
-import { editorResetLink, showEditorAuth } from "./editor-auth.js";
+import { editorResetLink, showEditorAuth, showProfileSetup } from "./editor-auth.js";
+import { profileComplete } from "./member-fields.js";
 import { layoutFor, pageUrl, previewChannel, sitePages } from "./layout.js";
 import { findPage, publicRoute, searchHead } from "./search-settings.js";
 import { showSite, updateAnchor } from "./site-view.js";
@@ -33,6 +34,8 @@ let lang = /^\/zh(?:\/|$)/.test(location.pathname) ||
   ? "zh" : "en";
 let me;
 let activeTransition;
+// Muted members can't edit their profile, so an unfinished one doesn't hold them up.
+const ready = () => Boolean(me && (me.muted || profileComplete(me.profile)));
 const t = (en, zh) => (lang === "zh" ? zh : en);
 const isPreview =
   window.parent !== window &&
@@ -296,13 +299,17 @@ async function render(data, hydrate = false, site) {
       const hour = new Date().toLocaleString("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" });
       root.toggleAttribute("data-night", hour < 7 || hour > 18);
       // Load the hub outside the view transition so the header stays responsive.
-      import("./hub.js").then(({ mountHub }) => {
+      const mount = () => import("./hub.js").then(({ mountHub }) => {
         if (!root.isConnected) return;
         hub = mountHub(main, { lang, me: () => me, login, calendar: layoutFor(data).pages.find((item) => item.slug === "events")?.calendar });
         refresh = () => hub.refresh();
       }).catch(() => {
         if (root.isConnected) root.querySelector(".hub-stall").textContent = t("Unable to load the Student Hub. Please reload.", "学生中心加载失败，请刷新。");
       });
+      // The hub is for members. The big screen at events (?show=) needs no account.
+      delete root.dataset.locked;
+      if (isPreview || ready() || /[?&]show=/.test(location.search)) mount();
+      else lockHub(root, icon, mount);
     }
   }
   if (!accountPage) return;
@@ -327,6 +334,11 @@ async function render(data, hydrate = false, site) {
       "",
       requestPage ? { mode: "signup", external: true } : {},
     );
+    return;
+  }
+  if (!admin && !ready()) {
+    main.innerHTML = '<section class="wrap edit signin"><h2></h2><form></form></section>';
+    showProfileSetup(main.querySelector("form"), main.querySelector("h2"), t, me, () => location.reload());
     return;
   }
   if (!admin || adminProfile) {
@@ -438,27 +450,83 @@ document.addEventListener("pointerdown", (event) => {
   if (menu && !menu.contains(event.target)) menu.querySelector('[aria-expanded="true"]')?.click();
 });
 
-function studentDialog(icon, onLogin) {
+// Covers the hub, and pops up the sign-in form, until a member with a finished profile is signed in.
+function lockHub(root, icon, open) {
+  const parts = [...root.children];
+  const card = document.createElement("div");
+  card.className = "hub-lock";
+  const button = (label, style, mode) => {
+    const el = document.createElement("button");
+    el.type = "button";
+    el.className = style;
+    el.textContent = label;
+    el.onclick = () => ask(mode);
+    return el;
+  };
+  const words = () => me ? t("Complete your profile to access the Student Hub.", "请先完善个人资料，再进入学生中心。")
+    : t("Sign in or sign up to access the Student Hub.", "请登录或注册后访问学生中心。");
+  function draw() {
+    const text = document.createElement("p");
+    text.textContent = words();
+    const box = document.createElement("div");
+    box.append(text, ...(me ? [button(t("Complete profile", "完善资料"), "btn")]
+      : [button(t("Sign in", "登录"), "btn", "login"), button(t("Sign Up", "注册"), "hub-quiet", "signup")]));
+    card.replaceChildren(box);
+  }
+  const ask = (mode) => studentDialog(icon, unlock, { mode, intro: words(), onClose: draw });
+  function unlock() {
+    if (!root.isConnected) return;
+    card.remove();
+    for (const part of parts) part.inert = false;
+    delete root.dataset.locked;
+    open();
+  }
+  root.dataset.locked = "";
+  for (const part of parts) part.inert = true;
+  draw();
+  root.append(card);
+  // After the page transition, which closes any open dialog first.
+  requestAnimationFrame(() => { if (root.isConnected && !document.querySelector("dialog[open]")) ask(); });
+}
+
+function studentDialog(icon, onLogin, { mode, intro, onClose } = {}) {
   const modal = document.createElement("dialog");
   modal.className = "student-login";
   modal.setAttribute("aria-labelledby", "student-heading");
-  modal.innerHTML = `<button aria-label="${t("Close", "关闭")}">×</button><section class="edit signin"><h2 id="student-heading"></h2><form></form></section>`;
+  modal.innerHTML = `<button aria-label="${t("Close", "关闭")}">×</button><section class="edit signin"><h2 id="student-heading" tabindex="-1" autofocus></h2><form></form></section>`;
   document.body.append(modal);
   modal.querySelector("button").onclick = () => modal.close();
-  modal.onclose = () => modal.remove();
-  showEditorAuth(
-    modal.querySelector("form"),
-    modal.querySelector("h2"),
-    t,
-    async ({ token }) => {
-      sessionStorage.setItem(sessionKey, token);
-      me = await api("me");
-      modal.close();
-      profileMenu(icon).focus({ preventScroll: true });
-      onLogin?.();
-      return true;
-    },
-  );
+  modal.onclose = () => {
+    modal.remove();
+    onClose?.();
+  };
+  const form = modal.querySelector("form"), title = modal.querySelector("h2");
+  // The header changes to the account's own menu once.
+  const menu = () => {
+    if (icon.isConnected) profileMenu(icon);
+    return document.querySelector(".profile-menu button");
+  };
+  const finish = () => {
+    modal.close();
+    document.querySelector(".profile-menu")?.replaceWith(icon);
+    menu()?.focus({ preventScroll: true });
+    onLogin?.();
+  };
+  const setup = () => showProfileSetup(form, title, t, me, async () => {
+    me = await api("me");
+    finish();
+  });
+  if (me) setup();
+  else showEditorAuth(form, title, t, async ({ token }) => {
+    sessionStorage.setItem(sessionKey, token);
+    me = await api("me");
+    if (ready()) finish();
+    else {
+      menu();
+      setup();
+    }
+    return true;
+  }, "", { mode, intro });
   modal.showModal();
 }
 
