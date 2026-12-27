@@ -1,20 +1,21 @@
+import { boardPositions, leadDepartments } from "./organization-page.js";
+
 // Board appointments and portal permissions have separate data and controls.
-export const positions = {
-  executive: ["Executive board", "主席团"],
-  lead: ["Department lead", "部门负责人"],
-  officer: ["Board officer", "理事"],
-};
+// Accounts saved before the named positions keep these until someone picks a new one.
+const earlier = { executive: ["Executive board", "主席团"], lead: ["Department lead", "部门负责人"] };
+export const positions = { ...boardPositions, ...earlier, officer: ["Board member", "理事会成员"] };
 
 const esc = value => String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
 const nameOf = row => row.profile.english || row.profile.chinese || row.user;
 export const departmentLabel = (item, t) => t(item.name, item.nameZh || item.name);
 
-export function boardFields(form, row, departments, t) {
+export function boardFields(form, row, departments, t, rows = []) {
   const { membership, board } = form.elements;
   const fields = form.querySelector(".board-fields");
   fields.innerHTML = `<label>${t("Board position","理事会职务")}
-    <select name="position">${Object.entries(positions).map(([key, label]) =>
+    <select name="position">${Object.entries(positions).filter(([key]) => !earlier[key] || key === row.position).map(([key, label]) =>
       `<option value="${key}">${t(...label)}</option>`).join("")}</select></label>
+    <p class="position-note"></p>
     <label>${t("Department","部门")}
     <select name="department"><option value="">${t("No department","未分配部门")}</option>
       ${departments.map(d => `<option value="${d.id}">${esc(departmentLabel(d, t))}</option>`).join("")}</select></label>`;
@@ -26,9 +27,18 @@ export function boardFields(form, row, departments, t) {
     fields.hidden = fields.disabled = !board && membership.value === "student";
     position.disabled = position.closest("label").hidden = !isBoard;
     department.required = isBoard && position.value === "lead";
+    const holder = rows.find(other => other.role === "student" && other.membership === "board" && other.user !== row.user && other.position === position.value);
+    const note = fields.querySelector(".position-note");
+    note.hidden = !isBoard || !boardPositions[position.value];
+    note.textContent = t("Shown on the About page. Add a photo in UFCSA Board.", "显示在“关于我们”页面，可在“UFCSA 理事会”中添加照片。") +
+      (holder ? " " + t(`${nameOf(holder)} will leave this position.`, `${nameOf(holder)}将卸任此职位。`) : "");
   }
   (board || membership).addEventListener("change", update);
-  position.onchange = update;
+  position.onchange = () => {
+    const own = leadDepartments[position.value];
+    if (departments.some(d => d.id === own)) department.value = own;
+    update();
+  };
   update();
 }
 

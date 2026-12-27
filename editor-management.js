@@ -1,5 +1,6 @@
 import { logActivity } from "./editor-activity.js";
 import { queueSync } from "./editor-sync.js";
+import { boardPositions, leadDepartments } from "./public/organization-page.js";
 
 const permissions = ["edit", "upload", "publish"];
 const departmentDefaults = [
@@ -98,11 +99,16 @@ export async function assignMembership(tx, record, body) {
     delete record.department;
     return true;
   }
-  const department = body.department ?? record.department ?? "";
-  if (department !== "" && !(await management(tx)).departments.some(d => d.id === department)) return false;
+  const { departments } = await management(tx);
+  const exists = id => departments.some(d => d.id === id);
+  // A department lead joins that department unless another one was chosen.
+  const own = leadDepartments[body.position];
+  const department = body.department ?? (exists(own) ? own : record.department) ?? "";
+  if (department !== "" && !exists(department)) return false;
   if (record.membership === "board") {
     const position = body.position ?? record.position ?? "officer";
-    if (!["executive", "lead", "officer"].includes(position) || (position === "lead" && !department)) return false;
+    // "executive" and "lead" come from accounts saved before the named positions.
+    if (!(Object.hasOwn(boardPositions, position) || ["executive", "lead", "officer"].includes(position)) || (position === "lead" && !department)) return false;
     record.position = position;
   } else delete record.position;
   record.department = department;

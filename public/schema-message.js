@@ -42,6 +42,7 @@ const fieldNames = {
   boardTitle: ["board heading", "理事会标题"],
   departmentsTitle: ["departments heading", "部门标题"],
   clubsTitle: ["clubs heading", "社团标题"],
+  clubsAction: ["clubs button text", "社团按钮文字"],
   eventsTitle: ["events heading", "活动标题"],
   majorTitle: ["signature events heading", "年度大型活动标题"],
   otherTitle: ["other events heading", "其他活动标题"],

@@ -1,4 +1,5 @@
 import { assignMembership, changeManagement, management, defaultLimits } from "./editor-management.js";
+import { seatChanged, syncSeat } from "./editor-board.js";
 import { queueSync } from "./editor-sync.js";
 import { logActivity } from "./editor-activity.js";
 import { profileData, forumByline, publicName } from "./public/member-fields.js";
@@ -510,6 +511,7 @@ async function manageMember(tx, actor, target, account, access, body) {
     if (next.membership !== body.previous) return fail("stale", 409);
     next.membership = body.board ? "board" : "member";
     if (!(await assignMembership(tx, next, body))) return fail("invalid");
+    if (seatChanged(account.record, next) && !access.publish) return fail("publish", 403);
     if (body.title !== undefined) {
       if (typeof body.title !== "string" || body.title.length > 60) return fail("invalid");
       next[isAdmin(account) ? "memberTitle" : "title"] = body.title.trim();
@@ -551,6 +553,7 @@ async function manageMember(tx, actor, target, account, access, body) {
       "Updated membership",
       target + " · " + next.membership + (body.title?.trim() ? " · " + body.title.trim() : ""),
     );
+  await syncSeat(tx, actor, target, account.record, next);
   await tx.put(account.key, next);
   await queueSync(tx, "profile", target);
   return reply(true);
@@ -718,6 +721,8 @@ export async function accountRequest(request, db, credentials, path) {
           [admin ? "memberTitle" : "title"]: body.title.trim(),
         };
         if (!(await assignMembership(tx, next, body))) return fail("invalid");
+        if (seatChanged(account.record, next) && !live.publish) return fail("publish", 403);
+        await syncSeat(tx, user, target, account.record, next);
         await tx.put(account.key, next);
         await queueSync(tx, "profile", target);
         await logActivity(
@@ -783,6 +788,8 @@ export async function accountRequest(request, db, credentials, path) {
       } else {
         if (!account) return fail("missing", 404);
         if (body.action === "delete") {
+          if (seatChanged(account.record, null) && !live.publish) return fail("publish", 403);
+          await syncSeat(tx, user, target, account.record, null);
           if (account.record.forumId) await tx.delete("byline:" + account.record.forumId);
           await tx.delete([account.key, "draft:" + target, "avatar:" + target, "banner:" + target]);
         } else if (body.action === "enroll") {

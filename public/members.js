@@ -158,6 +158,7 @@ function bind(form, t, fn) {
           "未找到此邮箱对应的用户。",
         ),
         denied: t("Sign in again to continue.", "请重新登录。"),
+        publish: t("This changes the About page, which needs permission to publish the website.", "此操作会更改“关于我们”页面，需要网站发布权限。"),
         limit: t("Wait a minute before trying again.", "请稍等一分钟。"),
         image: t(
           "Choose a smaller JPG, PNG or WebP.",
@@ -415,6 +416,7 @@ export async function directory(root, me, t, mediaType) {
       <div class="list-heading"><h2></h2></div>
       <div role="status"></div>
       ${access.admins ? '<div class="registration-requests" hidden></div>' : ""}
+      ${access.students ? '<div class="board-seats" hidden></div>' : ""}
       ${sections.length ? `<input type="search" aria-label="${t("Search accounts", "搜索账号")}" placeholder="${t("Search names, emails or titles", "搜索姓名、邮箱或职务")}"><div id="people"></div>` : ""}
     </div><div class="tool-panel" hidden></div></div>
     <dialog class="member account-action" aria-labelledby="action-title"></dialog>
@@ -735,6 +737,7 @@ export async function directory(root, me, t, mediaType) {
       inbox.hidden = !showingRequests;
       if (!inbox.hidden) refreshRequests();
     }
+    showSeats();
     if (showingRequests || (active.key === "student" && !access.admins)) {
       heading.append(button(share, shareLink, "btn"));
     }
@@ -744,6 +747,23 @@ export async function directory(root, me, t, mediaType) {
         button("+ " + actions.create, () => open("create"), "btn"),
       );
     if (!showingRequests) filter();
+  }
+  async function showSeats() {
+    const box = $(".board-seats");
+    if (!box) return;
+    box.hidden = active.key !== "board";
+    if (box.hidden) return box.replaceChildren();
+    if (!box.childElementCount) box.textContent = t("Loading…", "加载中…");
+    try {
+      const { mountSeats } = await import("./board-seats.js");
+      if (active.key === "board") await mountSeats(box, { rows, access, t, changed: async (position) => {
+        rows = await api("accounts");
+        show(active);
+        status.textContent = t("Published to the About page · ", "已发布到“关于我们”页面 · ") + position;
+      } });
+    } catch {
+      box.textContent = t("Could not load the board positions. Reload to try again.", "无法加载理事会职位，请刷新重试。");
+    }
   }
   for (const s of sections) {
     s.button = $(`[data-section="${s.key}"]`);
@@ -1017,7 +1037,7 @@ export async function directory(root, me, t, mediaType) {
     dialog.querySelector("button").onclick = () => dialog.close();
     const form = dialog.querySelector("form");
 
-    if (membership || switches) structure.boardFields(form, row, settings.departments, t);
+    if (membership || switches) structure.boardFields(form, row, settings.departments, t, rows);
     const accessConfirm = form.querySelector(".access-confirm");
     if (accessConfirm) {
       const toggle = form.elements.admin;

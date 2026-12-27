@@ -1,6 +1,6 @@
 import { bundledPhotos, homeSections, mediaId, partnerLimit, partnerTypes, sectionTemplates } from "./layout.js";
 import { galleryLimit, validCoverCrop, validDay, validTime, validInterval } from "./event-calendar.js";
-import { aboutLimits } from "./organization-page.js";
+import { aboutLimits, boardPositions } from "./organization-page.js";
 import { resourceGroups } from "./resource-groups.js";
 import { searchDescriptionLimit, searchTitleLimit } from "./search-settings.js";
 
@@ -100,13 +100,13 @@ const aboutPage = (value) => fields(value, {
   milestones: (items) => arrayOf(items, aboutLimits.milestones, (entry) => fields(entry, { year: line(20), body: optionalPair })),
   storyTitle: pair, story: optionalPair, quote: optionalPair,
   boardTitle: pair,
-  board: (items) => arrayOf(items, aboutLimits.board, (entry) => fields(entry, { title: pair, name: line(100), ...photo })),
+  board: (items) => arrayOf(items, aboutLimits.board, (entry) => fields(entry, { title: pair, name: line(100), ...photo }, { position: (key) => Object.hasOwn(boardPositions, key) })),
   departmentsTitle: pair,
   departments: (items) => arrayOf(items, aboutLimits.departments, (entry) => fields(entry, { title: pair, body: optionalPair }, photo)),
   clubsTitle: pair, clubsBody: optionalPair, clubs: aboutItems("clubs"),
   eventsTitle: pair, eventsBody: optionalPair,
   majorTitle: pair, major: aboutItems("major"), otherTitle: pair, other: aboutItems("other"),
-}, { lead: optionalPair });
+}, { lead: optionalPair, clubsAction: pair });
 const eventFields = { title: pair, body: optionalPair, date: optionalPair, image, link: optionalLink };
 const event = (value) => fields(value, eventFields, { alt: optionalPair });
 const resource = (value) => fields(value, { title: pair, body: optionalPair, link: optionalLink });

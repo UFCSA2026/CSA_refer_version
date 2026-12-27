@@ -5,7 +5,7 @@ import { hub, prepareHub } from "./hub.js";
 import { posts, preparePosts } from "./posts.js";
 import { postRequestLimit } from "./public/post-policy.js";
 import { queueSync, initializeSync, runSync, syncStatus } from "./editor-sync.js";
-import { logActivity, sectionsChanged } from "./editor-activity.js";
+import { logActivity } from "./editor-activity.js";
 import { DurableObject } from "cloudflare:workers";
 import model from "./public/content.json";
 import { problemAt, valid } from "./public/schema.js";
@@ -20,7 +20,8 @@ import {
 } from "./editor-auth.js";
 import { mediaLibrary, resolveMedia, publishImages, serveMedia, storeMedia, ensureEventFolders, withEventMedia, dropDeletedPartnerLogos } from "./editor-media.js";
 
-import { enqueue, copyPending, backups, historyPage, validSnapshotId } from "./editor-backups.js";
+import { boardRequest } from "./editor-board.js";
+import { commitSite, enqueue, copyPending, backups, historyPage, validSnapshotId } from "./editor-backups.js";
 import { partnerMessage } from "./partner-message.js";
 import { excludedPage, pageResponse, publicPage, robots, sitemap, stripEditorStyles } from "./site-search.js";
 
@@ -194,6 +195,10 @@ export class SiteEditor extends DurableObject {
       const auth = await sessionCredentials(request);
       return auth ? accountRequest(request, db, auth, path) : reply(null, 401);
     }
+    if (path === "/api/board") {
+      const auth = await sessionCredentials(request);
+      return auth ? boardRequest(request, db, auth) : reply(null, 401);
+    }
     if (path === "/api/draft" || path === "/api/backups" || path === "/api/activity") {
       const auth = await sessionCredentials(request);
       return auth ? backups(request, db, this.archive, auth) : reply(null, 401);
@@ -242,24 +247,8 @@ export class SiteEditor extends DurableObject {
       await dropDeletedPartnerLogos(tx, data);
       if (!(await publishImages(tx, data, credentials.user)))
         return reply({ error: "image-unavailable" }, 400);
-      if (!(await tx.get("archive-started"))) {
-        await enqueue(tx, (await tx.get("site")) ?? { version: 0, data: model });
-        await tx.put("archive-started", true);
-      }
-      const site = { version: version + 1, data };
-      await initializeSync(tx, previous);
-      await queueSync(tx, "site", site);
       if (!snapshot) await queueSync(tx, "draft", credentials.user);
-      await tx.put("site", site);
-      const changes = sectionsChanged(previous.data, data);
-      if (snapshot) changes.unshift("Restored v" + snapshot.version);
-      await enqueue(tx, { ...site, actor: credentials.user, changes });
-      await logActivity(
-        tx,
-        credentials.user,
-        "Published v" + site.version,
-        changes.join(", ") || "No changes",
-      );
+      await commitSite(tx, previous, data, credentials.user, snapshot ? ["Restored v" + snapshot.version] : []);
       if (!snapshot) await tx.delete("draft:" + credentials.user);
       return reply({ version: version + 1, data });
     });
@@ -356,7 +345,7 @@ export default {
     }
     if (
       request.method === "POST" &&
-      (isAuthRoute(pathname) || ["/api/password", "/api/management", "/api/accounts", "/api/me", "/api/forum", "/api/hub", "/api/partner-message"].includes(pathname))
+      (isAuthRoute(pathname) || ["/api/password", "/api/management", "/api/accounts", "/api/board", "/api/me", "/api/forum", "/api/hub", "/api/partner-message"].includes(pathname))
     ) {
       if (request.headers.get("content-type")?.split(";")[0].trim() !== "application/json")
         return reply(null, 415);

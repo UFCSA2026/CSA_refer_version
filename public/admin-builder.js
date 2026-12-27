@@ -2,7 +2,7 @@ import { api } from "./members.js";
 import { optimizeImage } from "./photo-upload.js";
 import { bindCoverCrop, zoomCoverCrop } from "./crop-gestures.js";
 import { confirmDeletion, pickPhoto, resolvePhoto } from "./media-library.js";
-import { aboutLimits, newAboutPage } from "./organization-page.js";
+import { aboutLimits, aboutParts, newAboutPage } from "./organization-page.js";
 import { annualTitle, partnerBackground, partnerList, partnerTypes, homeBlocks, sponsorDefaults, partnerStats, newSponsors, newPartner, partnerLimit, socialName, upgradeSponsors, blockId, bundledPhotos, homeSections, layoutFor, mediaId, mediaReferences, newItem, newSection, pageUrl, previewChannel, sectionTemplates, siteSizeLimit, sharedSection, rednoteUrl } from "./layout.js";
 import { partnerProblem, problemAt, valid } from "./schema.js";
 import { describeProblem } from "./schema-message.js";
@@ -54,6 +54,8 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
   let refreshCalendarLists = null;
   // Which partners the Partners list shows: all, annual, more or hidden.
   let partnerFilter = "all";
+  // The About card clicked in the preview, such as clubs-2: its fields open.
+  let openItem;
   let pageId = eventsOnly ? draft.layout.pages.find(page => page.slug === "events").id : "";
   let selected = eventsOnly ? "calendar" : partnersOnly ? "partners" : "page";
   let dirty = Boolean(local);
@@ -124,7 +126,8 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
   const eventCalendar = () => draft.layout.pages.find(item => item.slug === "events").calendar;
   const blocks = () => page()?.sections || draft.layout.home;
   const shared = () => draft.layout.home.find((item) => item.id === sharedSection(page()?.slug));
-  const block = () => selected === shared()?.id ? shared() : blocks().find((entry) => entry.id === selected);
+  const aboutPart = (id) => shared()?.id === "about" && Object.hasOwn(aboutParts, id) ? id : "";
+  const block = () => selected === shared()?.id || aboutPart(selected) ? shared() : blocks().find((entry) => entry.id === selected);
   const liveImages = mediaReferences(site.data);
   const t = (en, zh) => lang === "zh" ? zh : en;
   const title = (pair) => pair?.[0] || pair?.[1] || "Untitled";
@@ -270,9 +273,13 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       setLanguage(lang === "en" ? "zh" : "en");
     }
     const isCalendar = message.id === "calendar" && page()?.calendar;
-    if (message.type === "select" && (isCalendar || message.id === "page" || blocks().some((entry) => message.id === entry.id) || shared()?.id === message.id) && selected !== message.id) {
+    if (message.type === "select" && (isCalendar || message.id === "page" || blocks().some((entry) => message.id === entry.id) || shared()?.id === message.id || aboutPart(message.id)) && (selected !== message.id || message.item)) {
       selected = message.id;
-      refresh();
+      openItem = message.item;
+      // An event opens its pop-up in the preview. Redrawing the page would close it.
+      if (message.dialog) { drawOutline(); drawInspector(); updatePreviewBar(); }
+      else refresh();
+      openItem = undefined;
     }
   }
 
@@ -436,6 +443,11 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
         selected = entry.id;
         refresh("section", "inspector");
       }, !pageId && entry.id === "events" ? eventCalendar().hidden : !pageId && entry.id === "directory" ? draft.sponsors?.hidden : entry.hidden));
+      if (entry === shared() && entry.id === "about") for (const [id, name] of Object.entries(aboutParts))
+        layerList.append(outlineRow(title(name), "·", selected === id, () => {
+          selected = id;
+          refresh("section", "inspector");
+        }));
     }
     if (!pageId || page()?.slug === "contact") layerList.append(outlineRow("Footer & links", "↗", selected === "footer", () => {
       selected = "footer";
@@ -569,7 +581,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     if (!entry) return;
     const homeEvents = !pageId && entry.id === "events";
     const sponsorSection = !pageId && entry.id === "directory";
-    heading(sponsorSection ? "Sponsors & partners" : homeEvents ? "Upcoming events & gallery" : entry.type === "builtin" ? homeSections[entry.id][0] : sectionTemplates[entry.type].name[0], pageId ? "Page section" : "Home section");
+    heading(aboutPart(selected) ? title(aboutParts[selected]) : sponsorSection ? "Sponsors & partners" : homeEvents ? "Upcoming events & gallery" : entry.type === "builtin" ? homeSections[entry.id][0] : sectionTemplates[entry.type].name[0], pageId ? "Page section" : "Home section");
     const list = blocks();
     const shown = pageId ? list : homeBlocks(list).filter((block) => block.id !== "join");
     const index = shown.indexOf(entry);
@@ -598,7 +610,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       calendarEditor(inspector);
       return;
     }
-    inspector.append(toggle("Show this section on the website", !entry.hidden, (value) => {
+    if (!aboutPart(selected)) inspector.append(toggle("Show this section on the website", !entry.hidden, (value) => {
       entry.hidden = !value;
       drawOutline();
       changed();
@@ -703,22 +715,30 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
   }
 
   function aboutEditor(container, about) {
-    const part = (heading, ...controls) => container.append(node("h3", "", heading), ...controls);
-    part(t("Banner", "页首横幅"), photoField(about));
-    part(t("Our story", "学联故事"), bilingual(about, "title", t("Organization name", "组织名称")), bilingual(about, "storyTitle", t("Heading", "标题")),
+    const part = aboutPart(selected);
+    if (!part) container.append(node("h3", "", t("Banner", "页首横幅")), photoField(about), node("p", "search-help", t(
+      "Choose a part of the page under Page sections, or click it in the preview, to change its text and photos.", "在页面版块中选择内容，或直接点击预览中的相应部分，即可修改文字和图片。")));
+    if (part === "about:story") container.append(bilingual(about, "title", t("Organization name", "组织名称")), bilingual(about, "storyTitle", t("Heading", "标题")),
       list("milestones", t("Milestone", "大事记"), () => ({ year: "", body: ["", ""] }),
         (item, rename) => [field(t("Year", "年份"), item.year, (value) => { item.year = value; rename(); }, { maxLength: 20 }), bilingual(item, "body", t("What happened", "内容"))]),
       bilingual(about, "story", t("Story", "正文"), true), bilingual(about, "quote", t("Closing quote", "结尾引语"), true));
-    part(t("Board", "理事会"), bilingual(about, "boardTitle", t("Heading", "标题")),
+    if (part === "about:board") {
+      const people = node("p", "search-help", t("Assign the eight board positions and their photos in ", "八个理事会职位的人选与照片请在此设置："));
+      const link = node("a", "", t("Admin dashboard → UFCSA Board", "管理后台 → UFCSA 理事会"));
+      link.href = "/admin/dashboard#board";
+      people.append(link, t(". Saving there updates this page. Names and photos can also be adjusted here.", "，保存后此页面同步更新。也可在此调整姓名与照片。"));
+      container.append(people, bilingual(about, "boardTitle", t("Heading", "标题")),
       list("board", t("Board member", "成员"), () => ({ title: ["New role", "新职位"], name: "", image: "", alt: ["", ""] }),
         (item, rename) => [field(t("Name", "姓名"), item.name, (value) => { item.name = value; rename(); }, { maxLength: 100 }),
           bilingual(item, "title", t("Role", "职位"), false, undefined, rename), photoField(item)]));
-    part(t("Departments", "部门"), bilingual(about, "departmentsTitle", t("Heading", "标题")),
+    }
+    if (part === "about:departments") container.append(bilingual(about, "departmentsTitle", t("Heading", "标题")),
       list("departments", t("Department", "部门"), () => ({ title: ["New department", "新部门"], body: ["", ""] }),
         (item, rename) => [bilingual(item, "title", t("Name", "名称"), false, undefined, rename), bilingual(item, "body", t("Description", "简介"), true), photoField(item)]));
-    part(t("Clubs", "社团"), bilingual(about, "clubsTitle", t("Heading", "标题")), bilingual(about, "clubsBody", t("Introduction", "简介"), true),
-      withPhoto("clubs", t("Club", "社团"), ["New club", "新社团"]));
-    part(t("Annual events", "年度活动"), bilingual(about, "eventsTitle", t("Heading", "标题")), bilingual(about, "eventsBody", t("Introduction", "简介"), true),
+    if (part === "about:clubs") container.append(bilingual(about, "clubsTitle", t("Heading", "标题")), bilingual(about, "clubsBody", t("Introduction", "简介"), true),
+      withPhoto("clubs", t("Club", "社团"), ["New club", "新社团"]),
+      bilingual(about, "clubsAction", t("Button text", "按钮文字"), false, newAboutPage().clubsAction));
+    if (part === "about:events") container.append(bilingual(about, "eventsTitle", t("Heading", "标题")), bilingual(about, "eventsBody", t("Introduction", "简介"), true),
       bilingual(about, "majorTitle", t("Signature events heading", "年度大型活动标题")), withPhoto("major", t("Signature event", "大型活动"), ["New event", "新活动"], true),
       bilingual(about, "otherTitle", t("Other events heading", "其他活动标题")), withPhoto("other", t("Other event", "其他活动"), ["New event", "新活动"], true));
 
@@ -765,7 +785,11 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
             }), ...controls(item, () => { summary.textContent = name(); }));
           };
           details.ontoggle = () => { if (details.open) fill(); };
-          if (index === open) { details.open = true; fill(); }
+          if (index === open || openItem === key + "-" + index) {
+            details.open = true;
+            fill();
+            requestAnimationFrame(() => summary.scrollIntoView({ block: "start" }));
+          }
           return details;
         }));
       }

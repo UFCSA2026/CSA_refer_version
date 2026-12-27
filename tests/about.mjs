@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { aboutPageFor, newAboutPage } from "../public/organization-page.js";
+import { aboutPageFor, newAboutPage, aboutParts } from "../public/organization-page.js";
 import { layoutFor } from "../public/layout.js";
 import { problemAt, valid } from "../public/schema.js";
 import { describeProblem } from "../public/schema-message.js";
@@ -11,13 +11,17 @@ data.layout = layoutFor(data);
 const pages = Object.fromEntries(data.layout.pages.map(page => [page.slug, page]));
 const render = (lang) => siteMarkup(data, { lang, page: pages.about }).main;
 const about = newAboutPage();
+assert.equal(about.departments.length, 4);
+// Every part the editor lists can be clicked in the preview.
+for (const id of Object.keys(aboutParts)) assert(render("en").includes(`data-builder-section="${id}"`), id);
+for (const list of ["board", "departments", "clubs", "major", "other"]) assert(render("zh").includes(`data-builder-item="${list}-1"`), list);
 
 for (const [lang, index, unnamed] of [["en", 0, "To be announced"], ["zh", 1, "即将公布"]]) {
   const html = render(lang);
   assert.equal(html.match(/<h1>/g).length, 1);
   assert(html.includes(`<h1>${pages.about.title[index]}</h1>`));
   assert(html.includes(`<h2>${about.title[index]}</h2>`));
-  assert.match(html, /about-hero"><img src="\/campus.jpg"/, "the banner has a photo before one is chosen");
+  assert.match(html, /about-hero"[^>]*><img src="\/campus.jpg"/, "the banner has a photo before one is chosen");
   assert(!html.includes("page-heading"));
   // Order: story, board, departments, clubs, annual events.
   const order = ["story", "board", "departments", "clubs", "events"].map((id) => html.indexOf(`about-${id}"`));

@@ -77,8 +77,9 @@ if (isPreview) {
     const link = event.target.closest("a");
     if (link) event.preventDefault();
     const cell = event.target.closest("[data-builder-section]");
-    if (cell && !event.target.closest("button,input,summary,dialog"))
-      toBuilder({ type: "select", id: cell.dataset.builderSection });
+    const item = event.target.closest("[data-builder-item]");
+    if (cell && !event.target.closest(item ? "dialog" : "button,input,summary,dialog"))
+      toBuilder({ type: "select", id: cell.dataset.builderSection, item: item?.dataset.builderItem, dialog: Boolean(item?.closest("button")) });
     else if (event.target.closest("[data-builder-page]") && !event.target.closest("button")) toBuilder({ type: "select", id: "page" });
   });
   toBuilder({ type: "ready" });

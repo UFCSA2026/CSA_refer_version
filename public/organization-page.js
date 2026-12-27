@@ -1,7 +1,57 @@
 // The About page. Sites use these defaults until someone edits the page in the website editor.
 const item = (en, zh, enBody = "", zhBody = "", image = "") => ({ title: [en, zh], body: [enBody, zhBody], image, alt: ["", ""] });
 const event = (en, zh, enBody, zhBody, enDetails = "", zhDetails = "") => ({ ...item(en, zh, enBody, zhBody), when: ["", ""], details: [enDetails, zhDetails], link: "" });
-const member = (en, zh) => ({ title: [en, zh], name: "", image: "", alt: ["", ""] });
+
+// The parts of the About page, each with its own row in the website editor.
+export const aboutParts = {
+  "about:story": ["Our story", "学联故事"],
+  "about:board": ["Board", "理事会"],
+  "about:departments": ["Departments", "部门"],
+  "about:clubs": ["Clubs", "社团"],
+  "about:events": ["A year with UFCSA", "年度活动"],
+};
+
+// The board positions, in order. The dashboard assigns people to them.
+export const boardPositions = {
+  "president": ["President", "主席"],
+  "vice-president": ["Vice President", "副主席"],
+  "treasurer": ["Treasurer", "财务"],
+  "secretary": ["Secretary", "秘书"],
+  "tech-lead": ["Tech Department Lead", "技术部部长"],
+  "media-lead": ["Media Department Lead", "媒体部部长"],
+  "event-lead": ["Event Department Lead", "活动部部长"],
+  "pr-lead": ["PR Department Lead", "公关部部长"],
+};
+// The department each lead runs, by its ID on the dashboard.
+export const leadDepartments = { "tech-lead": "ufcsa-technology", "media-lead": "ufcsa-publicity", "event-lead": "ufcsa-events", "pr-lead": "ufcsa-external-relations" };
+const seat = (position) => ({ position, title: [...boardPositions[position]], name: "", image: "", alt: ["", ""] });
+
+// Pages saved before positions had keys are matched by their title.
+export const boardSeat = (about, position) => about.board.find((entry) => entry.position === position) ||
+  about.board.find((entry) => !entry.position && entry.title.some((title, i) => title.trim().toLowerCase() === boardPositions[position][i].toLowerCase()));
+
+export function seatOnBoard(data, position, { name, image, alt }) {
+  const about = data.aboutPage ??= newAboutPage();
+  if (!about.board.some((entry) => entry.position)) {
+    // First use on an earlier page: give the entries their keys and put them in order.
+    const seats = Object.keys(boardPositions).map((key) => [key, boardSeat(about, key)]).filter(([, entry]) => entry);
+    const places = seats.map(([, entry]) => about.board.indexOf(entry)).sort((a, b) => a - b);
+    seats.forEach(([key, entry], i) => { about.board[places[i]] = Object.assign(entry, { position: key }); });
+  }
+  let entry = boardSeat(about, position);
+  if (!entry) {
+    if (!name || about.board.length >= aboutLimits.board) return;
+    // Someone removed this position in the website editor: put it back in its place.
+    const order = Object.keys(boardPositions);
+    const next = about.board.findIndex((other) => order.indexOf(other.position) > order.indexOf(position));
+    about.board.splice(next < 0 ? about.board.length : next, 0, entry = seat(position));
+  }
+  Object.assign(entry, { name, image, alt: alt || (image && image === entry.image && entry.alt) || ["", ""] });
+}
+
+export const personName = (profile) => [profile?.english, profile?.chinese].filter(Boolean).join(" ").slice(0, 100);
+export const namesPerson = (name, profile) => Boolean(name?.trim()) && [profile?.english, profile?.chinese]
+  .some((part) => part && name.toLowerCase().includes(part.toLowerCase()));
 
 export const aboutLimits = { milestones: 8, board: 40, departments: 12, clubs: 30, major: 20, other: 30 };
 
@@ -22,16 +72,7 @@ export const newAboutPage = () => ({
   quote: ["More than a student organization, we are a second home for students far from their own.",
     "我们不仅是一个学生组织，更是留学生们在异国他乡的第二个家。"],
   boardTitle: ["2026–2027 Board Members", "2026–2027 理事会成员"],
-  board: [
-    member("President", "主席"),
-    member("Vice President", "副主席"),
-    member("Treasurer", "财务"),
-    member("Secretary", "秘书"),
-    member("Event Department Lead", "活动部部长"),
-    member("Tech Department Lead", "技术部部长"),
-    member("Media Department Lead", "媒体部部长"),
-    member("PR Department Lead", "公关部部长"),
-  ],
+  board: Object.keys(boardPositions).map(seat),
   departmentsTitle: ["Our four departments", "四大部门"],
   departments: [
     { title: ["Event Department", "活动部"], body: ["Plans and runs our events, from the first idea to the last chair put away.", "负责活动的策划与执行，从最初的创意到散场收尾。"], image: "", alt: ["", ""] },
@@ -41,6 +82,7 @@ export const newAboutPage = () => ({
   ],
   clubsTitle: ["10+ affiliated clubs", "10+ 附属社团"],
   clubsBody: ["Whatever you love doing, there are people here who love it too.", "无论你热爱什么，这里都有志同道合的伙伴。"],
+  clubsAction: ["Ask about joining a club", "咨询加入社团"],
   clubs: [
     item("EFGH Band", "EFGH 乐队", "Our Chinese band. Guitars, drums and vocals, with songs you already know by heart.", "学联的中文乐队。吉他、鼓点与人声，把熟悉的旋律带上佛大的舞台。"),
     item("Dance Club", "舞蹈社", "Learn the choreography, rehearse together and step into the lights.", "一起学舞、一起排练，再一起站到聚光灯下。"),
@@ -134,8 +176,8 @@ export function aboutHtml(data, { lang, marker, heading, tr, esc, photo, contact
   const banner = photo(about.image ? about : { image: data.about.image || "/campus.jpg" }, true);
 
   return `<div id="about" class="about" ${marker}>
-    <section class="about-hero">${banner}<div class="wrap"><h1>${heading}</h1></div></section>
-    <section class="about-wrap about-story">
+    <section class="about-hero" data-builder-section="page">${banner}<div class="wrap"><h1>${heading}</h1></div></section>
+    <section class="about-wrap about-story" data-builder-section="about:story">
       <div class="about-story-text">
         <h2>${tr(about.title)}</h2>
         ${about.milestones.length ? `<ol>${about.milestones.map((entry) => `<li><strong>${esc(entry.year)}</strong> ${tr(entry.body)}</li>`).join("")}</ol>` : ""}
@@ -153,33 +195,33 @@ export function aboutHtml(data, { lang, marker, heading, tr, esc, photo, contact
       </div>
       ${tr(about.quote) ? `<blockquote>${tr(about.quote)}</blockquote>` : ""}
     </section>
-    ${about.board.length ? `<section class="about-wrap about-board">
+    ${about.board.length ? `<section class="about-wrap about-board" data-builder-section="about:board">
       <h2>${tr(about.boardTitle)}</h2>
-      <ul>${about.board.map((entry) => `<li data-tilt>
+      <ul>${about.board.map((entry, i) => `<li data-tilt data-builder-item="board-${i}">
         <div class="about-window"><div>${photo(entry) || person}</div></div>
         <h3>${entry.name.trim() ? esc(entry.name) : t("To be announced", "即将公布")}</h3>
         <p>${tr(entry.title)}</p></li>`).join("")}</ul>
     </section>` : ""}
-    ${about.departments.length ? `<section class="about-departments"><div class="about-wrap">
+    ${about.departments.length ? `<section class="about-departments" data-builder-section="about:departments"><div class="about-wrap">
       <h2>${tr(about.departmentsTitle)}</h2>
-      <ul class="about-screen">${about.departments.map((entry) => `<li>
+      <ul class="about-screen">${about.departments.map((entry, i) => `<li data-builder-item="departments-${i}">
         <div class="about-picture">${picture(entry)}</div>
         <div><h3>${tr(entry.title)}</h3>${paragraphs(entry.body)}</div></li>`).join("")}</ul>
     </div></section>` : ""}
-    ${about.clubs.length ? `<section class="about-wrap about-clubs">
+    ${about.clubs.length ? `<section class="about-wrap about-clubs" data-builder-section="about:clubs">
       <h2>${tr(about.clubsTitle)}</h2><p class="about-note">${tr(about.clubsBody)}</p>
       ${about.clubs.map((entry, i) => `${i ? `<svg class="about-thread" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M20 0C20 70 80 30 80 100"/></svg>` : ""}
-      <article class="about-club"><div class="about-picture" data-tilt>${picture(entry)}</div>
+      <article class="about-club" data-builder-item="clubs-${i}"><div class="about-picture" data-tilt>${picture(entry)}</div>
         <div><h3>${tr(entry.title)}</h3>${paragraphs(entry.body)}</div></article>`).join("")}
-      <a class="about-ask" href="${contact}">${t("Ask about joining a club", "咨询加入社团")} <span aria-hidden="true">→</span></a>
+      <a class="about-ask" href="${contact}">${tr(about.clubsAction || newAboutPage().clubsAction)} <span aria-hidden="true">→</span></a>
     </section>` : ""}
-    ${about.major.length || about.other.length ? `<section class="about-events"><div class="about-wrap">
+    ${about.major.length || about.other.length ? `<section class="about-events" data-builder-section="about:events"><div class="about-wrap">
       <h2>${tr(about.eventsTitle)}</h2><div class="about-note">${paragraphs(about.eventsBody)}</div>
       ${about.major.length ? `<h3>${tr(about.majorTitle)}</h3>
       <ul class="about-fan${about.major.length > 6 ? " is-wrapped" : ""}">${about.major.map((entry, i) => `<li style="--turn:${i - middle};--drop:${(i - middle) ** 2}">
-        <button type="button" aria-haspopup="dialog" data-about-event="major-${i}"><span class="about-picture">${picture(entry)}</span><strong>${tr(entry.title)}</strong><span>${tr(entry.body)}</span></button></li>`).join("")}</ul>` : ""}
+        <button type="button" aria-haspopup="dialog" data-about-event="major-${i}" data-builder-item="major-${i}"><span class="about-picture">${picture(entry)}</span><strong>${tr(entry.title)}</strong><span>${tr(entry.body)}</span></button></li>`).join("")}</ul>` : ""}
       ${about.other.length ? `<div class="about-other"><h3>${tr(about.otherTitle)}</h3>
-      <ul>${about.other.map((entry, i) => `<li><button type="button" aria-haspopup="dialog" data-about-event="other-${i}">
+      <ul>${about.other.map((entry, i) => `<li><button type="button" aria-haspopup="dialog" data-about-event="other-${i}" data-builder-item="other-${i}">
         <span class="about-picture">${picture(entry)}</span><strong>${tr(entry.title)}</strong><span>${tr(entry.body)}</span><b aria-hidden="true">→</b></button></li>`).join("")}</ul></div>` : ""}
     </div></section>` : ""}
   </div>`;
