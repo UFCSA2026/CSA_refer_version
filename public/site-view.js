@@ -241,8 +241,6 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   const main = heading + blocks.filter(block => {
     if (!block) return false;
     if (!page && block.id === "directory") return !sponsors.hidden;
-    // On Home, Join our community sits between Posts and Gallery, inside the events section.
-    if (!page && block.id === "join") return false;
     return !block.hidden || (!page && block.id === "events");
   }).map((block) => block.type === "builtin" ? builtinBlock(block) : contentBlock(block)).join("");
 
@@ -292,8 +290,8 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     const marker = `data-builder-section="${id}"`;
     if (id === "hero") return `<section id="top" ${marker}>${hero(0)}</section>`;
     if (!page && id === "events") {
-      const middle = postFeedHtml(lang, posts) + (visible.has("join") ? socialSection(data.join, 'data-builder-section="join"') : "");
-      return calendarHtml(calendar, lang, images, undefined, true, middle) || middle;
+      const feed = postFeedHtml(lang, posts);
+      return calendarHtml(calendar, lang, images, undefined, true, feed) || feed;
     }
     if (id === "about") return aboutHtml(data, { lang, marker, heading: tr(page?.title), tr, esc, photo,
       contact: visible.has("join") ? pageUrl(lang, { slug: "contact" }) : "mailto:" + esc(data.email) });
@@ -302,6 +300,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
       <div class="row"><h2>${block.title ? tr(block.title) : t("Signature Events", "特色活动")}</h2><a href="${page ? csaEventsUrl : pageUrl(lang, { slug: "events" })}">${t("Event updates", "活动动态")} <span class="arrow" aria-hidden="true">→</span></a></div>${imageCards(id, signature)}</section>`;
     if (id === "directory") return page ? directory(block, marker) : sponsorSection(marker);
     if (id === "involve") return involveSection(block, marker);
+    if (!page && id === "join") return socialSection(data.join, marker);
     const item = data[id];
     const link = "mailto:" + esc(data.email) + "?subject=" + encodeURIComponent(item.title[+zh]);
     const stats = id === "partners" ? `<dl class="wrap partner-stats">${partnerStats.map(({ value, label, unit }, i) => {

@@ -501,8 +501,8 @@ export function bindCalendar(root, calendar, lang, images) {
     if (key !== current) {
       stop?.();
       if (key !== undefined || container.querySelectorAll(".event-stage article").length !== (calendar.showUpcoming === false ? 0 : upcoming.length)) {
-        // Keep Posts and Join our community, which sit between the two lists on Home.
-        const middle = [...container.children].filter((child) => child.matches(".post-feed, #join"));
+        // Keep Posts, which sit between the two lists on Home.
+        const middle = [...container.children].filter((child) => child.matches(".post-feed"));
         container.outerHTML = calendarHtml(calendar, lang, images, now, home);
         container = root.querySelector(".event-calendar");
         const upcomingList = container.querySelector(".calendar-upcoming");

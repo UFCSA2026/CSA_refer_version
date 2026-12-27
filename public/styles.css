@@ -2913,5 +2913,3 @@ dialog.about-dialog { width: min(92%, 520px); max-height: min(86dvh, 760px); ove
   .about-screen li::before, .about-screen li::after { content: none; }
   .about-screen .about-picture { aspect-ratio: auto; min-height: 140px; border: 0; border-right: 4px solid #2d4a78; }
 }
-/* On Home, Join our community sits inside the events section. */
-.event-calendar > #join { margin-top: clamp(40px, 5vw, 76px); }

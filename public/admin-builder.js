@@ -429,11 +429,6 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       }, page().calendar.hidden));
     }
     const entries = !pageId ? homeBlocks(blocks()) : shared() ? [shared(), ...blocks()] : blocks();
-    if (!pageId) {
-      // List Join our community where Home shows it: right after the events.
-      const [join] = entries.splice(entries.findIndex((entry) => entry.id === "join"), 1);
-      entries.splice(entries.findIndex((entry) => entry.id === "events") + 1, 0, join);
-    }
     for (const entry of entries) {
       const name = !pageId && entry.id === "events" ? ["Upcoming events & gallery", "近期活动与相册"] :
         !pageId && entry.id === "directory" ? ["Sponsors & partners", "赞助商与合作伙伴"] : entry.title || (entry.type === "builtin" && ((entry.id !== "about" && draft[entry.id]?.title) || homeSections[entry.id]));
@@ -571,7 +566,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       if (!["about", "directory"].includes(entry.id)) inspector.append(node("p", "", "Changes here also update the homepage."));
     }
     else if (!pageId && entry.id === "join") inspector.append(node("p", "search-help", t(
-      "This section always sits between Posts and Gallery on the home page.", "首页中，此版块固定显示在文章与活动相册之间。")));
+      "This section always follows the Partner with us button on the home page.", "首页中，此版块固定显示在“合作与赞助”按钮下方。")));
     else inspector.append(orderActions(index, shown.length, (destination) => {
       move(list, list.indexOf(entry), list.indexOf(shown[destination]));
       refresh("section");

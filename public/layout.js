@@ -116,7 +116,13 @@ export function rednoteUrl(data) {
 }
 
 // About still supplies its own page. Its original slot stays in saved layouts.
-export const homeBlocks = (blocks) => blocks.filter(block => block.id !== "about");
+// Home has no About section, and Join our community always follows the Partner with us button.
+export function homeBlocks(blocks) {
+  const shown = blocks.filter((block) => block.id !== "about" && block.id !== "join");
+  const join = blocks.find((block) => block.id === "join");
+  if (join) shown.splice(shown.findIndex((block) => block.id === "partners") + 1 || shown.length, 0, join);
+  return shown;
+}
 export const sponsorDefaults = {
   platinumTitle: ["Annual Partners", "年度合作伙伴"],
   moreTitle: ["More Partners", "更多合作伙伴"],
