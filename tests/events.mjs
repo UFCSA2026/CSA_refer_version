@@ -435,3 +435,13 @@ data.sponsors.partners[0].image = "";
   assert(!valid(site), "unsafe wheel picture is rejected");
   console.log("Wheel picture and crop passed.");
 }
+
+// Safari misplaces HTML inside the turning wheel, so its pictures have to be SVG images.
+{
+  const photo = (image) => ({ image, alt: ["", ""], caption: ["", ""] });
+  const view = calendarHtml({ items: [{ day: "2026-03-03", title: ["Wheel", "转盘"], details: ["", ""], body: ["", ""], link: "", poster: photo("/1.jpg"), photos: [], coverCrop: { zoom: 1.4, x: -.2, y: .1 } }] }, "en", {}, new Date("2027-01-01T12:00Z"), true);
+  const wheel = view.split('class="event-album-wheel"')[1].split("</svg>")[0];
+  assert.doesNotMatch(wheel, /foreignObject|<img/);
+  assert.match(wheel, /<image [^>]*data-src="\/1\.jpg" data-crop="\{&quot;zoom&quot;:1\.4,&quot;x&quot;:-0\.2,&quot;y&quot;:0\.1\}"/);
+  console.log("Wheel drawing passed.");
+}
