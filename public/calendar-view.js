@@ -39,7 +39,7 @@ function albumWheel(albums) {
       role="button" aria-label="${album.title}" aria-pressed="${index === 0}" tabindex="${visible ? 0 : -1}" ${visible ? "" : 'aria-hidden="true"'}>
       <path d="${path}"/>
       <circle cx="${x}" cy="${y}" r="${thumb + 2}"/>
-      <g class="event-album-thumbnail"><foreignObject x="${x - thumb}" y="${y - thumb}" width="${thumb * 2}" height="${thumb * 2}">
+      <g class="event-album-thumbnail"><circle class="event-album-backdrop" cx="${x}" cy="${y}" r="${thumb}"/><foreignObject x="${x - thumb}" y="${y - thumb}" width="${thumb * 2}" height="${thumb * 2}">
         <img src="${album.cover}" alt="" loading="lazy" decoding="async" style="${album.crop}">
       </foreignObject></g>
     </g>`;

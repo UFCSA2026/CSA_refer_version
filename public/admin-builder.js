@@ -11,7 +11,7 @@ import { resourceGroup, resourceGroups } from "./resource-groups.js";
 import { cardDefaults, cardLists, cardsOf, linkActions, siteOnlyActions, siteTexts, textOf, validLink } from "./site-content.js";
 import { cardIcon } from "./student-resources.js";
 import { stalls } from "./hub-places.js";
-import { calendarDefaults, eventPictures, eventRef, eventTerm, galleryCropStyle, galleryEvents, galleryLimit, eventTime, groupEvents, namedEvent, validDay, validTime, validInterval, schedule } from "./event-calendar.js";
+import { calendarDefaults, eventPictures, eventRef, eventTerm, fillCrop, galleryCropStyle, pictureCrop, wholeCrop, galleryEvents, galleryLimit, eventTime, groupEvents, namedEvent, validDay, validTime, validInterval, schedule } from "./event-calendar.js";
 
 const node = (tag, className = "", content) => {
   const element = document.createElement(tag);
@@ -1292,54 +1292,77 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     draw();
   }
 
-  // The circle crop for an event's picture on the gallery wheel (entry.coverCrop).
+  // The part of an event's picture that shows in the gallery circle (entry.coverCrop).
+  // The whole picture stays in view, faded outside the circle, so any part of it can be chosen.
   function wheelCrop(entry) {
     const crop = node("fieldset", "builder-gallery-crop");
+    const stage = node("div", "builder-gallery-crop-stage");
     const circle = node("div", "builder-gallery-crop-circle");
     const preview = node("img");
     preview.alt = t("Gallery circle preview", "相册圆形预览");
     preview.draggable = false;
     circle.append(preview);
-    circle.tabIndex = 0;
-    circle.setAttribute("role", "img");
-    circle.setAttribute("aria-label", t("Drag to position. Scroll or pinch to zoom. Arrow keys move; plus and minus zoom.", "拖动调整位置，滚轮或双指捏合缩放。方向键移动，加减键缩放。"));
+    stage.append(circle);
+    stage.tabIndex = 0;
+    stage.setAttribute("role", "img");
+    stage.setAttribute("aria-label", t("Drag to choose what shows in the circle. Scroll or pinch to zoom. Arrow keys move; plus and minus zoom.", "拖动选择圆圈内显示的部分，滚轮或双指捏合缩放。方向键移动，加减键缩放。"));
     const controls = node("div", "builder-gallery-crop-controls");
-    let position = [...(entry.coverCrop || [50, 50, 100])];
     const percent = node("output");
-    const change = value => {
+    // Known once the picture has loaded.
+    let ratio, position, picture;
+    const draw = () => {
+      preview.style.cssText = galleryCropStyle(position);
+      // 100% fills the circle.
+      percent.textContent = ratio ? Number((position.zoom / fillCrop(ratio).zoom * 100).toPrecision(3)) + "%" : "";
+    };
+    const change = (value) => {
+      if (!ratio) return;
       position = value;
-      entry.coverCrop = [...value];
-      preview.style.cssText = galleryCropStyle(value);
-      percent.textContent = Number(value[2].toPrecision(4)) + "%";
+      entry.coverCrop = { ...value };
+      draw();
       changed();
     };
-    preview.style.cssText = galleryCropStyle(position);
-    percent.textContent = Number(position[2].toPrecision(4)) + "%";
-    controls.append(node("p", "", t("Click and drag to position. Scroll or pinch to zoom.", "点击并拖动调整位置，滚动鼠标滚轮或双指捏合缩放。")));
+    const gesture = () => [50, 50, position.zoom * 100, position.x * 100, position.y * 100];
+    const apply = ([, , zoom, x, y]) => change({ zoom: zoom / 100, x: x / 100, y: y / 100 });
+    preview.onload = () => {
+      ratio = preview.naturalWidth / preview.naturalHeight || 1;
+      position = pictureCrop(entry.coverCrop, ratio);
+      draw();
+    };
+    controls.append(node("p", "", t("Drag the picture to choose what shows in the circle. Scroll or pinch to zoom.", "拖动图片，选择圆圈内显示的部分。滚动鼠标滚轮或双指捏合可缩放。")));
     const actions = node("div", "builder-gallery-crop-actions");
-    actions.append(
-      button("−", () => change(zoomCoverCrop(position, 1 / 1.15))),
-      percent,
-      button("+", () => change(zoomCoverCrop(position, 1.15))),
-      button(t("Reset", "重置"), () => change([50, 50, 100, 0, 0])),
-    );
-    actions.querySelector("button").setAttribute("aria-label", t("Zoom out", "缩小"));
-    actions.querySelectorAll("button")[1].setAttribute("aria-label", t("Zoom in", "放大"));
+    const zoom = (factor) => ratio && apply(zoomCoverCrop(gesture(), factor));
+    const smaller = button("−", () => zoom(1 / 1.15));
+    const larger = button("+", () => zoom(1.15));
+    smaller.setAttribute("aria-label", t("Zoom out", "缩小"));
+    larger.setAttribute("aria-label", t("Zoom in", "放大"));
+    actions.append(smaller, percent, larger,
+      button(t("Whole picture", "显示整张图片"), () => change(wholeCrop(ratio || 1))),
+      button(t("Fill the circle", "填满圆圈"), () => change(fillCrop(ratio || 1))));
     controls.append(actions);
-    bindCoverCrop(circle, () => position, change);
-    crop.append(node("legend", "", t("Gallery circle crop", "相册圆形裁剪")), circle, controls);
+    bindCoverCrop(stage, () => position ? gesture() : [50, 50, 100, 0, 0], apply, circle);
+    crop.append(node("legend", "", t("Gallery circle crop", "相册圆形裁剪")), stage, controls);
     const show = (source) => {
       crop.hidden = !source;
+      // A crop belongs to one picture. Another picture starts by filling the circle.
+      const current = wheelPicture(entry)?.image || "";
+      if (picture !== undefined && picture !== current) delete entry.coverCrop;
+      picture = current;
+      ratio = position = undefined;
       if (source) preview.src = source;
       else preview.removeAttribute("src");
+      draw();
     };
     return { crop, show };
   }
 
   // The picture an event shows on the wheel: its own wheel picture, else the poster, else its first photo.
-  function wheelSource(entry) {
+  function wheelPicture(entry) {
     const { poster, photos } = eventPictures(entry);
-    const photo = [entry.wheelPhoto, poster, ...(photos || [])].find((item) => item?.image);
+    return [entry.wheelPhoto, poster, ...(photos || [])].find((item) => item?.image);
+  }
+  function wheelSource(entry) {
+    const photo = wheelPicture(entry);
     return photo ? images[photo.image] || photo.image : "";
   }
 
@@ -1496,6 +1519,19 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     // redraws so crops and uploads keep working while the list refreshes.
     const pictureEditors = new Map();
     const openEditors = new Set();
+    function fillThumb(thumb, item) {
+      const source = wheelSource(item);
+      let img = thumb.querySelector("img");
+      if (!source) return img?.remove();
+      if (!img) {
+        img = node("img");
+        img.alt = "";
+        img.onerror = () => img.remove();
+        thumb.append(img);
+      }
+      if (img.getAttribute("src") !== source) img.src = source;
+      img.style.cssText = galleryCropStyle(item.coverCrop);
+    }
     function pictureEditor(item) {
       if (pictureEditors.has(item)) return pictureEditors.get(item);
       const panel = node("div", "builder-wheel-editor");
@@ -1508,14 +1544,12 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
         picker, crop,
       );
       refresh();
-      // Redraw the list once a picture changes.
-      panel.addEventListener("change", () => setTimeout(drawGallery));
-      // Cropping only restyles the row's thumbnail: a redraw would interrupt the drag.
+      // Changes here only update the row's thumbnail: redrawing the list would interrupt a drag.
       const syncThumb = () => setTimeout(() => {
-        const thumb = panel.closest(".builder-calendar-row")?.querySelector(".builder-wheel-thumb img");
-        if (thumb) thumb.style.cssText = galleryCropStyle(item.coverCrop);
+        const thumb = panel.closest(".builder-calendar-row")?.querySelector(".builder-wheel-thumb");
+        if (thumb) fillThumb(thumb, item);
       });
-      for (const type of ["pointermove", "wheel", "keydown", "click"]) crop.addEventListener(type, syncThumb, { passive: true });
+      for (const type of ["change", "pointermove", "wheel", "keydown", "click"]) panel.addEventListener(type, syncThumb, { passive: true });
       pictureEditors.set(item, panel);
       return panel;
     }
@@ -1561,15 +1595,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
         const label = eventLabel(item);
         label.prepend(node("span", "builder-gallery-number", String(index + 1)));
         const thumb = node("span", "builder-wheel-thumb");
-        const source = wheelSource(item);
-        if (source) {
-          const img = node("img");
-          img.alt = "";
-          img.src = source;
-          img.style.cssText = galleryCropStyle(item.coverCrop);
-          img.onerror = () => img.remove();
-          thumb.append(img);
-        }
+        fillThumb(thumb, item);
         const open = openEditors.has(item);
         const edit = button(open ? "Done" : "Edit picture", () => {
           if (openEditors.has(item)) openEditors.delete(item);

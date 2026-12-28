@@ -1987,6 +1987,7 @@ button.timeline-item:hover { background: #eff5ff; }
 .event-album-segment:is(:hover, :focus-visible) path { fill: #ffc078; }
 .event-album-segment.is-selected path { fill: #ef602a; }
 .event-album-segment circle { fill: #fff; pointer-events: none; }
+.event-album-segment .event-album-backdrop { fill: #0b284f; }
 .event-album-segment image {
   clip-path: circle(46%);
   pointer-events: none;
