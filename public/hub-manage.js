@@ -2,6 +2,8 @@
 import { boards, cuisines, itemKinds, itemLimits, questionTypes, resultPolicies, say } from "./hub-fields.js";
 import { mediaId } from "./layout.js";
 import { qrSvg } from "./hub-qr.js";
+import { api } from "./members.js";
+import { forumSections } from "./forum-sections.js";
 import { busy, el, errorText, field, minuteText, read, send, showError } from "./hub-ui.js";
 
 const marks = { news: "📣", raffle: "🎁", vote: "🏆", survey: "📝", stamp: "🐊" };
@@ -189,11 +191,29 @@ export async function mountHubDesk(root, { access, t, zh }) {
     const { posts, eats } = await read("moderate", { lang }).catch((error) => ({ posts: null, eats: words(error) }));
     if (tab !== "posts") return;
     if (!posts) return body.replaceChildren(el("p", {}, eats));
+    const talk = el("section", { class: "hub-desk-list" });
+    // Every board of the forum together, newest first, comments included.
+    const forum = async (before) => {
+      const page = await api("forum?" + new URLSearchParams({ view: "moderate", lang, ...(before && { before }) })).catch((error) => ({ error }));
+      if (page.error) return talk.append(el("p", {}, words(page.error)));
+      if (!before && !page.items.length) talk.append(el("p", { class: "hub-empty" }, t("Nothing posted yet.", "还没有内容。")));
+      talk.append(...page.items.map((item) => {
+        const board = forumSections.find(([key]) => key === item.section);
+        return el("article", { class: "hub-desk-item" },
+          el("div", { class: "hub-card-top" }, el("span", { class: "hub-kind" }, `${t(board[1], board[2])} · ${item.parent ? t("Comment", "评论") : t("Post", "帖子")}`), el("span", { dir: "auto" }, item.author), el("time", {}, new Date(item.created).toLocaleString(zh ? "zh-CN" : "en-US", { dateStyle: "medium", timeStyle: "short" }))),
+          item.title && el("h3", { dir: "auto" }, item.title), item.body && el("p", { dir: "auto" }, item.body),
+          item.files.length > 0 && el("div", { class: "hub-desk-files" }, item.files.map((file) => { const src = "/api/forum-media/" + file.id; return file.type.startsWith("video/") ? el("video", { src: src + "#t=0.05", controls: true, playsinline: true, preload: "metadata" }) : el("a", { href: src, target: "_blank" }, el("img", { src, alt: t("Picture in this post", "帖子图片"), loading: "lazy" })); })),
+          el("div", { class: "hub-actions" }, access.publish && el("button", { type: "button", class: "hub-quiet is-danger", onclick: (event) => confirm(item.parent ? t("Remove this comment and any replies to it for everyone?", "确定删除这条评论及其回复？所有人都将看不到。") : t("Remove this post and all its comments for everyone?", "确定删除此帖及其所有评论？所有人都将看不到。")) && busy(event.currentTarget, async () => { try { await api("forum", { action: "moderate", id: item.id }); moderation(); } catch (error) { alert(words(error)); } }) }, t("Remove", "删除"))));
+      }));
+      if (page.before) talk.append(el("button", { type: "button", class: "hub-quiet", onclick: (event) => { event.currentTarget.remove(); forum(page.before); } }, t("Load older", "加载更多")));
+    };
     const remove = (target, id) => access.publish && el("button", { type: "button", class: "hub-quiet is-danger", onclick: (event) => confirm(t("Remove this for everyone?", "确定删除？所有人都将看不到。")) && busy(event.currentTarget, async () => { await send("moderate", { target, id }).catch((error) => alert(words(error))); moderation(); }) }, t("Remove", "删除"));
     const kinds = { buddy: t("Buddies", "找搭子"), carpool: t("Carpool", "拼车"), market: t("Market", "跳蚤市场") };
-    body.replaceChildren(el("p", {}, t("The latest posts on the boards and the restaurant list. To mute someone, use People.", "各版块的最新发布和餐厅榜单。如需禁言，请前往“人员”。")),
+    body.replaceChildren(el("p", {}, t("The latest from the forum, the boards and the restaurant list. To mute someone, use People.", "论坛、各版块的最新发布和餐厅榜单。如需禁言，请前往“人员”。")),
+      el("h3", {}, t("Forum", "论坛")), talk, el("h3", {}, t("Boards and restaurants", "版块与餐厅")),
       posts.length + eats.length ? el("div", { class: "hub-desk-list" }, posts.map((post) => el("article", { class: "hub-desk-item" }, el("div", { class: "hub-card-top" }, el("span", { class: "hub-kind" }, `${kinds[post.kind]} · ${t(...boards[post.kind].categories[post.category])}`), el("span", { dir: "auto" }, post.author)), el("h3", { dir: "auto" }, post.kind === "carpool" ? `${post.from} → ${post.to}` : post.title), post.body && el("p", { dir: "auto" }, post.body), el("div", { class: "hub-actions" }, remove("post", post.id)))),
         eats.map((eat) => el("article", { class: "hub-desk-item" }, el("div", { class: "hub-card-top" }, el("span", { class: "hub-kind" }, t("Restaurant", "餐厅") + " · " + t(...cuisines[eat.cuisine])), el("span", { dir: "auto" }, eat.author)), el("h3", {}, tr(eat.name)), el("div", { class: "hub-actions" }, remove("eat", eat.id))))) : el("p", { class: "hub-empty" }, t("Nothing posted yet.", "还没有内容。")));
+    forum();
   }
   await load();
   show();

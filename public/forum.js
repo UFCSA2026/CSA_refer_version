@@ -1,4 +1,5 @@
-import { api } from "./members.js";
+import { api, auth } from "./members.js";
+import { forumFiles, forumImageLimit, forumImages, forumVideoLimit, forumVideos, videoFits, videoInfo } from "./forum-fields.js";
 import { forumByline } from "./member-fields.js";
 import { forumSections } from "./forum-sections.js";
 
@@ -8,6 +9,8 @@ const drawings = {
   trending: "M2 18 10 10l4 4 8-9m-7 0h7v7",
   confessions: "M12 21 4 13C-3 5 7 0 12 7c5-7 15-2 8 6Z",
   message: "M21 13a5 5 0 0 1-5 5h-6l-6 4v-5a5 5 0 0 1-2-4V8a5 5 0 0 1 5-5h9a5 5 0 0 1 5 5ZM7 9h9M7 13h5",
+  photo: "M4 5h16v14H4ZM4 16l5-5 4 4 3-3 4 4M15.5 9.5h.01",
+  heart: "M12 20.5 4.2 12.8C-.4 7.6 7 .9 12 7c5-6.1 12.4.6 7.8 5.8Z",
 };
 function icon(name) {
   return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="${drawings[name]}"/></svg>`;
@@ -53,35 +56,221 @@ export function mountForum(root, lang, me, login) {
     return;
   }
   const errorText = (error) => ({
-    invalid: t("Check the title and message.", "请检查标题和内容。"),
+    invalid: thread ? t("Write a message or add a picture.", "请填写内容或添加图片。") : t("Add a title, and a message or a picture.", "请填写标题，并填写内容或添加图片。"),
     missing: t("This discussion is no longer available.", "该讨论已不存在。"),
     muted: t("Posting is disabled for your account.", "您的账号已被禁言。"),
     limit: t("Please wait a minute and try again.", "请稍候一分钟再试。"),
+    language: t("Not posted. Please remove this wording and try again: ", "未能发布，请删除以下不当用语后重试：") + (error.result?.words || []).join(lang === "zh" ? "、" : ", "),
+    files: t("Some of the files are no longer available. Remove them and add them again.", "部分文件已失效，请移除后重新添加。"),
+    format: t("Choose JPEG, PNG or WebP pictures, or an MP4, MOV or WebM video.", "请选择 JPEG、PNG、WebP 图片，或 MP4、MOV、WebM 视频。"),
+    broken: t("This file couldn’t be opened. Try another one.", "无法打开此文件，请换一个。"),
+    size: t("This video is over 50 MB. Choose a shorter or smaller one.", "视频超过 50 MB，请选择更短或更小的视频。"),
+    long: t("Videos can be up to 15 seconds. Trim this one and try again.", "视频不能超过 15 秒，请剪辑后重试。"),
+    length: t("This video doesn’t say how long it is. Save it as an MP4 and try again.", "无法读取视频时长，请另存为 MP4 后重试。"),
+    many: t(`A post can have up to ${forumFiles} files.`, `每条最多添加 ${forumFiles} 个文件。`),
+    "one-video": t("A post can have one video.", "每条只能添加一个视频。"),
+    daily: t("You’ve reached today’s limit for pictures and videos.", "您今天上传的图片和视频已达上限。"),
+    upload: t("The upload stopped. Check your connection and try again.", "上传中断，请检查网络后重试。"),
   })[error.message] || t("Something went wrong. Please try again.", "操作失败，请重试。");
+  const fail = (name) => Object.assign(new Error(name), { result: null });
+  const address = (file) => "/api/forum-media/" + file.id;
 
-  function card(item, original = false) {
-    const node = document.createElement("article");
-    const link = !thread && !original;
+  /* Pictures and videos */
+  // A smaller JPEG without the place and phone details a camera adds.
+  async function smaller(file) {
+    const image = await createImageBitmap(file).catch(() => null);
+    if (!image) throw fail("broken");
+    try {
+      const canvas = document.createElement("canvas"), context = canvas.getContext("2d");
+      for (const [side, quality] of [[1920, .84], [1440, .76], [1080, .68], [800, .6]]) {
+        const scale = Math.min(1, side / Math.max(image.width, image.height));
+        canvas.width = Math.max(1, Math.round(image.width * scale));
+        canvas.height = Math.max(1, Math.round(image.height * scale));
+        context.fillStyle = "white";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        const blob = await new Promise((done) => canvas.toBlob(done, "image/jpeg", quality));
+        if (blob && blob.size <= forumImageLimit) return { blob, width: canvas.width, height: canvas.height };
+      }
+    } finally {
+      image.close();
+    }
+    throw fail("broken");
+  }
+  async function clip(file) {
+    if (file.size > forumVideoLimit) throw fail("size");
+    const info = await videoInfo(async (at, length) => new Uint8Array(await file.slice(at, at + length).arrayBuffer()), file.size).catch(() => null);
+    if (!info) throw fail("format");
+    if (!(info.seconds > 0)) throw fail("length");
+    if (!videoFits(info.seconds)) throw fail("long");
+    // Renaming a box "free" keeps every other byte in place, and players skip it. It held where the clip was filmed.
+    const parts = [];
+    let from = 0;
+    for (const at of info.personal.sort((a, b) => a - b)) {
+      parts.push(file.slice(from, at), "free");
+      from = at + 4;
+    }
+    const blob = new Blob([...parts, file.slice(from)], { type: info.type });
+    const probe = document.createElement("video");
+    probe.muted = true;
+    const size = await new Promise((done) => {
+      probe.onloadedmetadata = () => done({ width: probe.videoWidth, height: probe.videoHeight });
+      probe.onerror = () => done({ width: 0, height: 0 });
+      setTimeout(probe.onerror, 4000);
+      probe.preload = "metadata";
+      probe.src = URL.createObjectURL(blob);
+    });
+    URL.revokeObjectURL(probe.src);
+    return { blob, ...size, video: true };
+  }
+  function send(item, progress) {
+    return new Promise((done, stop) => {
+      const call = new XMLHttpRequest();
+      call.open("POST", `/api/forum-media?w=${item.width}&h=${item.height}`);
+      call.setRequestHeader("Authorization", auth().Authorization);
+      call.setRequestHeader("Content-Type", item.blob.type);
+      call.upload.onprogress = (event) => event.lengthComputable && progress(event.loaded / event.total);
+      call.onerror = () => stop(fail("upload"));
+      call.onload = () => {
+        let result = null;
+        try { result = JSON.parse(call.responseText); } catch {}
+        if (call.status === 201 && result?.id) return done(result.id);
+        stop(fail(result?.error || (call.status === 413 ? "size" : "upload")));
+      };
+      call.send(item.blob);
+    });
+  }
+  function player(src, file) {
+    const video = document.createElement("video");
+    video.controls = video.playsInline = true;
+    video.preload = "metadata";
+    // Starting just after zero makes phones show a frame instead of a blank box.
+    video.src = src + "#t=0.05";
+    if (file.width && file.height) video.style.aspectRatio = file.width + " / " + file.height;
+    video.onerror = () => {
+      const note = document.createElement("a");
+      note.className = "forum-unplayable";
+      note.href = src;
+      note.target = "_blank";
+      note.textContent = t("This browser can’t play the video. Open it ↗", "此浏览器无法播放该视频，点击打开 ↗");
+      video.replaceWith(note);
+    };
+    return video;
+  }
+  function gallery(files) {
+    const box = document.createElement("div"), pictures = files.filter((file) => file.type.startsWith("image/"));
+    box.className = "forum-files";
+    box.dataset.count = Math.min(pictures.length, 5);
+    // Pictures first, so a wide video doesn't break up their grid.
+    for (const file of [...pictures, ...files.filter((file) => !pictures.includes(file))]) {
+      if (!pictures.includes(file)) { box.append(player(address(file), file)); continue; }
+      const button = document.createElement("button"), image = document.createElement("img"), at = pictures.indexOf(file);
+      button.type = "button";
+      button.setAttribute("aria-label", t(`Open picture ${at + 1} of ${pictures.length}`, `查看第 ${at + 1} 张图片，共 ${pictures.length} 张`));
+      image.src = address(file);
+      image.alt = "";
+      image.loading = "lazy";
+      if (file.width && file.height) { image.width = file.width; image.height = file.height; }
+      button.append(image);
+      button.onclick = () => enlarge(pictures, at);
+      box.append(button);
+    }
+    return box;
+  }
+  function enlarge(pictures, at) {
+    const dialog = document.createElement("dialog");
+    dialog.className = "forum-viewer";
+    dialog.setAttribute("aria-label", t("Picture", "图片"));
+    dialog.innerHTML = `<button type="button" class="is-close" aria-label="${t("Close", "关闭")}">×</button><img alt="">
+      ${pictures.length > 1 ? `<button type="button" class="is-back" aria-label="${t("Previous picture", "上一张")}">‹</button><button type="button" class="is-next" aria-label="${t("Next picture", "下一张")}">›</button><span aria-live="polite"></span>` : ""}`;
+    const show = (step) => {
+      at = (at + step + pictures.length) % pictures.length;
+      dialog.querySelector("img").src = address(pictures[at]);
+      if (pictures.length > 1) dialog.querySelector("span").textContent = at + 1 + " / " + pictures.length;
+    };
+    show(0);
+    if (pictures.length > 1) {
+      dialog.querySelector(".is-back").onclick = () => show(-1);
+      dialog.querySelector(".is-next").onclick = () => show(1);
+      dialog.onkeydown = (event) => {
+        if (event.key === "ArrowLeft") show(-1);
+        if (event.key === "ArrowRight") show(1);
+      };
+    }
+    dialog.onclick = (event) => { if (event.target === dialog || event.target.closest(".is-close")) dialog.close(); };
+    dialog.onclose = () => dialog.remove();
+    root.append(dialog);
+    dialog.showModal();
+  }
+
+  /* Posts and comments */
+  function heart(item) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "forum-heart";
+    button.disabled = Boolean(me?.muted);
+    button.innerHTML = icon("heart") + "<span></span>";
+    const draw = () => {
+      button.setAttribute("aria-pressed", item.hearted);
+      button.setAttribute("aria-label", t(`Like, ${item.hearts} so far`, `点赞，已有 ${item.hearts} 个`));
+      button.lastChild.textContent = item.hearts || "";
+    };
+    draw();
+    let sending = false;
+    button.onclick = async () => {
+      if (sending) return;
+      sending = true;
+      const before = { hearts: item.hearts, hearted: item.hearted };
+      Object.assign(item, { hearted: !item.hearted, hearts: item.hearts + (item.hearted ? -1 : 1) });
+      draw();
+      button.classList.toggle("is-new", item.hearted);
+      try {
+        Object.assign(item, await api("forum", { action: "heart", id: item.id, on: item.hearted }));
+        status.textContent = "";
+      } catch (error) {
+        Object.assign(item, before);
+        if (error.message === "login") return login();
+        status.textContent = errorText(error);
+      } finally {
+        sending = false;
+        draw();
+      }
+    };
+    return button;
+  }
+
+  // `kind` is "topic" at the top of its own page, "post" in a board's list, "comment" or "nested" in a thread.
+  function card(item, kind) {
+    const node = document.createElement(kind === "nested" ? "div" : "article");
+    const link = kind === "post", inThread = kind === "comment" || kind === "nested";
+    if (kind === "nested") node.className = "forum-nested";
     node.innerHTML = `<div class="byline"><div class="forum-author"><b dir="auto"></b><span class="class-tag"></span></div><time></time></div>
       ${item.title ? `<h3>${link ? `<a href="${url(section, item.id)}"></a>` : ""}</h3>` : ""}
-      <p dir="auto"></p><div class="post-actions">
+      ${item.answers ? `<p class="forum-answers" dir="auto"></p>` : ""}
+      ${item.body ? `<p dir="auto"></p>` : ""}<div class="post-actions">
       ${link ? `<a href="${url(section, item.id)}">${icon("message")}${t(item.replies === 1 ? "1 reply" : item.replies + " replies", item.replies + " 条回复")}</a>` : ""}
-      ${item.mine ? `<button>${t("Delete", "删除")}</button>` : ""}</div>`;
+      ${inThread && !me?.muted ? `<button type="button" class="forum-answer">${icon("message")}${t("Reply", "回复")}</button>` : ""}
+      ${item.mine ? `<button type="button" class="forum-delete">${t("Delete", "删除")}</button>` : ""}</div>`;
     node.querySelector("b").textContent = item.author + (item.mine ? t(" (you)", "（我）") : "");
     node.querySelector(".class-tag").textContent = item.classLabel || "";
     const time = node.querySelector("time");
     time.textContent = date.format(item.created);
     time.dateTime = new Date(item.created).toISOString();
     if (item.title) node.querySelector(link ? "h3 a" : "h3").textContent = item.title;
-    node.querySelector("p").textContent = item.body;
-    if (item.mine) node.querySelector("button").onclick = async (event) => {
-      if (!confirm(item.parent ? t("Delete your reply?", "删除这条回复？") :
+    if (item.answers) node.querySelector(".forum-answers").textContent = "↪ " + item.answers;
+    if (item.body) node.querySelector("p:not(.forum-answers)").textContent = item.body;
+    const actions = node.querySelector(".post-actions");
+    if (item.files?.length) actions.before(gallery(item.files));
+    actions.prepend(heart(item));
+    if (item.mine) node.querySelector(".forum-delete").onclick = async (event) => {
+      if (!confirm(kind === "comment" ? t("Delete your comment and all replies to it?", "删除这条评论及其所有回复？") : kind === "nested" ? t("Delete your reply?", "删除这条回复？") :
         t("Delete your post and all its replies?", "删除此帖及其所有回复？"))) return;
       const button = event.currentTarget;
       button.disabled = true;
       try {
         await api("forum", { action: "delete", id: item.id });
-        if (original) location.assign(url(section));
+        if (kind === "topic") location.assign(url(section));
+        else if (kind === "nested") await node.closest("article").refresh();
         else load();
       } catch (error) {
         button.disabled = false;
@@ -89,7 +278,45 @@ export function mountForum(root, lang, me, login) {
         status.textContent = errorText(error);
       }
     };
+    if (inThread) {
+      const answer = node.querySelector(".forum-answer"), place = document.createElement("div");
+      actions.after(place);
+      if (answer) answer.onclick = () => composer(place, { to: item, back: answer, done: () => (kind === "nested" ? node.closest("article") : node).refresh() });
+    }
+    if (kind === "comment") branch(node, item);
     return node;
+  }
+
+  // The replies under one comment: the first few, then the rest when asked.
+  function branch(node, item) {
+    const box = document.createElement("div"), rest = document.createElement("button");
+    box.className = "forum-branch";
+    rest.type = "button";
+    rest.className = "forum-rest";
+    node.append(box, rest);
+    const page = (after) => api("forum" + url(section, thread) + "&branch=" + item.id + "&lang=" + lang + (after ? "&after=" + after : ""));
+    const left = (count, open) => {
+      rest.hidden = !count;
+      rest.textContent = count === true ? t("Show more replies", "查看更多回复") : t(count === 1 ? "Show 1 more reply" : `Show ${count} more replies`, `查看另外 ${count} 条回复`);
+      rest.onclick = async () => {
+        rest.disabled = true;
+        try { await open(); } catch (error) {
+          if (error.message === "login") return login();
+          status.textContent = errorText(error);
+        } finally { rest.disabled = false; }
+      };
+    };
+    const add = ({ items, after }) => {
+      box.append(...items.map((entry) => card(entry, "nested")));
+      left(Boolean(after), async () => add(await page(after)));
+    };
+    node.refresh = async () => {
+      const result = await page();
+      box.replaceChildren();
+      add(result);
+    };
+    box.append(...(item.under || []).map((entry) => card(entry, "nested")));
+    left(item.replies - (item.under?.length || 0), node.refresh);
   }
 
   let request = 0;
@@ -101,8 +328,8 @@ export function mountForum(root, lang, me, login) {
     try {
       const result = await api("forum" + url(section, thread) + "&lang=" + lang + (before ? "&before=" + before : ""));
       if (current !== request) return;
-      if (result.topic) find(".topic").replaceChildren(card(result.topic, true));
-      for (const item of result.items) posts.append(card(item));
+      if (result.topic) find(".topic").replaceChildren(card(result.topic, "topic"));
+      for (const item of result.items) posts.append(card(item, thread ? "comment" : "post"));
       if (!posts.childElementCount) {
         posts.innerHTML = `<div class="forum-empty">${icon("message")}<strong>${thread ? t("No replies yet", "暂无回复") : t("No posts yet", "暂无帖子")}</strong>
           ${t("Be the first to join the conversation.", "来聊聊吧，分享你的想法。")}</div>`;
@@ -123,42 +350,123 @@ export function mountForum(root, lang, me, login) {
     }
   }
 
-  compose.onclick = () => {
+  // One form for posts, comments and replies to a comment (`to`).
+  function composer(place, { to, back, done }) {
     if (!me) return login();
-    const editor = find(".editor");
-    if (editor.firstChild) return editor.querySelector("input, textarea").focus();
-    editor.innerHTML = `<form>
+    if (place.firstChild) return place.querySelector("input, textarea").focus();
+    place.innerHTML = `<form>
+      ${to ? `<p class="forum-answers" dir="auto"></p>` : ""}
       ${thread ? "" : `<label>${t("Title", "标题")}<input name="title" maxlength="120" required></label>`}
-      <label>${t("Message", "内容")}<textarea name="body" rows="5" required maxlength="3000"></textarea></label>
+      <label>${t("Message", "内容")}<textarea name="body" rows="${to ? 3 : 5}" maxlength="3000"></textarea></label>
+      <div class="forum-picked"></div>
+      <div class="forum-add"><button type="button">${icon("photo")}${t("Add pictures or a video", "添加图片或视频")}</button>
+        <small>${t(`Up to ${forumFiles} files. One can be a video of up to 15 seconds.`, `最多 ${forumFiles} 个文件，其中可含一个 15 秒以内的视频。`)}</small>
+        <input type="file" multiple hidden accept="${[...forumImages, ...forumVideos].join(",")}"></div>
       <div class="forum-author">${t("Posting as", "发帖身份")} <b dir="auto"></b><span class="class-tag"></span>
         <a href="/account#forum-settings">${t("Change", "修改")}</a></div>
-      <p>${t("Posts and replies are public. Keep personal details private.", "帖子和回复公开可见。请勿发布个人隐私信息。")}</p>
+      <p>${t("Every signed-in member can see this. Keep personal details private.", "所有登录会员都能看到。请勿发布个人隐私信息。")}</p>
       <div class="actions"><button class="btn">${thread ? t("Reply", "回复") : t("Publish post", "发布帖子")}</button>
-      <button type="button">${t("Cancel", "取消")}</button></div><div role="alert"></div>
+      <button type="button" class="forum-cancel">${t("Cancel", "取消")}</button></div><div role="status"></div><div role="alert"></div>
     </form>`;
-    const form = editor.querySelector("form");
+    const form = place.querySelector("form"), tray = form.querySelector(".forum-picked"), input = form.querySelector('[type="file"]');
+    const alert = form.querySelector('[role="alert"]'), note = form.querySelector('[role="status"]'), message = form.elements.body;
     const line = forumByline(me.profile, me.forumSettings, me.forumSettings?.alias || "Gator …")[lang === "zh" ? 1 : 0];
+    let picked = [], preparing = Promise.resolve();
+    if (to) form.querySelector(".forum-answers").textContent = t("Replying to ", "回复 ") + to.author;
     form.querySelector(".forum-author b").textContent = line.author;
     form.querySelector(".class-tag").textContent = line.classLabel;
     form.querySelector("input,textarea").focus();
-    form.querySelector('[type="button"]').onclick = () => {
-      editor.replaceChildren();
-      compose.focus();
+    const close = () => {
+      for (const item of picked) URL.revokeObjectURL(item.shown);
+      picked = [];
+      place.replaceChildren();
+    };
+    form.querySelector(".forum-cancel").onclick = () => {
+      close();
+      back.focus();
+    };
+    form.querySelector(".forum-add button").onclick = () => input.click();
+    const draw = () => tray.replaceChildren(...picked.map((item, at) => {
+      const box = document.createElement("div"), view = document.createElement(item.video ? "video" : "img"), remove = document.createElement("button");
+      view.src = item.shown + (item.video ? "#t=0.05" : "");
+      if (item.video) { view.muted = view.playsInline = true; view.preload = "metadata"; }
+      else view.alt = "";
+      remove.type = "button";
+      remove.textContent = "×";
+      remove.setAttribute("aria-label", t(`Remove file ${at + 1}`, `移除第 ${at + 1} 个文件`));
+      remove.onclick = () => {
+        URL.revokeObjectURL(item.shown);
+        picked = picked.filter((other) => other !== item);
+        alert.textContent = "";
+        draw();
+      };
+      box.append(view, remove);
+      if (item.video) box.append(Object.assign(document.createElement("span"), { textContent: "▶" }));
+      return box;
+    }));
+    const add = async (files) => {
+      alert.textContent = "";
+      note.textContent = t("Preparing…", "处理中…");
+      for (const file of files) try {
+        if (picked.length >= forumFiles) throw fail("many");
+        const video = forumVideos.includes(file.type);
+        if (!video && !forumImages.includes(file.type)) throw fail("format");
+        if (video && picked.some((item) => item.video)) throw fail("one-video");
+        const item = await (video ? clip : smaller)(file);
+        if (!form.isConnected) return;
+        picked.push({ ...item, shown: URL.createObjectURL(item.blob) });
+        draw();
+      } catch (error) {
+        alert.textContent = errorText(error);
+      }
+      note.textContent = "";
+    };
+    // Files are prepared one batch at a time, so the limits hold and posting waits for all of them.
+    const queue = (files) => { preparing = preparing.then(() => add(files)); };
+    input.onchange = () => {
+      queue([...input.files]);
+      input.value = "";
+    };
+    message.onpaste = (event) => {
+      const files = [...(event.clipboardData?.files || [])];
+      if (!files.length) return;
+      event.preventDefault();
+      queue(files);
     };
     form.onsubmit = async (event) => {
       event.preventDefault();
-      const payload = Object.fromEntries(new FormData(form));
-      for (const b of form.querySelectorAll("button")) b.disabled = true;
+      const buttons = form.querySelectorAll("button");
+      for (const b of buttons) b.disabled = true;
+      await preparing;
+      alert.textContent = "";
       try {
-        await api("forum", { action: "post", section, parent: thread, ...payload });
-        editor.replaceChildren();
-        await load();
+        const text = { title: form.elements.title?.value, body: message.value };
+        if (!message.value.trim() && !picked.length) {
+          message.focus();
+          throw fail("invalid");
+        }
+        const base = { section, parent: thread, ...(to && { to: to.id }), ...text };
+        // The wording is checked before anything is uploaded, and again when it is posted.
+        if (picked.some((item) => !item.id)) await api("forum", { ...base, action: "check" });
+        for (const [at, item] of picked.entries()) if (!item.id) {
+          const say = (part) => { note.textContent = t(`Uploading ${at + 1} of ${picked.length}… ${Math.round(part * 100)}%`, `正在上传 ${at + 1}/${picked.length}… ${Math.round(part * 100)}%`); };
+          say(0);
+          item.id = await send(item, say);
+        }
+        note.textContent = t("Posting…", "发布中…");
+        await api("forum", { ...base, action: "post", files: picked.map((item) => item.id) });
+        close();
+        status.textContent = "";
+        await done();
       } catch (error) {
         for (const b of form.querySelectorAll("button")) b.disabled = false;
+        note.textContent = "";
         if (error.message === "login") return login();
-        form.querySelector('[role="alert"]').textContent = errorText(error);
+        if (error.message === "files") for (const item of picked) delete item.id;
+        alert.textContent = errorText(error);
       }
     };
-  };
+  }
+  compose.onclick = () => composer(find(".editor"), { back: compose, done: () => load() });
   load();
 }

@@ -5,7 +5,7 @@ import { logActivity } from "./editor-activity.js";
 import { mediaId, mediaOrderLimit, mediaReferences, mediaShelves, mediaSorter, mediaSizeLimit, upgradeSponsors } from "./public/layout.js";
 import { reply, checkSession } from "./editor-auth.js";
 
-function imageType(bytes) {
+export function imageType(bytes) {
   const starts = (signature, offset = 0) => signature.every((byte, i) => bytes[offset + i] === byte);
   if (starts([0xff, 0xd8, 0xff])) return "image/jpeg";
   if (starts([137, 80, 78, 71, 13, 10, 26, 10]) && starts([73, 72, 68, 82], 12)) return "image/png";

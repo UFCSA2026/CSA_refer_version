@@ -168,6 +168,7 @@ function bind(form, t, fn) {
           "禁言期间个人资料为只读。",
         ),
         forumName: t("Enter a web name without an email address, or leave it blank.", "请填写不含邮箱地址的网名，或留空。"),
+        webName: t("This web name can’t be used. Choose one without offensive words or a famous person’s name.", "这个网名无法使用。请勿使用不当用语或知名人物的姓名。"),
         realName: t("Check your saved English and Chinese names. Email addresses can’t be used as names.", "请检查已保存的中英文姓名。不能使用邮箱地址作为姓名。"),
         current: t("Check your current password.", "请检查当前密码。"),
         password: t(
@@ -250,7 +251,7 @@ function forumSettings(form, me, t) {
     </fieldset>
     <div class="web-choice">
       ${input(t("Web name", "网名"), "webName", settings.webName, 'maxlength="40" autocomplete="off"')}
-      <small>${t("Leave blank to use your assigned Gator nickname.", "留空将使用系统分配的 Gator 昵称。")}</small>
+      <small>${t("Leave blank to use your assigned Gator nickname.", "留空将使用系统分配的 Gator 昵称。")} ${t("Offensive words and famous people’s names aren’t allowed.", "请勿使用不当用语或知名人物的姓名。")}</small>
     </div>
     <p class="real-choice">${t("Your saved English name appears in English. The Chinese site uses your Chinese name if available.", "英文版显示已保存的英文名。中文版优先显示中文名，如未填写则显示英文名。")}</p>
     <div class="name-preview" aria-live="polite">
