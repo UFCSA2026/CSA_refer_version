@@ -36,9 +36,10 @@ export function resourceGroup(id, entry) {
   return entry.group || (Object.hasOwn(legacyGroups, id) ? legacyGroups[id] : "new");
 }
 
-export function groupedResources(directory) {
+// `words` are the groups' texts, in the same order as resourceGroups.
+export function groupedResources(directory, words = []) {
   const entries = Object.entries(directory);
-  return Object.entries(resourceGroups).map(([id, group]) => ({
-    id, ...group, entries: entries.filter(([key, entry]) => resourceGroup(key, entry) === id),
+  return Object.entries(resourceGroups).map(([id, group], index) => ({
+    id, index, ...group, ...(words[index] && { title: words[index].title, description: words[index].body, action: words[index].action }), entries: entries.filter(([key, entry]) => resourceGroup(key, entry) === id),
   })).filter((group) => group.entries.length);
 }

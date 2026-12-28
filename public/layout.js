@@ -5,9 +5,21 @@ export const homeSections = {
   events: ["Signature Events", "特色活动"],
   directory: ["Programs & Resources", "项目和资源"],
   about: ["About Us", "关于我们"],
-  join: ["Join Us", "加入我们"],
   partners: ["Sponsors", "合作赞助"],
+  join: ["Join Us", "加入我们"],
+  involve: ["Get involved", "参与进来"],
 };
+
+// Layouts saved before the Get involved section kept Partner with us below Join our
+// community. Move it up once and add the new section; later saves keep their own order.
+function upgradeHome(home) {
+  if (home.some((block) => block.id === "involve") || home.length >= 32) return home;
+  const next = [...home];
+  const at = (id) => next.findIndex((block) => block.id === id);
+  if (at("partners") > at("join") && at("join") >= 0) next.splice(at("join"), 0, next.splice(at("partners"), 1)[0]);
+  next.splice(at("join") >= 0 ? at("join") + 1 : next.length, 0, { id: "involve", type: "builtin", hidden: false });
+  return next;
+}
 
 export const sectionTemplates = {
   story: { name: ["Text & image", "图文介绍"], hint: ["Tell a story or make an announcement.", "介绍故事或发布公告。"] },
@@ -46,22 +58,33 @@ export const sitePages = [
   ["about", "About", "关于我们", "about"],
   ["events", "Events", "活动", "events"],
   ["resources", "Resources", "资源", "directory"],
-  ["sponsor", "Sponsor", "赞助", "partners"],
+  ["sponsor", "Partners", "合作伙伴", "partners"],
   ["contact", "Contact", "联系我们", "join"],
-  ["forum", "Forum", "论坛"],
+  ["forum", "Student Hub", "学生中心"],
 ];
+
+// The menu and footer links, in order. Contact stays reachable from links on the site.
+export const menuPages = (layout) => ["about", "events", "forum", "resources", "sponsor"]
+  .map((slug) => layout.pages.find((page) => page.slug === slug));
+
+// Names these pages had before. A saved name that was never changed gets the new one.
+const earlierTitles = { sponsor: [["Sponsor", "赞助"]], forum: [["Forum", "论坛"], ["Student Hub", "学生之家"]] };
+const pageTitle = (slug, saved, names) =>
+  !saved || earlierTitles[slug]?.some((title) => title.every((name, i) => saved[i] === name)) ? names : saved;
 
 export const sharedSection = (slug) => sitePages.find(([key]) => key === slug)?.[3];
 
 export function layoutFor(data) {
   return {
-    home: data.layout?.home ?? Object.keys(homeSections).map((id) => ({ id, type: "builtin", hidden: false })),
+    home: data.layout?.home ? upgradeHome(data.layout.home) : Object.keys(homeSections).map((id) => ({ id, type: "builtin", hidden: false })),
     pages: sitePages.map(([slug, en, zh], i) => {
       const saved = data.layout?.pages.find((page) => page.slug === slug);
       return { id: "p-" + String(i + 1).padStart(8, "0"), slug, nav: true,
-        title: saved?.title ?? [en, zh], sections: saved?.sections ?? [],
+        title: pageTitle(slug, saved?.title, [en, zh]), sections: saved?.sections ?? [],
         ...(slug === "events" && { calendar: saved?.calendar ?? defaultCalendar() }),
-        ...(saved?.search && { search: saved.search }) };
+        ...(saved?.search && { search: saved.search }),
+        // The photo behind the title. About and Partners keep theirs with their own content.
+        ...(saved?.banner && { banner: saved.banner }) };
     }),
   };
 }
@@ -95,14 +118,17 @@ export function rednoteUrl(data) {
 }
 
 // About still supplies its own page. Its original slot stays in saved layouts.
-export const homeBlocks = (blocks) => blocks.filter(block => block.id !== "about");
+// Home has no About section, and Join our community always follows the Partner with us button.
+export function homeBlocks(blocks) {
+  const shown = blocks.filter((block) => block.id !== "about" && block.id !== "join");
+  const join = blocks.find((block) => block.id === "join");
+  if (join) shown.splice(shown.findIndex((block) => block.id === "partners") + 1 || shown.length, 0, join);
+  return shown;
+}
 export const sponsorDefaults = {
   platinumTitle: ["Annual Partners", "年度合作伙伴"],
   moreTitle: ["More Partners", "更多合作伙伴"],
   action: ["Become a sponsor", "成为赞助商"],
-  visibility: ["Introduce your organization through event posters and bilingual updates.", "通过活动海报和中英文活动预告，让更多同学认识您的品牌。"],
-  community: ["Meet new students at orientation and share resources for life in Gainesville.", "在迎新活动中认识新同学，分享盖恩斯维尔的生活资源。"],
-  events: ["Support student performances with a venue, refreshments or equipment.", "为学生演出提供场地、茶点或设备，一起办好校园晚会。"],
   contact: ["Tell us about your organization and how you’d like to support UFCSA. Email us to discuss partnership opportunities.",
     "欢迎介绍您的机构和希望支持佛大学生会的方式。请发邮件与我们洽谈合作。"],
 };
@@ -137,6 +163,33 @@ export const newPartner = (values = {}) => ({
   title: ["", ""], body: ["", ""], image: "", alt: ["", ""], link: "", social: "", contact: "", address: "",
   background: "white", annual: true, more: false, ...values,
 });
+// Kinds of partner, ticked in the dashboard (any, several or none). They sort the
+// dashboard list; the home page keeps showing partners by Annual and More rows.
+export const partnerTypes = [
+  ["sponsor", ["Sponsors", "赞助商"], ["Businesses that fund or sponsor UFCSA", "资助或赞助学生会的商家"]],
+  ["organization", ["Organizations", "组织机构"], ["Student groups, schools and associations", "学生组织、学校与协会"]],
+  ["local", ["Local Partners", "本地伙伴"], ["Gainesville shops and businesses", "盖恩斯维尔本地商家"]],
+];
+// Media library categories that hold files directly, as well as folders. The id is the
+// category's folder, its address (#library/sponsors) and the start of its files' URLs.
+export const mediaShelves = [
+  ["past-events", ["Past Events", "往期活动"]],
+  ["event-posters", ["Event Posters", "活动海报"]],
+  ["event-misc", ["Event Misc", "活动杂项"]],
+  ["post-covers", ["Post Covers", "文章封面"]],
+  ["organizations", ["Organizations", "组织机构"]],
+  ["sponsors", ["Sponsors", "赞助商"]],
+  ["components", ["Components", "组件"]],
+];
+// Sorts the files of a folder: the library shows them this way and the event gallery plays them
+// this way. `saved` holds the ids in the order someone dragged them to. Files added since come
+// first, newest first, as they all do until a folder has an order.
+export const mediaOrderLimit = 2000;
+export function mediaSorter(saved = []) {
+  const place = new Map(saved.map((id, index) => [id, index]));
+  return (a, b) => (place.get(a.id) ?? -1) - (place.get(b.id) ?? -1) ||
+    (b.created || 0) - (a.created || 0) || a.id.localeCompare(b.id);
+}
 // The colour behind a partner's logo: "white" or "black". The AUIA logo was always shown on dark.
 export const partnerBackground = (item) =>
   item.background === "black" || (!item.background && item.image === "/auia.png") ? "black" : "white";
@@ -192,7 +245,17 @@ export function socialName(url) {
 }
 
 export const partnerStats = [
-  { value: 1500, label: ["Students served", "服务学生"] },
-  { value: 15, label: ["Social media followers", "社交媒体关注者"], unit: "K" },
-  { value: 30, label: ["Selected team members", "选拔入队的成员"] },
+  // The words for these are in site-content.js.
+  { value: 1500, text: "statStudents" }, { value: 15, text: "statFollowers" }, { value: 30, text: "statTeam" },
 ];
+
+// The "Partner with us" form on the home page. The server checks against the same lists.
+export const partnerInquiries = [
+  ["event", ["Event", "活动合作"]],
+  ["social", ["Social media ad", "社交媒体广告"]],
+  ["fundraiser", ["Fundraiser", "筹款活动"]],
+  ["sponsorship", ["Sponsorship", "赞助"]],
+  ["discount", ["Student discount", "学生优惠"]],
+  ["other", ["Other", "其他"]],
+];
+export const partnerMessageLimits = { name: 100, organization: 150, email: 200, message: 3000 };

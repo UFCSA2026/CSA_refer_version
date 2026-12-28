@@ -2,7 +2,7 @@ import { eventPictures, namedEvent } from "./public/event-calendar.js";
 import { stageVideo, serveVideo } from "./editor-video.js";
 import { queueSync } from "./editor-sync.js";
 import { logActivity } from "./editor-activity.js";
-import { mediaReferences, mediaSizeLimit } from "./public/layout.js";
+import { mediaId, mediaOrderLimit, mediaReferences, mediaShelves, mediaSorter, mediaSizeLimit, upgradeSponsors } from "./public/layout.js";
 import { reply, checkSession } from "./editor-auth.js";
 
 function imageType(bytes) {
@@ -52,13 +52,25 @@ async function setSlug(tx, id, info, slug) {
 const starterFolders = [
   { id: "events", name: "Events" },
   { id: "board", name: "Board" },
-  { id: "sponsors", name: "Sponsors" },
 ];
+const isShelf = (id) => mediaShelves.some(([shelf]) => shelf === id);
+// The saved folders, plus the ones that every library has.
 async function folders(db) {
-  return (await db.get("library-folders")) ?? starterFolders;
+  const list = (await db.get("library-folders")) ?? starterFolders;
+  return [
+    ...list.map((folder) => isShelf(folder.id) ? { ...folder, category: folder.id } : folder),
+    ...mediaShelves.filter(([id]) => !list.some((folder) => folder.id === id))
+      .map(([id, [name]]) => ({ id, name, category: id })),
+  ];
 }
 async function validFolder(db, id) {
-  return id === "" || (await folders(db)).some((f) => f.id === id && !f.isCategory);
+  return id === "" || (await folders(db)).some((f) => f.id === id);
+}
+
+// Folder id → the ids of its files in the order they were dragged to.
+async function mediaOrders(db) {
+  const saved = await db.list({ prefix: "media-order:" });
+  return new Map([...saved].map(([key, ids]) => [key.slice("media-order:".length), ids]));
 }
 
 export async function mediaLibrary(db, request, credentials, env) {
@@ -86,37 +98,43 @@ export async function mediaLibrary(db, request, credentials, env) {
     return reply({
       items,
       folders: after ? undefined : await datedLibraryFolders(db),
+      orders: after ? undefined : Object.fromEntries(await mediaOrders(db)),
       after: records.size === 100 ? [...records.keys()].at(-1).slice(6) : null,
     });
   }
   if (request.method !== "POST") return reply(null, 405);
   const body = await request.json().catch(() => null);
   if (["add-folder", "add-category"].includes(body?.action)) {
-    const name = typeof body.name === "string" ? body.name.trim().normalize("NFC") : "";
-    if (!name || name.length > 60 || /[\\/\x00-\x1f]/.test(name)) return reply({ error: "invalid" }, 400);
+    const isCategory = body.action === "add-category";
+    const clean = (value) => typeof value === "string" ? value.trim().normalize("NFC") : "";
+    // A category can have a Chinese name too.
+    const nameZh = isCategory ? clean(body.nameZh) : "";
+    const name = clean(body.name) || nameZh;
+    if (!name || [name, nameZh].some((text) => text.length > 60 || /[\\/\x00-\x1f]/.test(text))) return reply({ error: "invalid" }, 400);
     return db.transaction(async (tx) => {
       if (!(await checkSession(tx, credentials))?.upload) return reply(null, 403);
       const list = await folders(tx);
-      const reserved = ["all files", "unfiled", "全部文件", "未归档", "活动", "理事会", "赞助商"];
-      if (reserved.includes(name.toLowerCase()) || list.some((f) => f.name.toLowerCase() === name.toLowerCase()))
-        return reply({ error: "taken" }, 409);
-      const isCategory = body.action === "add-category";
+      const reserved = ["all files", "unfiled", "others", "全部文件", "未归档", "活动", "理事会", "其他", ...mediaShelves.flatMap(([, names]) => names.map((label) => label.toLowerCase()))];
+      const used = new Set([...reserved, ...list.flatMap((f) => [f.name, f.nameZh || ""]).map((text) => text.toLowerCase())]);
+      if (used.has(name.toLowerCase()) || (nameZh && used.has(nameZh.toLowerCase()))) return reply({ error: "taken" }, 409);
       const category = body.category || "general";
-      if (!isCategory && !["general", "events", "board"].includes(category) &&
+      if (!isCategory && !["general", "events", "board"].includes(category) && !isShelf(category) &&
           !list.some(item => item.id === category && item.isCategory)) return reply(null, 400);
-      const folder = { id: crypto.randomUUID(), name, ...(isCategory ? { isCategory } : { category }) };
+      const folder = { id: crypto.randomUUID(), name, ...(isCategory ? { ...(nameZh && { nameZh }), isCategory } : { category }) };
+      if (isCategory) folder.segment = categorySegment(list, name, folder.id);
       if (!isCategory && category === "events") folder.segment = uniqueSegment(list, folderSegment(name, folder.id));
       await tx.put("library-folders", [...list, folder]);
       await queueSync(tx, "folders", null);
-      await logActivity(tx, user, "Created media folder", name);
+      await logActivity(tx, user, isCategory ? "Created media category" : "Created media folder", name);
       return reply(folder, 201);
     });
   }
   if (body?.action === "delete-folder") {
     return db.transaction(async tx => {
       if (!(await checkSession(tx, credentials))?.upload) return reply(null, 403);
+      if (isShelf(body.id)) return reply(null, 400);
       const list = await folders(tx);
-      const folder = list.find(item => item.id === body.id && !item.isCategory);
+      const folder = list.find(item => item.id === body.id);
       if (!folder) return reply(null, 404);
       const site = await tx.get("site");
       if (eventItems(site?.data || {}).some(event => event.mediaFolder === folder.id))
@@ -137,11 +155,49 @@ export async function mediaLibrary(db, request, credentials, env) {
         if (records.size < 100) break;
         startAfter = [...records.keys()].at(-1);
       }
-      await tx.put("library-folders", list.filter(item => item.id !== folder.id));
+      // The folders of a deleted category move to Others.
+      await tx.put("library-folders", list.filter(item => item.id !== folder.id)
+        .map(item => folder.isCategory && item.category === folder.id ? { ...item, category: "general" } : item));
       await tx.put("deleted-folder:" + folder.id, folder);
+      await tx.delete("media-order:" + folder.id);
       await queueSync(tx, "folders", null);
-      await logActivity(tx, user, "Deleted media folder", folder.name);
+      await logActivity(tx, user, folder.isCategory ? "Deleted media category" : "Deleted media folder", folder.name);
       return reply({ id: folder.id });
+    });
+  }
+  if (body?.action === "order") {
+    const ids = body.ids;
+    if (!Array.isArray(ids) || !ids.length || ids.length > mediaOrderLimit || !ids.every(isId) || new Set(ids).size !== ids.length)
+      return reply(null, 400);
+    return db.transaction(async (tx) => {
+      if (!(await checkSession(tx, credentials))?.upload) return reply(null, 403);
+      const place = body.folder === "" ? { name: "Unfiled" } : (await folders(tx)).find((f) => f.id === body.folder);
+      if (!place) return reply(null, 400);
+      await tx.put("media-order:" + body.folder, ids);
+      await queueSync(tx, "media-order", body.folder);
+      await logActivity(tx, user, "Reordered media", place.name);
+      return reply({ folder: body.folder, ids });
+    });
+  }
+  if (body?.action === "move" && Array.isArray(body.ids)) {
+    const ids = [...new Set(body.ids)];
+    if (!ids.length || ids.length > 100 || !ids.every(isId)) return reply(null, 400);
+    return db.transaction(async (tx) => {
+      if (!(await checkSession(tx, credentials))?.upload) return reply(null, 403);
+      const place = body.folder === "" ? { name: "Unfiled" } : (await folders(tx)).find((f) => f.id === body.folder);
+      if (!place) return reply(null, 400);
+      // Files removed by someone else in the meantime are left out of the reply.
+      const items = [];
+      for (const id of ids) {
+        const info = await tx.get("media:" + id);
+        if (!visible(info, user)) continue;
+        info.folder = body.folder;
+        await tx.put("media:" + id, info);
+        await queueSync(tx, "placement", id);
+        items.push(card(id, info));
+      }
+      if (items.length) await logActivity(tx, user, "Moved media", items.length + (items.length === 1 ? " file · " : " files · ") + place.name);
+      return reply({ items });
     });
   }
   if (!isId(body?.id)) return reply(null, 400);
@@ -184,15 +240,47 @@ export async function mediaLibrary(db, request, credentials, env) {
 // Where a file is still used: the live site, a current draft, or a post. A file in an
 // event's linked folder is not listed here: removing it just takes it out of the gallery.
 const usesName = (text, names) => names.some((name) => new RegExp("/media/" + name.replace(/[/]/g, "\\/") + "(?![a-z0-9/-])").test(text));
+// Partner logos are the one use a removed photo is taken out of automatically:
+// the partner stays, and its name shows in place of the logo.
+function clearPartnerLogos(data, names) {
+  const sponsors = data?.sponsors;
+  if (!sponsors) return [];
+  const uses = (item) => typeof item?.image === "string" && usesName(item.image, names);
+  if (![sponsors.partners, sponsors.platinum, sponsors.more].some((list) => Array.isArray(list) && list.some(uses))) return [];
+  upgradeSponsors(sponsors);
+  const titles = [];
+  for (const item of sponsors.partners)
+    if (uses(item)) {
+      item.image = "";
+      titles.push(item.title?.[0] || item.title?.[1] || "");
+    }
+  return titles;
+}
+
+// Where a photo is still used, and the live site and drafts with its partner logos taken out.
 async function mediaUses(tx, env, id, info) {
   const names = [id, info.slug, ...(info.names || [])].filter(Boolean);
   const where = [];
+  const partners = new Set();
+  const updates = [];
+  const check = (record, place) => {
+    const data = structuredClone(record.data);
+    const titles = clearPartnerLogos(data, names);
+    for (const title of titles) partners.add(title);
+    if (usesName(JSON.stringify(data), names)) {
+      if (!where.includes(place)) where.push(place);
+    } else if (titles.length) return data;
+  };
   const site = await tx.get("site");
-  if (site && usesName(JSON.stringify(site.data), names)) where.push("live");
+  if (site) {
+    const data = check(site, "live");
+    if (data) updates.push(["site", { ...site, data }]);
+  }
   for (const [key, draft] of await tx.list({ prefix: "draft:" }))
-    if (draft.version === (site?.version || 0) && usesName(JSON.stringify(draft.data), names)) {
-      where.push("draft");
-      break;
+    if (draft.version === (site?.version || 0)) {
+      const data = check(draft, "draft");
+      // A new revision makes an editor still open on the old draft reload before saving over it.
+      if (data) updates.push([key, { ...draft, data, revision: crypto.randomUUID(), saved: Date.now() }]);
     }
   if (env?.DB) {
     try {
@@ -205,8 +293,27 @@ async function mediaUses(tx, env, id, info) {
     } catch (error) {
       if (!/no such table/i.test(String(error?.message))) throw error;
     }
+    try {
+      // Pictures of contestants in Student Hub votes.
+      const { results } = await env.DB.prepare("SELECT data FROM ufcsa_hub_items WHERE kind='vote' AND data LIKE ?").bind("%/media/" + id + "%").all();
+      for (const row of results) { const { title } = JSON.parse(row.data); where.push("vote:" + (title[0] || title[1])); }
+    } catch (error) {
+      if (!/no such table/i.test(String(error?.message))) throw error;
+    }
   }
-  return where;
+  return { where, partners: [...partners], updates };
+}
+
+// Saved drafts and publications never keep a logo whose photo was deleted
+// (for example a draft kept in the browser while the photo was removed).
+export async function dropDeletedPartnerLogos(tx, data) {
+  const sponsors = data?.sponsors;
+  if (!sponsors) return;
+  const ids = [sponsors.partners, sponsors.platinum, sponsors.more].filter(Array.isArray).flat()
+    .map((item) => mediaId(item?.image)).filter(Boolean);
+  const gone = [];
+  for (const id of new Set(ids)) if (await tx.get("deleted-media:" + id)) gone.push(id);
+  if (gone.length) clearPartnerLogos(data, gone);
 }
 
 async function deleteMedia(db, env, id, credentials) {
@@ -218,15 +325,22 @@ async function deleteMedia(db, env, id, credentials) {
     if (!live?.edit || !visible(info, user)) return reply(null, 403);
     if (!live.upload || (info.published && !live.publish) || (!info.shared && info.owner !== user && !live.publish))
       return reply(null, 403);
-    const where = await mediaUses(tx, env, id, info);
-    if (where.length) return reply({ error: "media-in-use", where }, 409);
+    const { where, partners, updates } = await mediaUses(tx, env, id, info);
+    if (where.length) return reply({ error: "media-in-use", where, partners }, 409);
+    for (const [key, value] of updates) {
+      await tx.put(key, value);
+      // The published version number stays, so open drafts and backups keep lining up.
+      if (key === "site") await queueSync(tx, "site", value);
+      else await queueSync(tx, "draft", key.slice("draft:".length));
+    }
+    if (partners.length) await logActivity(tx, user, "Removed partner logo", partners.join(", ") + " · " + id);
     await tx.delete(key);
     await tx.delete("media-bytes:" + id);
     // Kept so an administrator can still recover the file from backups.
     await tx.put("deleted-media:" + id, { ...info, deleted: Date.now(), deletedBy: user });
     await queueSync(tx, "media-delete", id);
     await logActivity(tx, user, "Deleted media", id + (info.slug ? " · " + info.slug : ""));
-    return reply({ id });
+    return reply({ id, partners });
   });
 }
 
@@ -331,6 +445,13 @@ function folderSegment(name, id) {
   return name.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 56) || "event-" + id;
 }
 
+// The address of a category made in the library, and the start of its files' URLs.
+function categorySegment(list, name, id) {
+  const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40).replace(/^-|-$/g, "") || "category-" + id.slice(0, 8);
+  const taken = ["events", "event", "board", "general", ...mediaShelves.map(([shelf]) => shelf)].map((segment) => ({ segment }));
+  return uniqueSegment([...list, ...taken], isId(base) ? "category-" + id.slice(0, 8) : base);
+}
+
 function uniqueSegment(list, base) {
   let segment = base;
   for (let number = 2; list.some(folder => folder.segment === segment); number++)
@@ -424,6 +545,7 @@ export async function withEventMedia(db, site) {
     if (records.size < 100) break;
     startAfter = [...records.keys()].at(-1);
   }
+  const orders = await mediaOrders(db);
   for (const [folder, event] of events) {
     const files = photos.get(folder);
     if (!files?.length && !event.folderOnly) continue;
@@ -431,7 +553,9 @@ export async function withEventMedia(db, site) {
     event.poster = poster || { image: "", alt: ["", ""], caption: ["", ""] };
     const gallery = (files || []).filter(({ id, info }) =>
       ![id, info.slug, ...(info.names || [])].filter(Boolean).some(name => poster?.image === "/media/" + name));
-    event.photos = gallery.sort((a, b) => a.info.created - b.info.created || a.id.localeCompare(b.id))
+    // The gallery plays from the first file in the library's folder.
+    const sort = mediaSorter(orders.get(folder));
+    event.photos = gallery.sort((a, b) => sort({ id: a.id, created: a.info.created }, { id: b.id, created: b.info.created }))
       .map(({ id, info }) => ({ image: "/media/" + (info.slug || id), alt: ["", ""], caption: ["", ""] }));
   }
   return { ...site, data };

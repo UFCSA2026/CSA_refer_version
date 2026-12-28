@@ -1,4 +1,4 @@
-import { choices, forumByline, publicName } from "./member-fields.js";
+import { choices, forumByline, lockedFields, publicName } from "./member-fields.js";
 import { reviewImage } from "./photo-upload.js";
 const esc = (v) =>
   String(v ?? "")
@@ -16,10 +16,10 @@ const current = (t) =>
   );
 const passwords = (t) =>
   input(
-    t("New password (12–128 characters)", "新密码（12–128 位）"),
+    t("New password (12 or more characters, with a letter and a number)", "新密码（至少 12 位，须含字母和数字）"),
     "password",
     "",
-    "required minlength=12 maxlength=128 type=password autocomplete=new-password",
+    "required minlength=12 maxlength=128 type=password autocomplete=new-password pattern='(?=.*[0-9])(?=.*\\p{L}).*'",
   ) +
   input(
     t("Confirm password", "确认密码"),
@@ -32,6 +32,37 @@ export function fields(t, p = {}, optional = false) {
     `<label>${label}<select name="${key}" ${optional ? "" : "required"}><option value="">${t("Select", "请选择")}</option>${choices[key].map((pair) => `<option value="${pair[0]}" ${pair[0] === p[key] ? "selected" : ""}>${t(...pair)}</option>`).join("")}</select></label>`;
   return `<div class="pair">${input(t("English name", "英文名"), "english", p.english, "required maxlength=80 autocomplete=name")}${input(t("Chinese name (optional)", "中文名（选填）"), "chinese", p.chinese, "maxlength=80")}${select(t("Degree / affiliation", "学位 / 身份"), "degree")}${select(t("Class year", "毕业年份"), "year")}${input(t("Major", "专业"), "major", p.major, "maxlength=120 " + (optional ? "" : "required"))}${select(t("Gender", "性别"), "gender")}</div>`;
 }
+const lockedNames = { english: ["English name", "英文名"], chinese: ["Chinese name", "中文名"], degree: ["Degree / affiliation", "学位 / 身份"], year: ["Class year", "毕业年份"], gender: ["Gender", "性别"] };
+// A member's own form. Details that are already saved can only be read.
+export function memberFields(t, p = {}) {
+  const box = document.createElement("div");
+  box.innerHTML = fields(t, p);
+  for (const key of lockedFields) if (p[key]) {
+    const shown = choices[key]?.find(([value]) => value === p[key]);
+    box.querySelector(`[name="${key}"]`).closest("label").outerHTML = `<label>${t(...lockedNames[key])}<input value="${esc(shown ? t(...shown) : p[key])}" readonly class="is-locked"></label>`;
+  }
+  if (!p.english) box.querySelector('[name="english"]').closest("label").outerHTML =
+    input(t("First name", "名（英文 / 拼音）"), "first", "", "required maxlength=39 autocomplete=given-name") +
+    input(t("Last name", "姓（英文 / 拼音）"), "last", "", "required maxlength=40 autocomplete=family-name");
+  return box.innerHTML;
+}
+// For an administrator correcting a member's saved details.
+function correctionFields(t, p = {}) {
+  const box = document.createElement("div");
+  box.innerHTML = fields(t, p, true);
+  box.querySelector('[name="major"]').closest("label").remove();
+  // Only the Chinese name can be cleared.
+  for (const key of lockedFields)
+    box.querySelector(`[name="${key}"]`).toggleAttribute("required", key !== "chinese" && !!p[key]);
+  return box.innerHTML;
+}
+// The profile to save: what was typed, with the saved details that can't change.
+export function memberValues({ first, last, ...values }, p = {}) {
+  if (first !== undefined) values.english = `${first.trim()} ${last.trim()}`;
+  for (const key of lockedFields) if (p[key]) values[key] = p[key];
+  return values;
+}
+export const lockWarning = (t) => `<p class="lock-warning"><strong>${t("Please enter this carefully.", "请仔细填写。")}</strong> ${t("Your name, gender, class year and degree can’t be changed later.", "姓名、性别、毕业年份和学位保存后无法修改。")}</p>`;
 export const adminPortal = /^\/(?:(?:en|zh)\/)?admin(?:\/|$)/.test(
   location.pathname,
 );
@@ -130,6 +161,8 @@ function bind(form, t, fn) {
       status.textContent = ok === false ? "" : t("Saved", "已保存");
     } catch (error) {
       const errors = {
+        locked: t("Your name, gender, class year and degree can’t be changed. If UFCSA just corrected them, reload the page.", "姓名、性别、毕业年份和学位无法修改。如学联刚刚更正过，请刷新页面。"),
+        profile: t("Fill in every detail that isn’t optional.", "请填写所有必填资料。"),
         muted: t(
           "Your profile is read-only while muted.",
           "禁言期间个人资料为只读。",
@@ -138,8 +171,8 @@ function bind(form, t, fn) {
         realName: t("Check your saved English and Chinese names. Email addresses can’t be used as names.", "请检查已保存的中英文姓名。不能使用邮箱地址作为姓名。"),
         current: t("Check your current password.", "请检查当前密码。"),
         password: t(
-          "Use 12–128 characters and match both passwords.",
-          "请使用 12–128 位密码并确认两次输入一致。",
+          "Use at least 12 characters with a letter and a number, and match both passwords.",
+          "密码至少 12 位，须含字母和数字，且两次输入一致。",
         ),
         duplicate: t(
           "Account already exists. Use the directory to change access.",
@@ -158,6 +191,7 @@ function bind(form, t, fn) {
           "未找到此邮箱对应的用户。",
         ),
         denied: t("Sign in again to continue.", "请重新登录。"),
+        publish: t("This changes the About page, which needs permission to publish the website.", "此操作会更改“关于我们”页面，需要网站发布权限。"),
         limit: t("Wait a minute before trying again.", "请稍等一分钟。"),
         image: t(
           "Choose a smaller JPG, PNG or WebP.",
@@ -269,7 +303,7 @@ export function profile(root, me, t) {
  <div>${esc(me.user)} · ${role(me, t)} ${esc(me.title)}</div>
  <p>${esc(p.bio)}</p>
  <div class="picks">${photo("avatar", t("Upload photo", "更换头像"))}${photo("banner", t("Change banner", "更换背景"))}</div>
- ${fields(t, p, me.role === "admin")}
+ ${me.role === "admin" ? fields(t, p, true) : memberFields(t, p) + `<p>${t("Your name, gender, class year and degree can’t be changed. If something is wrong, contact UFCSA.", "姓名、性别、毕业年份和学位无法修改。如有错误，请联系学联。")}</p>`}
  <label>${t("About me", "个人简介")}<textarea name="bio" maxlength=600 rows=4>${esc(p.bio)}</textarea></label>
  <button class="btn">${t("Save profile", "保存资料")}</button> <output></output>
  </form>
@@ -329,7 +363,7 @@ export function profile(root, me, t) {
   }
   if (!me.muted)
     bind(form, t, async (values) => {
-      await api("me", { ...values, ...images });
+      await api("me", { ...(me.role === "admin" ? values : memberValues(values, p)), ...images });
       location.reload();
     });
   bind(root.querySelector("#password"), t, async (values) => {
@@ -389,6 +423,9 @@ export async function directory(root, me, t, mediaType) {
     { key: "posts", name: t("Posts", "文章"), items: [
       tool("posts", t("All posts", "所有文章"), access.edit),
     ] },
+    { key: "hub", name: t("Student Hub", "学生中心"), items: [
+      tool("hub", t("Run the hub", "学生中心管理"), access.edit),
+    ] },
     { key: "media", name: t("Media Library", "媒体库"), items: [
       tool("library", t("Categories", "分类"), access.edit),
     ] },
@@ -412,6 +449,7 @@ export async function directory(root, me, t, mediaType) {
       <div class="list-heading"><h2></h2></div>
       <div role="status"></div>
       ${access.admins ? '<div class="registration-requests" hidden></div>' : ""}
+      ${access.students ? '<div class="board-seats" hidden></div>' : ""}
       ${sections.length ? `<input type="search" aria-label="${t("Search accounts", "搜索账号")}" placeholder="${t("Search names, emails or titles", "搜索姓名、邮箱或职务")}"><div id="people"></div>` : ""}
     </div><div class="tool-panel" hidden></div></div>
     <dialog class="member account-action" aria-labelledby="action-title"></dialog>
@@ -534,17 +572,21 @@ export async function directory(root, me, t, mediaType) {
           import("./admin-builder.js"),
           fetch("/api/site", { cache: "no-store" }),
         ]);
-        if (!response.ok) throw Error("Could not load website");
+        if (!response.ok) throw Error("Could not load " + type);
         const site = await response.json();
         if (!panel.isConnected) return;
         const dispose = await mountBuilder(panel, {
-          site, access, lang: t("en", "zh"), token: sessionStorage.getItem(sessionKey), dashboard: type,
+          site, access, lang: t("en", "zh"), token: sessionStorage.getItem(sessionKey),
+          eventsOnly: type === "events", partnersOnly: type === "partners",
         });
         if (panel.isConnected) closeEditor = dispose;
         else dispose();
       } else if (type === "posts") {
         const { mountPosts } = await import("./post-editor.js");
         if (panel.isConnected) closeEditor = mountPosts(panel, { access, t, lang: t("en", "zh") });
+      } else if (type === "hub") {
+        const { mountHubDesk } = await import("./hub-manage.js");
+        if (panel.isConnected) await mountHubDesk(panel, { access, t, zh: t(false, true) });
       } else if (type === "history") {
         const { mountHistory } = await import("./dashboard-history.js");
         if (panel.isConnected) await mountHistory(panel, t);
@@ -592,6 +634,7 @@ export async function directory(root, me, t, mediaType) {
     approve: t("Approve", "通过"),
     reject: t("Reject", "拒绝"),
     revoke: t("Remove admin access", "移除管理权限"),
+    details: t("Correct details", "更正资料"),
     update: t("Portal access", "后台权限"),
     delete: t("Delete account", "删除账号"),
     mute: t("Mute", "禁言"),
@@ -728,6 +771,7 @@ export async function directory(root, me, t, mediaType) {
       inbox.hidden = !showingRequests;
       if (!inbox.hidden) refreshRequests();
     }
+    showSeats();
     if (showingRequests || (active.key === "student" && !access.admins)) {
       heading.append(button(share, shareLink, "btn"));
     }
@@ -737,6 +781,23 @@ export async function directory(root, me, t, mediaType) {
         button("+ " + actions.create, () => open("create"), "btn"),
       );
     if (!showingRequests) filter();
+  }
+  async function showSeats() {
+    const box = $(".board-seats");
+    if (!box) return;
+    box.hidden = active.key !== "board";
+    if (box.hidden) return box.replaceChildren();
+    if (!box.childElementCount) box.textContent = t("Loading…", "加载中…");
+    try {
+      const { mountSeats } = await import("./board-seats.js");
+      if (active.key === "board") await mountSeats(box, { rows, access, t, changed: async (position) => {
+        rows = await api("accounts");
+        show(active);
+        status.textContent = t("Published to the About page · ", "已发布到“关于我们”页面 · ") + position;
+      } });
+    } catch {
+      box.textContent = t("Could not load the board positions. Reload to try again.", "无法加载理事会职位，请刷新重试。");
+    }
   }
   for (const s of sections) {
     s.button = $(`[data-section="${s.key}"]`);
@@ -883,6 +944,7 @@ export async function directory(root, me, t, mediaType) {
       activate = action === "activate",
       cancelSetup = action === "cancel-setup",
       update = action === "update",
+      details = action === "details",
       reset = action === "reset",
       grant = create || enroll || activate || update,
       remove = action === "delete",
@@ -893,7 +955,8 @@ export async function directory(root, me, t, mediaType) {
       <strong>${esc(row.user)}</strong><div class="row-actions"></div></div>`;
       dialog.querySelector("button").onclick = () => dialog.close();
       const controls = dialog.querySelector(".row-actions");
-      controls.append(button(actions.membership, () => open("membership", row), "outlined"));
+      controls.append(button(actions.membership, () => open("membership", row), "outlined"),
+        button(actions.details, () => open("details", row), "outlined"));
       if (access.admins && row.membership !== "student")
         controls.append(button(actions["member-access"], () => open("member-access", row), "outlined"));
       if (!row.membershipOnly)
@@ -926,6 +989,13 @@ export async function directory(root, me, t, mediaType) {
       return;
     }
     const note = {
+      details: t(
+        "Members can’t change these themselves. Saving updates their profile right away.",
+        "会员无法自行修改以下资料，保存后立即更新其个人资料。",
+      ) + (row?.membership === "board" ? " " + t(
+        "The name on the About page is set separately under UFCSA Board.",
+        "“关于我们”页面显示的姓名需在 UFCSA 理事会中另行修改。",
+      ) : ""),
       approve: t(
         "Create a regular user account for this verified email? Admin access requires a separate grant.",
         "为此已验证邮箱创建普通用户账号？管理权限需另行授予。",
@@ -985,6 +1055,7 @@ export async function directory(root, me, t, mediaType) {
       ${row ? `<strong>${esc(row.user)}</strong>` : ""}
       ${note ? `<p>${note}</p>` : ""}
       ${switches ? memberSwitches(row) : ""}
+      ${details ? correctionFields(t, row.profile) : ""}
       ${create ? `<div class="pair">${input(t("Admin email", "管理员邮箱"), "email", "", "type=email required maxlength=254")}${input(t("English name", "英文名"), "english", "", "required maxlength=80")}</div>` : ""}
       ${
         membership
@@ -1004,13 +1075,13 @@ export async function directory(root, me, t, mediaType) {
       ${grant || membership || switches ? `${input(grant ? t("Portal title (optional)", "后台职务（选填）") : t("Organization title (optional)", "社团职务（选填）"), "title", row?.title, "maxlength=60")}` : ""}
       ${update ? `<label><input type="checkbox" name="disabled" ${row.disabled ? "checked" : ""}>${t("Suspend sign-in", "暂停登录")}</label>` : ""}
       ${create || password ? `<div class="pair">${passwords(t)}</div>` : ""}
-      ${membership || reset || switches || cancelSetup ? "" : current(t)}
-      <div class="row-actions"><button class="btn ${remove ? "danger" : ""}">${update || membership || switches ? t("Save changes", "保存修改") : reset ? t("Send reset link", "发送重置链接") : actions[action]}</button></div><output></output>
+      ${membership || details || reset || switches || cancelSetup ? "" : current(t)}
+      <div class="row-actions"><button class="btn ${remove ? "danger" : ""}">${update || membership || details || switches ? t("Save changes", "保存修改") : reset ? t("Send reset link", "发送重置链接") : actions[action]}</button></div><output></output>
       </form>`;
     dialog.querySelector("button").onclick = () => dialog.close();
     const form = dialog.querySelector("form");
 
-    if (membership || switches) structure.boardFields(form, row, settings.departments, t);
+    if (membership || switches) structure.boardFields(form, row, settings.departments, t, rows);
     const accessConfirm = form.querySelector(".access-confirm");
     if (accessConfirm) {
       const toggle = form.elements.admin;
@@ -1040,7 +1111,13 @@ export async function directory(root, me, t, mediaType) {
           t("Password reset requested for ", "已请求重置密码 · ") + row.user;
         return;
       }
-      const data = { ...v, action, email: row?.user || v.email };
+      let data = { ...v, action, email: row?.user || v.email };
+      if (details) {
+        // Send only what changed, so another administrator's correction isn't undone.
+        const changed = Object.entries(v).filter(([key, value]) => value.trim() !== (row.profile[key] || ""));
+        if (!changed.length) return dialog.close();
+        data = { action: "correct-details", email: row.user, profile: Object.fromEntries(changed) };
+      }
       if (switches) {
         if (v.title === row.title) delete data.title;
         data.previous = row.membership;

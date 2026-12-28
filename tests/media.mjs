@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { mediaSorter } from "../public/layout.js";
 const base = "http://localhost:" + (Number(process.env.TEST_PORT) || 8787);
 const photo = readFileSync(new URL("../public/1.jpg", import.meta.url));
 async function request(path, token, body, status = 200, type = "image/jpeg") {
@@ -67,6 +68,17 @@ try {
       (f) => f.id === folder.id,
     ),
   );
+  // Organizations, Sponsors and Event Posters are in every library. They hold files and folders, and stay.
+  const shelves = ["past-events", "event-posters", "event-misc", "post-covers", "organizations", "sponsors", "components"];
+  for (const id of shelves) {
+    assert.equal((await request("/api/library", owner)).folders.filter((f) => f.id === id && f.category === id).length, 1);
+    await request("/api/library", owner, { action: "delete-folder", id }, 400);
+    const inner = await request("/api/library", owner, { action: "add-folder", name: id + " " + randomUUID().slice(0, 8), category: id }, 201);
+    assert.equal(inner.category, id);
+    await request("/api/library", owner, { action: "delete-folder", id: inner.id });
+  }
+  for (const taken of ["event posters", "活动海报", "组织机构"])
+    await request("/api/library", owner, { action: "add-folder", name: taken }, 409);
   await account("update", "editor", true, false);
   editor = await login(email, pw);
   await request(post + "&publish=1", editor, photo, 403);
@@ -80,7 +92,13 @@ try {
   const publish = { id: shared.id, action: "publish" };
   await request("/api/library", editor, publish, 403);
   assert.deepEqual(await request("/api/media/" + shared.id, owner), photo);
-  const list = (await request("/api/library", editor)).items;
+  // The library comes in pages of 100, in ID order.
+  const list = [];
+  for (let after = ""; after !== undefined;) {
+    const part = await request("/api/library" + (after && "?after=" + after), editor);
+    list.push(...part.items);
+    after = part.after || undefined;
+  }
   assert(!list.some((row) => row.id === draft.id));
   assert(list.some((row) => row.id === shared.id));
   await request("/api/library", owner, publish);
@@ -100,6 +118,65 @@ try {
   assert.deepEqual(await request(direct.url), photo);
   const move = (id, folder) =>
     request("/api/library", owner, { action: "move", id, folder });
+  for (const id of shelves) assert.equal((await move(shared.id, id)).folder, id);
+  // A dragged order is saved for the folder, and new files come before it.
+  {
+    const [one, two, three] = ["1", "2", "3"].map((digit) => digit.repeat(32));
+    const order = (ids, status, place = folder.id) => request("/api/library", owner, { action: "order", folder: place, ids }, status);
+    await order([two, one]);
+    assert.deepEqual((await request("/api/library", owner)).orders[folder.id], [two, one]);
+    for (const wrong of [[], [one, one], ["x"], "x"]) await order(wrong, 400);
+    await order([one], 400, "missing");
+    await request("/api/library", null, { action: "order", folder: folder.id, ids: [one] }, 401);
+    const files = [{ id: one, created: 1 }, { id: two, created: 2 }, { id: three, created: 3 }];
+    assert.deepEqual([...files].sort(mediaSorter()).map((file) => file.id), [three, two, one], "newest first");
+    assert.deepEqual([...files].sort(mediaSorter([one, two])).map((file) => file.id), [three, one, two]);
+  }
+  // An event's gallery plays its folder in the library's order.
+  {
+    const eventsOf = async () => (await request("/api/site?event-media=1")).data.layout.pages.find((page) => page.slug === "events").calendar.items;
+    const event = (await eventsOf()).find((item) => item.mediaFolder);
+    const files = [];
+    for (let i = 0; i < 3; i++) files.push(await request("/api/media?library=1&publish=1&folder=" + event.mediaFolder, owner, photo, 201));
+    const played = async () => {
+      const { photos } = (await eventsOf()).find((item) => item.mediaFolder === event.mediaFolder);
+      return photos.map((item) => files.findIndex((file) => file.url === item.image)).filter((index) => index >= 0);
+    };
+    assert.deepEqual(await played(), [2, 1, 0], "newest first");
+    const orders = (await request("/api/library", owner)).orders;
+    const saveOrder = (ids) => request("/api/library", owner, { action: "order", folder: event.mediaFolder, ids });
+    await saveOrder([files[1], files[0], files[2]].map((file) => file.id));
+    assert.deepEqual(await played(), [1, 0, 2], "dragged order");
+    if (orders[event.mediaFolder]) await saveOrder(orders[event.mediaFolder]);
+    for (const { id } of files) await request("/api/library", owner, { action: "delete", id });
+  }
+  // Categories made in the library: two names, an address, files and folders inside. Deleting one keeps both.
+  {
+    const library = (body, status) => request("/api/library", owner, body, status);
+    const tag = randomUUID().slice(0, 8);
+    const made = await library({ action: "add-category", name: "Merch " + tag, nameZh: "周边 " + tag }, 201);
+    assert(made.isCategory && made.segment === "merch-" + tag);
+    await library({ action: "add-category", name: "周边 " + tag }, 409);
+    await library({ action: "add-category", name: "Sponsors" }, 409);
+    await library({ action: "add-category", name: " " }, 400);
+    await library({ action: "add-category", name: "a/b" }, 400);
+    const chinese = await library({ action: "add-category", nameZh: "贴纸" + tag }, 201);
+    assert(chinese.name === "贴纸" + tag && /^[a-z0-9-]+$/.test(chinese.segment));
+    await library({ action: "delete-folder", id: chinese.id });
+    const inner = await library({ action: "add-folder", name: "Shirts " + tag, category: made.id }, 201);
+    const bulk = await library({ action: "move", ids: [shared.id, shared.id, "0".repeat(32)], folder: made.id });
+    assert.deepEqual(bulk.items.map((item) => [item.id, item.folder]), [[shared.id, made.id]]);
+    await library({ action: "move", ids: [], folder: "" }, 400);
+    await library({ action: "move", ids: [shared.id], folder: "missing" }, 400);
+    await library({ action: "move", ids: Array(101).fill(0).map((_, i) => String(i).padStart(32, "0")), folder: "" }, 400);
+    await library({ action: "delete-folder", id: made.id });
+    const after = await request("/api/library?name=" + shared.id, owner);
+    assert.equal(after.folder, "");
+    const list = (await request("/api/library", owner)).folders;
+    assert(!list.some((f) => f.id === made.id));
+    assert.equal(list.find((f) => f.id === inner.id).category, "general");
+    await library({ action: "delete-folder", id: inner.id });
+  }
   assert.equal((await move(shared.id, folder.id)).folder, folder.id);
   assert.deepEqual(await request(url), photo);
   assert.deepEqual(await request(url + "-new"), photo);
@@ -185,9 +262,47 @@ try {
       action: "save", title: "Media delete test", status: "draft", body: `<p><img src="${used.path}" alt=""></p>`,
     }, 201);
     const refused = await request("/api/library", owner, { action: "delete", id: used.id }, 409);
-    assert.deepEqual(refused, { error: "media-in-use", where: ["post:Media delete test"] });
+    assert.deepEqual(refused, { error: "media-in-use", where: ["post:Media delete test"], partners: [] });
     await request("/api/posts", owner, { action: "delete", id: post.post.id });
     await request("/api/library", owner, { action: "delete", id: used.id });
+  }
+  // A photo used only as partner logos is taken out of them (live site and drafts) and removed.
+  {
+    const put = (path, body) => fetch(base + path, {
+      method: "PUT", headers: { Authorization: "Bearer " + owner, "Content-Type": "application/json" }, body: JSON.stringify(body),
+    });
+    const logo = await request("/api/media?library=1&publish=1", owner, photo, 201);
+    const partner = (name, image) => ({ title: [name, name], body: ["", ""], image, alt: ["", ""], link: "", social: "",
+      annual: true, more: false });
+    const live = await request("/api/site", owner);
+    const original = structuredClone(live.data);
+    const data = structuredClone(live.data);
+    data.sponsors = { ...data.sponsors, partners: [partner("Logo partner", logo.path), partner("Kept partner", "/1.jpg")] };
+    delete data.sponsors.platinum;
+    delete data.sponsors.more;
+    let draft = await request("/api/draft", owner);
+    assert.equal((await put("/api/site", { version: live.version, data, revision: draft?.revision ?? null })).status, 200);
+    data.sponsors.partners.push(partner("Draft partner", logo.path));
+    assert.equal((await put("/api/draft", { version: live.version + 1, data, revision: null })).status, 200);
+    draft = await request("/api/draft", owner);
+    const removed = await request("/api/library", owner, { action: "delete", id: logo.id });
+    assert.deepEqual(removed.partners.sort(), ["Draft partner", "Logo partner"]);
+    const site = await request("/api/site", owner);
+    assert.equal(site.version, live.version + 1);
+    assert.deepEqual(site.data.sponsors.partners.map((item) => item.image), ["", "/1.jpg"]);
+    const after = await request("/api/draft", owner);
+    assert.deepEqual(after.data.sponsors.partners.map((item) => item.image), ["", "/1.jpg", ""]);
+    assert.notEqual(after.revision, draft.revision);
+    assert.equal((await put("/api/draft", { version: site.version, data, revision: draft.revision })).status, 409);
+    // A copy that still holds the deleted logo saves and publishes without it.
+    assert.equal((await put("/api/draft", { version: site.version, data, revision: after.revision })).status, 200);
+    const resaved = await request("/api/draft", owner);
+    assert.equal(resaved.data.sponsors.partners[2].image, "");
+    assert.equal((await put("/api/site", { version: site.version, data, revision: resaved.revision })).status, 200);
+    assert.equal((await request("/api/site", owner)).data.sponsors.partners[0].image, "");
+    assert.doesNotMatch(await (await fetch(base + "/en")).text(), new RegExp(logo.id));
+    const restore = await request("/api/site", owner);
+    assert.equal((await put("/api/site", { version: restore.version, data: original, revision: null })).status, 200);
   }
   console.log(
     "Media permissions, drafts, publication, URL collision, durable aliases and removal passed",

@@ -1,10 +1,41 @@
-import { adminPortal, fields as studentFields } from "./members.js";
+import { adminPortal, api, lockWarning, memberFields, memberValues } from "./members.js";
+import { passwordRules, strongPassword } from "./member-fields.js";
 
 export function editorResetLink() {
   const fragment = new URLSearchParams(location.hash.slice(1));
   if (fragment.has("reset") && fragment.has("email"))
     return { token: fragment.get("reset"), email: fragment.get("email") };
   return null;
+}
+
+const eye = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="M4 4l16 16"/></svg>`;
+
+// The step after signing up, and for anyone whose profile isn't finished yet.
+export function showProfileSetup(form, title, t, me, done) {
+  form.closest("section").classList.add("registration");
+  title.textContent = t("Complete your profile", "完善个人资料");
+  form.innerHTML = `<p>${t("Your account is ready. Tell us about yourself to start using it.", "账号已创建，请填写个人资料后开始使用。")}</p>${lockWarning(t)}
+    ${memberFields(t, me.profile)}<button class="btn">${t("Save and continue", "保存并继续")}</button><div role="alert"></div>`;
+  form.querySelector("input:not([readonly])")?.focus();
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    const submit = form.querySelector(".btn"), alert = form.querySelector('[role="alert"]');
+    if (submit.disabled) return;
+    submit.disabled = true;
+    alert.textContent = "";
+    try {
+      await api("me", { ...me.profile, ...memberValues(Object.fromEntries(new FormData(form)), me.profile) });
+      await done();
+    } catch (error) {
+      alert.textContent = {
+        profile: t("Complete all required profile fields.", "请填写必填资料。"),
+        locked: t("Some of these details were already saved and can’t be changed. Reload the page.", "部分资料已保存，无法修改，请刷新页面。"),
+        denied: t("Sign in again to continue.", "请重新登录。"),
+        limit: t("Too many attempts. Wait a minute and try again.", "尝试次数过多，请稍等一分钟再试。"),
+      }[error.message] || t("Request failed. Try again.", "请求失败，请重试。");
+      submit.disabled = false;
+    }
+  };
 }
 
 export function showEditorAuth(
@@ -25,17 +56,18 @@ export function showEditorAuth(
   }
 
   const passwordField = (label, name, attributes) =>
-    `<label>${label}<input name="${name}" type="password" required ${attributes}></label>`;
+    `<label>${label}<span class="password-field"><input name="${name}" type="password" required ${attributes}><button type="button" data-eye aria-pressed="false" aria-label="${t("Show password", "显示密码")}">${eye}</button></span></label>`;
   const newPassword =
     passwordField(
       t("New password", "新密码"),
       "password",
-      'autocomplete="new-password" minlength="12" maxlength="128"',
+      'autocomplete="new-password" maxlength="128" aria-describedby="password-rules"',
     ) +
+    `<ul class="password-rules" id="password-rules">${passwordRules.map(([, words]) => `<li>${t(...words)}</li>`).join("")}</ul>` +
     passwordField(
       t("Confirm password", "确认密码"),
       "confirmation",
-      'autocomplete="new-password" minlength="12" maxlength="128"',
+      'autocomplete="new-password" maxlength="128"',
     );
   const email = `<label>${t("Email address", "邮箱地址")}<input name="email" type="email" required maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false"></label>`;
   const pages = {
@@ -43,24 +75,21 @@ export function showEditorAuth(
       title: adminPortal
         ? t("Admin sign in", "管理员登录")
         : t("User sign in", "用户登录"),
-      fields: `<label>${adminPortal ? t("Admin email or manager username", "管理员邮箱或主管用户名") : t("Email address", "邮箱地址")}<input name="username" ${adminPortal ? "" : 'type="email"'} required maxlength="254" autocomplete="username" autocapitalize="none" spellcheck="false"></label>${passwordField(t("Password", "密码"), "password", 'autocomplete="current-password"')}`,
+      fields: `<label>${adminPortal ? t("Admin email or manager username", "管理员邮箱或主管用户名") : t("Email address", "邮箱地址")}<input name="username" ${adminPortal ? "" : 'inputmode="email"'} required maxlength="254" autocomplete="username" autocapitalize="none" spellcheck="false"></label>${passwordField(t("Password", "密码"), "password", 'autocomplete="current-password"')}`,
       button: t("Sign in", "登录"),
-      actions: `${adminPortal ? "" : `<button type="button" data-mode="signup">${external ? t("Request a user account", "申请用户账号") : t("User sign up", "用户注册")}</button>`}<button type="button" data-mode="forgot">${t("Forgot password?", "忘记密码？")}</button>`,
+      actions: `${adminPortal ? "" : `<button type="button" data-mode="signup">${external ? t("Request a user account", "申请用户账号") : t("Sign Up", "注册")}</button>`}<button type="button" data-mode="forgot">${t("Forgot password?", "忘记密码？")}</button>`,
     },
     signup: {
       title: external
         ? t("Request a user account", "申请用户账号")
-        : t("User registration", "用户注册"),
+        : t("Sign Up", "注册"),
       fields:
         (external
-          ? `<p>${t("Use a non-UF email and a 12–128 character password. Verify your email to send your application for UFCSA review. You can sign in after approval.", "请使用非佛大邮箱和 12–128 位密码。验证邮箱后，申请将提交给学生会审核。审核通过后即可登录。")}</p><p><a href="/account">${t("Have an @ufl.edu email? Use regular sign-up.", "有 @ufl.edu 邮箱？请使用常规注册。")}</a></p>` +
+          ? `<p>${t("Use a non-UF email. Verify your email to send your application for UFCSA review. You can sign in after approval.", "请使用非佛大邮箱。验证邮箱后，申请将提交给学生会审核。审核通过后即可登录。")}</p><p><a href="/account">${t("Have an @ufl.edu email? Use regular sign-up.", "有 @ufl.edu 邮箱？请使用常规注册。")}</a></p>` +
             email
-          : `<p>${t("Use your @ufl.edu email and a 12–128 character password.", "请使用 @ufl.edu 邮箱和 12–128 位密码。")}</p>` +
-            email.replace(
-              'type="email"',
-              'type="email" pattern=".+@[uU][fF][lL][.][eE][dD][uU]" placeholder="name@ufl.edu"',
-            )) +
-        studentFields(t) +
+          : `<p>${t("Use your @ufl.edu email. We’ll send it a code, then you’ll fill in your profile.", "请使用 @ufl.edu 邮箱。我们会发送验证码，验证后填写个人资料。")}</p>` +
+            email.replace('type="email"', 'type="email" placeholder="name@ufl.edu"')) +
+        (external ? lockWarning(t) + memberFields(t) : "") +
         newPassword,
       button: t("Send verification code", "发送验证码"),
     },
@@ -69,7 +98,7 @@ export function showEditorAuth(
       fields: `<p>${external ? t("Enter the code emailed to you. If you already submitted a request, wait for UFCSA to review it.", "请输入邮箱收到的验证码。如已提交申请，请等待学生会审核。") : t("Check your inbox for the UFCSA code. If you already have an account, sign in or reset your password.", "请查收 UFCSA 发来的验证码。已有账号？请登录或重置密码。")}</p><label>${t("Verification code", "验证码")}<input name="code" required maxlength="8" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false"></label>`,
       button: external
         ? t("Verify and submit request", "验证并提交申请")
-        : t("Verify and sign in", "验证并登录"),
+        : t("Verify and create account", "验证并创建账号"),
       actions: `<button type="button" data-mode="signup">${t("Start again", "重新开始")}</button>`,
     },
     forgot: {
@@ -88,9 +117,9 @@ export function showEditorAuth(
     mode === "login"
       ? ""
       : `<button type="button" data-mode="login">${t("Back to sign in", "返回登录")}</button>`;
-  form.closest("section").classList.toggle("registration", mode === "signup");
+  form.closest("section").classList.toggle("registration", external && mode === "signup");
   title.textContent = page.title;
-  form.innerHTML = `${page.fields}<button class="btn">${page.button}</button>
+  form.innerHTML = `${state.intro && ["login", "signup"].includes(mode) ? `<p class="auth-intro">${state.intro}</p>` : ""}${page.fields}<button class="btn">${page.button}</button>
     <div class="auth-links">${page.actions || ""}${back}</div>
     <div role="status"></div><div role="alert"></div>`;
   form.querySelector('[role="status"]').textContent = notice;
@@ -104,13 +133,25 @@ export function showEditorAuth(
       signup,
       reset,
       external,
+      intro: state.intro,
     });
     form.querySelector("input")?.focus();
   }
 
   for (const button of form.querySelectorAll("[data-mode]"))
     button.onclick = () => open(button.dataset.mode);
+  const reveal = (button, shown) => {
+    button.previousElementSibling.type = shown ? "text" : "password";
+    button.setAttribute("aria-pressed", String(shown));
+    button.setAttribute("aria-label", shown ? t("Hide password", "隐藏密码") : t("Show password", "显示密码"));
+  };
+  for (const button of form.querySelectorAll("[data-eye]"))
+    button.onclick = () => reveal(button, button.getAttribute("aria-pressed") !== "true");
+  const rules = form.querySelectorAll(".password-rules li");
+  if (rules.length) form.elements.password.oninput = ({ target }) =>
+    rules.forEach((rule, i) => rule.classList.toggle("is-met", passwordRules[i][0](target.value)));
 
+  form.oninput = () => { form.querySelector('[role="alert"]').textContent = ""; };
   form.onsubmit = async (event) => {
     event.preventDefault();
     const submit = event.submitter || form.querySelector("button:not([type])");
@@ -119,6 +160,19 @@ export function showEditorAuth(
     const alert = form.querySelector('[role="alert"]');
     const fields = Object.fromEntries(new FormData(form));
     const currentMode = mode;
+    status.textContent = "";
+    // Everyone signs in with a UF email, except members whose other address UFCSA approved.
+    const uf = /^[^@\s]+@ufl\.edu$/i.test((fields.username ?? fields.email ?? "").trim());
+    const useUF = t("You must use your @ufl.edu email to ", "必须使用 @ufl.edu 邮箱") + (currentMode === "signup" ? t("sign up.", "注册。") : t("log in.", "登录。"));
+    const needsUF = !adminPortal && !external && !uf;
+    if (needsUF && (currentMode === "signup" || (currentMode === "login" && !/^\S+@\S+$/.test(fields.username.trim())))) {
+      alert.textContent = useUF;
+      return form.querySelector("input").focus();
+    }
+    if ((currentMode === "signup" || currentMode === "reset") && !strongPassword(fields.password)) {
+      alert.textContent = t("Your password doesn’t meet every requirement yet.", "密码尚未满足所有要求。");
+      return form.elements.password.focus();
+    }
     if (
       (currentMode === "signup" || currentMode === "reset") &&
       fields.password !== fields.confirmation
@@ -136,6 +190,7 @@ export function showEditorAuth(
       forgot: "forgot-password",
       reset: "reset-password",
     };
+    for (const button of form.querySelectorAll("[data-eye]")) reveal(button, false);
     const payload = { ...fields, portal: adminPortal ? "admin" : "student" };
     if (currentMode === "signup") {
       delete payload.password;
@@ -179,8 +234,8 @@ export function showEditorAuth(
             "请填写必填资料。",
           ),
           password: t(
-            "Use 12–128 characters and confirm your password.",
-            "请输入密码并确认。",
+            "Use at least 12 characters with a letter and a number, and confirm your password.",
+            "密码至少 12 位，须含字母和数字，并确认两次输入一致。",
           ),
           code: t(
             "The code is incorrect or expired. Check it or start again.",
@@ -203,8 +258,9 @@ export function showEditorAuth(
             "账号邮件服务暂不可用，请联系网站管理员。",
           ),
         };
-        alert.textContent =
-          errors[result?.error] ||
+        alert.textContent = needsUF && currentMode === "login" && [401, 403].includes(response.status)
+          ? useUF + t(" If UFCSA approved your other email, check your password.", "如学联已批准您的其他邮箱，请检查密码。")
+          : errors[result?.error] ||
           (response.status === 401
             ? t(
                 "Incorrect email, username, or password.",
@@ -214,7 +270,7 @@ export function showEditorAuth(
         return;
       }
       if (currentMode === "signup") {
-        signup = fields;
+        signup = external ? memberValues(fields) : fields;
         open("verify");
       } else if (currentMode === "verify" && result?.pending) {
         open(

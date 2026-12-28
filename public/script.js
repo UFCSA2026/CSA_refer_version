@@ -8,7 +8,8 @@ import {
   sessionKey,
   adminPortal as admin,
 } from "./members.js";
-import { editorResetLink, showEditorAuth } from "./editor-auth.js";
+import { editorResetLink, showEditorAuth, showProfileSetup } from "./editor-auth.js";
+import { profileComplete } from "./member-fields.js";
 import { layoutFor, pageUrl, previewChannel, sitePages } from "./layout.js";
 import { findPage, publicRoute, searchHead } from "./search-settings.js";
 import { showSite, updateAnchor } from "./site-view.js";
@@ -26,11 +27,15 @@ const accountPage =
   admin ||
   requestPage ||
   /^\/(?:(?:en|zh)\/)?account\/?$/.test(location.pathname);
+// The Student Hub while its page is open.
+let hub;
 let lang = /^\/zh(?:\/|$)/.test(location.pathname) ||
   (accountPage && !/^\/en(?:\/|$)/.test(location.pathname) && localStorage.lang === "zh")
   ? "zh" : "en";
 let me;
 let activeTransition;
+// Muted members can't edit their profile, so an unfinished one doesn't hold them up.
+const ready = () => Boolean(me && (me.muted || profileComplete(me.profile)));
 const t = (en, zh) => (lang === "zh" ? zh : en);
 const isPreview =
   window.parent !== window &&
@@ -56,12 +61,12 @@ if (isPreview) {
       lang: message.lang,
       selected: message.selected,
       images: message.images,
+      preview: true,
       onLanguage: () => toBuilder({ type: "language" }),
     });
     if (page?.slug === "forum") {
-      const { mountForum } = await import("./forum.js");
-      const root = main.querySelector(".forum");
-      if (root) mountForum(root, message.lang, null, null);
+      const { mountHub } = await import("./hub.js");
+      mountHub(main, { lang: message.lang, me: () => null, data: message.data });
     }
     if (message.focus === "top") scrollTo(0, 0);
     else if (message.focus === "footer")
@@ -76,8 +81,12 @@ if (isPreview) {
     const link = event.target.closest("a");
     if (link) event.preventDefault();
     const cell = event.target.closest("[data-builder-section]");
-    if (cell && !event.target.closest("button,input,summary,dialog"))
-      toBuilder({ type: "select", id: cell.dataset.builderSection });
+    const item = event.target.closest("[data-builder-item]");
+    const area = event.target.closest("[data-builder-page]");
+    if (area && cell?.contains(area)) toBuilder({ type: "select", id: "page" });
+    else if (cell && !event.target.closest(item ? "dialog" : "button,input,summary,dialog"))
+      toBuilder({ type: "select", id: cell.dataset.builderSection, item: item?.dataset.builderItem, dialog: Boolean(item?.closest("button")) });
+    else if (area && !event.target.closest("button")) toBuilder({ type: "select", id: "page" });
   });
   toBuilder({ type: "ready" });
 } else {
@@ -180,9 +189,7 @@ function watchPublications(site) {
       const latest = await loadSite(false);
       if (!latest || latest.version < site.version || document.hidden) return;
       if (latest.version === site.version && JSON.stringify(latest.data) === JSON.stringify(site.data)) return;
-      if (publicRoute(location.pathname)?.slug !== route.slug) return;
-      // The Events picker restores its read-only dialog after a publication.
-      if (document.querySelector("dialog[open]:not(.month-details)")) return;
+      if (publicRoute(location.pathname)?.slug !== route.slug || document.querySelector("dialog[open]")) return;
       if (main.querySelector("input:focus, textarea:focus, .entries details[open], .ask-launcher[aria-expanded=true]")) return;
       // Navigation and language switching both hold a reference to this object.
       for (const key of Object.keys(site.data)) delete site.data[key];
@@ -214,6 +221,12 @@ function enableNavigation(data) {
     const route = publicRoute(url.pathname);
     if (url.origin !== location.origin || !route ||
         (route.slug && !sitePages.some(([key]) => key === route.slug))) return;
+
+    // Links inside the Student Hub only change what it shows.
+    if (hub?.root.isConnected && url.pathname === location.pathname && !url.searchParams.has("show")) {
+      event.intercept({ scroll: "manual", focusReset: "manual", handler: async () => hub.go(event.navigationType === "traverse") });
+      return;
+    }
 
     // Let the browser own URLs, keyboard focus, history and scroll restoration.
     event.intercept({
@@ -270,7 +283,7 @@ async function render(data, hydrate = false, site) {
   });
   if (!accountPage && !missing) {
     if (!hydrate && !post) updateSearchHead(data, page);
-    if (!isPreview) mountAskUfcsa(main, lang);
+    if (!isPreview) mountAskUfcsa(main, lang, data);
   }
   const icon = document.querySelector(".account-link");
   if (me) profileMenu(icon);
@@ -283,14 +296,23 @@ async function render(data, hydrate = false, site) {
       login();
     };
     if (page?.slug === "forum") {
-      const root = main.querySelector(".forum");
-      // Load forum data outside the view transition so the header stays responsive.
-      import("./forum.js").then(({ mountForum }) => {
-        refresh = () => mountForum(root, lang, me, login);
-        if (root.isConnected) refresh();
+      const root = main.querySelector(".hub");
+      // The page's own script does this when the server renders it.
+      if (/[?&](stall|section|thread)=/.test(location.search)) root.dataset.view = "stall";
+      const hour = new Date().toLocaleString("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" });
+      root.toggleAttribute("data-night", hour < 7 || hour > 18);
+      // Load the hub outside the view transition so the header stays responsive.
+      const mount = () => import("./hub.js").then(({ mountHub }) => {
+        if (!root.isConnected) return;
+        hub = mountHub(main, { data, lang, me: () => me, login, calendar: layoutFor(data).pages.find((item) => item.slug === "events")?.calendar });
+        refresh = () => hub.refresh();
       }).catch(() => {
-        if (root.isConnected) root.textContent = t("Unable to load the forum. Please reload.", "论坛加载失败，请刷新。");
+        if (root.isConnected) root.querySelector(".hub-stall").textContent = t("Unable to load the Student Hub. Please reload.", "学生中心加载失败，请刷新。");
       });
+      // The hub is for members. The big screen at events (?show=) needs no account.
+      delete root.dataset.locked;
+      if (isPreview || ready() || /[?&]show=/.test(location.search)) mount();
+      else lockHub(root, icon, mount);
     }
   }
   if (!accountPage) return;
@@ -315,6 +337,11 @@ async function render(data, hydrate = false, site) {
       "",
       requestPage ? { mode: "signup", external: true } : {},
     );
+    return;
+  }
+  if (!admin && !ready()) {
+    main.innerHTML = '<section class="wrap edit signin"><h2></h2><form></form></section>';
+    showProfileSetup(main.querySelector("form"), main.querySelector("h2"), t, me, () => location.reload());
     return;
   }
   if (!admin || adminProfile) {
@@ -426,27 +453,83 @@ document.addEventListener("pointerdown", (event) => {
   if (menu && !menu.contains(event.target)) menu.querySelector('[aria-expanded="true"]')?.click();
 });
 
-function studentDialog(icon, onLogin) {
+// Covers the hub, and pops up the sign-in form, until a member with a finished profile is signed in.
+function lockHub(root, icon, open) {
+  const parts = [...root.children];
+  const card = document.createElement("div");
+  card.className = "hub-lock";
+  const button = (label, style, mode) => {
+    const el = document.createElement("button");
+    el.type = "button";
+    el.className = style;
+    el.textContent = label;
+    el.onclick = () => ask(mode);
+    return el;
+  };
+  const words = () => me ? t("Complete your profile to access the Student Hub.", "请先完善个人资料，再进入学生中心。")
+    : t("Sign in or sign up to access the Student Hub.", "请登录或注册后访问学生中心。");
+  function draw() {
+    const text = document.createElement("p");
+    text.textContent = words();
+    const box = document.createElement("div");
+    box.append(text, ...(me ? [button(t("Complete profile", "完善资料"), "btn")]
+      : [button(t("Sign in", "登录"), "btn", "login"), button(t("Sign Up", "注册"), "hub-quiet", "signup")]));
+    card.replaceChildren(box);
+  }
+  const ask = (mode) => studentDialog(icon, unlock, { mode, intro: words(), onClose: draw });
+  function unlock() {
+    if (!root.isConnected) return;
+    card.remove();
+    for (const part of parts) part.inert = false;
+    delete root.dataset.locked;
+    open();
+  }
+  root.dataset.locked = "";
+  for (const part of parts) part.inert = true;
+  draw();
+  root.append(card);
+  // After the page transition, which closes any open dialog first.
+  requestAnimationFrame(() => { if (root.isConnected && !document.querySelector("dialog[open]")) ask(); });
+}
+
+function studentDialog(icon, onLogin, { mode, intro, onClose } = {}) {
   const modal = document.createElement("dialog");
   modal.className = "student-login";
   modal.setAttribute("aria-labelledby", "student-heading");
-  modal.innerHTML = `<button aria-label="${t("Close", "关闭")}">×</button><section class="edit signin"><h2 id="student-heading"></h2><form></form></section>`;
+  modal.innerHTML = `<button aria-label="${t("Close", "关闭")}">×</button><section class="edit signin"><h2 id="student-heading" tabindex="-1" autofocus></h2><form></form></section>`;
   document.body.append(modal);
   modal.querySelector("button").onclick = () => modal.close();
-  modal.onclose = () => modal.remove();
-  showEditorAuth(
-    modal.querySelector("form"),
-    modal.querySelector("h2"),
-    t,
-    async ({ token }) => {
-      sessionStorage.setItem(sessionKey, token);
-      me = await api("me");
-      modal.close();
-      profileMenu(icon).focus({ preventScroll: true });
-      onLogin?.();
-      return true;
-    },
-  );
+  modal.onclose = () => {
+    modal.remove();
+    onClose?.();
+  };
+  const form = modal.querySelector("form"), title = modal.querySelector("h2");
+  // The header changes to the account's own menu once.
+  const menu = () => {
+    if (icon.isConnected) profileMenu(icon);
+    return document.querySelector(".profile-menu button");
+  };
+  const finish = () => {
+    modal.close();
+    document.querySelector(".profile-menu")?.replaceWith(icon);
+    menu()?.focus({ preventScroll: true });
+    onLogin?.();
+  };
+  const setup = () => showProfileSetup(form, title, t, me, async () => {
+    me = await api("me");
+    finish();
+  });
+  if (me) setup();
+  else showEditorAuth(form, title, t, async ({ token }) => {
+    sessionStorage.setItem(sessionKey, token);
+    me = await api("me");
+    if (ready()) finish();
+    else {
+      menu();
+      setup();
+    }
+    return true;
+  }, "", { mode, intro });
   modal.showModal();
 }
 

@@ -152,6 +152,8 @@ async function syncOne(db, env, { kind, value, id, at }) {
     });
   }
   if (kind === "folders") return mirrorLibrary(env, "folders", await db.get("library-folders"));
+  if (kind === "media-order")
+    return mirrorLibrary(env, "order-" + (value || "unfiled"), (await db.get("media-order:" + value)) || []);
   if (kind === "placement") {
     const info = await db.get("media:" + value);
     return info && mirrorLibrary(env, value, { folder: info.folder });

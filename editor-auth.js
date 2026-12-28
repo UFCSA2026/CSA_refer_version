@@ -1,7 +1,8 @@
 import { assignMembership, changeManagement, management, defaultLimits } from "./editor-management.js";
+import { seatChanged, syncSeat } from "./editor-board.js";
 import { queueSync } from "./editor-sync.js";
 import { logActivity } from "./editor-activity.js";
-import { profileData, forumByline, publicName } from "./public/member-fields.js";
+import { profileData, forumByline, publicName, lockedFields, profileComplete, strongPassword } from "./public/member-fields.js";
 import { Buffer } from "node:buffer";
 import { scrypt, timingSafeEqual } from "node:crypto";
 import managers from "./managers.json";
@@ -72,7 +73,7 @@ async function findAccount(storage, email) {
 
 const hasPassword = (password) => typeof password === "string" && password !== "";
 const matchingPasswords = (password, confirmation) =>
-  hasPassword(password) && password.length >= 12 && password.length <= 128 && password === confirmation;
+  strongPassword(password) && password === confirmation;
 const studentEmail = (email) => validEmail(email) && email.endsWith("@ufl.edu");
 // An admin-only address outside UF does not acquire a user login automatically.
 const hasUserLogin = (email, record) => studentEmail(email) || record?.approvedExternal === true;
@@ -169,7 +170,8 @@ export async function forumMember(storage, credentials, writing) {
       await saveByline(tx, record);
       await tx.put(key, record);
     }
-    return { id: record.forumId, muted: record.muted };
+    // A muted member can't edit a profile, so an unfinished one doesn't shut them out.
+    return { id: record.forumId, muted: record.muted, ready: Boolean(record.muted) || profileComplete(record.profile) };
   });
 }
 
@@ -303,7 +305,8 @@ async function finishSignup(db, credentials, external = false) {
   const code = normalize(credentials.code);
   const { password, confirmation } = credentials;
   if (!validEmail(email) || studentEmail(email) === external) return reply({ error: "email" }, 400);
-  const profile = profileData(credentials);
+  // UF members fill in their profile right after this. An application needs it for the review.
+  const profile = external ? profileData(credentials) : {};
   if (!profile) return reply({ error: "profile" }, 400);
   if (!matchingPasswords(password, confirmation)) return reply({ error: "password" }, 400);
   if (!/^[a-f0-9]{8}$/.test(code)) return reply({ error: "code" }, 400);
@@ -510,6 +513,7 @@ async function manageMember(tx, actor, target, account, access, body) {
     if (next.membership !== body.previous) return fail("stale", 409);
     next.membership = body.board ? "board" : "member";
     if (!(await assignMembership(tx, next, body))) return fail("invalid");
+    if (seatChanged(account.record, next) && !access.publish) return fail("publish", 403);
     if (body.title !== undefined) {
       if (typeof body.title !== "string" || body.title.length > 60) return fail("invalid");
       next[isAdmin(account) ? "memberTitle" : "title"] = body.title.trim();
@@ -551,8 +555,29 @@ async function manageMember(tx, actor, target, account, access, body) {
       "Updated membership",
       target + " · " + next.membership + (body.title?.trim() ? " · " + body.title.trim() : ""),
     );
+  await syncSeat(tx, actor, target, account.record, next);
   await tx.put(account.key, next);
   await queueSync(tx, "profile", target);
+  return reply(true);
+}
+
+// Corrects details members can't change themselves. Only the fields that were sent change.
+async function correctDetails(tx, actor, target, account, changes) {
+  if (!account || !hasUserLogin(target, account.record)) return fail("denied", 403);
+  const saved = account.record.profile || {};
+  const keys = Object.keys(changes ?? {});
+  if (!keys.length || keys.some((key) => !lockedFields.includes(key))) return fail("invalid");
+  const profile = profileData({ ...saved, ...changes }, false);
+  if (!profile || keys.some((key) => key !== "chinese" && !profile[key])) return fail("profile");
+  if (account.record.forumSettings?.mode === "real" &&
+      (!publicName(profile.english) || (profile.chinese && !publicName(profile.chinese))))
+    return fail("realName");
+  const record = { ...account.record, profile };
+  await saveByline(tx, record);
+  await tx.put(account.key, record);
+  await queueSync(tx, "profile", target);
+  // The log says which details changed, not what they were.
+  await logActivity(tx, actor, "Corrected member details", target + " · " + keys.join(", "));
   return reply(true);
 }
 
@@ -655,7 +680,7 @@ export async function accountRequest(request, db, credentials, path) {
   if (privileged || path === "/api/password") {
     const membershipEdit =
       privileged &&
-      (body.action === "membership" ||
+      (["membership", "correct-details"].includes(body.action) ||
         (body.action === "member-access" && [undefined, "cancel"].includes(body.adminChange)) ||
         body.action === "cancel-setup");
     if (!membershipEdit && !(await confirm(db, user, body.current))) return fail("current", 403);
@@ -702,6 +727,7 @@ export async function accountRequest(request, db, credentials, path) {
       }
       if (body.action === "member-access" || body.action === "cancel-setup")
         return manageMember(tx, user, target, account, live, body);
+      if (body.action === "correct-details") return correctDetails(tx, user, target, account, body.profile);
       if (body.action === "membership") {
         if (!account || !hasUserLogin(target, account.record)) return fail("denied", 403);
         if (
@@ -718,6 +744,8 @@ export async function accountRequest(request, db, credentials, path) {
           [admin ? "memberTitle" : "title"]: body.title.trim(),
         };
         if (!(await assignMembership(tx, next, body))) return fail("invalid");
+        if (seatChanged(account.record, next) && !live.publish) return fail("publish", 403);
+        await syncSeat(tx, user, target, account.record, next);
         await tx.put(account.key, next);
         await queueSync(tx, "profile", target);
         await logActivity(
@@ -783,6 +811,8 @@ export async function accountRequest(request, db, credentials, path) {
       } else {
         if (!account) return fail("missing", 404);
         if (body.action === "delete") {
+          if (seatChanged(account.record, null) && !live.publish) return fail("publish", 403);
+          await syncSeat(tx, user, target, account.record, null);
           if (account.record.forumId) await tx.delete("byline:" + account.record.forumId);
           await tx.delete([account.key, "draft:" + target, "avatar:" + target, "banner:" + target]);
         } else if (body.action === "enroll") {
@@ -858,6 +888,9 @@ export async function accountRequest(request, db, credentials, path) {
       if (account.record.muted) return fail("muted", 403);
       const profile = profileData(body, credentials.portal === "student");
       if (!profile || !profile.english) return fail("profile");
+      const saved = account.record.profile || {};
+      if (credentials.portal === "student" && lockedFields.some((key) => saved[key] && saved[key] !== profile[key]))
+        return fail("locked");
       if (account.record.forumSettings?.mode === "real" &&
           (!publicName(profile.english) || (profile.chinese && !publicName(profile.chinese))))
         return fail("realName");

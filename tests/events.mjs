@@ -1,10 +1,12 @@
 // No credentials or running Worker required.
+import { siteMarkup } from "../public/site-view.js";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { calendarHtml, monthPicker } from "../public/calendar-view.js";
+import { calendarHtml } from "../public/calendar-view.js";
 import { defaultCalendar, groupEvents, namedEvent, orientationPoster, validDay } from "../public/event-calendar.js";
 import { contactLink, layoutFor, mapLink, mediaReferences, newItem, newPartner, newSponsors, partnerBackground, partnerList, upgradeSponsors } from "../public/layout.js";
-import { valid } from "../public/schema.js";
+import { partnerProblem, problemAt, valid } from "../public/schema.js";
+import { describeProblem } from "../public/schema-message.js";
 import { pageResponse, publicPage } from "../site-search.js";
 
 const seed = JSON.parse(readFileSync(new URL("../public/content.json", import.meta.url)));
@@ -56,10 +58,6 @@ const timed = ["16:30", "09:30", "12:00"].map(start => ({ ...event("2027-06-05",
 const noon = groupEvents(timed, new Date("2027-06-05T16:00:00Z"));
 assert.deepEqual(names(noon.upcoming), ["16:30"]);
 assert.deepEqual(names(noon.past), ["12:00", "09:30"]);
-const monthHtml = monthPicker({ items: timed }, "en", new Date("2027-06-05T13:00:00Z"));
-assert.equal((monthHtml.match(/data-day=/g) || []).length, 30);
-assert.equal((monthHtml.match(/data-scheduled/g) || []).length, 1);
-assert.match(monthHtml, /data-day="2027-06-05"[^>]*aria-current="date"[^>]*data-scheduled/);
 const timedHtml = calendarHtml({ items: timed }, "en", {}, new Date("2027-06-05T13:00:00Z"));
 assert.match(timedHtml, /id="next-events".*class="event-stage".*class="event-controls".*data-step="1"/s);
 assert.doesNotMatch(timedHtml.split('</section>')[0], /data-play/);
@@ -143,7 +141,6 @@ for (const path of ["/en/sponsor", "/zh/sponsor"]) {
   assert.equal((view.match(/<h1>/g) || []).length, 1);
   assert.equal((view.match(/data-tier="annual"/g) || []).length, 3);
   assert(!view.includes("partner-track"));
-  assert.match(view, /<button [^>]*data-partner="1" aria-haspopup="dialog"/);
   assert(view.includes(path.startsWith("/zh") ? "如何与我们合作" : "Ways to partner with UFCSA"));
   for (const partner of launch.partners) assert(view.includes(partner.title[+path.startsWith("/zh")]));
 }
@@ -184,7 +181,7 @@ for (const invalid of [0, 1, 5.5, 61, "5"]) {
 delete saved.items[0].hidden;
 delete saved.items[0].linkLabel;
 for (const key of Object.keys(settings)) delete saved[key];
-const order = ['id="top"', "Upcoming Events", "Gallery", "Annual Partners", "More Partners", "Become a sponsor", "Join our community", "Partner with us", "partner-stats"];
+const order = ['id="top"', "Upcoming Events", "post-feed", "event-gallery", "Annual Partners", "More Partners", "partner-stats", "data-partner-form", "Partner with us <span", 'id="join"', "Join our community", "Get involved"];
 let last = -1;
 for (const text of order) {
   const index = home.indexOf(text);
@@ -192,6 +189,66 @@ for (const text of order) {
   last = index;
 }
 assert.doesNotMatch(home, /Explore UFCSA|id="programs"/);
+// The home page has no sponsor button; the Partners page keeps its own.
+assert.doesNotMatch(home, /partner-contact|Become a sponsor/);
+assert.match(await markup("/en/sponsor"), /partner-contact[^>]*data-partner-form>Become a sponsor/);
+for (const id of ["wechat", "wechat-official", "rednote"]) assert(home.includes(`data-open="${id}"`));
+{
+  // The menu: Student Hub in the middle, Contact only reachable from links.
+  const menu = (html) => [.../<nav>(.*?)<\/nav>/s.exec(html)[1].matchAll(/href="([^"]+)".*?<(?:span|text[^>]*)>([^<]*)<\//gs)].map((link) => link.slice(1).join(" "));
+  const header = (lang, site = data) => siteMarkup(site, { lang }).header;
+  assert.deepEqual(menu(header("en")), ["/en/about About", "/en/events Events", "/en/forum Student Hub", "/en/resources Resources", "/en/sponsor Partners"]);
+  assert.deepEqual(menu(header("zh")).map((link) => link.split(" ")[1]), ["关于我们", "活动", "学生中心", "资源", "合作伙伴"]);
+  // Saved sites that kept the earlier names get the new ones; a chosen name stays.
+  const saved = structuredClone(data);
+  saved.layout.pages.find((page) => page.slug === "forum").title = ["Forum", "论坛"];
+  assert.equal(menu(header("zh", saved))[2], "/zh/forum 学生中心");
+  saved.layout.pages.find((page) => page.slug === "forum").title = ["Student Hub", "学生之家"];
+  assert.equal(menu(header("zh", saved))[2], "/zh/forum 学生中心");
+  saved.layout.pages.find((page) => page.slug === "sponsor").title = ["Friends", "朋友"];
+  assert.deepEqual(menu(header("en", saved)).filter((link) => /forum|sponsor/.test(link)), ["/en/forum Student Hub", "/en/sponsor Friends"]);
+}
+assert.match(await markup("/en/contact"), /id="join".*Email us/s);
+{
+  // Each page can have a photo behind its title; without one it looks as before.
+  const image = "/media/0123456789abcdef0123456789abcdef";
+  const site = structuredClone(data);
+  site.layout = layoutFor(site);
+  const main = (slug) => siteMarkup(site, { lang: "zh", page: layoutFor(site).pages.find((page) => page.slug === slug) }).main;
+  for (const slug of ["events", "resources", "contact", "forum"]) {
+    const page = site.layout.pages.find((item) => item.slug === slug);
+    const plain = main(slug);
+    assert(!plain.includes("has-photo"), slug);
+    page.banner = { image, alt: ["Friends", "朋友"] };
+    assert(valid(site));
+    assert(mediaReferences(site).has(image.slice(7)), "the photo is published with the site");
+    assert.match(main(slug), new RegExp(`has-photo"[^>]*>\\s*(<div class="hub-photo">)?<img src="${image}" alt="朋友"`), slug);
+    page.banner = { image: "" };
+    assert(valid(site));
+    assert.equal(main(slug), plain, slug);
+  }
+  site.layout.pages.find((item) => item.slug === "events").banner = { image: "javascript:1" };
+  assert.match(describeProblem(site, problemAt(site)), /Events.*top background: picture/);
+}
+{
+  // Older layouts move Partner with us up once. A saved order is then left alone.
+  const block = (id) => ({ id, type: "builtin", hidden: id === "join" });
+  const ids = (home) => layoutFor({ layout: { home, pages: [] } }).home.map((item) => item.id);
+  const old = ["hero", "events", "directory", "about", "join", "partners"].map(block);
+  assert.deepEqual(ids(old), ["hero", "events", "directory", "about", "partners", "join", "involve"]);
+  assert.equal(old.length, 6, "the saved layout itself isn't changed");
+  const chosen = ["hero", "involve", "join", "partners", "events", "directory", "about"].map(block);
+  assert.deepEqual(ids(chosen), chosen.map((item) => item.id));
+  const { layout } = data;
+  // Wherever a saved layout keeps it, Home shows Join our community after Partner with us, even when that is hidden.
+  data.layout = { ...layout, home: ["hero", "involve", "join", "partners", "events", "directory", "about"].map((id) => ({ id, type: "builtin", hidden: id === "partners" })) };
+  assert.match(await markup("/en"), /id="involve".*id="join".*Upcoming Events/s);
+  assert.equal((await markup("/en")).split('id="join"').length, 2);
+  data.layout = { ...layout, home: old };
+  assert(valid(data), "sites saved before the new section stay valid");
+  data.layout = layout;
+  assert(valid(data));
+}
 assert.doesNotMatch(home, /id="(about|conference|gator-games|stem-connect|interns|career-team|web-dev|sports)"/);
 assert.match(await markup("/en/resources"), /id="sports"/);
 assert.match(await markup("/en/about"), /id="about"/);
@@ -263,6 +320,45 @@ assert.match(mapLink("1 W University Ave"), /query=1%20W%20University%20Ave$/);
   assert.match(await markup("/en"), /partner-box is-dark[^>]*data-tier="more"/);
   data.sponsors.partners[2].background = "white";
 }
+// Partner types are optional tags for the dashboard; the home page doesn't change with them.
+{
+  const before = await markup("/en");
+  data.sponsors.partners[0].types = ["sponsor", "local"];
+  assert(valid(data));
+  assert.equal(await markup("/en"), before);
+  for (const types of [["sponsor", "sponsor"], ["club"], "local"]) {
+    data.sponsors.partners[0].types = types;
+    assert(!valid(data), JSON.stringify(types));
+  }
+  data.sponsors.partners[0].types = [];
+  assert(valid(data));
+  delete data.sponsors.partners[0].types;
+}
+// A failed check names the item and field to fix.
+{
+  const copy = structuredClone(data);
+  assert.equal(problemAt(copy), null);
+  copy.sponsors.partners[2].title = ["Scrolling friend", ""];
+  assert.deepEqual(problemAt(copy).path, ["sponsors", "partners", 2, "title"]);
+  assert.equal(describeProblem(copy, problemAt(copy)),
+    "Partners → “Scrolling friend” (#3 of 3): Chinese name is empty (English: “Scrolling friend”).");
+  assert.match(describeProblem(copy, problemAt(copy), "zh"), /合作伙伴 → “Scrolling friend” \(#3\/3\)：?: ?中文名称为空/);
+  copy.sponsors.partners[2].title = ["Scrolling friend", "滚动伙伴"];
+  copy.sponsors.partners[0].social = "http://example.org";
+  assert.match(describeProblem(copy, problemAt(copy)), /#1 of 3\): social media link must be a full link that starts with https:\/\/ \(now: “http:\/\/example.org”\)/);
+  assert.deepEqual(partnerProblem(copy.sponsors.partners[0]).path, ["social"]);
+  copy.sponsors.partners[0].social = "";
+  copy.sponsors.partners[0].ribbon = true;
+  assert.equal(problemAt(copy).reason, "unknown");
+  assert.match(describeProblem(copy, problemAt(copy)), /doesn't know \(“ribbon”\)/);
+  delete copy.sponsors.partners[0].ribbon;
+  copy.sponsors.email = "nope";
+  assert.match(describeProblem(copy, problemAt(copy)), /^Sponsors & partners: partnership contact email “nope” isn't a valid address/);
+  copy.sponsors.email = "partners@example.org";
+  const events = copy.layout.pages.find((page) => page.slug === "events");
+  events.calendar.items[0].title = ["", "中文"];
+  assert.match(describeProblem(copy, problemAt(copy)), /^Page “Events” → Event calendar → “中文” \(\d{4}-\d\d-\d\d\): English event title is empty/);
+}
 for (const bad of [{ social: "http://example.org" }, { annual: "yes" }, { title: ["", ""] }]) {
   const copy = structuredClone(data);
   Object.assign(copy.sponsors.partners[0], bad);
@@ -278,8 +374,13 @@ assert.doesNotMatch(await markup("/en/resources"), /partner-track/);
 data.sponsors.partners[0].link = "javascript:alert(1)";
 assert(!valid(data));
 data.sponsors.partners[0].link = "";
+// A partner may have no logo (its name is shown instead), but not a bad one.
 data.sponsors.partners[0].image = "";
+assert(valid(data));
+assert.match(await markup("/en/sponsor"), /data-partner="0"[^>]*><span class="partner-logo"><span class="partner-wordmark">Community &amp; friends/);
+data.sponsors.partners[0].image = "javascript:alert(1)";
 assert(!valid(data));
+data.sponsors.partners[0].image = "";
 
 // A saved gallery list picks the events and their order, up to 10, and the wheel has 10 segments.
 {
@@ -324,6 +425,12 @@ assert(!valid(data));
   const page = site.layout.pages.find((entry) => entry.slug === "events");
   page.calendar = { ...page.calendar, items: [{ ...item, wheelPhoto: photo("") }] };
   assert(valid(site), "empty wheel picture is valid");
+  page.calendar.items[0].coverCrop = { zoom: 1.4, x: -.2, y: .1 };
+  assert(valid(site), "a crop of the whole picture is valid");
+  assert.equal(cover(page.calendar.items[0])?.[1], "object-fit:contain;scale:1.4;translate:-20% 10%");
+  page.calendar.items[0].coverCrop = { zoom: 1.4, x: -.2 };
+  assert(!valid(site), "an incomplete crop is rejected");
+  page.calendar.items[0].coverCrop = [20, 40, 150];
   page.calendar.items[0].wheelPhoto = photo("javascript:alert(1)");
   assert(!valid(site), "unsafe wheel picture is rejected");
   console.log("Wheel picture and crop passed.");

@@ -1,6 +1,6 @@
 import { pageUrl } from "./layout.js";
 
-export function showNewStudentPreview(lang) {
+export function showNewStudentPreview(lang, { inGuide = false } = {}) {
   const t = (en, zh) => lang === "zh" ? zh : en;
   const dialog = document.createElement("dialog");
   dialog.className = "check-in-preview";
@@ -126,8 +126,11 @@ export function showNewStudentPreview(lang) {
       <div class="check-in-actions">
         <a class="btn" href="${pageUrl(lang, { slug: "events" })}">${t("Explore Events", "查看近期活动")}</a>
         <a class="check-in-back" href="${pageUrl(lang, { slug: "resources" })}">${t("Student Resources", "新生资源")}</a>
-        <a class="check-in-back" href="/first-week?lang=${lang}">${t("First Week at UF", "新生第一周指南")}</a>
+        ${inGuide
+          ? `<button type="button" class="check-in-back" data-return-guide>${t("Back to checklist", "返回清单")}</button>`
+          : `<a class="check-in-back" href="/first-week?lang=${lang}">${t("First Week at UF", "新生第一周指南")}</a>`}
       </div>`;
+    if (inGuide) body.querySelector("[data-return-guide]").onclick = () => dialog.close();
     if (already) body.querySelector("p").textContent = t("This email is already checked in. You can still view the groups below.", "这个邮箱已完成报到。你仍然可以查看下方群入口。");
     title.focus();
   }

@@ -1,13 +1,14 @@
 import { askUfcsa } from "./ask-ufcsa.js";
 import { localizedPost } from "./public/post-language.js";
 import { forum, prepareForum } from "./forum.js";
+import { hub, prepareHub } from "./hub.js";
 import { posts, preparePosts } from "./posts.js";
 import { postRequestLimit } from "./public/post-policy.js";
 import { queueSync, initializeSync, runSync, syncStatus } from "./editor-sync.js";
-import { logActivity, sectionsChanged } from "./editor-activity.js";
+import { logActivity } from "./editor-activity.js";
 import { DurableObject } from "cloudflare:workers";
 import model from "./public/content.json";
-import { valid } from "./public/schema.js";
+import { problemAt, valid } from "./public/schema.js";
 import { mediaId, mediaSizeLimit, videoSizeLimit, siteSizeLimit } from "./public/layout.js";
 import {
   accountRequest,
@@ -17,10 +18,13 @@ import {
   reply,
   sessionCredentials,
 } from "./editor-auth.js";
-import { mediaLibrary, resolveMedia, publishImages, serveMedia, storeMedia, ensureEventFolders, withEventMedia } from "./editor-media.js";
+import { mediaLibrary, resolveMedia, publishImages, serveMedia, storeMedia, ensureEventFolders, withEventMedia, dropDeletedPartnerLogos } from "./editor-media.js";
 
-import { enqueue, copyPending, backups, historyPage, validSnapshotId } from "./editor-backups.js";
-import { excludedPage, pageResponse, publicPage, robots, sitemap } from "./site-search.js";
+import { boardRequest } from "./editor-board.js";
+import { commitSite, enqueue, copyPending, backups, historyPage, validSnapshotId } from "./editor-backups.js";
+import { partnerMessage } from "./partner-message.js";
+import { siteTexts } from "./public/site-content.js";
+import { excludedPage, pageResponse, publicPage, robots, sitemap, stripEditorStyles } from "./site-search.js";
 
 export class SiteEditor extends DurableObject {
   // Only the Worker can call these RPCs. The archive is a separate SQLite database.
@@ -103,6 +107,15 @@ export class SiteEditor extends DurableObject {
         return this.forumReady;
       });
     }
+    if (path === "/api/hub") {
+      return hub(request, db, this.env.DB, () => {
+        this.hubReady ??= prepareHub(this.env.DB, db).catch((error) => {
+          this.hubReady = null;
+          throw error;
+        });
+        return this.hubReady;
+      });
+    }
     if (path === "/api/posts" || path.startsWith("/api/posts/")) {
       return posts(request, db, this.env.DB, () => {
         this.postsReady ??= preparePosts(this.env.DB).catch((error) => {
@@ -111,6 +124,10 @@ export class SiteEditor extends DurableObject {
         });
         return this.postsReady;
       });
+    }
+    if (path === "/api/partner-message") {
+      const site = (await db.get("site")) ?? { data: model };
+      return partnerMessage(request, db, this.env, site.data);
     }
     if (path === "/api/library") {
       const credentials = await sessionCredentials(request);
@@ -179,6 +196,10 @@ export class SiteEditor extends DurableObject {
       const auth = await sessionCredentials(request);
       return auth ? accountRequest(request, db, auth, path) : reply(null, 401);
     }
+    if (path === "/api/board") {
+      const auth = await sessionCredentials(request);
+      return auth ? boardRequest(request, db, auth) : reply(null, 401);
+    }
     if (path === "/api/draft" || path === "/api/backups" || path === "/api/activity") {
       const auth = await sessionCredentials(request);
       return auth ? backups(request, db, this.archive, auth) : reply(null, 401);
@@ -214,7 +235,8 @@ export class SiteEditor extends DurableObject {
       if (snapshot && !access.admins) return reply(null, 403);
       const version = payload?.version;
       const data = snapshot ? snapshot.data : payload?.data;
-      if (!valid(data)) return reply(null, 400);
+      // Say where the data is invalid, so the editor can name the field to fix.
+      if (!valid(data)) return reply({ error: "invalid", problem: problemAt(data) }, 400);
       const previous = (await tx.get("site")) ?? { version: 0, data: model };
       if (previous.version !== version) return reply(null, 409);
       // Restores append a publication without consuming any editor's draft.
@@ -223,26 +245,11 @@ export class SiteEditor extends DurableObject {
         if ((draft?.revision ?? null) !== (payload.revision ?? null)) return reply(null, 409);
       }
       if (!(await ensureEventFolders(tx, data, false, Boolean(snapshot)))) return reply({ error: "event-folder" }, 400);
+      await dropDeletedPartnerLogos(tx, data);
       if (!(await publishImages(tx, data, credentials.user)))
         return reply({ error: "image-unavailable" }, 400);
-      if (!(await tx.get("archive-started"))) {
-        await enqueue(tx, (await tx.get("site")) ?? { version: 0, data: model });
-        await tx.put("archive-started", true);
-      }
-      const site = { version: version + 1, data };
-      await initializeSync(tx, previous);
-      await queueSync(tx, "site", site);
       if (!snapshot) await queueSync(tx, "draft", credentials.user);
-      await tx.put("site", site);
-      const changes = sectionsChanged(previous.data, data);
-      if (snapshot) changes.unshift("Restored v" + snapshot.version);
-      await enqueue(tx, { ...site, actor: credentials.user, changes });
-      await logActivity(
-        tx,
-        credentials.user,
-        "Published v" + site.version,
-        changes.join(", ") || "No changes",
-      );
+      await commitSite(tx, previous, data, credentials.user, snapshot ? ["Restored v" + snapshot.version] : []);
       if (!snapshot) await tx.delete("draft:" + credentials.user);
       return reply({ version: version + 1, data });
     });
@@ -263,8 +270,7 @@ async function postPage(request, env, slug) {
   headers.set("Cache-Control", "no-cache");
   if (!post) headers.set("X-Robots-Tag", "noindex");
   if (request.method === "HEAD") return new Response(null, { status: post ? 200 : 404, headers });
-  let html = await template.text();
-  html = html.replace(/    <link rel="stylesheet" href="\/(?:admin-builder|media-library)\.css" \/>\n/g, "");
+  let html = stripEditorStyles(await template.text());
   if (post) {
     const lang = new URL(request.url).pathname.startsWith("/zh/") ? "zh" : "en";
     post = localizedPost(post, lang);
@@ -279,6 +285,27 @@ async function postPage(request, env, slug) {
   </head>`);
   }
   return new Response(html, { status: post ? 200 : 404, headers });
+}
+
+// The first-week guide, with the checklist and wording from the website editor.
+async function guidePage(request, env, published) {
+  const page = await env.ASSETS.fetch(new Request(new URL("/first-week", request.url), { method: request.method }));
+  if (request.method === "HEAD" || !page.ok || !page.headers.get("content-type")?.includes("text/html")) return page;
+  try {
+    const { data } = await published();
+    const { email, instagram, cards, texts = {} } = data;
+    const content = { email, instagram, ...(cards?.firstWeek && { cards: { firstWeek: cards.firstWeek } }),
+      texts: Object.fromEntries(Object.entries(texts).filter(([key]) => siteTexts[key]?.[0] === "guide")) };
+    const headers = new Headers(page.headers);
+    for (const name of ["Content-Length", "Content-Encoding", "ETag", "Last-Modified"]) headers.delete(name);
+    headers.set("Cache-Control", "no-cache");
+    const json = JSON.stringify(content).replaceAll("<", "\\u003c");
+    return new Response((await page.text()).replace("</head>", () => `<script type="application/json" id="guide-content">${json}</script></head>`), { headers });
+  } catch (error) {
+    // Without the content, the page shows the checklist it comes with.
+    console.error("First-week guide content failed:", error.message);
+    return env.ASSETS.fetch(request);
+  }
 }
 
 export default {
@@ -310,6 +337,7 @@ export default {
       if (pathname === "/robots.txt") return robots(request, searchOrigin);
       const article = /^\/(?:(en|zh)\/)?posts\/([a-z0-9-]{1,80})\/?$/.exec(pathname);
       if (article) return postPage(request, env, article[2]);
+      if (pathname === "/first-week") return guidePage(request, env, published);
       const excluded = excludedPage(pathname) || url.searchParams.has("builder-preview");
       const route = excluded ? null : publicPage(pathname);
       if (!route)
@@ -327,7 +355,7 @@ export default {
     if (request.method === "POST" || request.method === "PUT") {
       const size = Number(request.headers.get("content-length") ?? -1);
       const limit =
-        pathname === "/api/forum" ? 20000 : pathname === "/api/posts" ? postRequestLimit : pathname === "/api/me"
+        pathname === "/api/forum" || pathname === "/api/partner-message" ? 20000 : pathname === "/api/posts" ? postRequestLimit : pathname === "/api/hub" ? 120000 : pathname === "/api/me"
           ? 230000
           : pathname === "/api/media"
             ? request.headers.get("content-type")?.startsWith("video/")
@@ -340,13 +368,14 @@ export default {
     }
     if (
       request.method === "POST" &&
-      (isAuthRoute(pathname) || ["/api/password", "/api/management", "/api/accounts", "/api/me", "/api/forum"].includes(pathname))
+      (isAuthRoute(pathname) || ["/api/password", "/api/management", "/api/accounts", "/api/board", "/api/me", "/api/forum", "/api/hub", "/api/partner-message"].includes(pathname))
     ) {
       if (request.headers.get("content-type")?.split(";")[0].trim() !== "application/json")
         return reply(null, 415);
       const ip = request.headers.get("CF-Connecting-IP") || "local";
       const { success } = await env.AUTH_LIMIT.limit({
-        key: (pathname === "/api/forum" ? "forum:" : isAuthRoute(pathname) ? "ip:" : "management:") + ip,
+        // A whole event may vote from one campus address, so the hub counts each account there by itself.
+        key: (pathname === "/api/hub" ? "hub:" + (request.headers.get("authorization") || "").split(".").slice(0, -1).join(".").slice(0, 280) + ":" : pathname === "/api/forum" ? "forum:" : pathname === "/api/partner-message" ? "partner:" : isAuthRoute(pathname) ? "ip:" : "management:") + ip,
       });
       if (!success) return reply({ error: "limit" }, 429);
     }

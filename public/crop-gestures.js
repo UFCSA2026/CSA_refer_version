@@ -4,6 +4,7 @@ export function nextZoom(current, factor) {
   return Number.isFinite(zoom) && zoom > 0 && Number.isFinite(1 / zoom) ? zoom : current;
 }
 
+// A crop is [origin x, origin y, zoom, move x, move y], in percent of the frame.
 export function zoomCoverCrop(crop, factor, x = .5, y = .5) {
   const [originX, originY, zoom, offsetX = 0, offsetY = 0] = crop;
   const next = nextZoom(zoom, factor);
@@ -18,7 +19,8 @@ export function moveCoverCrop(crop, x, y) {
   return [originX, originY, zoom, offsetX + x, offsetY + y];
 }
 
-export function bindCoverCrop(surface, read, change) {
+// `frame` is what the percentages are measured by, when it is smaller than the surface people drag on.
+export function bindCoverCrop(surface, read, change, frame = surface) {
   const pointers = new Map();
   let gesture;
   function geometry() {
@@ -27,7 +29,7 @@ export function bindCoverCrop(surface, read, change) {
       distance: Math.hypot(second.x - first.x, second.y - first.y) };
   }
   function begin() {
-    gesture = pointers.size ? { ...geometry(), crop: [...read()], bounds: surface.getBoundingClientRect() } : null;
+    gesture = pointers.size ? { ...geometry(), crop: [...read()], bounds: frame.getBoundingClientRect() } : null;
     surface.classList.toggle("is-dragging", pointers.size > 0);
   }
   function zoom(factor, x = .5, y = .5) {
@@ -56,7 +58,7 @@ export function bindCoverCrop(surface, read, change) {
   };
   surface.addEventListener("wheel", event => {
     event.preventDefault();
-    const bounds = surface.getBoundingClientRect();
+    const bounds = frame.getBoundingClientRect();
     const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? bounds.height : 1);
     zoom(Math.exp(-Math.max(-200, Math.min(200, delta)) * .003),
       (event.clientX - bounds.left) / bounds.width, (event.clientY - bounds.top) / bounds.height);

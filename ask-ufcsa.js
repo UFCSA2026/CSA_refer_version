@@ -1,3 +1,4 @@
+import { aboutText } from "./public/organization-page.js";
 import { groupEvents, schedule, eventTime } from "./public/event-calendar.js";
 import { layoutFor, pageUrl } from "./public/layout.js";
 
@@ -24,7 +25,7 @@ export function sourcesFor(data, lang, now) {
   for (const page of layout.pages) add(page, "Website navigation / 网站导航");
   const page = (slug) => layout.pages.find((entry) => entry.slug === slug);
   const visible = (id) => layout.home.some((block) => block.id === id && !block.hidden);
-  if (visible("about")) add(page("about"), copy(data.about?.body, index));
+  if (visible("about")) add(page("about"), aboutText(data, index).full);
   if (visible("join")) add(page("contact"), copy(data.join?.body, index));
   add(page("contact"), "Official contact email: " + text(data.email));
   const events = page("events");
@@ -75,7 +76,7 @@ function directAnswer(data, question, lang) {
   if (org && !eventTopic &&
       /是什么|做什么|做些什么|介绍|了解|^关于|\b(?:what is|what's|tell me about|what does .+ do|what (?:uf\s*csa|csa|the chinese student association) does|learn about|about)\b/.test(q) &&
       !intent.time.test(q) && !intent.place.test(q)) {
-    return respond(visible("about") && copy(data.about?.body, index), "about");
+    return respond(visible("about") && aboutText(data, index).summary, "about");
   }
 
   const { calendar } = page("events");

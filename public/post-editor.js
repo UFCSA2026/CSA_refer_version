@@ -33,11 +33,12 @@ async function request(path, payload) {
   return result;
 }
 
-async function uploadImage(blob, t) {
+// `folder` is the media library folder the picture is filed in.
+export async function uploadImage(blob, t, folder = "") {
   const reviewed = await reviewImage(blob, { t });
   const file = reviewed.type === "image/gif" && reviewed.size <= mediaSizeLimit ? reviewed :
     await optimizeImage(reviewed, { review: false });
-  const response = await fetch("/api/media?library=1&publish=0", {
+  const response = await fetch("/api/media?library=1&publish=0&folder=" + folder, {
     method: "POST",
     headers: { ...auth(), "Content-Type": file.type },
     body: file,
@@ -52,7 +53,7 @@ async function uploadImage(blob, t) {
 const privateMedia = new Map();
 const blobPaths = new Map();
 const mediaPattern = /\/media\/([0-9a-f]{32})(?![0-9a-f])/g;
-function displayUrl(id) {
+export function displayUrl(id) {
   if (!privateMedia.has(id)) privateMedia.set(id, fetch("/api/media/" + id, { headers: auth() })
     .then((response) => (response.ok ? response.blob() : null))
     .then((blob) => {
@@ -659,7 +660,7 @@ export function mountPosts(panel, { access, t, lang }) {
       if (!file) return;
       state.textContent = t("Uploading cover…", "正在上传封面…");
       try {
-        field("cover").value = await uploadImage(file, t);
+        field("cover").value = await uploadImage(file, t, "post-covers");
         coverPreview();
         markDirty();
       } catch (error) {

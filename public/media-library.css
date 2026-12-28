@@ -553,6 +553,114 @@ dialog.media-edit {
   background: #ffffff2b;
 }
 
+/* Dragging files into order */
+.media-order-hint {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--sub);
+  font-size: 14px;
+}
+.is-sortable .media-thumb {
+  cursor: grab;
+  user-select: none;
+}
+.media-grip {
+  position: absolute;
+  z-index: 2;
+  bottom: 8px;
+  left: 8px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: #ffffffe6;
+  box-shadow: 0 1px 5px #09285a40;
+  color: #113769;
+  font-size: 20px;
+  line-height: 1;
+  cursor: grab;
+  touch-action: none;
+}
+.media-grip:hover,
+.media-grip:focus-visible {
+  background: #113769;
+  color: #fff;
+}
+.media-card.is-moving {
+  opacity: .35;
+  outline: 2px dashed #175b9b;
+}
+.media-ghost {
+  position: fixed;
+  z-index: 200;
+  pointer-events: none;
+  box-shadow: 0 14px 34px #09285a4d;
+  opacity: .95;
+}
+
+/* Selecting several files */
+.is-picking .media-card {
+  cursor: pointer;
+}
+.is-picking .media-card:has(.media-pick:checked) {
+  border-color: #175b9b;
+  box-shadow: 0 0 0 2px #175b9b;
+}
+.media-pick {
+  position: absolute;
+  z-index: 2;
+  top: 8px;
+  right: 8px;
+  width: 26px;
+  height: 26px;
+  margin: 0;
+  accent-color: #175b9b;
+  cursor: pointer;
+}
+.is-picking .media-thumb :is(video, .media-preview-button) {
+  pointer-events: none;
+}
+.media-bulk {
+  position: sticky;
+  z-index: 5;
+  bottom: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 10px 14px;
+  border: 1px solid #8aa6cc;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 8px 24px #09285a2e;
+}
+.media-bulk strong {
+  margin-right: auto;
+  font-size: 15px;
+}
+.media-bulk button:disabled {
+  opacity: .5;
+  cursor: default;
+}
+.media-bulk .media-bulk-delete {
+  border-color: #e3b4b9;
+  color: #9e2733;
+}
+.media-bulk .media-bulk-delete:hover:enabled {
+  border-color: #9e2733;
+  background: #fff0f1;
+}
+.media-message ul {
+  margin: 6px 0 0;
+  padding-left: 20px;
+  overflow-wrap: anywhere;
+}
+.media-edit [hidden] {
+  display: none;
+}
+
 /* Empty states */
 .media-empty {
   grid-column: 1 / -1;

@@ -100,10 +100,16 @@ export function eventTime(item, zh) {
   return (zh ? "美东时间 " : "") + format(start) + (validTime(end) ? "–" + format(end) : "") + (zh ? "" : " ET");
 }
 
+export const ufTimeZone = "America/New_York";
 const ufClock = new Intl.DateTimeFormat("en-US", {
-  timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit",
+  timeZone: ufTimeZone, year: "numeric", month: "2-digit", day: "2-digit",
   hour: "2-digit", minute: "2-digit", hourCycle: "h23",
 });
+
+export function ufLocalMinute(instant) {
+  const parts = Object.fromEntries(ufClock.formatToParts(instant).map(({ type, value }) => [type, value]));
+  return [parts.year, parts.month, parts.day].join("-") + "T" + parts.hour + ":" + parts.minute;
+}
 
 // The gallery holds up to this many events; the wheel always has this many segments.
 export const galleryLimit = 10;
@@ -124,9 +130,8 @@ export function galleryEvents(calendar, now = new Date()) {
 }
 
 export function groupEvents(items, now = new Date(), includeDrafts = false) {
-  const parts = Object.fromEntries(ufClock.formatToParts(now).map(({ type, value }) => [type, value]));
-  const today = [parts.year, parts.month, parts.day].join("-");
-  const current = today + "T" + parts.hour + ":" + parts.minute;
+  const current = ufLocalMinute(now);
+  const today = current.slice(0, 10);
   const upcoming = [], past = [], keys = new Map();
   for (const item of items) {
     if (!validDay(item.day) || (!includeDrafts && (item.hidden || !namedEvent(item)))) continue;
@@ -158,15 +163,38 @@ export function eventTerm(day, t) {
   return t(`Fall ${year} (Aug–Dec)`, `${year} 年秋季（8–12 月）`);
 }
 
-export function validCoverCrop(value) {
-  return Array.isArray(value) && [3, 5].includes(value.length) && value.every((part, index) =>
-    Number.isFinite(part) && (index === 2 ? part > 0 && Number.isFinite(1 / part) :
-      index > 2 || (part >= 0 && part <= 100)));
-}
+// The part of a picture in the gallery circle, measured from the whole picture: { zoom, x, y }.
+// At zoom 1 the whole picture fits the circle's square; x and y move it, as parts of the circle's width.
+// Older sites saved [x%, y%, zoom%, move x%, move y%] of the picture's middle square.
+const olderCrop = (value) => Array.isArray(value) && [3, 5].includes(value.length) && value.every((part, index) =>
+  Number.isFinite(part) && (index === 2 ? part > 0 && Number.isFinite(1 / part) :
+    index > 2 || (part >= 0 && part <= 100)));
+export const validCoverCrop = (value) => olderCrop(value) || (Boolean(value) && typeof value === "object" && !Array.isArray(value) &&
+  Object.keys(value).sort().join() === "x,y,zoom" && Object.values(value).every(Number.isFinite) && value.zoom > 0 && Number.isFinite(1 / value.zoom));
 
 export function galleryCropStyle(crop) {
   const value = validCoverCrop(crop) ? crop : [50, 50, 100];
+  if (!Array.isArray(value)) return `object-fit:contain;scale:${value.zoom};translate:${value.x * 100}% ${value.y * 100}%`;
   const [x, y, zoom, offsetX, offsetY] = value;
   return `object-position:${x}% ${y}%;transform-origin:${x}% ${y}%;scale:${zoom / 100}` +
     (value.length === 5 ? `;translate:${offsetX}% ${offsetY}%` : "");
+}
+
+// `ratio` is the picture's width divided by its height.
+const fitted = (ratio) => [Math.min(1, ratio), Math.min(1, 1 / ratio)];
+export const fillCrop = (ratio) => ({ zoom: Math.max(ratio, 1 / ratio), x: 0, y: 0 });
+// The whole picture, corners included, inside the circle.
+export const wholeCrop = (ratio) => ({ zoom: 1 / Math.hypot(...fitted(ratio)), x: 0, y: 0 });
+// The same view as an older crop, or the picture filling the circle when nothing is saved.
+export function pictureCrop(crop, ratio) {
+  if (!validCoverCrop(crop)) return fillCrop(ratio);
+  if (!Array.isArray(crop)) return { ...crop };
+  const [originX, originY, zoom, offsetX = 0, offsetY = 0] = crop.map((part) => part / 100);
+  const fill = fillCrop(ratio).zoom;
+  const center = (origin, side, offset) => {
+    const size = side * fill;
+    return origin + zoom * ((1 - size) * origin + size / 2 - origin) + offset - .5;
+  };
+  const [width, height] = fitted(ratio);
+  return { zoom: zoom * fill, x: center(originX, width, offsetX), y: center(originY, height, offsetY) };
 }

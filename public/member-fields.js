@@ -46,6 +46,18 @@ export function profileData(value, required = true) {
   return result;
 }
 
+// Everyone fills these in after signing up, and before using the Student Hub.
+export const profileComplete = (profile) => ["english", "degree", "year", "major", "gender"].every((key) => profile?.[key]?.trim());
+// Members can't change these once they are saved. A Chinese name left blank can still be added.
+export const lockedFields = ["english", "chinese", "gender", "year", "degree"];
+
+export const passwordRules = [
+  [(password) => password.length >= 12 && password.length <= 128, ["At least 12 characters", "至少 12 个字符"]],
+  [(password) => /\p{L}/u.test(password), ["At least one letter", "至少一个字母"]],
+  [(password) => /\d/.test(password), ["At least one number", "至少一个数字"]],
+];
+export const strongPassword = (password) => typeof password === "string" && passwordRules.every(([passes]) => passes(password));
+
 // Only these display values may appear beside a public post.
 const classNames = new Map([
   ["Undergrad", ["undergrad", "本"]],

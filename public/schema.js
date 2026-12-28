@@ -1,6 +1,8 @@
-import { bundledPhotos, homeSections, mediaId, partnerLimit, sectionTemplates } from "./layout.js";
+import { bundledPhotos, homeSections, mediaId, partnerLimit, partnerTypes, sectionTemplates } from "./layout.js";
 import { galleryLimit, validCoverCrop, validDay, validTime, validInterval } from "./event-calendar.js";
+import { aboutLimits, boardPositions } from "./organization-page.js";
 import { resourceGroups } from "./resource-groups.js";
+import { cardDefaults, cardLists, siteTexts, validLink } from "./site-content.js";
 import { searchDescriptionLimit, searchTitleLimit } from "./search-settings.js";
 
 const isRecord = (value) => value && typeof value === "object" && !Array.isArray(value);
@@ -24,10 +26,25 @@ function image(value, optional = true) {
   return bundledPhotos.includes(value) || Boolean(mediaId(value)) || https(value, optional);
 }
 
+// While problemAt runs, each check that fails notes where, from the inside out,
+// so the editor can name the exact item and field instead of a general message.
+let trail = null;
+const note = (step) => {
+  trail?.push(step);
+  return false;
+};
+
 function fields(value, shape, optional = {}) {
-  if (!isRecord(value) || !Object.keys(value).every((key) => Object.hasOwn(shape, key) || Object.hasOwn(optional, key))) return false;
-  return Object.entries(shape).every(([key, check]) => Object.hasOwn(value, key) && check(value[key])) &&
-    Object.entries(optional).every(([key, check]) => !Object.hasOwn(value, key) || check(value[key]));
+  if (!isRecord(value)) return note({ reason: "type" });
+  const extra = Object.keys(value).find((key) => !Object.hasOwn(shape, key) && !Object.hasOwn(optional, key));
+  if (extra !== undefined) return note({ key: extra, reason: "unknown" });
+  for (const [key, check] of Object.entries(shape)) {
+    if (!Object.hasOwn(value, key)) return note({ key, reason: "missing" });
+    if (!check(value[key])) return note({ key });
+  }
+  for (const [key, check] of Object.entries(optional))
+    if (Object.hasOwn(value, key) && !check(value[key])) return note({ key });
+  return true;
 }
 
 const optionalPair = (value) => pair(value, false);
@@ -42,22 +59,30 @@ const homePage = (value) => fields(value, { title: pair }, {
 });
 const optionalLink = (value) => https(value, true);
 const noBlank = (value) => text(value) && value.trim() !== "";
-const arrayOf = (value, max, check) => Array.isArray(value) && value.length <= max && value.every(check);
+function arrayOf(value, max, check) {
+  if (!Array.isArray(value)) return note({ reason: "type" });
+  if (value.length > max) return note({ reason: "too-many", max });
+  const index = value.findIndex((item) => !check(item));
+  return index < 0 || note({ key: index });
+}
 const photo = { image, alt: optionalPair };
 const feature = (value) => fields(value, { title: pair, body: pair }, photo);
-const directoryItem = (value) => fields(value, { title: pair, body: optionalPair, link: optionalLink }, {
+const directoryItem = (value) => fields(value, { title: pair, body: optionalPair, link: validLink }, {
   ...photo, group: (key) => typeof key === "string" && Object.hasOwn(resourceGroups, key),
 });
 const sponsor = value => fields(value, {
   title: pair, body: optionalPair, image: source => image(source, false), alt: optionalPair, link: optionalLink,
 });
 const partner = value => fields(value, {
-  title: pair, body: optionalPair, image: source => image(source, false), alt: optionalPair,
+  // The logo is optional: without one the partner's name is shown in its box.
+  title: pair, body: optionalPair, image: source => image(source, true), alt: optionalPair,
   link: optionalLink, social: optionalLink, annual: bool, more: bool,
 }, {
   contact: (value) => typeof value === "string" && value.length <= 200,
   address: (value) => typeof value === "string" && value.length <= 300,
   background: (value) => value === "white" || value === "black",
+  types: (value) => Array.isArray(value) && value.length <= partnerTypes.length && new Set(value).size === value.length &&
+    value.every((type) => partnerTypes.some(([key]) => key === type)),
 });
 const sponsors = value => fields(value, {}, {
   partners: items => arrayOf(items, partnerLimit, partner),
@@ -68,9 +93,24 @@ const sponsors = value => fields(value, {}, {
   visibility: pair, community: pair, events: pair,
   email: email => email === "" || (text(email) && /^[\w.+-]+@[\w.-]+\.[a-z]+$/i.test(email)),
 });
+const line = (max) => (value) => typeof value === "string" && value.length <= max;
+const aboutItems = (list) => (items) => arrayOf(items, aboutLimits[list], (value) => fields(value, { title: pair, body: optionalPair, ...photo },
+  { when: optionalPair, details: optionalPair, link: optionalLink }));
+const aboutPage = (value) => fields(value, {
+  title: pair, ...photo,
+  milestones: (items) => arrayOf(items, aboutLimits.milestones, (entry) => fields(entry, { year: line(20), body: optionalPair })),
+  storyTitle: pair, story: optionalPair, quote: optionalPair,
+  boardTitle: pair,
+  board: (items) => arrayOf(items, aboutLimits.board, (entry) => fields(entry, { title: pair, name: line(100), ...photo }, { position: (key) => Object.hasOwn(boardPositions, key) })),
+  departmentsTitle: pair,
+  departments: (items) => arrayOf(items, aboutLimits.departments, (entry) => fields(entry, { title: pair, body: optionalPair }, photo)),
+  clubsTitle: pair, clubsBody: optionalPair, clubs: aboutItems("clubs"),
+  eventsTitle: pair, eventsBody: optionalPair,
+  majorTitle: pair, major: aboutItems("major"), otherTitle: pair, other: aboutItems("other"),
+}, { lead: optionalPair, clubsAction: pair });
 const eventFields = { title: pair, body: optionalPair, date: optionalPair, image, link: optionalLink };
 const event = (value) => fields(value, eventFields, { alt: optionalPair });
-const resource = (value) => fields(value, { title: pair, body: optionalPair, link: optionalLink });
+const resource = (value) => fields(value, { title: pair, body: optionalPair, link: validLink });
 const galleryPhoto = (value) => fields(value, { image: (source) => image(source, false), alt: optionalPair, caption: optionalPair });
 const uuid = value => typeof value === "string" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value);
 const calendarEvent = (value) => fields(value, {
@@ -85,10 +125,28 @@ const calendar = (value) => fields(value, {
   gallery: (list) => Array.isArray(list) && list.length <= galleryLimit && list.every(uuid) && new Set(list).size === list.length,
 });
 
+// Cards, buttons and labels changed from the wording they come with.
+const cardLink = (value) => fields(value, { title: pair, link: validLink });
+function cardList(key, { fields: has, max, fixed, ids }) {
+  const count = fixed && cardDefaults({}, key).length;
+  const shape = { title: pair };
+  if (has.icon) shape.icon = (name) => Object.hasOwn(has.icon, name);
+  if (has.link) shape.link = validLink;
+  if (has.links) shape.links = (links) => arrayOf(links, has.links, cardLink);
+  if (ids) shape.id = (id) => typeof id === "string" && /^[a-z0-9-]{1,40}$/.test(id);
+  // The pictures these cards come with aren't in the media library.
+  if (has.image) shape.image = (value) => image(value) || cardDefaults({}, key).some((item) => item.image === value);
+  const more = { ...(has.body && { body: optionalPair }), ...(has.action && { action: optionalPair }), ...(has.image && { alt: optionalPair }) };
+  return (items) => arrayOf(items, count || max, (item) => fields(item, shape, more)) &&
+    (!fixed || items.length === count || note({ reason: "type" })) && (!ids || unique(items, "id"));
+}
+const cards = (value) => fields(value, {}, Object.fromEntries(Object.entries(cardLists).map(([key, list]) => [key, cardList(key, list)])));
+const texts = (value) => fields(value, {}, Object.fromEntries(Object.keys(siteTexts).map((key) => [key, optionalPair])));
+
 function section(value, home) {
   if (!isRecord(value)) return false;
   if (value.type === "builtin") {
-    const customTitle = ["events", "directory"].includes(value.id) ? { title: pair } : {};
+    const customTitle = ["events", "directory", "involve"].includes(value.id) ? { title: pair } : {};
     if (value.id === "directory") customTitle.suborgs = directoryItem;
     if (value.id === "partners") customTitle.counts = values => Array.isArray(values) && values.length === 3 &&
       values.every(n => Number.isSafeInteger(n) && n >= 0 && n <= 99999);
@@ -107,7 +165,7 @@ function section(value, home) {
     body: optionalPair,
   };
   switch (value.type) {
-    case "story": return fields(value, { ...base, ...photo, link: optionalLink, linkLabel: optionalPair });
+    case "story": return fields(value, { ...base, ...photo, link: validLink, linkLabel: optionalPair });
     case "events": return fields(value, { ...base, items: (items) => arrayOf(items, 60, event) });
     case "gallery": return fields(value, { ...base, items: (items) => arrayOf(items, 40, galleryPhoto) });
     case "resources": return fields(value, { ...base, items: (items) => arrayOf(items, 60, resource) });
@@ -116,7 +174,7 @@ function section(value, home) {
 }
 
 function unique(values, key) {
-  return new Set(values.map((value) => value[key])).size === values.length;
+  return new Set(values.map((value) => value[key])).size === values.length || note({ reason: "duplicate", field: key });
 }
 
 function layout(value) {
@@ -126,10 +184,12 @@ function layout(value) {
     title: pair,
     nav: bool,
     sections: (sections) => arrayOf(sections, 24, (block) => section(block, false)) && unique(sections, "id"),
-  }, { search, ...(item?.slug === "events" && { calendar }) });
+  }, { search, banner: (value) => fields(value, {}, photo), ...(item?.slug === "events" && { calendar }) });
   return fields(value, {
     home: (blocks) => arrayOf(blocks, 32, (block) => section(block, true)) && unique(blocks, "id") &&
-      Object.keys(homeSections).every((id) => blocks.some((block) => block.id === id && block.type === "builtin")),
+      // Sites saved before the Get involved section don't have it yet; layoutFor adds it.
+      Object.keys(homeSections).every((id) => id === "involve" || blocks.some((block) => block.id === id && block.type === "builtin") ||
+        note({ reason: "missing-section", section: id })),
     pages: (pages) => arrayOf(pages, 24, page) && unique(pages, "id") && unique(pages, "slug"),
   });
 }
@@ -145,5 +205,21 @@ export function valid(data) {
     instagram: https,
     directory: (value) => isRecord(value) && Object.keys(value).length <= 80 &&
       Object.entries(value).every(([id, entry]) => slug(id) && directoryItem(entry)),
-  }, { layout, homePage, sponsors, rednote: optionalLink, links: https });
+  }, { layout, homePage, sponsors, aboutPage, cards, texts, rednote: optionalLink, links: https });
 }
+
+// Where data fails validation, or null when it is valid. The path runs from the top,
+// such as ["sponsors", "partners", 3, "title"]; the last step may carry a reason.
+export function problemAt(data, check = valid) {
+  trail = [];
+  try {
+    if (check(data)) return null;
+    const steps = trail.reverse();
+    return { path: steps.filter((step) => step.key !== undefined).map((step) => step.key),
+      ...steps.findLast((step) => step.reason) };
+  } finally {
+    trail = null;
+  }
+}
+// One partner on its own, for marking cards in the Partners list.
+export const partnerProblem = (item) => problemAt(item, partner);

@@ -134,10 +134,9 @@ function knownPosts() {
 }
 const feedCards = (items, lang) => items.map((post) => `<div role="listitem">${postCard(post, lang)}</div>`).join("");
 
-export function postFeedHtml(lang, items = knownPosts()) {
-  const zh = lang === "zh";
+export function postFeedHtml(lang, items = knownPosts(), title = lang === "zh" ? "最新文章" : "Posts") {
   return `<section class="post-feed" aria-labelledby="post-feed-title"${items?.length ? "" : " hidden"}>
-    <div class="wrap post-feed-heading"><h2 id="post-feed-title">${zh ? "最新文章" : "Posts"}</h2></div>
+    <div class="wrap post-feed-heading"><h2 id="post-feed-title">${esc(title)}</h2></div>
     <div class="post-feed-row" role="list">${items?.length ? feedCards(items, lang) : ""}</div>
   </section>`;
 }
