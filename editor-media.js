@@ -2,7 +2,7 @@ import { eventPictures, namedEvent } from "./public/event-calendar.js";
 import { stageVideo, serveVideo } from "./editor-video.js";
 import { queueSync } from "./editor-sync.js";
 import { logActivity } from "./editor-activity.js";
-import { mediaId, mediaReferences, mediaSizeLimit, upgradeSponsors } from "./public/layout.js";
+import { mediaId, mediaReferences, mediaShelves, mediaSizeLimit, upgradeSponsors } from "./public/layout.js";
 import { reply, checkSession } from "./editor-auth.js";
 
 function imageType(bytes) {
@@ -52,10 +52,16 @@ async function setSlug(tx, id, info, slug) {
 const starterFolders = [
   { id: "events", name: "Events" },
   { id: "board", name: "Board" },
-  { id: "sponsors", name: "Sponsors" },
 ];
+const isShelf = (id) => mediaShelves.some(([shelf]) => shelf === id);
+// The saved folders, plus the ones that every library has.
 async function folders(db) {
-  return (await db.get("library-folders")) ?? starterFolders;
+  const list = (await db.get("library-folders")) ?? starterFolders;
+  return [
+    ...list.map((folder) => isShelf(folder.id) ? { ...folder, category: folder.id } : folder),
+    ...mediaShelves.filter(([id]) => !list.some((folder) => folder.id === id))
+      .map(([id, [name]]) => ({ id, name, category: id })),
+  ];
 }
 async function validFolder(db, id) {
   return id === "" || (await folders(db)).some((f) => f.id === id && !f.isCategory);
@@ -97,12 +103,12 @@ export async function mediaLibrary(db, request, credentials, env) {
     return db.transaction(async (tx) => {
       if (!(await checkSession(tx, credentials))?.upload) return reply(null, 403);
       const list = await folders(tx);
-      const reserved = ["all files", "unfiled", "全部文件", "未归档", "活动", "理事会", "赞助商"];
+      const reserved = ["all files", "unfiled", "全部文件", "未归档", "活动", "理事会", ...mediaShelves.flatMap(([, names]) => names.map((label) => label.toLowerCase()))];
       if (reserved.includes(name.toLowerCase()) || list.some((f) => f.name.toLowerCase() === name.toLowerCase()))
         return reply({ error: "taken" }, 409);
       const isCategory = body.action === "add-category";
       const category = body.category || "general";
-      if (!isCategory && !["general", "events", "board"].includes(category) &&
+      if (!isCategory && !["general", "events", "board"].includes(category) && !isShelf(category) &&
           !list.some(item => item.id === category && item.isCategory)) return reply(null, 400);
       const folder = { id: crypto.randomUUID(), name, ...(isCategory ? { isCategory } : { category }) };
       if (!isCategory && category === "events") folder.segment = uniqueSegment(list, folderSegment(name, folder.id));
@@ -115,6 +121,7 @@ export async function mediaLibrary(db, request, credentials, env) {
   if (body?.action === "delete-folder") {
     return db.transaction(async tx => {
       if (!(await checkSession(tx, credentials))?.upload) return reply(null, 403);
+      if (isShelf(body.id)) return reply(null, 400);
       const list = await folders(tx);
       const folder = list.find(item => item.id === body.id && !item.isCategory);
       if (!folder) return reply(null, 404);

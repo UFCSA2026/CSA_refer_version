@@ -170,6 +170,15 @@ export const partnerTypes = [
   ["organization", ["Organizations", "组织机构"], ["Student groups, schools and associations", "学生组织、学校与协会"]],
   ["local", ["Local Partners", "本地伙伴"], ["Gainesville shops and businesses", "盖恩斯维尔本地商家"]],
 ];
+// Media library categories that hold files directly, as well as folders. The id is the
+// category's folder, its address (#library/sponsors) and the start of its files' URLs.
+export const mediaShelves = [
+  ["organizations", ["Organizations", "组织机构"]],
+  ["sponsors", ["Sponsors", "赞助商"]],
+  ["event-posters", ["Event Posters", "活动海报"]],
+];
+export const mediaShelf = (folder) =>
+  mediaShelves.find(([id]) => id === (folder?.category || folder?.id))?.[0] || "";
 // The colour behind a partner's logo: "white" or "black". The AUIA logo was always shown on dark.
 export const partnerBackground = (item) =>
   item.background === "black" || (!item.background && item.image === "/auia.png") ? "black" : "white";

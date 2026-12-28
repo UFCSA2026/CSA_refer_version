@@ -67,6 +67,17 @@ try {
       (f) => f.id === folder.id,
     ),
   );
+  // Organizations, Sponsors and Event Posters are in every library. They hold files and folders, and stay.
+  const shelves = ["organizations", "sponsors", "event-posters"];
+  for (const id of shelves) {
+    assert.equal((await request("/api/library", owner)).folders.filter((f) => f.id === id && f.category === id).length, 1);
+    await request("/api/library", owner, { action: "delete-folder", id }, 400);
+    const inner = await request("/api/library", owner, { action: "add-folder", name: id + " " + randomUUID().slice(0, 8), category: id }, 201);
+    assert.equal(inner.category, id);
+    await request("/api/library", owner, { action: "delete-folder", id: inner.id });
+  }
+  for (const taken of ["event posters", "活动海报", "组织机构"])
+    await request("/api/library", owner, { action: "add-folder", name: taken }, 409);
   await account("update", "editor", true, false);
   editor = await login(email, pw);
   await request(post + "&publish=1", editor, photo, 403);
@@ -106,6 +117,7 @@ try {
   assert.deepEqual(await request(direct.url), photo);
   const move = (id, folder) =>
     request("/api/library", owner, { action: "move", id, folder });
+  for (const id of shelves) assert.equal((await move(shared.id, id)).folder, id);
   assert.equal((await move(shared.id, folder.id)).folder, folder.id);
   assert.deepEqual(await request(url), photo);
   assert.deepEqual(await request(url + "-new"), photo);

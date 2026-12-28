@@ -785,7 +785,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
           ...(event ? [node("p", "search-help", t("Visitors see the rest after they click the event.", "访客点击活动后会看到以下内容。")),
             bilingual(item, "when", t("Time and place (optional)", "时间地点（可选）")), bilingual(item, "details", t("Details", "详细介绍"), true),
             field(t("Link (optional)", "链接（可选）"), item.link, (value) => { item.link = value.trim(); }, { type: "url", placeholder: "https://" })] : []),
-          photoField(item)]);
+          photoField(item, false, undefined, () => key === "clubs" ? "organizations" : "")]);
     }
 
     function list(key, label, make, controls) {
@@ -1162,7 +1162,9 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       const shade = node("div", "builder-partner-shades");
       shade.setAttribute("role", "radiogroup");
       shade.setAttribute("aria-label", t("Box background", "背景颜色"));
-      const logoField = photoField(editing);
+      // Uploaded logos are filed by partner type.
+      const logoField = photoField(editing, false, undefined, () =>
+        editing.types?.includes("organization") && !editing.types.includes("sponsor") ? "organizations" : "sponsors");
       const paint = () => {
         logoField.classList.toggle("is-dark", editing.background === "black");
         for (const option of shade.children) option.setAttribute("aria-checked", String(option.dataset.shade === editing.background));
@@ -1801,7 +1803,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
               const { crop, show } = wheelCrop(entry);
               const posterField = photoField(entry.poster, grouped, source => {
                 show(entry.wheelPhoto?.image ? wheelSource(entry) : source);
-              });
+              }, () => "event-posters");
               poster.append(node("legend", "", t("Poster", "活动海报")), posterField, crop);
               if (grouped) {
                 const media = node("section", "builder-event-section builder-event-media");
@@ -1961,7 +1963,8 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     return field("Link URL (optional)", item.link, (value) => { item.link = value.trim(); }, { type: "url" });
   }
 
-  function photoField(item, compact = false, previewChanged) {
+  // `shelf` names the media library category that uploads are filed under.
+  function photoField(item, compact = false, previewChanged, shelf = () => "") {
     const group = node("div", "builder-photo");
     const preview = node("img", "builder-photo-preview");
     preview.alt = "";
@@ -2071,7 +2074,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       note.textContent = "Uploading…";
       try {
         const converted = await optimizeImage(file, { t });
-        const response = await fetch("/api/media", {
+        const response = await fetch("/api/media?folder=" + shelf(), {
           method: "POST",
           headers: { ...auth, "Content-Type": converted.type },
           body: converted,

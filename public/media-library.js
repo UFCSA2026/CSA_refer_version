@@ -1,5 +1,5 @@
 import { eventTerm } from "./event-calendar.js";
-import { videoSizeLimit } from "./layout.js";
+import { mediaShelf, mediaShelves, videoSizeLimit } from "./layout.js";
 import { api, auth } from "./members.js";
 import { optimizeImage } from "./photo-upload.js";
 
@@ -185,6 +185,18 @@ function editMedia(row, access, t, onSave, video, folders, current) {
   slug.maxLength = 240;
   slug.required = !batch;
   slug.value = row?.slug || "";
+  // Files in Organizations, Sponsors and Event Posters get a URL that starts with the category.
+  let route = "";
+  const setRoute = () => {
+    const shelf = mediaShelf(folders.find((folder) => folder.id === destination?.value));
+    const next = shelf ? shelf + "/" : "";
+    if (slug.value.startsWith(route)) slug.value = next + slug.value.slice(route.length);
+    route = next;
+  };
+  if (destination) {
+    destination.onchange = setRoute;
+    setRoute();
+  }
   slug.oninput = () => {
     slug.value = slug.value.toLowerCase().replace(/ /g, "-");
   };
@@ -241,12 +253,12 @@ function editMedia(row, access, t, onSave, video, folders, current) {
     previewURL = URL.createObjectURL(picked);
     preview.src = previewURL;
     slug.value =
-      picked.name
+      route + (picked.name
         .replace(/\.[^.]+$/, "")
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "-")
         .slice(0, 80)
-        .replace(/^-|-$/g, "") || "photo-" + Date.now();
+        .replace(/^-|-$/g, "") || "photo-" + Date.now());
     status.textContent = "";
     if (!video) {
       preparing = true;
@@ -406,9 +418,23 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
   const categories = [
     { id: "events", name: t("Events", "活动"), icon: "📅", note: t("Photos and videos, one folder per event", "按活动分文件夹的图片和视频") },
     { id: "board", name: t("Board", "理事会"), icon: "👥", note: t("Board and member photos", "理事会与成员照片") },
-    { id: "general", name: t("Others", "其他"), icon: "🗂️", note: t("Logos, sponsors and everything else", "标志、赞助商及其他文件") },
+    { id: "general", name: t("Others", "其他"), icon: "🗂️", note: t("Everything else", "其他所有文件") },
   ];
+  const shelfCards = {
+    organizations: ["🏛️", t("Student groups, schools and associations", "学生组织、学校与协会")],
+    sponsors: ["🤝", t("Sponsor and partner logos", "赞助商与合作伙伴标志")],
+    "event-posters": ["🎨", t("Posters for events", "活动宣传海报")],
+  };
+  categories.splice(2, 0, ...mediaShelves.map(([id, name]) =>
+    ({ id, name: t(...name), icon: shelfCards[id][0], note: shelfCards[id][1], shelf: true })));
+  // These categories open straight to their files; the others open to their folders.
+  const openCategory = (item) => {
+    category = item.id;
+    chooseFolder(item.shelf ? item.id : null);
+  };
+  const atShelf = () => Boolean(category) && current === category && mediaShelves.some(([id]) => id === category);
   const categoryOf = (folder) => {
+    if (mediaShelf(folder)) return mediaShelf(folder);
     const parent = folder.category || (folder.id === "board" ? "board" : "general");
     return ["events", "board"].includes(parent) ? parent : "general";
   };
@@ -421,7 +447,7 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
     if (!hashKey || !location.hash.startsWith(hashKey)) return;
     const parts = [hashKey];
     if (category) parts.push(category);
-    if (category && current !== null) parts.push(current || "unfiled");
+    if (category && current !== null && !atShelf()) parts.push(current || "unfiled");
     if (eventType) parts.push(eventType === "image" ? "images" : "videos");
     history.replaceState(null, "", location.pathname + location.search + parts.join("/"));
   }
@@ -430,6 +456,7 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
     const [, cat, folder, type] = location.hash.split("/");
     if (!categories.some((item) => item.id === cat)) return;
     category = cat;
+    if (categories.some((item) => item.id === cat && item.shelf)) current = cat;
     if (folder === undefined) return;
     const id = folder === "unfiled" ? "" : folder;
     if (id && !folderList().some((item) => item.id === id && categoryOf(item) === cat)) return;
@@ -451,8 +478,8 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
     trail.hidden = !category;
     const steps = [{ label: t("Media Library", "媒体库"), go: () => { category = null; chooseFolder(null); } }];
     const cat = categories.find((item) => item.id === category);
-    if (cat) steps.push({ label: cat.name, go: () => chooseFolder(null) });
-    if (cat && current !== null) steps.push({
+    if (cat) steps.push({ label: cat.name, go: () => openCategory(cat) });
+    if (cat && current !== null && !atShelf()) steps.push({
       label: folders.find((folder) => folder.id === current)?.name || t("Unfiled", "未归档"),
       go: () => chooseFolder(current),
     });
@@ -492,15 +519,16 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
           const inside = folderList().filter((folder) => categoryOf(folder) === item.id);
           let files = inside.reduce((sum, folder) => sum + (counts.get(folder.id) || 0), 0);
           if (item.id === "general") files += counts.get("") || 0;
+          const inner = inside.filter((folder) => folder.id !== item.id || !item.shelf).length;
           card(cards, {
             name: item.name, icon: item.icon,
-            meta: [item.note, plural(inside.length, "1 folder", "folders", "个文件夹") + " · " + fileCount(files)],
-            onClick: () => { category = item.id; chooseFolder(null); },
+            meta: [item.note, (item.shelf && !inner ? "" : plural(inner, "1 folder", "folders", "个文件夹") + " · ") + fileCount(files)],
+            onClick: () => openCategory(item),
           });
         }
         return;
       }
-      if (current !== null) {
+      if (current !== null && !atShelf()) {
         if (category === "events" && !eventType) {
           const cards = el(bar, "div", "media-folder-cards is-types");
           const inFolder = [...rows.values()].filter((row) => row.folder === current);
@@ -515,7 +543,7 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
         return;
       }
     }
-    const options = folderList().filter((folder) => select || categoryOf(folder) === category);
+    const options = folderList().filter((folder) => select || (categoryOf(folder) === category && !(atShelf() && folder.id === category)));
     if (select || category === "general") options.unshift({ id: "", name: t("Unfiled", "未归档") });
     if (select) options.unshift({ id: "all", name: t("All files", "全部文件") });
 
@@ -560,7 +588,7 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
     }
 
     if (!options.length) {
-      emptyNote(bar, t("No folders yet", "还没有文件夹"),
+      if (!atShelf()) emptyNote(bar, t("No folders yet", "还没有文件夹"),
         access.upload ? t("Choose “+ Add folder” to make one.", "点击“+ 添加文件夹”新建一个。") : "");
       return;
     }
@@ -736,11 +764,11 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
     drawFolders();
     const browsing = !select && (current === null || (category === "events" && !eventType));
     toolbar.hidden = grid.hidden = browsing;
-    bar.hidden = !select && !browsing && current !== null;
+    bar.hidden = !select && !browsing && !(atShelf() && bar.childElementCount);
     saveLocation();
     uploadButton.hidden = browsing || eventType === "video";
     if (videoUpload) videoUpload.hidden = browsing || eventType === "image";
-    add.hidden = !select && (current !== null || !category);
+    add.hidden = !select && ((current !== null && !atShelf()) || !category);
     add.textContent = !category && !select ? "+ " + t("Add category", "添加分类") : "+ " + t("Add folder", "添加文件夹");
     if (browsing) {
       status.textContent = "";
@@ -904,7 +932,7 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
             {
               events: t("Legacy event files", "旧活动文件"),
               board: t("Board", "理事会"),
-              sponsors: t("Sponsors", "赞助商"),
+              ...Object.fromEntries(mediaShelves.map(([id, name]) => [id, t(...name)])),
             }[folder.id] || folder.name,
         }));
       for (const row of result.items)
