@@ -23,6 +23,7 @@ import { mediaLibrary, resolveMedia, publishImages, serveMedia, storeMedia, ensu
 import { boardRequest } from "./editor-board.js";
 import { commitSite, enqueue, copyPending, backups, historyPage, validSnapshotId } from "./editor-backups.js";
 import { partnerMessage } from "./partner-message.js";
+import { siteTexts } from "./public/site-content.js";
 import { excludedPage, pageResponse, publicPage, robots, sitemap, stripEditorStyles } from "./site-search.js";
 
 export class SiteEditor extends DurableObject {
@@ -286,6 +287,27 @@ async function postPage(request, env, slug) {
   return new Response(html, { status: post ? 200 : 404, headers });
 }
 
+// The first-week guide, with the checklist and wording from the website editor.
+async function guidePage(request, env, published) {
+  const page = await env.ASSETS.fetch(new Request(new URL("/first-week", request.url), { method: request.method }));
+  if (request.method === "HEAD" || !page.ok || !page.headers.get("content-type")?.includes("text/html")) return page;
+  try {
+    const { data } = await published();
+    const { email, instagram, cards, texts = {} } = data;
+    const content = { email, instagram, ...(cards?.firstWeek && { cards: { firstWeek: cards.firstWeek } }),
+      texts: Object.fromEntries(Object.entries(texts).filter(([key]) => siteTexts[key]?.[0] === "guide")) };
+    const headers = new Headers(page.headers);
+    for (const name of ["Content-Length", "Content-Encoding", "ETag", "Last-Modified"]) headers.delete(name);
+    headers.set("Cache-Control", "no-cache");
+    const json = JSON.stringify(content).replaceAll("<", "\\u003c");
+    return new Response((await page.text()).replace("</head>", () => `<script type="application/json" id="guide-content">${json}</script></head>`), { headers });
+  } catch (error) {
+    // Without the content, the page shows the checklist it comes with.
+    console.error("First-week guide content failed:", error.message);
+    return env.ASSETS.fetch(request);
+  }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -315,6 +337,7 @@ export default {
       if (pathname === "/robots.txt") return robots(request, searchOrigin);
       const article = /^\/(?:(en|zh)\/)?posts\/([a-z0-9-]{1,80})\/?$/.exec(pathname);
       if (article) return postPage(request, env, article[2]);
+      if (pathname === "/first-week") return guidePage(request, env, published);
       const excluded = excludedPage(pathname) || url.searchParams.has("builder-preview");
       const route = excluded ? null : publicPage(pathname);
       if (!route)

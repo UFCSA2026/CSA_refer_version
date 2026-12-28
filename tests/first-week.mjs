@@ -15,7 +15,7 @@ for (const [i, lang] of ["en", "zh"].entries()) {
   const path = "/first-week?lang=" + lang;
   const home = await read("/" + lang, /text\/html/);
   assert.ok(home.includes(`class="guide-shortcut" href="${path}"`), "Missing homepage link for " + lang);
-  assert.match(home, /data-check-in-preview/);
+  assert.match(home, /data-open="check-in"/);
   assert.ok(home.includes(`href="/${lang}/events"`) && home.includes(`href="/${lang}/about"`));
   const resources = await read("/" + lang + "/resources", /text\/html/);
   const main = resources.split("<main>")[1]?.split("</main>")[0];
@@ -26,7 +26,7 @@ for (const [i, lang] of ["en", "zh"].entries()) {
     assert.match(link[2], /^https:\/\/[a-z]+\.ufl\.edu\//);
     assert.ok(shortcuts.includes(`href="${link[2]}"`) && shortcuts.includes(link[i]), link[i]);
   }
-  assert.match(main, /<details id="mentor-mentee">/);
+  assert.match(main, /<details id="mentor-mentee"/);
   const guide = await read(path, /text\/html/);
   assert.match(guide, /<ul id="tasks">/);
   assert.match(guide, /<progress id="progress"/);

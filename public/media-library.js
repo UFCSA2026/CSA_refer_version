@@ -34,7 +34,7 @@ function modal(title, t) {
   return dialog;
 }
 
-export function confirmDeletion(title, message, t) {
+export function confirmDeletion(title, message, t, label = t("Delete", "删除")) {
   const dialog = el(document.body, "dialog", "media-delete-dialog");
   dialog.setAttribute("aria-label", title);
   el(dialog, "h2", "", title);
@@ -42,7 +42,7 @@ export function confirmDeletion(title, message, t) {
   const controls = el(dialog, "div", "media-delete-actions");
   const cancel = action(controls, t("Cancel", "取消"), () => dialog.close());
   cancel.autofocus = true;
-  action(controls, t("Delete", "删除"), () => dialog.close("delete"), "media-delete-confirm");
+  action(controls, label, () => dialog.close("delete"), "media-delete-confirm");
   return new Promise(resolve => {
     dialog.addEventListener("close", () => {
       const confirmed = dialog.returnValue === "delete";

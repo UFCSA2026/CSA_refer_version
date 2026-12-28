@@ -1,3 +1,4 @@
+import { cardLists, siteTexts } from "./site-content.js";
 import { homeSections, partnerList, sectionTemplates } from "./layout.js";
 
 // Turns a problemAt result into a sentence that names the item and field to fix,
@@ -26,6 +27,7 @@ const fieldNames = {
   day: ["date", "日期"],
   start: ["start time", "开始时间"],
   end: ["end time", "结束时间"],
+  icon: ["icon", "图标"],
   slug: ["web address", "网址"],
   linkLabel: ["link text", "链接文字"],
   deadline: ["deadline", "截止日期"],
@@ -85,6 +87,17 @@ export function describeProblem(data, problem, lang = "en") {
         const index = step();
         place.push(pick(lists[list]) + ` #${index + 1} ` + quote(pick(node?.title)));
       }
+    } else if (key === "cards") {
+      step();
+      const list = cardLists[path[i]];
+      if (list) { step(); place.push(pick(list.name)); }
+      if (typeof path[i] === "number") {
+        const index = step();
+        place.push(pick(list.item) + ` #${index + 1} ` + quote(pick(node?.title)));
+      }
+    } else if (key === "texts") {
+      step();
+      place.push(t("Buttons & labels", "按钮与标签") + (siteTexts[path[i]] ? " → " + pick(siteTexts[path[i]][1]) : ""));
     } else if (key === "sponsors") {
       step();
       place.push(t("Sponsors & partners", "合作伙伴"));
@@ -140,6 +153,8 @@ export function describeProblem(data, problem, lang = "en") {
     else if (empty[0]) issue = t(`English ${label} is empty (Chinese: “${value[1]}”).`, `英文${label}为空（中文：“${value[1]}”）。`);
     else if (empty[1]) issue = t(`Chinese ${label} is empty (English: “${value[0]}”).`, `中文${label}为空（英文：“${value[0]}”）。`);
     else issue = t(`${label} isn't valid.`, `${label}无效。`);
+  } else if (field === "link" && (path[0] === "cards" || path[0] === "directory")) {
+    issue = t(`the link “${String(value ?? "")}” can't be used. Choose a page from the list or enter a full address that starts with https://.`, `链接“${String(value ?? "")}”无法使用。请从列表中选择页面，或输入以 https:// 开头的完整网址。`);
   } else if (linkFields.has(field) || (typeof value === "string" && /^[a-z]+:/i.test(value))) {
     issue = t(`${label} must be a full link that starts with https:// (now: “${String(value ?? "")}”).`, `${label}必须是以 https:// 开头的完整链接（当前：“${String(value ?? "")}”）。`);
   } else if (field === "image") {

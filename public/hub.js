@@ -3,13 +3,14 @@ import { groupEvents, schedule, ufLocalMinute } from "./event-calendar.js";
 import { boards, cuisines, heartsEachMonth, itemLimits, postLimits, resultPolicies, say } from "./hub-fields.js";
 import { art } from "./hub-art.js";
 import { ridge } from "./hub-campus.js";
-import { hubUrl, stalls, stallUrl } from "./hub-page.js";
+import { hubUrl, placesOf, stallUrl } from "./hub-page.js";
 import { busy, dayText, el, errorText, field, minuteText, read, send, showError, shuffled, timeText } from "./hub-ui.js";
 
 // `me` returns the signed-in student, if any. Without `login` this is a preview in the editor: nothing is loaded.
-export function mountHub(main, { lang, me, login, calendar }) {
+export function mountHub(main, { lang, me, login, calendar, data }) {
   const root = main.querySelector(".hub");
   if (!root) return null;
+  const stalls = placesOf(data);
   const zh = lang === "zh", t = (en, cn) => zh ? cn : en, tr = (pair) => say(pair, zh);
   const panel = root.querySelector(".hub-stall"), tiles = [...root.querySelectorAll(".hub-place")];
   const params = () => new URLSearchParams(location.search);

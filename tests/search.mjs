@@ -40,15 +40,15 @@ for (const page of pages) {
     if (page.slug === "contact") assert(html.includes('href="https://xhslink.com/m/ADQYRMaSw54"'));
     const footer = html.split("<footer>")[1].split("</footer>")[0];
     for (const [id, label] of [
-      ["wechat-open", i ? "微信" : "WeChat"],
+      ["wechat", i ? "微信" : "WeChat"],
       ["wechat-official", i ? "微信公众号" : "WeChat Official Account"],
-      ["rednotes-open", i ? "小红书" : "RedNote"],
+      ["rednote", i ? "小红书" : "RedNote"],
     ]) {
-      const button = footer.split(`id="${id}"`)[1].split("</button>")[0];
-      assert.match(button, /aria-haspopup="dialog"[^>]*>\s*<svg/);
+      const button = footer.split(`data-open="${id}"`)[1].split("</button>")[0];
+      assert.match(button, /^>\s*<svg/);
       assert.equal(button.split("</svg>")[1].trim(), label);
     }
-    assert.match(footer, /class="footer-instagram" href="https:\/\/www\.instagram\.com\/ufcsa\?[^"]+" target="_blank" rel="noopener noreferrer"[^>]*>\s*<svg/);
+    assert.match(footer, /class="footer-instagram"[^>]* href="https:\/\/www\.instagram\.com\/ufcsa\?[^"]+" target="_blank" rel="noopener noreferrer"[^>]*>\s*<svg/);
     assert(html.includes('class="brand"') && html.includes("<footer><div"));
   }
 }

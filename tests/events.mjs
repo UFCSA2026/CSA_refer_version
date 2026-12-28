@@ -192,7 +192,7 @@ assert.doesNotMatch(home, /Explore UFCSA|id="programs"/);
 // The home page has no sponsor button; the Partners page keeps its own.
 assert.doesNotMatch(home, /partner-contact|Become a sponsor/);
 assert.match(await markup("/en/sponsor"), /partner-contact[^>]*data-partner-form>Become a sponsor/);
-for (const id of ["wechat-open", "wechat-official", "rednotes-open"]) assert(home.includes(`data-social="${id}"`));
+for (const id of ["wechat", "wechat-official", "rednote"]) assert(home.includes(`data-open="${id}"`));
 {
   // The menu: Student Hub in the middle, Contact only reachable from links.
   const menu = (html) => [.../<nav>(.*?)<\/nav>/s.exec(html)[1].matchAll(/href="([^"]+)".*?<(?:span|text[^>]*)>([^<]*)<\//gs)].map((link) => link.slice(1).join(" "));
@@ -222,7 +222,7 @@ assert.match(await markup("/en/contact"), /id="join".*Email us/s);
     page.banner = { image, alt: ["Friends", "朋友"] };
     assert(valid(site));
     assert(mediaReferences(site).has(image.slice(7)), "the photo is published with the site");
-    assert.match(main(slug), new RegExp(`has-photo" data-builder-page>\\s*(<div class="hub-photo">)?<img src="${image}" alt="朋友"`), slug);
+    assert.match(main(slug), new RegExp(`has-photo"[^>]*>\\s*(<div class="hub-photo">)?<img src="${image}" alt="朋友"`), slug);
     page.banner = { image: "" };
     assert(valid(site));
     assert.equal(main(slug), plain, slug);

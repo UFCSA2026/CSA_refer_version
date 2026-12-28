@@ -1,7 +1,12 @@
 import { partnerInquiries, partnerMessageLimits as limits } from "./layout.js";
+import { cardsOf, textOf } from "./site-content.js";
+
+const esc = (value) => String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
 
 // "Partner with us" on the home page: a message form, or WeChat for those who prefer it.
-export function openPartnerForm(button, { lang, title, body, email }) {
+export function openPartnerForm(button, { lang, title, body, email, data }) {
+  const words = (key) => esc(t(...textOf(data, key)));
+  const code = cardsOf(data, "popups")[0];
   const t = (en, zh) => lang === "zh" ? zh : en;
   const dialog = document.createElement("dialog");
   dialog.className = "partner-form-dialog";
@@ -11,7 +16,7 @@ export function openPartnerForm(button, { lang, title, body, email }) {
     <div class="partner-form-intro"><h2 id="partner-form-title"></h2><p data-intro></p></div>
     <div class="partner-form-grid">
       <form>
-        <h3>${t("Send us a message", "给我们留言")}</h3>
+        <h3>${words("formTitle")}</h3>
         <div class="partner-form-pair">
           <label>${t("Name", "姓名")}<input name="name" autocomplete="name" maxlength="${limits.name}" required></label>
           <label>${t("Organization", "机构名称")}<input name="organization" autocomplete="organization" maxlength="${limits.organization}" required></label>
@@ -27,9 +32,9 @@ export function openPartnerForm(button, { lang, title, body, email }) {
         <button class="btn" type="submit">${t("Send", "发送")}</button>
       </form>
       <aside>
-        <h3>${t("Prefer WeChat?", "想用微信联系？")}</h3>
-        <img src="/ufcsa-wechat-contact.jpg" width="888" height="1131" alt="${t("QR code to add UFCSA on WeChat", "添加 UFCSA 微信好友的二维码")}">
-        <p>${t("Scan to add us, or search for", "扫码添加好友，或搜索微信号")} <strong>UF_CSA</strong></p>
+        <h3>${words("formWechat")}</h3>
+        ${code.image ? `<img src="${esc(code.image)}" width="888" height="1131" alt="${esc(t(...(code.alt || ["", ""])))}">` : ""}
+        <p>${words("formScan").replace("UF_CSA", "<strong>UF_CSA</strong>")}</p>
       </aside>
     </div>`;
   dialog.querySelector("#partner-form-title").textContent = title;
@@ -64,8 +69,8 @@ export function openPartnerForm(button, { lang, title, body, email }) {
       if (response.ok) {
         const done = document.createElement("div");
         done.className = "partner-form-done";
-        done.innerHTML = `<h3 tabindex="-1">${t("Message sent", "留言已发送")}</h3>
-          <p>${t("Thank you. We’ll reply to the email address you gave us.", "谢谢您的来信，我们会回复到您填写的邮箱。")}</p>`;
+        done.innerHTML = `<h3 tabindex="-1">${words("formSent")}</h3>
+          <p>${words("formThanks")}</p>`;
         form.replaceWith(done);
         done.querySelector("h3").focus();
         return;

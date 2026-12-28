@@ -129,9 +129,6 @@ export const sponsorDefaults = {
   platinumTitle: ["Annual Partners", "年度合作伙伴"],
   moreTitle: ["More Partners", "更多合作伙伴"],
   action: ["Become a sponsor", "成为赞助商"],
-  visibility: ["Introduce your organization through event posters and bilingual updates.", "通过活动海报和中英文活动预告，让更多同学认识您的品牌。"],
-  community: ["Meet new students at orientation and share resources for life in Gainesville.", "在迎新活动中认识新同学，分享盖恩斯维尔的生活资源。"],
-  events: ["Support student performances with a venue, refreshments or equipment.", "为学生演出提供场地、茶点或设备，一起办好校园晚会。"],
   contact: ["Tell us about your organization and how you’d like to support UFCSA. Email us to discuss partnership opportunities.",
     "欢迎介绍您的机构和希望支持佛大学生会的方式。请发邮件与我们洽谈合作。"],
 };
@@ -228,9 +225,8 @@ export function socialName(url) {
 }
 
 export const partnerStats = [
-  { value: 1500, label: ["Students served", "服务学生"] },
-  { value: 15, label: ["Social media followers", "社交媒体关注者"], unit: "K" },
-  { value: 30, label: ["Selected team members", "选拔入队的成员"] },
+  // The words for these are in site-content.js.
+  { value: 1500, text: "statStudents" }, { value: 15, text: "statFollowers" }, { value: 30, text: "statTeam" },
 ];
 
 // The "Partner with us" form on the home page. The server checks against the same lists.

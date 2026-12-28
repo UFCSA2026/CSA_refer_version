@@ -1,0 +1,102 @@
+// Boxes, buttons and labels edited in the website editor: node tests/site-content.mjs (no server needed)
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { layoutFor, mediaReferences } from "../public/layout.js";
+import { problemAt, valid } from "../public/schema.js";
+import { describeProblem } from "../public/schema-message.js";
+import { cardDefaults, cardLists, resolveLink, siteTexts, textOf, validLink } from "../public/site-content.js";
+import { siteMarkup } from "../public/site-view.js";
+
+const seed = JSON.parse(await readFile(new URL("../public/content.json", import.meta.url), "utf8"));
+const draw = (site, slug, lang = "en") => siteMarkup(site, { lang, page: layoutFor(site).pages.find((page) => page.slug === slug) });
+const pages = [undefined, "about", "events", "resources", "sponsor", "contact", "forum"];
+
+// Saving the wording the website comes with changes nothing a visitor sees.
+const saved = structuredClone(seed);
+saved.cards = Object.fromEntries(Object.keys(cardLists).map((key) => [key, cardDefaults(seed, key)]));
+saved.texts = Object.fromEntries(Object.keys(siteTexts).map((key) => [key, textOf(seed, key)]));
+assert(valid(saved), describeProblem(saved, problemAt(saved)));
+for (const slug of pages) for (const lang of ["en", "zh"])
+  for (const part of ["main", "footer"]) assert.equal(draw(saved, slug, lang)[part], draw(seed, slug, lang)[part], `${slug} ${lang}`);
+
+// Every text has English and Chinese, unless it may be blank.
+for (const [key, [, label, en, zh, options]] of Object.entries(siteTexts)) assert(label.every(Boolean) && (options?.blank || (en && zh)), key);
+const pairs = (value) => Array.isArray(value) && value.length === 2 && value.every((part) => typeof part === "string") ? [value]
+  : value && typeof value === "object" ? Object.values(value).flatMap(pairs) : [];
+for (const key of Object.keys(cardLists)) for (const pair of pairs(cardDefaults(seed, key))) assert(pair.every(Boolean), key + JSON.stringify(pair));
+
+{
+  // Get involved: change a box and its link, remove one, add one.
+  const site = structuredClone(seed);
+  site.cards = { involve: cardDefaults(site, "involve") };
+  const [first, , third] = site.cards.involve;
+  Object.assign(first, { title: ["Freshman <b>", "新生"], body: ["Read this", "请读"], action: ["Go", "前往"], icon: "star", link: "https://example.com/a?b=1&c=2" });
+  third.link = "wechat";
+  site.cards.involve.splice(1, 1);
+  site.cards.involve.push({ title: ["Donate", "捐款"], icon: "heart", body: ["", ""], action: ["", ""], link: "" });
+  assert(valid(site), describeProblem(site, problemAt(site)));
+  const { main } = draw(site);
+  assert.match(main, /<a class="involve-card" data-builder-item="involve-0" href="https:\/\/example\.com\/a\?b=1&amp;c=2" target="_blank" rel="noopener noreferrer"><svg.*?<h3>Freshman &lt;b>/s);
+  assert.match(main, /<button type="button" class="involve-card" data-builder-item="involve-1" aria-haspopup="dialog" data-open="wechat">/);
+  assert.match(main, /<div class="involve-card" data-builder-item="involve-3"><svg[^]*?<h3>Donate<\/h3><\/div>/);
+  assert(!main.includes("Find a mentor"));
+  assert.match(draw(site, undefined, "zh").main, /<h3>新生<\/h3><p>请读<\/p><span>前往 /);
+  assert(!draw(site, undefined, "zh").main.includes("寻找导师"));
+  site.cards.involve = [];
+  assert(valid(site) && !draw(site).main.includes('class="involve-card"'));
+}
+{
+  // One change reaches every place that shows it.
+  const site = structuredClone(seed);
+  site.cards = { social: cardDefaults(site, "social"), popups: cardDefaults(site, "popups"), hubPlaces: cardDefaults(site, "hubPlaces") };
+  site.cards.social[0] = { title: ["LinkedIn", "领英"], icon: "linkedin", body: ["UFCSA", "学联"], link: "https://www.linkedin.com/company/ufcsa" };
+  const picture = "0123456789abcdef0123456789abcdef";
+  site.cards.popups[0].image = "/media/" + picture;
+  site.cards.hubPlaces[0].title = ["Bulletin", "布告栏"];
+  site.texts = { footerName: ["CSA at UF", "佛大学联"], footerExplore: ["", ""], statTeamUnit: ["K", "千"], sponsorWaysTitle: ["Work with us", "合作"] };
+  assert(valid(site), describeProblem(site, problemAt(site)));
+  assert(mediaReferences(site).has(picture), "a new QR code is published with the site");
+  const { main, footer } = draw(site);
+  for (const part of [main, footer]) assert(part.includes("LinkedIn") && part.includes("https://www.linkedin.com/company/ufcsa"));
+  assert(footer.includes("CSA at UF") && footer.includes(">Explore</h2>"), "an empty box brings back the original wording");
+  assert.match(main, /data-count="30">30<\/span>K\+/);
+  assert(draw(site, "sponsor").main.includes(">Work with us</h2>"));
+  assert(draw(site, "forum", "zh").main.includes("布告栏"));
+}
+{
+  // Descriptions saved with the partners before stay.
+  const site = structuredClone(seed);
+  site.sponsors = { ...site.sponsors, visibility: ["Seen by everyone", "人人可见"] };
+  assert(valid(site) && draw(site, "sponsor").main.includes("Seen by everyone"));
+}
+
+for (const link of ["", "email", "check-in", "/", "/resources#mentor-mentee", "/forum?stall=news", "/first-week", "https://ufl.edu/a?b=c", "mailto:a@b.co", "tel:352-555-0100"]) assert(validLink(link), link);
+for (const link of ["javascript:alert(1)", "JAVASCRIPT:1", "data:text/html,x", "http://ufl.edu", "//evil.com", "/\\evil.com", "/%09/evil\n", "https://", "mailto:x", "mailto:a@b.co\"onclick=", "constructor", null, 5]) {
+  assert(!validLink(link), String(link));
+  assert.equal(resolveLink(link, { lang: "en", data: seed }), null);
+}
+assert.equal(resolveLink("/resources#mentor-mentee", { lang: "zh", data: seed }).href, "/zh/resources#mentor-mentee");
+assert.equal(resolveLink("/first-week", { lang: "zh", data: seed }).href, "/first-week?lang=zh");
+
+{
+  // What can't be published, and how the editor says so.
+  const refuse = (change, words) => {
+    const site = structuredClone(seed);
+    site.cards = { involve: cardDefaults(site, "involve"), popups: cardDefaults(site, "popups"), firstWeek: cardDefaults(site, "firstWeek") };
+    site.texts = {};
+    change(site);
+    assert(!valid(site));
+    for (const lang of ["en", "zh"]) assert(!/undefined|null/.test(describeProblem(site, problemAt(site), lang)), lang);
+    assert.match(describeProblem(site, problemAt(site)), words);
+  };
+  refuse((site) => { site.cards.involve[1].link = "javascript:alert(1)"; }, /Boxes → box #2 “Find a mentor”: .*can't be used/);
+  refuse((site) => { site.cards.involve[0].title = ["", ""]; }, /Boxes → box #1/);
+  refuse((site) => { site.cards.involve[0].icon = "constructor"; }, /icon/);
+  refuse((site) => { site.cards.involve = Array(13).fill(site.cards.involve[0]); }, /more than 12/);
+  refuse((site) => { site.cards.popups.pop(); }, /QR code pop-ups/);
+  refuse((site) => { site.cards.popups[0].image = "/etc/passwd"; }, /QR code pop-ups/);
+  refuse((site) => { site.cards.firstWeek[1].id = "0"; }, /Checklist/);
+  refuse((site) => { site.cards.firstWeek[0].links[0].link = "http://a.b"; }, /Checklist → task #1/);
+  refuse((site) => { site.texts.other = ["a", "b"]; }, /Buttons & labels/);
+}
+console.log("Editable boxes, buttons, labels and links passed.");

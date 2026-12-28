@@ -8,6 +8,9 @@ import { partnerProblem, problemAt, valid } from "./schema.js";
 import { describeProblem } from "./schema-message.js";
 import { canonicalPath, homeName, searchDescriptionLimit, searchSettings, searchTitleLimit } from "./search-settings.js";
 import { resourceGroup, resourceGroups } from "./resource-groups.js";
+import { cardDefaults, cardLists, cardsOf, linkActions, siteOnlyActions, siteTexts, textOf, validLink } from "./site-content.js";
+import { cardIcon } from "./student-resources.js";
+import { stalls } from "./hub-places.js";
 import { calendarDefaults, eventPictures, eventRef, eventTerm, galleryCropStyle, galleryEvents, galleryLimit, eventTime, groupEvents, namedEvent, validDay, validTime, validInterval, schedule } from "./event-calendar.js";
 
 const node = (tag, className = "", content) => {
@@ -54,8 +57,10 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
   let refreshCalendarLists = null;
   // Which partners the Partners list shows: all, annual, more or hidden.
   let partnerFilter = "all";
-  // The About card clicked in the preview, such as clubs-2: its fields open.
+  // The box clicked in the preview, such as clubs-2: its fields open.
   let openItem;
+  // Boxes in the inspector that still have the wording they come with. A change saves them with the site.
+  const originals = [];
   let pageId = eventsOnly ? draft.layout.pages.find(page => page.slug === "events").id : "";
   let selected = eventsOnly ? "calendar" : partnersOnly ? "partners" : "page";
   let dirty = Boolean(local);
@@ -127,6 +132,10 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
   const blocks = () => page()?.sections || draft.layout.home;
   const shared = () => draft.layout.home.find((item) => item.id === sharedSection(page()?.slug));
   const aboutPart = (id) => shared()?.id === "about" && Object.hasOwn(aboutParts, id) ? id : "";
+  // Parts of a page that aren't sections of their own, and the first-week guide, which is a page of its own.
+  const onGuide = () => pageId === "guide";
+  const extraPart = () => ({ resources: ["campus", ["First week banner & campus links", "第一周横幅与校园链接"]], forum: ["hub", ["Campus & places", "校园与地点"]] })[page()?.slug];
+  const address = () => onGuide() ? "/first-week?lang=" + lang : pageUrl(lang, page());
   const block = () => selected === shared()?.id || aboutPart(selected) ? shared() : blocks().find((entry) => entry.id === selected);
   const liveImages = mediaReferences(site.data);
   const t = (en, zh) => lang === "zh" ? zh : en;
@@ -157,6 +166,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       draft.layout = layoutFor(draft);
       pageId = eventsOnly ? draft.layout.pages.find(page => page.slug === "events").id : "";
       selected = eventsOnly ? "calendar" : partnersOnly ? "partners" : "page";
+      if (!focused) loadFrame();
       refresh("top","preview");
       loadPhotos();
       changed();
@@ -192,7 +202,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
   const observerEvents = new AbortController();
   window.addEventListener("message", receiveFrame, { signal: observerEvents.signal });
   window.addEventListener("pagehide", saveDraft, { signal: observerEvents.signal });
-  if (!focused) frame.src = pageUrl(lang) + "?builder-preview=1";
+  if (!focused) loadFrame();
   refresh("top");
   loadPhotos();
   function loadPhotos() {
@@ -237,9 +247,16 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     queueFrame();
   }
 
+  function loadFrame() {
+    const kind = onGuide() ? "guide" : "site";
+    if (frame.dataset.kind === kind) return;
+    frame.dataset.kind = kind;
+    frame.src = onGuide() ? address() + "&builder-preview=1" : pageUrl(lang) + "?builder-preview=1";
+  }
+
   function updatePreviewBar() {
-    find(".builder-location span").textContent = pageUrl(lang, page());
-    find(".builder-live").href = pageUrl(lang, page());
+    find(".builder-location span").textContent = address();
+    find(".builder-live").href = address();
     const preview = inspector.querySelector(".search-preview");
     if (preview) {
       const meta = searchSettings(draft, page(), lang);
@@ -273,7 +290,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       setLanguage(lang === "en" ? "zh" : "en");
     }
     const isCalendar = message.id === "calendar" && page()?.calendar;
-    if (message.type === "select" && (isCalendar || message.id === "page" || blocks().some((entry) => message.id === entry.id) || shared()?.id === message.id || aboutPart(message.id)) && (selected !== message.id || message.item)) {
+    if (message.type === "select" && (isCalendar || message.id === "page" || ["footer", onGuide() ? "guide" : extraPart()?.[0]].includes(message.id) || blocks().some((entry) => message.id === entry.id) || shared()?.id === message.id || aboutPart(message.id)) && (selected !== message.id || message.item)) {
       selected = message.id;
       openItem = message.item;
       // An event opens its pop-up in the preview. Redrawing the page would close it.
@@ -298,6 +315,10 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
   function changed() {
     refreshCalendarLists?.();
     if (eventEditorOpen) return;
+    for (const { key, items, before, saved } of originals) if (!draft.cards?.[key] && JSON.stringify(items) !== before) {
+      (draft.cards ??= {})[key] = items;
+      saved();
+    }
     dirty = true;
     setStatus("Saving draft…");
     clearTimeout(draftTimer);
@@ -428,6 +449,8 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     for (const entry of draft.layout.pages) {
       pageList.append(outlineRow(title(entry.title), "▱", pageId === entry.id, () => selectPage(entry.id)));
     }
+    pageList.append(outlineRow(title(textOf(draft, "guideTitle")), "✓", onGuide(), () => selectPage("guide")));
+    if (onGuide()) return outline.append(outlineGroup("Pages", pageList));
     const layerList = node("div", "builder-list");
     if (page()?.calendar) {
       layerList.append(outlineRow("Event calendar", "▤", selected === "calendar", () => {
@@ -435,6 +458,10 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
         refresh("section", "inspector");
       }, page().calendar.hidden));
     }
+    if (extraPart()) layerList.append(outlineRow(title(extraPart()[1]), "▤", selected === extraPart()[0], () => {
+      selected = extraPart()[0];
+      refresh("section", "inspector");
+    }));
     const entries = !pageId ? homeBlocks(blocks()) : shared() ? [shared(), ...blocks()] : blocks();
     for (const entry of entries) {
       const name = !pageId && entry.id === "events" ? ["Upcoming events & gallery", "近期活动与相册"] :
@@ -449,7 +476,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
           refresh("section", "inspector");
         }));
     }
-    if (!pageId || page()?.slug === "contact") layerList.append(outlineRow("Footer & links", "↗", selected === "footer", () => {
+    layerList.append(outlineRow("Footer & links", "↗", selected === "footer", () => {
       selected = "footer";
       refresh("footer", "inspector");
     }));
@@ -480,13 +507,15 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
 
   function selectPage(id) {
     pageId = id;
-    selected = "page";
+    selected = onGuide() ? "guide" : "page";
+    loadFrame();
     refresh("top", "inspector");
   }
 
   function drawInspector() {
     const entry = block();
     inspector.replaceChildren();
+    originals.length = 0;
     if (partnersOnly) return partnersManager(inspector);
     if (selected === "calendar" && page()?.calendar) {
       if (!eventsOnly) heading("Event calendar", "Home & Events");
@@ -576,6 +605,12 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       heading("Footer & links", "Site settings");
       inspector.append(...["email", "instagram", "rednote"].map((key, index) =>
         field(["Contact email", "Instagram URL", "RedNote (小红书) URL"][index], key === "rednote" ? rednoteUrl(draft) : draft[key], (value) => { draft[key] = value; }, { type: index ? "url" : "email" })));
+      siteFields(inspector, "footer");
+      return;
+    }
+    if (selected === "guide" || selected === extraPart()?.[0]) {
+      heading(title(selected === "guide" ? textOf(draft, "guideTitle") : extraPart()[1]), selected === "guide" ? t("Page", "页面") : t("Page section", "页面版块"));
+      siteFields(inspector, selected, true);
       return;
     }
     if (!entry) return;
@@ -620,23 +655,24 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     if (entry.type === "builtin") {
       if (entry.id === "about") aboutEditor(content, draft.aboutPage ??= newAboutPage());
       else if (entry.id === "involve") {
-        content.append(bilingual(entry, "title", "Section title", false, homeSections.involve),
-          node("p", "search-help", "Four cards link to the first-week guide, mentoring, volunteering by email and the forum."));
+        content.append(bilingual(entry, "title", "Section title", false, homeSections.involve));
       } else if (entry.id === "events" || entry.id === "directory") {
         const defaults = entry.id === "events" ? homeSections.events : ["Find what you need", "查找所需资源"];
         content.append(bilingual(entry, "title", "Section title", false, defaults));
+        if (entry.id === "directory") siteFields(content, "directory");
         content.append(entry.id === "events" ? collection(draft.events, "events", 60) : collection(draft.directory, "directory", 80));
       } else {
         const feature = draft[entry.id];
         if (!pageId && entry.id === "partners") content.append(node("p", "search-help",
           "The title is the button under the statistics. It opens a message form that shows this title and description, as does the button on the Partners page. Messages go to the partnership email under Sponsors & partners, or the site email. The photo appears on the Partners page."));
         if (!pageId && entry.id === "join") content.append(node("p", "search-help",
-          "The home page shows this title and your social media accounts. The description and photo appear on the Contact page. Edit the links under Footer & links."));
+          "The home page shows this title and your social media accounts. The description and photo appear on the Contact page."));
         content.append(bilingual(feature, "title", "Title"), bilingual(feature, "body", "Description", true), photoField(feature));
         if (entry.id === "partners") {
           content.append(node("h3", "", "Partner statistics"));
-          partnerStats.forEach(({ label, value, unit }, i) => {
-            content.append(field(label[0] + (unit ? " (thousands)" : ""), entry.counts?.[i] ?? value, input => {
+          partnerStats.forEach(({ text, value }, i) => {
+            const [label, unit] = [text, text + "Unit"].map((key) => textOf(draft, key)[0]);
+            content.append(field(label + (unit === "K" ? " (thousands)" : ""), entry.counts?.[i] ?? value, input => {
               entry.counts ??= partnerStats.map(stat => stat.value);
               entry.counts[i] = Number(input);
             }, { type: "number" }));
@@ -644,11 +680,12 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
           if (page()?.slug === "sponsor") sponsorEditor(draft.sponsors ??= newSponsors());
         }
       }
+      if (entry.id !== "directory") siteFields(content, entry.id === "about" ? selected : entry.id);
       return;
     }
     content.append(bilingual(entry, "title", "Section title"), bilingual(entry, "body", "Introduction", true));
     if (entry.type === "story") {
-      content.append(photoField(entry), bilingual(entry, "linkLabel", "Button label"), urlField(entry));
+      content.append(photoField(entry), bilingual(entry, "linkLabel", "Button label"), linkField(entry));
     } else {
       content.append(collection(entry.items, entry.type, entry.type === "gallery" ? 40 : 60));
     }
@@ -752,48 +789,197 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     }
 
     function list(key, label, make, controls) {
-      const items = about[key];
-      const group = node("div", "builder-collection");
-      const rows = node("div", "builder-items");
-      const add = button("+ " + label, () => {
-        items.push(make());
-        draw(items.length - 1);
-        changed();
-      }, "builder-add");
-      group.append(rows, add);
-      draw();
-      return group;
-
-      function draw(open = -1) {
-        add.disabled = items.length >= aboutLimits[key];
-        rows.replaceChildren(...items.map((item, index) => {
-          const details = node("details", "builder-item");
-          const name = () => [item.year, item.name, (item.title || item.body)[+(lang === "zh")]].filter(Boolean).join(" · ") || label;
-          const summary = node("summary", "", name());
-          const inner = node("div", "builder-item-fields");
-          details.append(summary, inner);
-          // Fields are built when opened: the page has many photos.
-          const fill = () => {
-            if (!inner.childElementCount) inner.append(orderActions(index, items.length, (to) => {
-              move(items, index, to);
-              draw(to);
-              changed();
-            }, () => {
-              items.splice(index, 1);
-              draw();
-              changed();
-            }), ...controls(item, () => { summary.textContent = name(); }));
-          };
-          details.ontoggle = () => { if (details.open) fill(); };
-          if (index === open || openItem === key + "-" + index) {
-            details.open = true;
-            fill();
-            requestAnimationFrame(() => summary.scrollIntoView({ block: "start" }));
-          }
-          return details;
-        }));
-      }
+      return itemList(about[key], key, label, make, controls, { max: aboutLimits[key] });
     }
+  }
+
+  // Entries that open to show their fields, and can be moved, removed and added unless their number is fixed.
+  function itemList(items, key, label, make, controls, { max, fixed }) {
+    const group = node("div", "builder-collection");
+    const rows = node("div", "builder-items");
+    const add = button("+ " + t("Add " + label.toLowerCase(), "添加" + label), () => {
+      items.push(make());
+      draw(items.length - 1);
+      changed();
+    }, "builder-add");
+    group.append(rows);
+    if (!fixed) group.append(add);
+    draw();
+    return group;
+
+    function draw(open = -1) {
+      add.disabled = items.length >= max;
+      rows.replaceChildren(...items.map((item, index) => {
+        const details = node("details", "builder-item");
+        const name = () => [item.year, item.name, (item.title || item.body)[+(lang === "zh")]].filter(Boolean).join(" · ") || label;
+        const summary = node("summary", "", name());
+        const inner = node("div", "builder-item-fields");
+        details.append(summary, inner);
+        // Fields are built when opened: the page has many photos.
+        const fill = () => {
+          if (!inner.childElementCount) inner.append(fixed ? "" : orderActions(index, items.length, (to) => {
+            move(items, index, to);
+            draw(to);
+            changed();
+          }, () => {
+            items.splice(index, 1);
+            draw();
+            changed();
+          }), ...controls(item, () => { summary.textContent = name(); }));
+        };
+        details.ontoggle = () => { if (details.open) fill(); };
+        if (index === open || openItem === key + "-" + index) {
+          details.open = true;
+          fill();
+          requestAnimationFrame(() => summary.scrollIntoView({ block: "start" }));
+        }
+        return details;
+      }));
+    }
+  }
+
+  // Every box, button and label of a section that comes with the website, ready to edit.
+  function siteFields(container, section, open = false) {
+    for (const [key, list] of Object.entries(cardLists)) if (list.section.includes(section)) container.append(cardEditor(key, list));
+    const words = Object.entries(siteTexts).filter(([, [where]]) => where === section);
+    if (!words.length) return;
+    const box = node("details", "builder-calendar-texts");
+    box.open = open || ["form", section + "-texts"].includes(openItem);
+    box.append(node("summary", "", t("Buttons & labels", "按钮与标签")),
+      node("p", "search-help", t("Leave a box empty to use the original wording.", "留空则使用原有文字。")));
+    for (const [key, [, label, , , options]] of words) {
+      const holder = {};
+      box.append(bilingual(holder, key, t(...label), options?.long, textOf(draft, key), () => { (draft.texts ??= {})[key] = holder[key]; }));
+    }
+    container.append(box);
+  }
+
+  function cardEditor(key, { name, note, item, fields, max, fixed, ids }) {
+    const box = node("section", "builder-cards");
+    draw();
+    return box;
+
+    function draw() {
+      const items = draft.cards?.[key] ?? structuredClone(cardDefaults(draft, key));
+      const top = node("div", "builder-cards-head");
+      const restore = button(t("Restore original", "恢复默认"), async () => {
+        if (!draft.cards?.[key] || !await confirmDeletion(t(`Restore the original ${name[0].toLowerCase()}?`, `恢复默认的${name[1]}？`),
+          t("Your changes to them will be removed from the draft.", "草稿中对它们的修改将被清除。"), t, t("Restore", "恢复"))) return;
+        delete draft.cards[key];
+        for (let i = originals.length; i--;) if (originals[i].key === key) originals.splice(i, 1);
+        draw();
+        changed();
+      }, "builder-restore");
+      restore.hidden = !draft.cards?.[key];
+      top.append(node("h3", "", t(...name)), restore);
+      if (restore.hidden) originals.push({ key, items, before: JSON.stringify(items), saved: () => { restore.hidden = false; } });
+      box.replaceChildren(top);
+      if (note) box.append(node("p", "search-help", t(...note)));
+      box.append(itemList(items, key, t(...item), () => ({
+        ...(ids && { id: blockId("task") }), title: ["New " + item[0], "新" + item[1]], ...(fields.icon && { icon: Object.keys(fields.icon)[0] }),
+        ...(fields.body && { body: ["", ""] }), ...(fields.action && { action: key === "involve" ? ["Learn more", "了解更多"] : ["", ""] }),
+        ...(fields.link && { link: "" }), ...(fields.links && { links: [] }),
+      }), (entry, rename) => [
+        bilingual(entry, "title", t(...fields.title), false, undefined, rename),
+        fields.icon && iconField(entry, fields.icon),
+        fields.body && bilingual(entry, "body", t(...fields.body), true),
+        fields.image && photoField(entry),
+        fields.action && bilingual(entry, "action", t(...fields.action)),
+        fields.link && linkField(entry, t(...fields.link)),
+        fields.links && node("h4", "", t("Links", "链接")),
+        fields.links && itemList(entry.links, "links", t("Link", "链接"), () => ({ title: ["New link", "新链接"], link: "" }), (link, renameLink) => [
+          bilingual(link, "title", t("Link text", "链接文字"), false, undefined, renameLink), linkField(link),
+        ], { max: fields.links }),
+      ].filter(Boolean), { max, fixed }));
+    }
+  }
+
+  function iconField(item, icons) {
+    const group = node("fieldset", "builder-icons");
+    group.append(node("legend", "", t("Icon", "图标")));
+    for (const [name, label] of Object.entries(icons)) {
+      const choice = button("", () => {
+        item.icon = name;
+        for (const other of group.querySelectorAll("button")) other.setAttribute("aria-pressed", String(other === choice));
+        changed();
+      });
+      choice.innerHTML = cardIcon(name);
+      choice.title = t(...label);
+      choice.setAttribute("aria-label", t(...label));
+      choice.setAttribute("aria-pressed", String(item.icon === name));
+      group.append(choice);
+    }
+    return group;
+  }
+
+  // Where a link goes: a page or part of this website, something to open, or an address.
+  function linkField(item, label = t("Link", "链接")) {
+    const group = node("div", "builder-link");
+    const wrapper = node("label", "builder-field", node("span", "", label));
+    const select = node("select");
+    const choices = (name, options) => {
+      const list = node("optgroup");
+      list.label = name;
+      for (const [value, text] of options) list.append(new Option(text, value));
+      select.append(list);
+    };
+    select.append(new Option(t("No link", "无链接"), ""));
+    choices(t("Pages", "页面"), [["/", t(...homeName)], ...draft.layout.pages.map((entry) => ["/" + entry.slug, t(...entry.title)]),
+      ["/first-week", t(...textOf(draft, "guideTitle"))]]);
+    choices(t("On this website", "本网站功能"), Object.entries(linkActions).filter(([key]) => !onGuide() || !siteOnlyActions.includes(key)).map(([key, text]) => [key, t(...text)]));
+    choices(t("Student Hub", "学生中心"), cardsOf(draft, "hubPlaces").map((place, i) => ["/forum?stall=" + stalls[i][0], t(...place.title)]));
+    choices(t("Resources", "资源条目"), Object.entries(draft.directory).map(([id, entry]) => ["/resources#" + id, t(...entry.title)]));
+    const custom = { https: ["Web address", "https://"], mailto: ["Email address", "name@example.com"], tel: ["Phone number", "352-555-0100"] };
+    choices(t("Somewhere else", "其他"), [["https", t("Web address", "网页地址")], ["mailto", t("Another email address", "其他邮箱")], ["tel", t("Phone number", "电话号码")]]);
+    const listed = (value) => [...select.options].some((option) => option.value === value);
+    const link = item.link || "";
+    const type = /^(mailto|tel):/i.exec(link)?.[1].toLowerCase();
+    // A page address that is no longer in the lists stays as it was.
+    if (link.startsWith("/") && !listed(link)) select.append(new Option(link, link));
+    select.value = type || (listed(link) ? link : "https");
+    const input = node("input");
+    input.setAttribute("aria-label", label);
+    input.maxLength = 2000;
+    input.value = Object.hasOwn(custom, select.value) ? link.replace(/^(mailto|tel):/i, "") : "";
+    const problem = node("small", "builder-link-problem");
+    problem.setAttribute("role", "status");
+    const show = () => {
+      input.hidden = !Object.hasOwn(custom, select.value);
+      if (!input.hidden) {
+        input.type = { https: "url", mailto: "email", tel: "tel" }[select.value];
+        input.placeholder = custom[select.value][1];
+      }
+      const wrong = Boolean(input.value) && !validLink(item.link);
+      input.toggleAttribute("aria-invalid", wrong);
+      problem.textContent = !input.hidden && wrong ? { https: t("Use a full address that starts with https://", "请输入以 https:// 开头的完整网址"),
+        mailto: t("Check this email address", "请检查邮箱地址"), tel: t("Use digits only, such as 352-555-0100", "请只输入号码，例如 352-555-0100") }[select.value] : "";
+    };
+    const typed = () => {
+      let value = input.value.trim();
+      // Someone may paste an address without its beginning.
+      if (select.value === "https" && /^(?:[\w-]+\.)+[a-z]{2,}(?:[/?#]|$)/i.test(value)) value = "https://" + value;
+      if (select.value === "tel") value = value.replace(/\s+/g, "-");
+      item.link = value && select.value !== "https" ? select.value + ":" + value : value;
+      show();
+      changed();
+    };
+    input.oninput = typed;
+    select.onchange = () => {
+      if (Object.hasOwn(custom, select.value)) {
+        input.value = "";
+        item.link = "";
+        show();
+        input.focus();
+      } else {
+        item.link = select.value;
+        show();
+      }
+      changed();
+    };
+    show();
+    wrapper.append(select);
+    group.append(wrapper, input, problem);
+    return group;
   }
 
   function sponsorEditor() {
@@ -1091,17 +1277,17 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       bilingual(settings, "contact", t("Contact message", "联系说明"), true, sponsorDefaults.contact),
       field(t("Contact email (defaults to site email)", "联系邮箱（默认使用网站邮箱）"), settings.email, (value) => { settings.email = value.trim(); },
         { type: "email", placeholder: draft.email }),
-      node("h3", "", t("Partners page · ways to partner", "合作伙伴页 · 合作方式")),
-      bilingual(settings, "visibility", t("Brand visibility", "品牌展示"), true, sponsorDefaults.visibility),
-      bilingual(settings, "community", t("Student outreach", "走近学生"), true, sponsorDefaults.community),
-      bilingual(settings, "events", t("Event support", "活动支持"), true, sponsorDefaults.events),
     );
     const intro = node("p", "search-help", inEditor
       ? t("Home and Partners share these partners. Tick where each one shows.", "首页和合作伙伴页共用这些合作伙伴。勾选每个伙伴的展示位置。")
       : t("Tick where each partner shows. Headings and other text are in Edit website. Publish site applies all changes in the shared website draft.",
         "勾选每个合作伙伴的展示位置。标题等文字请在“编辑网站”中修改。发布网站会应用共享草稿中的所有更改。"));
     box.append(intro, toolbar, filters, grid);
-    if (inEditor) box.append(more);
+    if (inEditor) {
+      if (page()?.slug === "sponsor") siteFields(more, "sponsor");
+      siteFields(more, "partnerRows");
+      box.append(more);
+    }
     container.append(box);
     draw();
   }
@@ -1261,6 +1447,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
         bilingual(calendar, "galleryEmpty", "Empty gallery message", false, calendarDefaults.galleryEmpty),
       ),
     );
+    if (!pageId) siteFields(galleryFields, "posts");
 
     const eventLabel = (item) => {
       const info = schedule(item);
@@ -1541,7 +1728,8 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       add.disabled = Object.keys(items).length >= max;
       for (const { key, entry, index, groupKey } of entries) {
         const details = grouped ? null : node("details", "builder-item");
-        if (details) details.open = index === open;
+        if (details) details.open = index === open || (!grouped && openItem === type + "-" + index);
+        if (details?.open && open < 0) requestAnimationFrame(() => details.scrollIntoView({ block: "start" }));
         const summary = node("summary", "", itemTitle());
         const actions = orderActions(index, entries.length, (destination) => {
           if (directory) {
@@ -1625,7 +1813,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
             if (type !== "resources" && type !== "calendar") contents.append(photoField(entry));
             const registration = grouped ? node("details", "builder-item builder-event-optional") : contents;
             const links = grouped ? node("div", "builder-event-registration") : registration;
-            links.append(urlField(entry));
+            links.append(["directory", "resources"].includes(type) ? linkField(entry) : urlField(entry));
             if (type === "calendar") links.append(
               bilingual(entry, "linkLabel", "Link text (optional)"),
               bilingual(entry, "deadline", "Registration deadline (optional)"),

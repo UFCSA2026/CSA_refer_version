@@ -1,49 +1,13 @@
 import { showNewStudentPreview } from "./new-student-preview.js";
-import { campusLinks, studentIcon } from "./student-resources.js";
+import { cardIcon } from "./student-resources.js";
+import { cardsOf, resolveLink, siteOnlyActions, textOf } from "./site-content.js";
+import { previewChannel } from "./layout.js";
 
-// These indices are shared with the original four-item checklist in both languages.
 const key = "ufcsa-first-week-v1";
-const tasks = [
-  {
-    title: ["Check in", "新生报到"], icon: "checkin",
-    description: [
-      "Verify your UF email to check in. If you’re living on campus, look up your residence hall and move-in information.",
-      "用 UF 邮箱完成学生会报到。住校的同学还可以提前查好宿舍和入住安排。",
-    ],
-    links: [
-      ["Start check-in", "开始报到", null],
-      campusLinks.housing,
-    ],
-  },
-  {
-    title: ["Find your first class", "找到上课的教室"], icon: "map",
-    description: [
-      "Find your classroom building on the map, then plan your walk or bus ride before classes start.",
-      "在地图上找到第一节课的教学楼，提前走一遍，或者查好去学校的公交路线。",
-    ],
-    links: [campusLinks.map, campusLinks.bus, campusLinks.shuttle],
-  },
-  {
-    title: ["Meet other students", "认识新同学"], icon: "people",
-    description: [
-      "Pick a UFCSA event to attend or find a mentor to ask about classes and life in Gainesville.",
-      "挑一场感兴趣的活动加入日历，也可以找学长学姐聊聊选课和在甘村的生活。",
-    ],
-    links: [
-      ["Upcoming events", "近期活动", "/events"],
-      ["Find a mentor", "导师项目", "/resources#mentor-mentee"],
-    ],
-  },
-  {
-    title: ["Find a place to eat", "看看去哪儿吃饭"], icon: "dining",
-    description: [
-      "Find a dining hall or café near your next class. Check today’s hours on the UF Dining page before you go.",
-      "在教室附近找一家食堂或咖啡馆。出发前，记得到 UF 餐饮页面查看当天的营业时间。",
-    ],
-    links: [campusLinks.dining],
-  },
-];
-
+// The server adds the published checklist to the page. The website editor sends its draft instead.
+let data = JSON.parse(document.getElementById("guide-content")?.textContent || "{}");
+let tasks = cardsOf(data, "firstWeek");
+const isPreview = parent !== window && new URLSearchParams(location.search).has("builder-preview");
 const $ = id => document.getElementById(id);
 let lang = new URLSearchParams(location.search).get("lang") === "en" ? "en" : "zh";
 const t = (en, zh) => lang === "zh" ? zh : en;
@@ -53,39 +17,43 @@ const done = new Set();
 try {
   const list = JSON.parse(saved || "[]");
   if (Array.isArray(list)) {
-    for (const i of list) if (Number.isInteger(i) && i >= 0 && i < tasks.length) done.add(i);
+    // The first version of this list saved numbers. The original tasks still have those ids.
+    for (const id of list) if (Number.isInteger(id) || typeof id === "string") done.add(String(id));
   }
 } catch { /* Ignore a damaged entry. The next check will replace it. */ }
 
 function updateProgress() {
-  $("progress").max = tasks.length;
-  $("progress").value = done.size;
-  $("count").textContent = t(`${done.size} of ${tasks.length} complete`, `已完成 ${done.size} / ${tasks.length} 项`);
+  const finished = tasks.filter(({ id }) => done.has(id)).length;
+  $("progress").max = tasks.length || 1;
+  $("progress").value = finished;
+  $("count").textContent = t(`${finished} of ${tasks.length} complete`, `已完成 ${finished} / ${tasks.length} 项`);
   $("storage-note").textContent = canSave
     ? t("Check off each task as you go. Your progress stays in this browser.", "完成一项，勾选一项。进度保存在当前浏览器。")
     : t("Storage is unavailable. Your checks will last until you leave this page.", "浏览器无法保存进度，离开此页后勾选将丢失。");
 }
 
-function action([en, zh, url]) {
-  const link = document.createElement(url ? "a" : "button");
-  const external = url?.startsWith("https://");
-  if (external) {
-    link.href = url;
+function action({ title, link: target }) {
+  const to = resolveLink(target, { lang, data, subject: t(...title) });
+  if (!to || siteOnlyActions.includes(to.open)) return "";
+  const link = document.createElement(to.href ? "a" : "button");
+  if (to.external) {
     link.target = "_blank";
     link.rel = "noopener noreferrer";
-  } else if (url) {
-    link.href = "/" + lang + url;
-  } else {
+  }
+  if (to.href) link.href = to.href;
+  else {
     link.type = "button";
     link.setAttribute("aria-haspopup", "dialog");
-    link.onclick = () => showNewStudentPreview(lang, { inGuide: true });
+    if (!isPreview) link.onclick = () => showNewStudentPreview(lang, { inGuide: true });
   }
   const arrow = document.createElement("span");
   arrow.setAttribute("aria-hidden", "true");
-  arrow.textContent = external ? "↗" : "→";
-  link.append(t(en, zh), arrow);
+  arrow.textContent = to.external ? "↗" : "→";
+  link.append(t(...title), arrow);
   return link;
 }
+
+const words = (name) => t(...textOf(data, name));
 
 function render() {
   document.documentElement.lang = t("en", "zh-Hans");
@@ -93,23 +61,24 @@ function render() {
   $("language").textContent = t("中文", "English");
   $("home").href = "/" + lang;
   $("resources-link").href = "/" + lang + "/resources";
-  $("resources-link").textContent = t("Resources", "学生资源");
-  $("guide-label").textContent = t("New student guide", "UFCSA 新生资源");
-  $("heading").textContent = t("First Week at UF", "新生第一周指南");
+  $("resources-link").textContent = words("guideResources");
+  $("guide-label").textContent = words("guideLabel");
+  $("heading").textContent = words("guideTitle");
   document.title = $("heading").textContent + " | UFCSA";
-  $("intro").textContent = t("Four things to do as you settle into campus life.", "刚到佛大？从这四件小事开始。");
-  $("progress-title").textContent = t("Your checklist", "我的清单");
+  $("intro").textContent = words("guideIntro");
+  $("progress-title").textContent = words("guideList");
   $("tasks").replaceChildren(...tasks.map((task, index) => {
     const row = document.createElement("li");
-    row.innerHTML = `<label>${studentIcon(task.icon)}<strong></strong><input type="checkbox"></label><p></p><div></div>`;
+    row.dataset.builderItem = "firstWeek-" + index;
+    row.innerHTML = `<label>${cardIcon(task.icon)}<strong></strong><input type="checkbox"></label><p></p><div></div>`;
     const input = row.querySelector("input");
     row.querySelector("strong").textContent = t(...task.title);
-    row.querySelector("p").textContent = t(...task.description);
+    row.querySelector("p").textContent = t(...(task.body || ["", ""]));
     row.querySelector("div").append(...task.links.map(action));
-    input.checked = done.has(index);
+    input.checked = done.has(task.id);
     input.onchange = () => {
-      if (input.checked) done.add(index);
-      else done.delete(index);
+      if (input.checked) done.add(task.id);
+      else done.delete(task.id);
       try {
         localStorage.setItem(key, JSON.stringify([...done]));
         canSave = true;
@@ -129,3 +98,24 @@ $("language").onclick = () => {
   render();
 };
 render();
+
+if (isPreview) {
+  const send = (message) => parent.postMessage({ ...message, channel: previewChannel }, location.origin);
+  document.querySelector("main").dataset.builderSection = "guide";
+  document.querySelector(".campus-banner").dataset.builderItem = "guide-texts";
+  window.addEventListener("message", ({ data: message, origin, source }) => {
+    if (origin !== location.origin || source !== parent || message?.channel !== previewChannel || message.type !== "render") return;
+    data = message.data;
+    tasks = cardsOf(data, "firstWeek");
+    lang = message.lang;
+    render();
+    if (message.focus === "top") scrollTo(0, 0);
+  });
+  document.addEventListener("click", (event) => {
+    if (event.target.closest("a")) event.preventDefault();
+    if (event.target.closest("header")) return;
+    send({ type: "select", id: "guide", item: event.target.closest("[data-builder-item]")?.dataset.builderItem });
+  });
+  $("language").onclick = () => send({ type: "language" });
+  send({ type: "ready" });
+}

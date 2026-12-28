@@ -2,6 +2,7 @@ import { bundledPhotos, homeSections, mediaId, partnerLimit, partnerTypes, secti
 import { galleryLimit, validCoverCrop, validDay, validTime, validInterval } from "./event-calendar.js";
 import { aboutLimits, boardPositions } from "./organization-page.js";
 import { resourceGroups } from "./resource-groups.js";
+import { cardDefaults, cardLists, siteTexts, validLink } from "./site-content.js";
 import { searchDescriptionLimit, searchTitleLimit } from "./search-settings.js";
 
 const isRecord = (value) => value && typeof value === "object" && !Array.isArray(value);
@@ -66,7 +67,7 @@ function arrayOf(value, max, check) {
 }
 const photo = { image, alt: optionalPair };
 const feature = (value) => fields(value, { title: pair, body: pair }, photo);
-const directoryItem = (value) => fields(value, { title: pair, body: optionalPair, link: optionalLink }, {
+const directoryItem = (value) => fields(value, { title: pair, body: optionalPair, link: validLink }, {
   ...photo, group: (key) => typeof key === "string" && Object.hasOwn(resourceGroups, key),
 });
 const sponsor = value => fields(value, {
@@ -109,7 +110,7 @@ const aboutPage = (value) => fields(value, {
 }, { lead: optionalPair, clubsAction: pair });
 const eventFields = { title: pair, body: optionalPair, date: optionalPair, image, link: optionalLink };
 const event = (value) => fields(value, eventFields, { alt: optionalPair });
-const resource = (value) => fields(value, { title: pair, body: optionalPair, link: optionalLink });
+const resource = (value) => fields(value, { title: pair, body: optionalPair, link: validLink });
 const galleryPhoto = (value) => fields(value, { image: (source) => image(source, false), alt: optionalPair, caption: optionalPair });
 const uuid = value => typeof value === "string" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value);
 const calendarEvent = (value) => fields(value, {
@@ -123,6 +124,24 @@ const calendar = (value) => fields(value, {
   showUpcoming: bool, showGallery: bool, autoplay: bool, compact: bool, seconds: validInterval,
   gallery: (list) => Array.isArray(list) && list.length <= galleryLimit && list.every(uuid) && new Set(list).size === list.length,
 });
+
+// Cards, buttons and labels changed from the wording they come with.
+const cardLink = (value) => fields(value, { title: pair, link: validLink });
+function cardList(key, { fields: has, max, fixed, ids }) {
+  const count = fixed && cardDefaults({}, key).length;
+  const shape = { title: pair };
+  if (has.icon) shape.icon = (name) => Object.hasOwn(has.icon, name);
+  if (has.link) shape.link = validLink;
+  if (has.links) shape.links = (links) => arrayOf(links, has.links, cardLink);
+  if (ids) shape.id = (id) => typeof id === "string" && /^[a-z0-9-]{1,40}$/.test(id);
+  // The pictures these cards come with aren't in the media library.
+  if (has.image) shape.image = (value) => image(value) || cardDefaults({}, key).some((item) => item.image === value);
+  const more = { ...(has.body && { body: optionalPair }), ...(has.action && { action: optionalPair }), ...(has.image && { alt: optionalPair }) };
+  return (items) => arrayOf(items, count || max, (item) => fields(item, shape, more)) &&
+    (!fixed || items.length === count || note({ reason: "type" })) && (!ids || unique(items, "id"));
+}
+const cards = (value) => fields(value, {}, Object.fromEntries(Object.entries(cardLists).map(([key, list]) => [key, cardList(key, list)])));
+const texts = (value) => fields(value, {}, Object.fromEntries(Object.keys(siteTexts).map((key) => [key, optionalPair])));
 
 function section(value, home) {
   if (!isRecord(value)) return false;
@@ -146,7 +165,7 @@ function section(value, home) {
     body: optionalPair,
   };
   switch (value.type) {
-    case "story": return fields(value, { ...base, ...photo, link: optionalLink, linkLabel: optionalPair });
+    case "story": return fields(value, { ...base, ...photo, link: validLink, linkLabel: optionalPair });
     case "events": return fields(value, { ...base, items: (items) => arrayOf(items, 60, event) });
     case "gallery": return fields(value, { ...base, items: (items) => arrayOf(items, 40, galleryPhoto) });
     case "resources": return fields(value, { ...base, items: (items) => arrayOf(items, 60, resource) });
@@ -186,7 +205,7 @@ export function valid(data) {
     instagram: https,
     directory: (value) => isRecord(value) && Object.keys(value).length <= 80 &&
       Object.entries(value).every(([id, entry]) => slug(id) && directoryItem(entry)),
-  }, { layout, homePage, sponsors, aboutPage, rednote: optionalLink, links: https });
+  }, { layout, homePage, sponsors, aboutPage, cards, texts, rednote: optionalLink, links: https });
 }
 
 // Where data fails validation, or null when it is valid. The path runs from the top,

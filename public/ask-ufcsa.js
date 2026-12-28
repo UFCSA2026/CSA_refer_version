@@ -1,10 +1,11 @@
+import { textOf } from "./site-content.js";
+
 let transcript = [];
 let greeted = false;
 
-const greeting = ["Hi! Got a question? Ask me!", "你好！有问题就问我吧！"];
 // What the mascot may say while it plays a random animation.
 const remarks = {
-  wave: [greeting, ["New to UF? I can help!", "刚到佛大？我来帮你！"]],
+  wave: [null, ["New to UF? I can help!", "刚到佛大？我来帮你！"]],
   look: [["Looking for the next event?", "在找下一个活动吗？"]],
   jump: [["Go Gators!", "Go Gators！加油！"]],
   dance: [["Want to join UFCSA? Ask me how!", "想加入学生会？问问我！"]],
@@ -13,8 +14,10 @@ const remarks = {
 };
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
-export function mountAskUfcsa(root, lang) {
+export function mountAskUfcsa(root, lang, data) {
   const t = (en, zh) => lang === "zh" ? zh : en;
+  const greeting = textOf(data, "askGreeting");
+  remarks.wave[0] = greeting;
   const widget = document.createElement("section");
   widget.className = "ask-ufcsa";
   widget.innerHTML = `
@@ -27,12 +30,11 @@ export function mountAskUfcsa(root, lang) {
     <section class="ask-panel" id="ask-ufcsa-panel" aria-labelledby="ask-ufcsa-title" hidden>
       <div class="ask-heading">
         <div><h2 id="ask-ufcsa-title">Ask UFCSA</h2>
-        <p>${t("UFCSA website assistant", "UFCSA 官网问答助手")}</p></div>
+        <p data-text="askAbout"></p></div>
         <button class="ask-close" type="button" aria-label="${t("Close chat", "关闭对话")}">×</button>
       </div>
       <div class="ask-thread" role="log" aria-label="${t("Conversation", "对话记录")}">
-        <p class="ask-message">${t("Hi! Ask me about UFCSA events, how to join, or where to find something on the site.",
-          "你好！可以问我 UFCSA 的活动、加入方式，或者官网上的信息在哪里。")}</p>
+        <p class="ask-message" data-text="askWelcome"></p>
       </div>
       <form class="ask-form">
         <input aria-label="${t("Your question", "你的问题")}" name="question"
@@ -40,6 +42,7 @@ export function mountAskUfcsa(root, lang) {
         <button type="submit">${t("Send", "发送")}</button>
       </form>
     </section>`;
+  for (const place of widget.querySelectorAll("[data-text]")) place.textContent = t(...textOf(data, place.dataset.text));
   root.append(widget);
   const launcher = widget.querySelector(".ask-launcher");
   const close = widget.querySelector(".ask-close");

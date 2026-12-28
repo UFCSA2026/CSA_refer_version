@@ -457,6 +457,101 @@
   padding: 10px;
 }
 
+.builder-cards {
+  margin-top: 18px;
+}
+
+.builder-cards-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.builder-cards-head h3,
+.builder-item-fields h4 {
+  margin: 0 0 6px;
+}
+
+.builder .builder-restore {
+  font-size: 12px;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.builder-icons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 2px 0 13px;
+  padding: 0;
+  border: 0;
+}
+
+.builder-icons legend {
+  margin-bottom: 4px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.builder .builder-icons button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid #bdcada;
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink);
+}
+
+.builder-icons svg {
+  width: 20px;
+  height: 20px;
+}
+
+.builder .builder-icons button[aria-pressed="true"] {
+  border-color: #12498b;
+  background: #dfeafa;
+  box-shadow: 0 0 0 1px #12498b;
+}
+
+.builder-link {
+  margin-bottom: 13px;
+}
+
+.builder-link .builder-field {
+  margin-bottom: 0;
+}
+
+.builder .builder-link :is(select, input) {
+  width: 100%;
+  min-height: 36px;
+}
+
+.builder .builder-link select {
+  margin-top: 3px;
+  padding: 7px 8px;
+  font: inherit;
+  border: 1px solid #bdcada;
+  border-radius: 5px;
+  background: #fff;
+  color: var(--ink);
+}
+
+.builder-calendar-texts > .search-help {
+  font-weight: 400;
+}
+
+.builder .builder-link-problem {
+  color: #a52634;
+  font-size: 12px;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
 .builder-inspector .builder-add:hover {
   background: #eff4fa;
 }

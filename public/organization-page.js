@@ -1,3 +1,4 @@
+import { textOf } from "./site-content.js";
 // The About page. Sites use these defaults until someone edits the page in the website editor.
 const item = (en, zh, enBody = "", zhBody = "", image = "") => ({ title: [en, zh], body: [enBody, zhBody], image, alt: ["", ""] });
 const event = (en, zh, enBody, zhBody, enDetails = "", zhDetails = "") => ({ ...item(en, zh, enBody, zhBody), when: ["", ""], details: [enDetails, zhDetails], link: "" });
@@ -191,7 +192,7 @@ export function aboutHtml(data, { lang, marker, heading, tr, esc, photo, contact
             <div class="is-right">${year(about.milestones[0])}</div><div class="is-back">${year(about.milestones[1])}</div><div class="is-bottom"><strong>UFCSA</strong></div>
           </div>
         </div>
-        <p class="about-cube-hint">${t("Go on, give it a spin", "拖一拖，转转看")}</p>
+        <p class="about-cube-hint">${tr(textOf(data, "cubeHint"))}</p>
       </div>
       ${tr(about.quote) ? `<blockquote>${tr(about.quote)}</blockquote>` : ""}
     </section>
@@ -199,7 +200,7 @@ export function aboutHtml(data, { lang, marker, heading, tr, esc, photo, contact
       <h2>${tr(about.boardTitle)}</h2>
       <ul>${about.board.map((entry, i) => `<li data-tilt data-builder-item="board-${i}">
         <div class="about-window"><div>${photo(entry) || person}</div></div>
-        <h3>${entry.name.trim() ? esc(entry.name) : t("To be announced", "即将公布")}</h3>
+        <h3>${entry.name.trim() ? esc(entry.name) : tr(textOf(data, "boardOpen"))}</h3>
         <p>${tr(entry.title)}</p></li>`).join("")}</ul>
     </section>` : ""}
     ${about.departments.length ? `<section class="about-departments" data-builder-section="about:departments"><div class="about-wrap">
@@ -243,7 +244,7 @@ export function bindAbout(root, data, { lang, tr, esc, photo }) {
       <div><h2 id="about-event-name">${tr(entry.title)}</h2>
       ${tr(entry.when) ? `<p class="about-when">${tr(entry.when)}</p>` : ""}
       ${text.split(/\n+/).filter((line) => line.trim()).map((line) => `<p>${line}</p>`).join("")}
-      ${/^https:\/\//i.test(entry.link || "") ? `<a class="btn" href="${esc(entry.link)}" target="_blank" rel="noopener noreferrer">${t("Learn more", "了解更多")} <span aria-hidden="true">↗</span></a>` : ""}</div>`;
+      ${/^https:\/\//i.test(entry.link || "") ? `<a class="btn" href="${esc(entry.link)}" target="_blank" rel="noopener noreferrer">${tr(textOf(data, "aboutMore"))} <span aria-hidden="true">↗</span></a>` : ""}</div>`;
     dialog.querySelector("button").onclick = () => dialog.close();
     dialog.onclick = (event) => { if (event.target === dialog) dialog.close(); };
     dialog.onclose = () => dialog.remove();

@@ -61,11 +61,12 @@ if (isPreview) {
       lang: message.lang,
       selected: message.selected,
       images: message.images,
+      preview: true,
       onLanguage: () => toBuilder({ type: "language" }),
     });
     if (page?.slug === "forum") {
       const { mountHub } = await import("./hub.js");
-      mountHub(main, { lang: message.lang, me: () => null });
+      mountHub(main, { lang: message.lang, me: () => null, data: message.data });
     }
     if (message.focus === "top") scrollTo(0, 0);
     else if (message.focus === "footer")
@@ -81,9 +82,11 @@ if (isPreview) {
     if (link) event.preventDefault();
     const cell = event.target.closest("[data-builder-section]");
     const item = event.target.closest("[data-builder-item]");
-    if (cell && !event.target.closest(item ? "dialog" : "button,input,summary,dialog"))
+    const area = event.target.closest("[data-builder-page]");
+    if (area && cell?.contains(area)) toBuilder({ type: "select", id: "page" });
+    else if (cell && !event.target.closest(item ? "dialog" : "button,input,summary,dialog"))
       toBuilder({ type: "select", id: cell.dataset.builderSection, item: item?.dataset.builderItem, dialog: Boolean(item?.closest("button")) });
-    else if (event.target.closest("[data-builder-page]") && !event.target.closest("button")) toBuilder({ type: "select", id: "page" });
+    else if (area && !event.target.closest("button")) toBuilder({ type: "select", id: "page" });
   });
   toBuilder({ type: "ready" });
 } else {
@@ -280,7 +283,7 @@ async function render(data, hydrate = false, site) {
   });
   if (!accountPage && !missing) {
     if (!hydrate && !post) updateSearchHead(data, page);
-    if (!isPreview) mountAskUfcsa(main, lang);
+    if (!isPreview) mountAskUfcsa(main, lang, data);
   }
   const icon = document.querySelector(".account-link");
   if (me) profileMenu(icon);
@@ -301,7 +304,7 @@ async function render(data, hydrate = false, site) {
       // Load the hub outside the view transition so the header stays responsive.
       const mount = () => import("./hub.js").then(({ mountHub }) => {
         if (!root.isConnected) return;
-        hub = mountHub(main, { lang, me: () => me, login, calendar: layoutFor(data).pages.find((item) => item.slug === "events")?.calendar });
+        hub = mountHub(main, { data, lang, me: () => me, login, calendar: layoutFor(data).pages.find((item) => item.slug === "events")?.calendar });
         refresh = () => hub.refresh();
       }).catch(() => {
         if (root.isConnected) root.querySelector(".hub-stall").textContent = t("Unable to load the Student Hub. Please reload.", "学生中心加载失败，请刷新。");
