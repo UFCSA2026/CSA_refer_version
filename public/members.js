@@ -46,6 +46,16 @@ export function memberFields(t, p = {}) {
     input(t("Last name", "姓（英文 / 拼音）"), "last", "", "required maxlength=40 autocomplete=family-name");
   return box.innerHTML;
 }
+// For an administrator correcting a member's saved details.
+function correctionFields(t, p = {}) {
+  const box = document.createElement("div");
+  box.innerHTML = fields(t, p, true);
+  box.querySelector('[name="major"]').closest("label").remove();
+  // Only the Chinese name can be cleared.
+  for (const key of lockedFields)
+    box.querySelector(`[name="${key}"]`).toggleAttribute("required", key !== "chinese" && !!p[key]);
+  return box.innerHTML;
+}
 // The profile to save: what was typed, with the saved details that can't change.
 export function memberValues({ first, last, ...values }, p = {}) {
   if (first !== undefined) values.english = `${first.trim()} ${last.trim()}`;
@@ -151,7 +161,8 @@ function bind(form, t, fn) {
       status.textContent = ok === false ? "" : t("Saved", "已保存");
     } catch (error) {
       const errors = {
-        locked: t("Your name, gender, class year and degree can’t be changed.", "姓名、性别、毕业年份和学位无法修改。"),
+        locked: t("Your name, gender, class year and degree can’t be changed. If UFCSA just corrected them, reload the page.", "姓名、性别、毕业年份和学位无法修改。如学联刚刚更正过，请刷新页面。"),
+        profile: t("Fill in every detail that isn’t optional.", "请填写所有必填资料。"),
         muted: t(
           "Your profile is read-only while muted.",
           "禁言期间个人资料为只读。",
@@ -623,6 +634,7 @@ export async function directory(root, me, t, mediaType) {
     approve: t("Approve", "通过"),
     reject: t("Reject", "拒绝"),
     revoke: t("Remove admin access", "移除管理权限"),
+    details: t("Correct details", "更正资料"),
     update: t("Portal access", "后台权限"),
     delete: t("Delete account", "删除账号"),
     mute: t("Mute", "禁言"),
@@ -932,6 +944,7 @@ export async function directory(root, me, t, mediaType) {
       activate = action === "activate",
       cancelSetup = action === "cancel-setup",
       update = action === "update",
+      details = action === "details",
       reset = action === "reset",
       grant = create || enroll || activate || update,
       remove = action === "delete",
@@ -942,7 +955,8 @@ export async function directory(root, me, t, mediaType) {
       <strong>${esc(row.user)}</strong><div class="row-actions"></div></div>`;
       dialog.querySelector("button").onclick = () => dialog.close();
       const controls = dialog.querySelector(".row-actions");
-      controls.append(button(actions.membership, () => open("membership", row), "outlined"));
+      controls.append(button(actions.membership, () => open("membership", row), "outlined"),
+        button(actions.details, () => open("details", row), "outlined"));
       if (access.admins && row.membership !== "student")
         controls.append(button(actions["member-access"], () => open("member-access", row), "outlined"));
       if (!row.membershipOnly)
@@ -975,6 +989,13 @@ export async function directory(root, me, t, mediaType) {
       return;
     }
     const note = {
+      details: t(
+        "Members can’t change these themselves. Saving updates their profile right away.",
+        "会员无法自行修改以下资料，保存后立即更新其个人资料。",
+      ) + (row?.membership === "board" ? " " + t(
+        "The name on the About page is set separately under UFCSA Board.",
+        "“关于我们”页面显示的姓名需在 UFCSA 理事会中另行修改。",
+      ) : ""),
       approve: t(
         "Create a regular user account for this verified email? Admin access requires a separate grant.",
         "为此已验证邮箱创建普通用户账号？管理权限需另行授予。",
@@ -1034,6 +1055,7 @@ export async function directory(root, me, t, mediaType) {
       ${row ? `<strong>${esc(row.user)}</strong>` : ""}
       ${note ? `<p>${note}</p>` : ""}
       ${switches ? memberSwitches(row) : ""}
+      ${details ? correctionFields(t, row.profile) : ""}
       ${create ? `<div class="pair">${input(t("Admin email", "管理员邮箱"), "email", "", "type=email required maxlength=254")}${input(t("English name", "英文名"), "english", "", "required maxlength=80")}</div>` : ""}
       ${
         membership
@@ -1053,8 +1075,8 @@ export async function directory(root, me, t, mediaType) {
       ${grant || membership || switches ? `${input(grant ? t("Portal title (optional)", "后台职务（选填）") : t("Organization title (optional)", "社团职务（选填）"), "title", row?.title, "maxlength=60")}` : ""}
       ${update ? `<label><input type="checkbox" name="disabled" ${row.disabled ? "checked" : ""}>${t("Suspend sign-in", "暂停登录")}</label>` : ""}
       ${create || password ? `<div class="pair">${passwords(t)}</div>` : ""}
-      ${membership || reset || switches || cancelSetup ? "" : current(t)}
-      <div class="row-actions"><button class="btn ${remove ? "danger" : ""}">${update || membership || switches ? t("Save changes", "保存修改") : reset ? t("Send reset link", "发送重置链接") : actions[action]}</button></div><output></output>
+      ${membership || details || reset || switches || cancelSetup ? "" : current(t)}
+      <div class="row-actions"><button class="btn ${remove ? "danger" : ""}">${update || membership || details || switches ? t("Save changes", "保存修改") : reset ? t("Send reset link", "发送重置链接") : actions[action]}</button></div><output></output>
       </form>`;
     dialog.querySelector("button").onclick = () => dialog.close();
     const form = dialog.querySelector("form");
@@ -1089,7 +1111,13 @@ export async function directory(root, me, t, mediaType) {
           t("Password reset requested for ", "已请求重置密码 · ") + row.user;
         return;
       }
-      const data = { ...v, action, email: row?.user || v.email };
+      let data = { ...v, action, email: row?.user || v.email };
+      if (details) {
+        // Send only what changed, so another administrator's correction isn't undone.
+        const changed = Object.entries(v).filter(([key, value]) => value.trim() !== (row.profile[key] || ""));
+        if (!changed.length) return dialog.close();
+        data = { action: "correct-details", email: row.user, profile: Object.fromEntries(changed) };
+      }
       if (switches) {
         if (v.title === row.title) delete data.title;
         data.previous = row.membership;

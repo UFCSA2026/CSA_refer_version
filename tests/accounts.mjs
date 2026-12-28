@@ -113,6 +113,17 @@ const { token } = await adminLogin(
   process.env.TEST_MANAGER || "President",
   current,
 );
+// An administrator can correct what the member can't, and nothing else.
+const correct = (profile, by = token, status = 200) =>
+  call("accounts", { action: "correct-details", email, profile }, by, status);
+await correct({ english: "Someone Else" }, second.token, 403);
+await correct({ english: "Someone Else" }, null, 401);
+for (const bad of [{}, null, { english: " " }, { degree: "Doctor" }, { major: "Art" }, { bio: "Hi" }, { gender: "" }])
+  await correct(bad, token, 400);
+await correct({ english: "Corrected Name", year: "2028", chinese: "" });
+const corrected = (await call("me", undefined, second.token)).profile;
+assert.deepEqual(corrected, { ...corrected, english: "Corrected Name", year: "2028", chinese: "", gender: account.gender, major: account.major, bio: "Test profile" });
+await correct({ english: account.english, year: account.year, chinese: account.chinese });
 // A verified external address can only submit an application, never sign in directly.
 const outside = randomUUID() + "@example.org";
 const application = {

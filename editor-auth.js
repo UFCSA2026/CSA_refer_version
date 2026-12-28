@@ -561,6 +561,26 @@ async function manageMember(tx, actor, target, account, access, body) {
   return reply(true);
 }
 
+// Corrects details members can't change themselves. Only the fields that were sent change.
+async function correctDetails(tx, actor, target, account, changes) {
+  if (!account || !hasUserLogin(target, account.record)) return fail("denied", 403);
+  const saved = account.record.profile || {};
+  const keys = Object.keys(changes ?? {});
+  if (!keys.length || keys.some((key) => !lockedFields.includes(key))) return fail("invalid");
+  const profile = profileData({ ...saved, ...changes }, false);
+  if (!profile || keys.some((key) => key !== "chinese" && !profile[key])) return fail("profile");
+  if (account.record.forumSettings?.mode === "real" &&
+      (!publicName(profile.english) || (profile.chinese && !publicName(profile.chinese))))
+    return fail("realName");
+  const record = { ...account.record, profile };
+  await saveByline(tx, record);
+  await tx.put(account.key, record);
+  await queueSync(tx, "profile", target);
+  // The log says which details changed, not what they were.
+  await logActivity(tx, actor, "Corrected member details", target + " · " + keys.join(", "));
+  return reply(true);
+}
+
 export async function accountRequest(request, db, credentials, path) {
   const user = credentials.user;
   if (path === "/api/management") {
@@ -660,7 +680,7 @@ export async function accountRequest(request, db, credentials, path) {
   if (privileged || path === "/api/password") {
     const membershipEdit =
       privileged &&
-      (body.action === "membership" ||
+      (["membership", "correct-details"].includes(body.action) ||
         (body.action === "member-access" && [undefined, "cancel"].includes(body.adminChange)) ||
         body.action === "cancel-setup");
     if (!membershipEdit && !(await confirm(db, user, body.current))) return fail("current", 403);
@@ -707,6 +727,7 @@ export async function accountRequest(request, db, credentials, path) {
       }
       if (body.action === "member-access" || body.action === "cancel-setup")
         return manageMember(tx, user, target, account, live, body);
+      if (body.action === "correct-details") return correctDetails(tx, user, target, account, body.profile);
       if (body.action === "membership") {
         if (!account || !hasUserLogin(target, account.record)) return fail("denied", 403);
         if (
