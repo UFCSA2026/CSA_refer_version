@@ -68,7 +68,7 @@ try {
     ),
   );
   // Organizations, Sponsors and Event Posters are in every library. They hold files and folders, and stay.
-  const shelves = ["organizations", "sponsors", "event-posters"];
+  const shelves = ["past-events", "event-posters", "event-misc", "post-covers", "organizations", "sponsors", "components"];
   for (const id of shelves) {
     assert.equal((await request("/api/library", owner)).folders.filter((f) => f.id === id && f.category === id).length, 1);
     await request("/api/library", owner, { action: "delete-folder", id }, 400);
@@ -118,6 +118,33 @@ try {
   const move = (id, folder) =>
     request("/api/library", owner, { action: "move", id, folder });
   for (const id of shelves) assert.equal((await move(shared.id, id)).folder, id);
+  // Categories made in the library: two names, an address, files and folders inside. Deleting one keeps both.
+  {
+    const library = (body, status) => request("/api/library", owner, body, status);
+    const tag = randomUUID().slice(0, 8);
+    const made = await library({ action: "add-category", name: "Merch " + tag, nameZh: "周边 " + tag }, 201);
+    assert(made.isCategory && made.segment === "merch-" + tag);
+    await library({ action: "add-category", name: "周边 " + tag }, 409);
+    await library({ action: "add-category", name: "Sponsors" }, 409);
+    await library({ action: "add-category", name: " " }, 400);
+    await library({ action: "add-category", name: "a/b" }, 400);
+    const chinese = await library({ action: "add-category", nameZh: "贴纸" + tag }, 201);
+    assert(chinese.name === "贴纸" + tag && /^[a-z0-9-]+$/.test(chinese.segment));
+    await library({ action: "delete-folder", id: chinese.id });
+    const inner = await library({ action: "add-folder", name: "Shirts " + tag, category: made.id }, 201);
+    const bulk = await library({ action: "move", ids: [shared.id, shared.id, "0".repeat(32)], folder: made.id });
+    assert.deepEqual(bulk.items.map((item) => [item.id, item.folder]), [[shared.id, made.id]]);
+    await library({ action: "move", ids: [], folder: "" }, 400);
+    await library({ action: "move", ids: [shared.id], folder: "missing" }, 400);
+    await library({ action: "move", ids: Array(101).fill(0).map((_, i) => String(i).padStart(32, "0")), folder: "" }, 400);
+    await library({ action: "delete-folder", id: made.id });
+    const after = await request("/api/library?name=" + shared.id, owner);
+    assert.equal(after.folder, "");
+    const list = (await request("/api/library", owner)).folders;
+    assert(!list.some((f) => f.id === made.id));
+    assert.equal(list.find((f) => f.id === inner.id).category, "general");
+    await library({ action: "delete-folder", id: inner.id });
+  }
   assert.equal((await move(shared.id, folder.id)).folder, folder.id);
   assert.deepEqual(await request(url), photo);
   assert.deepEqual(await request(url + "-new"), photo);

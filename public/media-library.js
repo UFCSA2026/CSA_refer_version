@@ -1,5 +1,5 @@
 import { eventTerm } from "./event-calendar.js";
-import { mediaShelf, mediaShelves, videoSizeLimit } from "./layout.js";
+import { mediaShelves, videoSizeLimit } from "./layout.js";
 import { api, auth } from "./members.js";
 import { optimizeImage } from "./photo-upload.js";
 
@@ -80,54 +80,131 @@ async function upload(blob, slug, publish, folder) {
   return res.json();
 }
 
-function folderSelect(form, folders, current, t) {
+// Every category, in the order the library shows them. A category with a `shelf` holds
+// files directly: `shelf` is the start of their URLs and its address in the library.
+function categoriesOf(folders, t) {
+  const looks = {
+    "past-events": ["🎞️", t("Pictures and videos of events that are over", "已结束活动的图片和视频")],
+    "event-posters": ["🎨", t("Posters for events", "活动宣传海报")],
+    "event-misc": ["🎈", t("Other pictures and files for events", "活动的其他图片与文件")],
+    "post-covers": ["📰", t("Cover pictures of posts", "文章封面图片")],
+    organizations: ["🏛️", t("Student groups, schools and associations", "学生组织、学校与协会")],
+    sponsors: ["🤝", t("Sponsor and partner logos", "赞助商与合作伙伴标志")],
+    components: ["🧩", t("Icons, badges and other pieces of the website", "图标、徽章等网站组件")],
+  };
+  return [
+    { id: "events", name: t("Events", "活动"), icon: "📅", note: t("Photos and videos, one folder per event", "按活动分文件夹的图片和视频") },
+    ...mediaShelves.map(([id, name]) => ({ id, name: t(...name), icon: looks[id][0], note: looks[id][1], shelf: id })),
+    { id: "board", name: t("Board", "理事会"), icon: "👥", note: t("Board and member photos", "理事会与成员照片") },
+    ...folders.filter((folder) => folder.isCategory).map((folder) => ({
+      id: folder.id, name: t(folder.name, folder.nameZh || folder.name), icon: "🏷️", note: "", shelf: folder.segment || folder.id, custom: true,
+    })),
+    { id: "general", name: t("Others", "其他"), icon: "🗂️", note: t("Everything else", "其他所有文件") },
+  ];
+}
+function categoryIn(categories, folder) {
+  const id = folder.isCategory ? folder.id : folder.category || (folder.id === "board" ? "board" : "general");
+  return categories.find((item) => item.id === id) || categories.at(-1);
+}
+
+const newFolder = "new";
+function folderSelect(form, folders, current, t, canAdd = false) {
   const label = el(form, "label", "", t("Folder", "文件夹"));
   const select = el(label, "select");
   el(select, "option", "", t("Unfiled", "未归档")).value = "";
-  for (const folder of folders)
-    el(select, "option", "", folder.name).value = folder.id;
+  if (canAdd) el(select, "option", "", "+ " + t("New folder…", "新建文件夹…")).value = newFolder;
+  const categories = categoriesOf(folders, t);
+  for (const category of categories) {
+    const inside = folders.filter((folder) => categoryIn(categories, folder) === category);
+    if (!inside.length) continue;
+    const group = el(select, "optgroup");
+    group.label = category.name;
+    // The category itself comes before its folders.
+    for (const folder of inside.sort((a, b) => (b.id === category.id) - (a.id === category.id)))
+      el(group, "option", "", folder.id === category.id ? category.name : folder.name).value = folder.id;
+  }
   select.value = current === "all" ? "" : current;
   return select;
 }
-function editFolder(row, folders, t, save, category, isCategory = false) {
-  const dialog = modal(
-    row ? t("Move to folder", "移动到文件夹") : isCategory ? t("Add category", "添加分类") : t("Add folder", "添加文件夹"),
-    t,
-  );
+function addPlace(folders, t, save, category, isCategory = false) {
+  const dialog = modal(isCategory ? t("Add category", "添加分类") : t("Add folder", "添加文件夹"), t);
   dialog.classList.add("media-edit");
   const form = el(dialog, "form");
-  const control = row
-    ? folderSelect(form, folders, row.folder, t)
-    : el(el(form, "label", "", isCategory ? t("Category name", "分类名称") : t("Folder name", "文件夹名称")), "input");
-  if (!row) {
-    control.required = true;
+  const input = (text) => {
+    const control = el(el(form, "label", "", text), "input");
     control.maxLength = 60;
-  }
+    return control;
+  };
+  const name = input(isCategory ? t("English name", "英文名称") : t("Folder name", "文件夹名称"));
+  name.required = !isCategory;
+  const nameZh = isCategory ? input(t("Chinese name", "中文名称")) : null;
+  if (isCategory) el(form, "p", "", t("One name is enough. The other language will show it too.", "填写一个即可，另一种语言会显示相同名称。"));
   const status = el(form, "output");
-  const submit = el(
-    form,
-    "button",
-    "btn",
-    row ? t("Move", "移动") : isCategory ? t("Create category", "创建分类") : t("Create folder", "创建文件夹"),
-  );
-  control.focus();
+  const submit = el(form, "button", "btn", isCategory ? t("Create category", "创建分类") : t("Create folder", "创建文件夹"));
+  name.focus();
   form.onsubmit = async (event) => {
     event.preventDefault();
     submit.disabled = true;
     try {
-      const data = await api(
-        "library",
-        row
-          ? { action: "move", id: row.id, folder: control.value }
-          : { action: isCategory ? "add-category" : "add-folder", name: control.value, category },
-      );
-      save(data);
+      save(await api("library", isCategory ? { action: "add-category", name: name.value, nameZh: nameZh.value }
+        : { action: "add-folder", name: name.value, category: category || "general" }));
       dialog.close();
     } catch (error) {
-      status.textContent =
-        error.message === "taken"
-          ? t("Folder already exists.", "文件夹已存在。")
-          : t("Check the folder and try again.", "请检查文件夹后重试。");
+      status.textContent = error.message === "taken" ? t("That name is already used.", "此名称已被使用。")
+        : t("Check the name and try again. Names can't contain slashes.", "请检查名称后重试，名称不能包含斜杠。");
+    } finally {
+      submit.disabled = false;
+    }
+  };
+}
+// Moves one or more files, into a new folder if wanted.
+function moveMedia(files, folders, t, category, onFolder, onMoved) {
+  const dialog = modal(files.length === 1 ? t("Move to folder", "移动到文件夹") : t(`Move ${files.length} files`, `移动 ${files.length} 个文件`), t);
+  dialog.classList.add("media-edit");
+  const form = el(dialog, "form");
+  const same = files.every((row) => row.folder === files[0].folder);
+  const place = folderSelect(form, folders, same ? files[0].folder : "", t, true);
+  const extra = el(form, "div", "media-new-folder");
+  const name = el(el(extra, "label", "", t("Folder name", "文件夹名称")), "input");
+  name.maxLength = 60;
+  const parent = el(el(extra, "label", "", t("Category", "分类")), "select");
+  for (const item of categoriesOf(folders, t)) el(parent, "option", "", item.name).value = item.id;
+  parent.value = category || "general";
+  const hint = el(form, "p", "", t("Public images in an event's folder show in that event's gallery.", "活动文件夹中已公开的图片会显示在该活动的相册中。"));
+  place.onchange = () => {
+    extra.hidden = place.value !== newFolder;
+    name.required = !extra.hidden;
+    hint.hidden = folders.find((folder) => folder.id === place.value)?.category !== "events";
+    if (!extra.hidden) name.focus();
+  };
+  place.onchange();
+  const status = el(form, "output");
+  const submit = el(form, "button", "btn", t("Move", "移动"));
+  place.focus();
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    submit.disabled = true;
+    try {
+      let folder = place.value;
+      if (folder === newFolder) {
+        const added = await api("library", { action: "add-folder", name: name.value, category: parent.value });
+        onFolder(added);
+        // Kept as the choice, so another try doesn't make the folder twice.
+        const option = el(place, "option", "", added.name);
+        option.value = folder = added.id;
+        place.value = folder;
+        place.onchange();
+      }
+      const moved = [];
+      for (let i = 0; i < files.length; i += 100) {
+        const { items } = await api("library", { action: "move", ids: files.slice(i, i + 100).map((row) => row.id), folder });
+        moved.push(...items);
+      }
+      onMoved(moved, place.selectedOptions[0].textContent);
+      dialog.close();
+    } catch (error) {
+      status.textContent = error.message === "taken" ? t("That name is already used.", "此名称已被使用。")
+        : t("Check the folder and try again.", "请检查文件夹后重试。");
     } finally {
       submit.disabled = false;
     }
@@ -185,10 +262,12 @@ function editMedia(row, access, t, onSave, video, folders, current) {
   slug.maxLength = 240;
   slug.required = !batch;
   slug.value = row?.slug || "";
-  // Files in Organizations, Sponsors and Event Posters get a URL that starts with the category.
+  // Files in a category such as Sponsors get a URL that starts with the category.
+  const categories = categoriesOf(folders, t);
   let route = "";
   const setRoute = () => {
-    const shelf = mediaShelf(folders.find((folder) => folder.id === destination?.value));
+    const folder = folders.find((item) => item.id === destination?.value);
+    const shelf = folder && categoryIn(categories, folder).shelf;
     const next = shelf ? shelf + "/" : "";
     if (slug.value.startsWith(route)) slug.value = next + slug.value.slice(route.length);
     route = next;
@@ -387,26 +466,27 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
   }
   const actions = el(heading, "div", "media-actions");
   const folderList = () => folders.filter(folder => !folder.isCategory);
+  const addFolder = (folder) => {
+    folders.push(folder);
+    render();
+  };
   const add = action(
       actions,
       "+ " + t("Add folder", "添加文件夹"),
-      () => editFolder(null, folders, t, (folder) => {
-        folders.push(folder);
-        render();
-      }, category, !category && !select),
+      () => addPlace(folders, t, addFolder, category, !category && !select),
       "outlined",
     );
   const uploadButton = action(
       actions,
       "+ " +
         (video ? t("Upload video", "上传视频") : t("Upload photo", "上传图片")),
-      () => editMedia(null, access, t, saved, video, folderList(), current),
+      () => editMedia(null, access, t, saved, video, folders, current),
       "btn",
     );
   add.disabled = uploadButton.disabled = true;
   uploadButton.hidden = !select;
   const videoUpload = !select && !video ? action(actions, "+ " + t("Upload video", "上传视频"),
-    () => editMedia(null, access, t, saved, true, folderList(), current), "outlined") : null;
+    () => editMedia(null, access, t, saved, true, folders, current), "outlined") : null;
   if (videoUpload) videoUpload.hidden = true;
   // A div with role="navigation": the site's own nav styles (hidden on small screens) don't apply.
   const trail = select ? null : el(wrap, "div", "media-trail");
@@ -415,29 +495,14 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
     trail.setAttribute("aria-label", t("Location in the media library", "媒体库位置"));
   }
   const bar = el(wrap, "div", "folder-bar");
-  const categories = [
-    { id: "events", name: t("Events", "活动"), icon: "📅", note: t("Photos and videos, one folder per event", "按活动分文件夹的图片和视频") },
-    { id: "board", name: t("Board", "理事会"), icon: "👥", note: t("Board and member photos", "理事会与成员照片") },
-    { id: "general", name: t("Others", "其他"), icon: "🗂️", note: t("Everything else", "其他所有文件") },
-  ];
-  const shelfCards = {
-    organizations: ["🏛️", t("Student groups, schools and associations", "学生组织、学校与协会")],
-    sponsors: ["🤝", t("Sponsor and partner logos", "赞助商与合作伙伴标志")],
-    "event-posters": ["🎨", t("Posters for events", "活动宣传海报")],
-  };
-  categories.splice(2, 0, ...mediaShelves.map(([id, name]) =>
-    ({ id, name: t(...name), icon: shelfCards[id][0], note: shelfCards[id][1], shelf: true })));
+  let categories = categoriesOf(folders, t);
   // These categories open straight to their files; the others open to their folders.
   const openCategory = (item) => {
     category = item.id;
     chooseFolder(item.shelf ? item.id : null);
   };
-  const atShelf = () => Boolean(category) && current === category && mediaShelves.some(([id]) => id === category);
-  const categoryOf = (folder) => {
-    if (mediaShelf(folder)) return mediaShelf(folder);
-    const parent = folder.category || (folder.id === "board" ? "board" : "general");
-    return ["events", "board"].includes(parent) ? parent : "general";
-  };
+  const atShelf = () => Boolean(category) && current === category && Boolean(categories.find((item) => item.id === category)?.shelf);
+  const categoryOf = (folder) => categoryIn(categories, folder).id;
   const plural = (n, one, many, zh) => t(n === 1 ? one : n + " " + many, n + " " + zh);
   const fileCount = (n) => plural(n, "1 file", "files", "个文件");
 
@@ -446,7 +511,7 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
   function saveLocation() {
     if (!hashKey || !location.hash.startsWith(hashKey)) return;
     const parts = [hashKey];
-    if (category) parts.push(category);
+    if (category) parts.push(categories.find((item) => item.id === category)?.shelf || category);
     if (category && current !== null && !atShelf()) parts.push(current || "unfiled");
     if (eventType) parts.push(eventType === "image" ? "images" : "videos");
     history.replaceState(null, "", location.pathname + location.search + parts.join("/"));
@@ -454,12 +519,13 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
   function restoreLocation() {
     if (!hashKey) return;
     const [, cat, folder, type] = location.hash.split("/");
-    if (!categories.some((item) => item.id === cat)) return;
-    category = cat;
-    if (categories.some((item) => item.id === cat && item.shelf)) current = cat;
+    const found = categories.find((item) => (item.shelf || item.id) === cat);
+    if (!found) return;
+    category = found.id;
+    if (found.shelf) current = found.id;
     if (folder === undefined) return;
     const id = folder === "unfiled" ? "" : folder;
-    if (id && !folderList().some((item) => item.id === id && categoryOf(item) === cat)) return;
+    if (id && !folderList().some((item) => item.id === id && categoryOf(item) === category)) return;
     current = id;
     if (cat === "events" && ["images", "videos"].includes(type)) eventType = type === "images" ? "image" : "video";
   }
@@ -467,6 +533,7 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
   function chooseFolder(id) {
     current = id;
     eventType = null;
+    picked = null;
     limit = 24;
     search.value = "";
     filter.value = "all";
@@ -505,7 +572,38 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
     if (pressed !== undefined) button.setAttribute("aria-pressed", String(pressed));
     return button;
   }
+  // The × on a folder, or on a category made here. The files are kept.
+  function deleteButton(cell, place, isCategory = false) {
+    const label = isCategory ? t("Delete category", "删除分类") : t("Delete folder", "删除文件夹");
+    const remove = action(cell, "×", async () => {
+      if (!await confirmDeletion(
+        t(`Delete “${place.name}”?`, `删除“${place.name}”？`),
+        isCategory ? t("Its files will move to Unfiled and keep their URLs. Its folders will move to Others.", "其中的文件将移到“未归档”，网址保持有效；其中的文件夹将移到“其他”。")
+          : t("Its files will move to Unfiled and keep their URLs.", "其中的文件将移到“未归档”，网址保持有效。"),
+        t,
+      )) return;
+      remove.disabled = true;
+      try {
+        await api("library", { action: "delete-folder", id: place.id });
+        folders = folders.filter(item => item.id !== place.id);
+        for (const folder of folders) if (isCategory && folder.category === place.id) folder.category = "general";
+        for (const row of rows.values()) if (row.folder === place.id) row.folder = "";
+        render();
+        status.textContent = isCategory ? t("Category deleted. Files moved to Unfiled.", "分类已删除，文件已移到未归档。")
+          : t("Folder deleted. Files moved to Unfiled.", "文件夹已删除，文件已移到未归档。");
+      } catch (error) {
+        status.textContent = error.message === "folder-linked"
+          ? t("This folder is linked to an event. Choose a different folder in the event editor and save or publish before deleting.",
+            "该文件夹已关联活动。请在活动编辑器选择其他文件夹，保存或发布后再删除。")
+          : t("Could not delete it. Try again.", "无法删除，请重试。");
+        remove.disabled = false;
+      }
+    }, "media-folder-delete");
+    remove.setAttribute("aria-label", label + t(": ", "：") + place.name);
+    remove.title = label;
+  }
   function drawFolders() {
+    categories = categoriesOf(folders, t);
     bar.replaceChildren();
     drawTrail();
     bar.classList.toggle("is-chips", Boolean(select));
@@ -516,15 +614,17 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
       if (!category) {
         const cards = el(bar, "div", "media-folder-cards is-categories");
         for (const item of categories) {
-          const inside = folderList().filter((folder) => categoryOf(folder) === item.id);
+          const inside = folders.filter((folder) => categoryOf(folder) === item.id);
           let files = inside.reduce((sum, folder) => sum + (counts.get(folder.id) || 0), 0);
           if (item.id === "general") files += counts.get("") || 0;
           const inner = inside.filter((folder) => folder.id !== item.id || !item.shelf).length;
-          card(cards, {
+          const cell = el(cards, "div", "media-folder-cell");
+          card(cell, {
             name: item.name, icon: item.icon,
             meta: [item.note, (item.shelf && !inner ? "" : plural(inner, "1 folder", "folders", "个文件夹") + " · ") + fileCount(files)],
             onClick: () => openCategory(item),
           });
+          if (item.custom && access.upload) deleteButton(cell, { id: item.id, name: item.name }, true);
         }
         return;
       }
@@ -536,20 +636,22 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
             card(cards, {
               name: label, icon,
               meta: [fileCount(inFolder.filter((row) => row.type.startsWith(type + "/")).length)],
-              onClick: () => { eventType = type; render(); },
+              onClick: () => { eventType = type; picked = null; render(); },
             });
           }
         }
         return;
       }
     }
-    const options = folderList().filter((folder) => select || (categoryOf(folder) === category && !(atShelf() && folder.id === category)));
+    // The picker leaves out categories without files.
+    const options = (select ? folders.filter((folder) => !categories.some((item) => item.shelf && item.id === folder.id) || counts.get(folder.id)) : folderList())
+      .filter((folder) => select || (categoryOf(folder) === category && !(atShelf() && folder.id === category)));
     if (select || category === "general") options.unshift({ id: "", name: t("Unfiled", "未归档") });
     if (select) options.unshift({ id: "all", name: t("All files", "全部文件") });
 
     function addCard(container, folder) {
       if (select) {
-        const chip = action(container, folder.name, () => chooseFolder(folder.id), "media-chip");
+        const chip = action(container, folder.isCategory ? t(folder.name, folder.nameZh || folder.name) : folder.name, () => chooseFolder(folder.id), "media-chip");
         chip.setAttribute("aria-pressed", String(current === folder.id));
         el(chip, "span", "", String(folder.id === "all" ? rows.size : counts.get(folder.id) || 0));
         return;
@@ -560,31 +662,7 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
         meta: [folder.day, fileCount(counts.get(folder.id) || 0)],
         onClick: () => chooseFolder(folder.id),
       });
-      if (folder.id && access.upload) {
-        const remove = action(cell, "×", async () => {
-          if (!await confirmDeletion(
-            t(`Delete “${folder.name}”?`, `删除“${folder.name}”？`),
-            t("Its files will move to Unfiled and keep their URLs.", "其中的文件将移到“未归档”，网址保持有效。"),
-            t,
-          )) return;
-          remove.disabled = true;
-          try {
-            await api("library", { action: "delete-folder", id: folder.id });
-            folders = folders.filter(item => item.id !== folder.id);
-            for (const row of rows.values()) if (row.folder === folder.id) row.folder = "";
-            render();
-            status.textContent = t("Folder deleted. Files moved to Unfiled.", "文件夹已删除，文件已移到未归档。");
-          } catch (error) {
-            status.textContent = error.message === "folder-linked"
-              ? t("This folder is linked to an event. Choose a different folder in the event editor and save or publish before deleting.",
-                "该文件夹已关联活动。请在活动编辑器选择其他文件夹，保存或发布后再删除。")
-              : t("Could not delete this folder. Try again.", "无法删除文件夹，请重试。");
-            remove.disabled = false;
-          }
-        }, "media-folder-delete");
-        remove.setAttribute("aria-label", t("Delete folder: ", "删除文件夹：") + folder.name);
-        remove.title = t("Delete folder", "删除文件夹");
-      }
+      if (folder.id && access.upload) deleteButton(cell, folder);
     }
 
     if (!options.length) {
@@ -624,6 +702,12 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
   ])
     el(filter, "option", "", label).value = value;
   const count = el(toolbar, "span");
+  // Ticked files, while several are being selected.
+  let picked = null;
+  const selectButton = select || !access.upload ? null : action(toolbar, "", () => {
+    picked = picked ? null : new Set();
+    render();
+  }, "media-close");
   const status = el(wrap, "div", "media-message", t("Loading…", "加载中…"));
   status.setAttribute("role", "status");
   const grid = el(wrap, "div", "media-grid");
@@ -637,6 +721,25 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
     "media-more",
   );
   more.hidden = true;
+  const bulk = el(wrap, "div", "media-bulk");
+  bulk.setAttribute("role", "group");
+  bulk.setAttribute("aria-label", t("Selected files", "已选文件"));
+  bulk.hidden = true;
+  const pickedRows = () => [...picked].map((id) => rows.get(id)).filter(Boolean);
+  function drawBulk() {
+    const shown = [...grid.querySelectorAll(".media-pick")];
+    for (const box of shown) box.checked = picked.has(box.value);
+    bulk.replaceChildren();
+    const total = el(bulk, "strong", "", t(picked.size + " selected", "已选 " + picked.size + " 个"));
+    total.setAttribute("aria-live", "polite");
+    const all = shown.length > 0 && shown.every((box) => box.checked);
+    action(bulk, all ? t("Clear", "取消全选") : t("Select all shown", "全选当前显示"), () => {
+      for (const box of shown) picked[all ? "delete" : "add"](box.value);
+      drawBulk();
+    }, "media-close").disabled = !shown.length;
+    action(bulk, t("Move or group", "移动或归组"), () => moveMedia(pickedRows(), folders, t, category, addFolder, moved), "media-close").disabled = !picked.size;
+    action(bulk, t("Delete", "删除"), removeMany, "media-close media-bulk-delete").disabled = !picked.size;
+  }
   let limit = 24;
   const rows = new Map();
   const previews = new Set();
@@ -699,6 +802,55 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
       img.alt = t("Preview unavailable", "预览不可用");
     }
   }
+  const usedPlaces = (where) => where.map((place) =>
+    place === "live" ? t("the published website", "已发布的网站")
+      : place === "draft" ? t("the website draft", "网站草稿")
+        : (place.startsWith("vote:") ? t("the Student Hub vote “", "学生中心评选“") : t("the post “", "文章“")) + place.slice(5) + t("”", "”"))
+    .join(t(", ", "、"));
+  function moved(items, name) {
+    const total = items.length;
+    for (const row of items) rows.set(row.id, row);
+    picked = null;
+    render();
+    status.textContent = t(`Moved ${total === 1 ? "1 file" : total + " files"} to ${name}`, `已将 ${total} 个文件移到“${name}”`);
+  }
+  // Removes the ticked files. Files still in use stay, ticked, and the message says where they are used.
+  async function removeMany() {
+    const files = pickedRows();
+    const live = files.filter((row) => row.published).length;
+    if (!await confirmDeletion(
+      t(`Remove ${files.length === 1 ? "1 file" : files.length + " files"}?`, `删除 ${files.length} 个文件？`),
+      (live ? t(`${live} ${live === 1 ? "is" : "are"} public: the URL will stop working and the file will disappear from the website. `, `其中 ${live} 个已公开：网址将失效，并从网站上消失。`) : "") +
+        t("Files that a page or post still uses are kept, except partner logos: the partner stays and shows its name. This can't be undone here.",
+          "仍被页面或文章使用的文件会保留；合作伙伴标志除外，删除后该合作伙伴将显示名称。此操作无法在这里撤销。"),
+      t,
+    )) return;
+    wrap.inert = true;
+    let removed = 0;
+    const kept = [];
+    for (const [i, row] of files.entries()) {
+      status.textContent = t("Removing… ", "正在删除… ") + (i + 1) + " / " + files.length;
+      try {
+        await api("library", { action: "delete", id: row.id });
+        forgetLocalLogo(row.id);
+        rows.delete(row.id);
+        removed++;
+      } catch (error) {
+        kept.push(row.url + " — " + (error.message === "media-in-use" ? t("used on ", "正用于") + usedPlaces(error.result?.where || [])
+          : t("could not be removed", "无法删除")));
+      }
+    }
+    wrap.inert = false;
+    if (!wrap.isConnected) return;
+    picked = kept.length ? new Set(files.filter((row) => rows.has(row.id)).map((row) => row.id)) : null;
+    render();
+    status.textContent = t(`Removed ${removed === 1 ? "1 file" : removed + " files"}.`, `已删除 ${removed} 个文件。`);
+    if (kept.length) {
+      el(status, "strong", "", t(` Kept ${kept.length}:`, `保留 ${kept.length} 个：`));
+      const list = el(status, "ul");
+      for (const line of kept) el(list, "li", "", line);
+    }
+  }
   // Removes a file for good. The server refuses while the website, a draft or a post still uses it.
   async function removeMedia(row, button, feedback) {
     const video = row.type.startsWith("video/");
@@ -724,13 +876,9 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
       button.disabled = false;
       const where = error.result?.where || [];
       if (error.message === "media-in-use") {
-        const places = where.map((place) =>
-          place === "live" ? t("the published website", "已发布的网站")
-            : place === "draft" ? t("the website draft", "网站草稿")
-              : (place.startsWith("vote:") ? t("the Student Hub vote “", "学生中心评选“") : t("the post “", "文章“")) + place.slice(5) + t("”", "”"));
         feedback.textContent = t(
-          "Still used on " + places.join(", ") + ". Remove it there first (and publish), then try again.",
-          "仍在" + places.join("、") + "中使用。请先在那里移除（并发布），再删除。",
+          "Still used on " + usedPlaces(where) + ". Remove it there first (and publish), then try again.",
+          "仍在" + usedPlaces(where) + "中使用。请先在那里移除（并发布），再删除。",
         );
       } else feedback.textContent = t("Could not remove this file. Try again.", "无法删除此文件，请重试。");
     }
@@ -768,8 +916,15 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
     saveLocation();
     uploadButton.hidden = browsing || eventType === "video";
     if (videoUpload) videoUpload.hidden = browsing || eventType === "image";
-    add.hidden = !select && ((current !== null && !atShelf()) || !category);
+    add.hidden = !select && current !== null && !atShelf();
     add.textContent = !category && !select ? "+ " + t("Add category", "添加分类") : "+ " + t("Add folder", "添加文件夹");
+    if (browsing) picked = null;
+    bulk.hidden = !picked;
+    grid.classList.toggle("is-picking", Boolean(picked));
+    if (selectButton) {
+      selectButton.textContent = picked ? t("Done", "完成") : t("Select", "选择");
+      selectButton.setAttribute("aria-pressed", String(Boolean(picked)));
+    }
     if (browsing) {
       status.textContent = "";
       more.hidden = true;
@@ -804,7 +959,8 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
     }
     more.hidden = items.length <= limit;
     for (const row of items.slice(0, limit)) {
-      const card = el(grid, "div", "media-card");
+      // While selecting, the whole card is the tick box's label.
+      const card = el(grid, picked ? "label" : "div", "media-card");
       const isVideo = row.type.startsWith("video/");
       const thumb = el(card, "div", "media-thumb" + (!isVideo && !/jpe?g/.test(row.type) ? " is-graphic" : ""));
       const img = el(thumb, isVideo ? "video" : "img");
@@ -826,7 +982,17 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
             ? t("Unpublished", "未公开")
             : t("My draft", "我的草稿"),
       );
-      const canDelete = !select && access.upload && (!row.published || access.publish);
+      if (picked) {
+        const box = el(thumb, "input", "media-pick");
+        box.type = "checkbox";
+        box.value = row.id;
+        box.setAttribute("aria-label", t("Select ", "选择 ") + row.url);
+        box.onchange = () => {
+          picked[box.checked ? "add" : "delete"](row.id);
+          drawBulk();
+        };
+      }
+      const canDelete = !select && !picked && access.upload && (!row.published || access.publish);
       if (canDelete) {
         const remove = action(thumb, "×", () => removeMedia(row, remove, feedback), "media-delete");
         const name = row.slug || t("this file", "此文件");
@@ -836,12 +1002,12 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
       const info = el(card, "div", "media-info");
       const link = el(
         info,
-        row.published ? "a" : "strong",
+        row.published && !picked ? "a" : "strong",
         "media-path",
         row.url,
       );
       link.title = address(row);
-      if (row.published) {
+      if (row.published && !picked) {
         link.href = row.url;
         link.target = "_blank";
         link.rel = "noopener";
@@ -853,7 +1019,7 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
         [
           row.type.split("/")[1].toUpperCase(),
           row.folder
-            ? folders.find((f) => f.id === row.folder)?.name
+            ? categories.find((item) => item.id === row.folder)?.name || folders.find((f) => f.id === row.folder)?.name
             : t("Unfiled", "未归档"),
           row.size &&
             (row.size > 1000000
@@ -864,6 +1030,7 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
           .filter(Boolean)
           .join(" · "),
       );
+      if (picked) continue;
       const tools = el(info, "div", "media-tools");
       const feedback = el(info, "output");
       if (select)
@@ -893,10 +1060,10 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
         }
       });
       action(tools, t("Move", "移动"), () =>
-        editFolder(row, folderList(), t, saved),
+        moveMedia([row], folders, t, category, addFolder, moved),
       ).disabled = !access.upload;
       action(tools, t("Edit URL", "编辑网址"), () =>
-        editMedia(row, access, t, saved, isVideo, folderList(), current),
+        editMedia(row, access, t, saved, isVideo, folders, current),
       ).disabled = !access.upload || (row.published && !access.publish);
       if (!row.published)
         action(tools, t("Publish URL", "公开网址"), async () => {
@@ -916,6 +1083,7 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
           }
         }).disabled = !access.publish;
     }
+    if (picked) drawBulk();
   }
   search.oninput = filter.onchange = () => {
     limit = 24;
@@ -944,6 +1112,7 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
       after = result.after;
     } while (after && wrap.isConnected);
     for (const button of actions.children) button.disabled = !access.upload;
+    categories = categoriesOf(folders, t);
     restoreLocation();
     if (wrap.isConnected) render();
   })().catch(() => {

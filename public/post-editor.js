@@ -33,11 +33,12 @@ async function request(path, payload) {
   return result;
 }
 
-export async function uploadImage(blob, t) {
+// `folder` is the media library folder the picture is filed in.
+export async function uploadImage(blob, t, folder = "") {
   const reviewed = await reviewImage(blob, { t });
   const file = reviewed.type === "image/gif" && reviewed.size <= mediaSizeLimit ? reviewed :
     await optimizeImage(reviewed, { review: false });
-  const response = await fetch("/api/media?library=1&publish=0", {
+  const response = await fetch("/api/media?library=1&publish=0&folder=" + folder, {
     method: "POST",
     headers: { ...auth(), "Content-Type": file.type },
     body: file,
@@ -659,7 +660,7 @@ export function mountPosts(panel, { access, t, lang }) {
       if (!file) return;
       state.textContent = t("Uploading cover…", "正在上传封面…");
       try {
-        field("cover").value = await uploadImage(file, t);
+        field("cover").value = await uploadImage(file, t, "post-covers");
         coverPreview();
         markDirty();
       } catch (error) {

@@ -64,7 +64,7 @@ async function folders(db) {
   ];
 }
 async function validFolder(db, id) {
-  return id === "" || (await folders(db)).some((f) => f.id === id && !f.isCategory);
+  return id === "" || (await folders(db)).some((f) => f.id === id);
 }
 
 export async function mediaLibrary(db, request, credentials, env) {
@@ -98,23 +98,27 @@ export async function mediaLibrary(db, request, credentials, env) {
   if (request.method !== "POST") return reply(null, 405);
   const body = await request.json().catch(() => null);
   if (["add-folder", "add-category"].includes(body?.action)) {
-    const name = typeof body.name === "string" ? body.name.trim().normalize("NFC") : "";
-    if (!name || name.length > 60 || /[\\/\x00-\x1f]/.test(name)) return reply({ error: "invalid" }, 400);
+    const isCategory = body.action === "add-category";
+    const clean = (value) => typeof value === "string" ? value.trim().normalize("NFC") : "";
+    // A category can have a Chinese name too.
+    const nameZh = isCategory ? clean(body.nameZh) : "";
+    const name = clean(body.name) || nameZh;
+    if (!name || [name, nameZh].some((text) => text.length > 60 || /[\\/\x00-\x1f]/.test(text))) return reply({ error: "invalid" }, 400);
     return db.transaction(async (tx) => {
       if (!(await checkSession(tx, credentials))?.upload) return reply(null, 403);
       const list = await folders(tx);
-      const reserved = ["all files", "unfiled", "全部文件", "未归档", "活动", "理事会", ...mediaShelves.flatMap(([, names]) => names.map((label) => label.toLowerCase()))];
-      if (reserved.includes(name.toLowerCase()) || list.some((f) => f.name.toLowerCase() === name.toLowerCase()))
-        return reply({ error: "taken" }, 409);
-      const isCategory = body.action === "add-category";
+      const reserved = ["all files", "unfiled", "others", "全部文件", "未归档", "活动", "理事会", "其他", ...mediaShelves.flatMap(([, names]) => names.map((label) => label.toLowerCase()))];
+      const used = new Set([...reserved, ...list.flatMap((f) => [f.name, f.nameZh || ""]).map((text) => text.toLowerCase())]);
+      if (used.has(name.toLowerCase()) || (nameZh && used.has(nameZh.toLowerCase()))) return reply({ error: "taken" }, 409);
       const category = body.category || "general";
       if (!isCategory && !["general", "events", "board"].includes(category) && !isShelf(category) &&
           !list.some(item => item.id === category && item.isCategory)) return reply(null, 400);
-      const folder = { id: crypto.randomUUID(), name, ...(isCategory ? { isCategory } : { category }) };
+      const folder = { id: crypto.randomUUID(), name, ...(isCategory ? { ...(nameZh && { nameZh }), isCategory } : { category }) };
+      if (isCategory) folder.segment = categorySegment(list, name, folder.id);
       if (!isCategory && category === "events") folder.segment = uniqueSegment(list, folderSegment(name, folder.id));
       await tx.put("library-folders", [...list, folder]);
       await queueSync(tx, "folders", null);
-      await logActivity(tx, user, "Created media folder", name);
+      await logActivity(tx, user, isCategory ? "Created media category" : "Created media folder", name);
       return reply(folder, 201);
     });
   }
@@ -123,7 +127,7 @@ export async function mediaLibrary(db, request, credentials, env) {
       if (!(await checkSession(tx, credentials))?.upload) return reply(null, 403);
       if (isShelf(body.id)) return reply(null, 400);
       const list = await folders(tx);
-      const folder = list.find(item => item.id === body.id && !item.isCategory);
+      const folder = list.find(item => item.id === body.id);
       if (!folder) return reply(null, 404);
       const site = await tx.get("site");
       if (eventItems(site?.data || {}).some(event => event.mediaFolder === folder.id))
@@ -144,11 +148,34 @@ export async function mediaLibrary(db, request, credentials, env) {
         if (records.size < 100) break;
         startAfter = [...records.keys()].at(-1);
       }
-      await tx.put("library-folders", list.filter(item => item.id !== folder.id));
+      // The folders of a deleted category move to Others.
+      await tx.put("library-folders", list.filter(item => item.id !== folder.id)
+        .map(item => folder.isCategory && item.category === folder.id ? { ...item, category: "general" } : item));
       await tx.put("deleted-folder:" + folder.id, folder);
       await queueSync(tx, "folders", null);
-      await logActivity(tx, user, "Deleted media folder", folder.name);
+      await logActivity(tx, user, folder.isCategory ? "Deleted media category" : "Deleted media folder", folder.name);
       return reply({ id: folder.id });
+    });
+  }
+  if (body?.action === "move" && Array.isArray(body.ids)) {
+    const ids = [...new Set(body.ids)];
+    if (!ids.length || ids.length > 100 || !ids.every(isId)) return reply(null, 400);
+    return db.transaction(async (tx) => {
+      if (!(await checkSession(tx, credentials))?.upload) return reply(null, 403);
+      const place = body.folder === "" ? { name: "Unfiled" } : (await folders(tx)).find((f) => f.id === body.folder);
+      if (!place) return reply(null, 400);
+      // Files removed by someone else in the meantime are left out of the reply.
+      const items = [];
+      for (const id of ids) {
+        const info = await tx.get("media:" + id);
+        if (!visible(info, user)) continue;
+        info.folder = body.folder;
+        await tx.put("media:" + id, info);
+        await queueSync(tx, "placement", id);
+        items.push(card(id, info));
+      }
+      if (items.length) await logActivity(tx, user, "Moved media", items.length + (items.length === 1 ? " file · " : " files · ") + place.name);
+      return reply({ items });
     });
   }
   if (!isId(body?.id)) return reply(null, 400);
@@ -394,6 +421,13 @@ export async function publishImages(tx, data, user) {
 const eventItems = data => data.layout?.pages.find(page => page.slug === "events")?.calendar?.items || [];
 function folderSegment(name, id) {
   return name.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 56) || "event-" + id;
+}
+
+// The address of a category made in the library, and the start of its files' URLs.
+function categorySegment(list, name, id) {
+  const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40).replace(/^-|-$/g, "") || "category-" + id.slice(0, 8);
+  const taken = ["events", "event", "board", "general", ...mediaShelves.map(([shelf]) => shelf)].map((segment) => ({ segment }));
+  return uniqueSegment([...list, ...taken], isId(base) ? "category-" + id.slice(0, 8) : base);
 }
 
 function uniqueSegment(list, base) {
