@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { mediaSorter } from "../public/layout.js";
 const base = "http://localhost:" + (Number(process.env.TEST_PORT) || 8787);
 const photo = readFileSync(new URL("../public/1.jpg", import.meta.url));
 async function request(path, token, body, status = 200, type = "image/jpeg") {
@@ -118,6 +119,37 @@ try {
   const move = (id, folder) =>
     request("/api/library", owner, { action: "move", id, folder });
   for (const id of shelves) assert.equal((await move(shared.id, id)).folder, id);
+  // A dragged order is saved for the folder, and new files come before it.
+  {
+    const [one, two, three] = ["1", "2", "3"].map((digit) => digit.repeat(32));
+    const order = (ids, status, place = folder.id) => request("/api/library", owner, { action: "order", folder: place, ids }, status);
+    await order([two, one]);
+    assert.deepEqual((await request("/api/library", owner)).orders[folder.id], [two, one]);
+    for (const wrong of [[], [one, one], ["x"], "x"]) await order(wrong, 400);
+    await order([one], 400, "missing");
+    await request("/api/library", null, { action: "order", folder: folder.id, ids: [one] }, 401);
+    const files = [{ id: one, created: 1 }, { id: two, created: 2 }, { id: three, created: 3 }];
+    assert.deepEqual([...files].sort(mediaSorter()).map((file) => file.id), [three, two, one], "newest first");
+    assert.deepEqual([...files].sort(mediaSorter([one, two])).map((file) => file.id), [three, one, two]);
+  }
+  // An event's gallery plays its folder in the library's order.
+  {
+    const eventsOf = async () => (await request("/api/site?event-media=1")).data.layout.pages.find((page) => page.slug === "events").calendar.items;
+    const event = (await eventsOf()).find((item) => item.mediaFolder);
+    const files = [];
+    for (let i = 0; i < 3; i++) files.push(await request("/api/media?library=1&publish=1&folder=" + event.mediaFolder, owner, photo, 201));
+    const played = async () => {
+      const { photos } = (await eventsOf()).find((item) => item.mediaFolder === event.mediaFolder);
+      return photos.map((item) => files.findIndex((file) => file.url === item.image)).filter((index) => index >= 0);
+    };
+    assert.deepEqual(await played(), [2, 1, 0], "newest first");
+    const orders = (await request("/api/library", owner)).orders;
+    const saveOrder = (ids) => request("/api/library", owner, { action: "order", folder: event.mediaFolder, ids });
+    await saveOrder([files[1], files[0], files[2]].map((file) => file.id));
+    assert.deepEqual(await played(), [1, 0, 2], "dragged order");
+    if (orders[event.mediaFolder]) await saveOrder(orders[event.mediaFolder]);
+    for (const { id } of files) await request("/api/library", owner, { action: "delete", id });
+  }
   // Categories made in the library: two names, an address, files and folders inside. Deleting one keeps both.
   {
     const library = (body, status) => request("/api/library", owner, body, status);

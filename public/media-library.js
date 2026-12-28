@@ -1,5 +1,5 @@
 import { eventTerm } from "./event-calendar.js";
-import { mediaShelves, videoSizeLimit } from "./layout.js";
+import { mediaOrderLimit, mediaShelves, mediaSorter, videoSizeLimit } from "./layout.js";
 import { api, auth } from "./members.js";
 import { optimizeImage } from "./photo-upload.js";
 
@@ -708,6 +708,7 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
     picked = picked ? null : new Set();
     render();
   }, "media-close");
+  const orderHint = el(toolbar, "p", "media-order-hint");
   const status = el(wrap, "div", "media-message", t("Loading…", "加载中…"));
   status.setAttribute("role", "status");
   const grid = el(wrap, "div", "media-grid");
@@ -742,6 +743,116 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
   }
   let limit = 24;
   const rows = new Map();
+  // Folder id → its file ids, as dragged.
+  let orders = {};
+  // Puts the shown cards' order into the folder's full order, then saves it.
+  let saving = Promise.resolve();
+  function saveOrder() {
+    const folder = current;
+    const shown = [...grid.querySelectorAll(".media-card")].map((card) => card.dataset.id);
+    const moved = new Set(shown);
+    const before = [...rows.values()].filter((row) => row.folder === folder).sort(mediaSorter(orders[folder])).map((row) => row.id);
+    const ids = before.map((id) => moved.has(id) ? shown.shift() : id);
+    if (ids.join() === before.join()) return;
+    orders[folder] = ids;
+    status.textContent = t("Saving order…", "正在保存顺序…");
+    // One at a time, so the last order wins.
+    saving = saving.then(async () => {
+      try {
+        await api("library", { action: "order", folder, ids });
+        if (orders[folder] === ids && current === folder) status.textContent = category === "events" && eventType === "image"
+          ? t("Order saved. The event's gallery plays in this order.", "顺序已保存，活动相册将按此顺序播放。") : t("Order saved.", "顺序已保存。");
+      } catch {
+        if (orders[folder] !== ids) return;
+        orders[folder] = before;
+        if (current !== folder) return;
+        render();
+        status.textContent = t("Could not save the order. Try again.", "无法保存顺序，请重试。");
+      }
+    });
+  }
+  // Drag a card by its picture (mouse) or its handle (mouse or touch). Arrow keys move it too.
+  function sortable(card, thumb, name) {
+    const handle = action(thumb, "⠿", () => {}, "media-grip");
+    handle.setAttribute("aria-label", t("Reorder ", "调整顺序：") + name + t(". Drag, or use the arrow keys.", "。拖动，或使用方向键。"));
+    handle.title = t("Drag to reorder", "拖动调整顺序");
+    handle.onkeydown = (event) => {
+      const back = ["ArrowLeft", "ArrowUp"].includes(event.key);
+      if (!back && !["ArrowRight", "ArrowDown"].includes(event.key)) return;
+      event.preventDefault();
+      const other = back ? card.previousElementSibling : card.nextElementSibling;
+      if (!other) return;
+      other[back ? "before" : "after"](card);
+      handle.focus();
+      saveOrder();
+    };
+    card.classList.add("is-sortable");
+    card.ondragstart = (event) => event.preventDefault();
+    thumb.onpointerdown = (event) => {
+      const grip = event.target === handle;
+      if (event.button || !event.isPrimary || (!grip && (event.pointerType !== "mouse" || event.target.closest("button, video")))) return;
+      const start = { x: event.clientX, y: event.clientY };
+      const listeners = new AbortController();
+      const original = [...grid.children];
+      let ghost, point = start, frame;
+      function begin() {
+        const box = card.getBoundingClientRect();
+        ghost = card.cloneNode(true);
+        ghost.className = "media-card media-ghost";
+        ghost.setAttribute("aria-hidden", "true");
+        ghost.inert = true;
+        ghost.style.cssText = `width:${box.width}px;height:${box.height}px;left:${box.left}px;top:${box.top}px`;
+        wrap.append(ghost);
+        card.classList.add("is-moving");
+        frame = requestAnimationFrame(scroll);
+      }
+      function place() {
+        ghost.style.translate = `${point.x - start.x}px ${point.y - start.y}px`;
+        const over = document.elementFromPoint(point.x, point.y)?.closest(".media-card");
+        if (!over || over === card || over.parentElement !== grid) return;
+        const cards = [...grid.children];
+        // The other cards move around this one: taking it off the page would end a touch.
+        const from = cards.indexOf(card), to = cards.indexOf(over);
+        if (to < from) card.after(...cards.slice(to, from));
+        else card.before(...cards.slice(from + 1, to + 1));
+      }
+      // Near the top or bottom of the window, the page scrolls along.
+      function scroll() {
+        const edge = 90, speed = point.y < edge ? point.y - edge : point.y > innerHeight - edge ? point.y - innerHeight + edge : 0;
+        if (speed) {
+          scrollBy({ top: speed / 5, behavior: "instant" });
+          place();
+        }
+        frame = requestAnimationFrame(scroll);
+      }
+      function end(keep) {
+        listeners.abort();
+        cancelAnimationFrame(frame);
+        if (!ghost) return;
+        ghost.remove();
+        card.classList.remove("is-moving");
+        if (!grid.contains(card)) return;
+        if (keep) saveOrder();
+        else {
+          const from = original.indexOf(card);
+          card.before(...original.slice(0, from));
+          card.after(...original.slice(from + 1));
+        }
+      }
+      const on = (type, run) => addEventListener(type, run, { signal: listeners.signal, passive: false });
+      on("pointermove", (move) => {
+        if (move.pointerId !== event.pointerId) return;
+        point = { x: move.clientX, y: move.clientY };
+        if (!ghost && Math.hypot(point.x - start.x, point.y - start.y) < 6) return;
+        if (!grid.contains(card)) return end(false);
+        if (!ghost) begin();
+        place();
+      });
+      on("pointerup", (up) => { if (up.pointerId === event.pointerId) end(true); });
+      on("pointercancel", (up) => { if (up.pointerId === event.pointerId) end(false); });
+      on("keydown", (key) => { if (key.key === "Escape") end(false); });
+    };
+  }
   const previews = new Set();
   function release() {
     previews.forEach((url) => URL.revokeObjectURL(url));
@@ -940,7 +1051,7 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
             filter.value === (row.published ? "public" : "draft")) &&
           (address(row).includes(q) || row.id.includes(q)),
       )
-      .sort((a, b) => b.created - a.created);
+      .sort(mediaSorter(orders[current]));
     count.textContent = !select && !video ? fileCount(items.length) : video
       ? t(
           items.length === 1 ? "1 video" : items.length + " videos",
@@ -951,6 +1062,11 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
           items.length + " 张图片",
         );
     status.textContent = "";
+    const canOrder = !select && !picked && access.upload && !q && filter.value === "all" && items.length > 1 && items.length <= mediaOrderLimit;
+    orderHint.hidden = !canOrder;
+    orderHint.textContent = category === "events"
+      ? eventType === "image" ? t("Drag pictures to reorder them. The event's gallery plays from the first one.", "拖动图片调整顺序，活动相册从第一张开始播放。") : t("Drag videos to reorder them.", "拖动视频调整顺序。")
+      : t("Drag files to reorder them.", "拖动文件调整顺序。");
     if (!items.length) {
       const filtered = q || filter.value !== "all";
       emptyNote(grid, filtered ? t("No matches", "没有匹配项") : t("No files here yet", "这里还没有文件"),
@@ -992,6 +1108,8 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
           drawBulk();
         };
       }
+      card.dataset.id = row.id;
+      if (canOrder) sortable(card, thumb, row.url);
       const canDelete = !select && !picked && access.upload && (!row.published || access.publish);
       if (canDelete) {
         const remove = action(thumb, "×", () => removeMedia(row, remove, feedback), "media-delete");
@@ -1093,6 +1211,7 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
     let after = "";
     do {
       const result = await api("library" + (after ? "?after=" + after : ""));
+      if (!after) orders = result.orders || {};
       if (!after)
         folders = result.folders.map((folder) => ({
           ...folder,

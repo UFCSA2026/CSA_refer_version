@@ -2,7 +2,7 @@ import { eventPictures, namedEvent } from "./public/event-calendar.js";
 import { stageVideo, serveVideo } from "./editor-video.js";
 import { queueSync } from "./editor-sync.js";
 import { logActivity } from "./editor-activity.js";
-import { mediaId, mediaReferences, mediaShelves, mediaSizeLimit, upgradeSponsors } from "./public/layout.js";
+import { mediaId, mediaOrderLimit, mediaReferences, mediaShelves, mediaSorter, mediaSizeLimit, upgradeSponsors } from "./public/layout.js";
 import { reply, checkSession } from "./editor-auth.js";
 
 function imageType(bytes) {
@@ -67,6 +67,12 @@ async function validFolder(db, id) {
   return id === "" || (await folders(db)).some((f) => f.id === id);
 }
 
+// Folder id → the ids of its files in the order they were dragged to.
+async function mediaOrders(db) {
+  const saved = await db.list({ prefix: "media-order:" });
+  return new Map([...saved].map(([key, ids]) => [key.slice("media-order:".length), ids]));
+}
+
 export async function mediaLibrary(db, request, credentials, env) {
   const user = credentials.user;
   const access = await checkSession(db, credentials);
@@ -92,6 +98,7 @@ export async function mediaLibrary(db, request, credentials, env) {
     return reply({
       items,
       folders: after ? undefined : await datedLibraryFolders(db),
+      orders: after ? undefined : Object.fromEntries(await mediaOrders(db)),
       after: records.size === 100 ? [...records.keys()].at(-1).slice(6) : null,
     });
   }
@@ -152,9 +159,24 @@ export async function mediaLibrary(db, request, credentials, env) {
       await tx.put("library-folders", list.filter(item => item.id !== folder.id)
         .map(item => folder.isCategory && item.category === folder.id ? { ...item, category: "general" } : item));
       await tx.put("deleted-folder:" + folder.id, folder);
+      await tx.delete("media-order:" + folder.id);
       await queueSync(tx, "folders", null);
       await logActivity(tx, user, folder.isCategory ? "Deleted media category" : "Deleted media folder", folder.name);
       return reply({ id: folder.id });
+    });
+  }
+  if (body?.action === "order") {
+    const ids = body.ids;
+    if (!Array.isArray(ids) || !ids.length || ids.length > mediaOrderLimit || !ids.every(isId) || new Set(ids).size !== ids.length)
+      return reply(null, 400);
+    return db.transaction(async (tx) => {
+      if (!(await checkSession(tx, credentials))?.upload) return reply(null, 403);
+      const place = body.folder === "" ? { name: "Unfiled" } : (await folders(tx)).find((f) => f.id === body.folder);
+      if (!place) return reply(null, 400);
+      await tx.put("media-order:" + body.folder, ids);
+      await queueSync(tx, "media-order", body.folder);
+      await logActivity(tx, user, "Reordered media", place.name);
+      return reply({ folder: body.folder, ids });
     });
   }
   if (body?.action === "move" && Array.isArray(body.ids)) {
@@ -523,6 +545,7 @@ export async function withEventMedia(db, site) {
     if (records.size < 100) break;
     startAfter = [...records.keys()].at(-1);
   }
+  const orders = await mediaOrders(db);
   for (const [folder, event] of events) {
     const files = photos.get(folder);
     if (!files?.length && !event.folderOnly) continue;
@@ -530,7 +553,9 @@ export async function withEventMedia(db, site) {
     event.poster = poster || { image: "", alt: ["", ""], caption: ["", ""] };
     const gallery = (files || []).filter(({ id, info }) =>
       ![id, info.slug, ...(info.names || [])].filter(Boolean).some(name => poster?.image === "/media/" + name));
-    event.photos = gallery.sort((a, b) => a.info.created - b.info.created || a.id.localeCompare(b.id))
+    // The gallery plays from the first file in the library's folder.
+    const sort = mediaSorter(orders.get(folder));
+    event.photos = gallery.sort((a, b) => sort({ id: a.id, created: a.info.created }, { id: b.id, created: b.info.created }))
       .map(({ id, info }) => ({ image: "/media/" + (info.slug || id), alt: ["", ""], caption: ["", ""] }));
   }
   return { ...site, data };

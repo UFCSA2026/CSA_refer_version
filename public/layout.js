@@ -181,6 +181,15 @@ export const mediaShelves = [
   ["sponsors", ["Sponsors", "赞助商"]],
   ["components", ["Components", "组件"]],
 ];
+// Sorts the files of a folder: the library shows them this way and the event gallery plays them
+// this way. `saved` holds the ids in the order someone dragged them to. Files added since come
+// first, newest first, as they all do until a folder has an order.
+export const mediaOrderLimit = 2000;
+export function mediaSorter(saved = []) {
+  const place = new Map(saved.map((id, index) => [id, index]));
+  return (a, b) => (place.get(a.id) ?? -1) - (place.get(b.id) ?? -1) ||
+    (b.created || 0) - (a.created || 0) || a.id.localeCompare(b.id);
+}
 // The colour behind a partner's logo: "white" or "black". The AUIA logo was always shown on dark.
 export const partnerBackground = (item) =>
   item.background === "black" || (!item.background && item.image === "/auia.png") ? "black" : "white";

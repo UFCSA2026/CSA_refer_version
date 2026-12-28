@@ -553,6 +553,52 @@ dialog.media-edit {
   background: #ffffff2b;
 }
 
+/* Dragging files into order */
+.media-order-hint {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--sub);
+  font-size: 14px;
+}
+.is-sortable .media-thumb {
+  cursor: grab;
+  user-select: none;
+}
+.media-grip {
+  position: absolute;
+  z-index: 2;
+  bottom: 8px;
+  left: 8px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: #ffffffe6;
+  box-shadow: 0 1px 5px #09285a40;
+  color: #113769;
+  font-size: 20px;
+  line-height: 1;
+  cursor: grab;
+  touch-action: none;
+}
+.media-grip:hover,
+.media-grip:focus-visible {
+  background: #113769;
+  color: #fff;
+}
+.media-card.is-moving {
+  opacity: .35;
+  outline: 2px dashed #175b9b;
+}
+.media-ghost {
+  position: fixed;
+  z-index: 200;
+  pointer-events: none;
+  box-shadow: 0 14px 34px #09285a4d;
+  opacity: .95;
+}
+
 /* Selecting several files */
 .is-picking .media-card {
   cursor: pointer;
