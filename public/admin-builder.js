@@ -572,7 +572,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
         !pageId ? t("The photo at the top of the home page, for both languages.", "首页顶部的照片，中英文页面共用。")
           : slug === "resources" ? t("The photo behind First Week at UF, for both languages. Without one, the campus drawing shows.", "“新生第一周指南”背后的照片，中英文页面共用。未选择时显示校园插画。")
           : slug === "forum" ? t("Replaces the sky and distant hills behind the campus, for both languages. Without one, the painted sky follows the time of day.", "替换校园画面后方的天空与远山，中英文页面共用。未选择时，天空随时间变化。")
-          : slug === "about" ? t("The lantern at the top turns through the public pictures in the media library’s Board folder, in the folder’s order. This photo shows only while that folder is empty.", "页首的走马灯会按顺序循环展示媒体库“理事会”文件夹中的公开照片。仅当该文件夹为空时，才显示这里的照片。")
+          : slug === "about" ? t("The picture wall at the top plays the public pictures in the media library’s Board folder, in the folder’s order. This photo shows only while that folder is empty.", "页首的照片墙会按顺序循环展示媒体库“理事会”文件夹中的公开照片。仅当该文件夹为空时，才显示这里的照片。")
           : slug === "sponsor" ? t("The photo behind the title, for both languages. Without one, the original photo shows.", "标题背后的照片，中英文页面共用。未选择时显示原有照片。")
           : t("The photo behind the title, for both languages. Without one, the title has a plain light blue background.", "标题背后的照片，中英文页面共用。未选择时，标题背景为浅蓝色。")),
       slug === "about" ? "" : node("p", "search-help", t("Wide photos of at least 1600 px work best. The top and bottom are cropped.", "建议使用宽度至少 1600 像素的横向照片，上下边缘会被裁切。")),

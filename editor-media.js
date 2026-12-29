@@ -536,7 +536,7 @@ const boardPhotoLimit = 80;
 export async function withEventMedia(db, site) {
   const data = structuredClone(site.data);
   const events = new Map(eventItems(data).filter(event => event.mediaFolder).map(event => [event.mediaFolder, event]));
-  // The pictures in the Board folder turn on the About page's lantern.
+  // The pictures in the Board folder hang on the About page's wall.
   const boardFolders = new Set((await folders(db)).filter(({ id, category }) => id === "board" || category === "board").map(({ id }) => id));
   const photos = new Map();
   let startAfter;

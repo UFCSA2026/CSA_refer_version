@@ -1,6 +1,7 @@
 import { eventText } from "./event-actions.js";
 
-// The Events page's pictures: a walk under a rope of lights, with the sky of the hour (day-phase.js). A lantern marks each event
+// The Events page's scene, from the sky of the hour (day-phase.js) down to the city at the foot of the page,
+// and its pictures: a walk under a rope of lights. A lantern marks each event
 // and its pictures hang beside it as prints that swing as the visitor moves along.
 const esc = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;")
   .replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -59,14 +60,17 @@ const skyline = `<svg class="lantern-town" viewBox="0 0 2000 300" preserveAspect
   <path d="M1408 270q12-22 20-36" class="town-pole" stroke-width="4" fill="none"/><path d="M1428 234v8" stroke="#f6c86a" stroke-width="2"/><ellipse cx="1428" cy="251" rx="11" ry="9" fill="#ff8a3c"/><circle cx="1428" cy="251" r="26" fill="#ffb347" opacity=".22"/><circle cx="1362" cy="258" r="2" fill="#ffcf7d"/>
 </svg>`;
 
-const sky = `<div class="lantern-sky" aria-hidden="true">
-  <svg class="lantern-stars" viewBox="0 0 1600 420" preserveAspectRatio="xMidYMin slice"><defs>
+// Fills the whole page behind its sections.
+export const sceneHtml = `<div class="lantern-sky" aria-hidden="true">
+  <svg class="lantern-stars" width="100%" height="100%"><defs>
     <radialGradient id="lantern-glow"><stop stop-color="#ffb347" stop-opacity=".75"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient>
     <radialGradient id="lantern-red" cy=".6"><stop stop-color="#ff7a3d"/><stop offset="1" stop-color="#c22312"/></radialGradient>
-    <radialGradient id="lantern-orange" cy=".6"><stop stop-color="#ffb54a"/><stop offset="1" stop-color="#ea5414"/></radialGradient></defs>
-    <g fill="#fff">${Array.from({ length: 80 }, (_, i) => `<circle cx="${(i * 397) % 1600}" cy="${(i * 173) % 410}" r="${.8 + i % 3 * .6}" opacity="${(.3 + i % 4 * .18).toFixed(2)}"/>`).join("")}</g></svg>
-  <i class="lantern-moon"></i><i class="lantern-cloud"></i><i class="lantern-cloud"></i><i class="lantern-cloud"></i>
-  ${[[8, 0, 1], [21, 11, .7], [37, 5, .55], [52, 17, .85], [66, 8, .6], [79, 21, 1], [91, 13, .7]].map(([x, delay, size]) => `<i class="lantern-wish" style="left:${x}%;--size:${size};animation-delay:-${delay}s"></i>`).join("")}
+    <radialGradient id="lantern-orange" cy=".6"><stop stop-color="#ffb54a"/><stop offset="1" stop-color="#ea5414"/></radialGradient>
+    <pattern id="lantern-stars" width="1600" height="640" patternUnits="userSpaceOnUse"><g fill="#fff">${Array.from({ length: 120 }, (_, i) => `<circle cx="${(i * 397) % 1600}" cy="${(i * 173) % 637}" r="${.8 + i % 3 * .6}" opacity="${(.3 + i % 4 * .18).toFixed(2)}"/>`).join("")}</g></pattern></defs><rect width="100%" height="100%" fill="url(#lantern-stars)"/></svg>
+  <i class="lantern-moon"></i>${[[44, "60px", 1, 60], [74, "190px", .75, 80], [12, "300px", 1.2, 100], [82, "34%", 1, 90], [3, "47%", .9, 70], [66, "61%", 1.15, 110], [20, "74%", .8, 80], [78, "calc(100% - 520px)", 1, 95]]
+    .map(([x, y, size, time]) => `<i class="lantern-cloud" style="left:${x}%;top:${y};scale:${size};animation-duration:${time}s"></i>`).join("")}
+  ${[[8, 0, 1, 0], [21, 11, .7, 0], [37, 5, .55, 0], [52, 17, .85, 0], [66, 8, .6, 0], [79, 21, 1, 0], [91, 13, .7, 0], [3, 7, .9, 32], [94, 19, .8, 45], [48, 2, .6, 58], [2, 15, .7, 66], [92, 4, .9, 76], [34, 22, .6, 82]]
+    .map(([x, delay, size, up]) => `<i class="lantern-wish" style="left:${x}%;bottom:calc(${up}% + 70px);--size:${size};animation-delay:-${delay}s"></i>`).join("")}
   ${skyline}</div>`;
 
 // `events` is [{ item, pictures: [{ src, alt, caption }] }], newest or first chosen first.
@@ -85,7 +89,7 @@ export function lanternsHtml(events, lang, title, empty) {
     return `<section class="lantern-stop" aria-label="${esc(name)}"><div class="lantern-sign lantern-string" style="--drop:0;--tilt:0deg;--loose:.6;--beat:${6 + i % 3}s">${lantern(`${month}.${day}`, i)}
         <h3>${esc(name)}</h3><p>${longDate[+zh].format(Date.parse(item.day))}</p></div>${hang(prints)}</section>`;
   }).join("");
-  return `<section class="lantern-walk" aria-labelledby="lantern-title">${sky}
+  return `<section class="lantern-walk" aria-labelledby="lantern-title">
     <div class="wrap lantern-head"><div><h2 id="lantern-title">${title}</h2>
       ${events.length ? `<p>${zh ? "拖动或滑动，沿着灯火走一走。点击照片可放大。" : "Drag or swipe to stroll along. Click a picture to see it larger."}</p>` : ""}</div>
       ${events.length ? `<div class="lantern-steps" hidden><button type="button" data-walk="-1" aria-label="${zh ? "向左" : "Back"}">←</button><button type="button" data-walk="1" aria-label="${zh ? "向右" : "Forward"}">→</button></div>` : ""}</div>
@@ -98,7 +102,7 @@ export function lanternsHtml(events, lang, title, empty) {
 export function bindLanterns(root, open) {
   const walk = root.querySelector(".lantern-walk"), line = walk?.querySelector(".lantern-line");
   if (!line) return () => {};
-  const track = line.firstElementChild, town = walk.querySelector(".lantern-town"), steps = walk.querySelector(".lantern-steps");
+  const track = line.firstElementChild, steps = walk.querySelector(".lantern-steps");
   const strings = [...track.querySelectorAll(".lantern-string")];
   const stops = [...track.children], chips = [...walk.querySelectorAll("[data-go]")], still = matchMedia("(prefers-reduced-motion: reduce)");
   const listeners = new AbortController(), options = { signal: listeners.signal };
@@ -134,7 +138,6 @@ export function bindLanterns(root, open) {
     steps.hidden = room < 8;
     steps.children[0].disabled = at < 4;
     steps.children[1].disabled = at > room - 4;
-    town.style.translate = `${(room > 0 ? at / room : .5) * -160}px 0`;
     // The event nearest the left third of the screen; the last one at the end of the rope.
     let next = at > room - 4 && room > 8 ? stops.length - 1 : stops.findLastIndex((stop) => stop.offsetLeft - at < line.clientWidth * .35);
     next = Math.max(0, next);

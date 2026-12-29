@@ -17,7 +17,7 @@ for (const [time, phase] of [["2026-12-29T05:00Z", "dawn"], ["2026-12-29T10:59Z"
   ["2026-12-29T19:00Z", "afternoon"], ["2026-12-29T23:00Z", "evening"], ["2026-12-30T04:59Z", "evening"], ["2026-07-01T10:00Z", "morning"], ["2026-07-01T22:00Z", "evening"]])
   assert.equal(phaseAt(new Date(time)), phase, time);
 const css = readFileSync("public/event-styles.css", "utf8");
-for (const [name, { name: [en, zh] }] of Object.entries(phases)) assert(en && zh && (name === "evening" || css.includes(`main:has(> .event-calendar[data-phase="${name}"]) {`)), name);
+for (const name of Object.keys(phases)) assert(name === "evening" || css.includes(`main:has(> .event-calendar[data-phase="${name}"]) {`), name);
 
 /* Every design is complete and its frame is drawn. Titles in either language choose one. */
 for (const [key, { name, frame, icon, ...colours }] of Object.entries(eventStyles)) {
@@ -37,10 +37,13 @@ assert.equal(styleOf({ title: ["Movie", "电影"], style: "toString" }), "movie"
 const event = { day: "2027-06-05", title: ["Movie night", "电影之夜"], start: "18:00", end: "", details: ["", ""], body: ["", ""], link: "", photos: [], style: "tea" };
 const dream = { key: "tea-day", title: ["Tea <day>", "茶会"], body: ["Sit down", "坐下来"], image: "/1.jpg", alt: ["", ""], style: "tea" };
 const page = (extra, home = false) => calendarHtml({ hidden: false, items: [event], ...extra }, "en", {}, new Date("2027-06-05T14:00Z"), home);
-assert.match(page({}), /data-phase="morning".*class="lantern-walk".*planner-event ev[^>]*data-style="tea".*data-dream="springs-float"/s);
+assert.match(page({}), /data-phase="morning".*class="lantern-town".*class="lantern-walk".*planner-event ev[^>]*data-style="tea".*data-dream="springs-float"/s);
 assert.match(page({ dreams: [dream] }), /data-dream="tea-day".*<img[^>]*src="\/1\.jpg".*Tea &lt;day&gt;/s);
 assert.doesNotMatch(page({ dreams: [] }) + page({ showDreams: false }) + page({}, true), /dream-events/);
-assert.doesNotMatch(page({}, true), /data-phase/);
+assert.doesNotMatch(page({}, true), /data-phase|lantern-town/);
+// The look follows the clock alone, and the scene stays when the pictures are hidden.
+assert.doesNotMatch(page({}), /data-phase-choice/);
+assert.match(page({ showGallery: false }), /class="lantern-town"/);
 
 /* What the editor saves. */
 const data = JSON.parse(readFileSync("public/content.json", "utf8"));

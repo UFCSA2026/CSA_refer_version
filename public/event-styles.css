@@ -88,8 +88,13 @@ main:has(> .event-calendar[data-phase]) {
   --far: #123a72; --ground: #07203f; --lit: #ffcf7d; --rope: #d9b06a;
   --on-sky: #fff6dd; --soft: #d3def2; --date: #ffd98a; --halo: #061633; --line: #ffffff55; --pane: #0a214ab0; --pick: #ffd98a; --on-pick: #0b284f;
   --bar: #0f2f63; --on-bar: #fff6dd;
+  /* One sky for the whole page. Its evening colours stay near the city, which stands at the foot of the page. */
+  --town: clamp(170px, 21vw, 330px);
+  position: relative;
+  isolation: isolate;
   display: flow-root;
-  background: var(--ground);
+  padding-bottom: calc(var(--town) + 40px);
+  background: linear-gradient(var(--sky-1), var(--sky-2) 45%, var(--sky-3) calc(100% - var(--town) - 420px), var(--sky-4) calc(100% - var(--town) * .75), var(--sky-5) calc(100% - 40px));
   transition: --sky-1 .9s, --sky-2 .9s, --sky-3 .9s, --sky-4 .9s, --sky-5 .9s, --far .9s, --ground .9s;
 }
 main:has(> .event-calendar[data-phase="dawn"]) {
@@ -112,13 +117,8 @@ main:has(> .event-calendar[data-phase="afternoon"]) {
   --far: #b5573a; --ground: #5a2a1e; --lit: #ffe9a8; --rope: #7a3c12;
   --on-sky: #4a1d08; --soft: #63290d; --date: #6e1f0a; --halo: #ffe2b0; --line: #4a1d0850; --pane: #fff6e2c4; --pick: #8a2f0c; --on-pick: #fff; --bar: #ffe3b4; --on-bar: #4a1d08;
 }
-.event-calendar[data-phase] { background: linear-gradient(var(--sky-1) 0 0); color: var(--on-sky); }
-/* The pictures come first, so the calendar stands on the ground below them. */
-.event-calendar[data-phase]:has(.lantern-walk) { background: linear-gradient(var(--sky-1) 0 0) 0 0 / 100% 200px no-repeat; }
-.event-calendar .lantern-walk ~ .event-planner { color: #fff6dd; padding-top: clamp(34px, 4vw, 60px); }
-.event-calendar .lantern-walk { padding-top: clamp(20px, 2.4vw, 34px); }
-.event-calendar[data-phase]:not(:has(.dream-events)) { padding-bottom: 50px; }
-.event-calendar[data-phase] .event-planner { padding-top: 22px; }
+.event-calendar[data-phase] { padding-top: 0; color: var(--on-sky); }
+.event-calendar[data-phase] .event-planner { padding-top: clamp(34px, 4vw, 60px); }
 .event-calendar[data-phase] h2 { color: inherit; }
 .event-planner :is(.planner-month, .planner-list, .planner-empty) { color: var(--blue); }
 .planner-bar { background: var(--bar); color: var(--on-bar); }
@@ -126,28 +126,14 @@ main:has(> .event-calendar[data-phase="afternoon"]) {
 .event-calendar .planner-bar button:hover { background: var(--pane); }
 .event-calendar .planner-today { border-color: currentColor; }
 
-.day-picker { display: flex; justify-content: flex-end; gap: 6px; }
-.day-picker button { position: relative; display: flex; align-items: center; gap: 7px; min-height: 40px; padding: 6px 14px; border-radius: 20px; border: 1px solid var(--line); background: var(--pane); font-size: 14px; }
-.day-picker button:hover { border-color: var(--pick); }
-.day-picker [aria-pressed="true"] { background: var(--pick); color: var(--on-pick); font-weight: bold; }
-.day-picker svg { width: 20px; height: 20px; fill: currentColor; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
-.day-picker svg [fill="none"] { fill: none; }
-/* A dot marks the time it really is. */
-.day-picker [data-now]::after { content: ""; position: absolute; top: -2px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: #e8481c; border: 1.5px solid #fff; }
-.day-picker button:focus-visible { outline: 3px solid var(--pick); outline-offset: 3px; }
-
-/* The scene in the picture section. */
+/* The scene behind the page. */
 .town-far { fill: var(--far); }
 .town-near { fill: var(--ground); }
 .town-lit { fill: var(--lit); }
 .town-pole { stroke: var(--ground); }
-.lantern-cloud { display: none; position: absolute; width: 190px; height: 52px; background: radial-gradient(circle at 26% 66%, #fff 23px, #fff0 24px), radial-gradient(circle at 48% 42%, #fff 21px, #fff0 22px), radial-gradient(circle at 70% 62%, #fff 24px, #fff0 25px), linear-gradient(#fff 0 0) 50% 100% / 52% 50% no-repeat; opacity: .85; animation: cloud-drift 60s linear infinite alternate; animation-play-state: paused; }
-.is-lit .lantern-cloud { animation-play-state: running; }
-.lantern-cloud:nth-of-type(2) { left: 44%; top: 60px; }
-.lantern-cloud:nth-of-type(3) { left: 74%; top: 190px; scale: .75; animation-duration: 80s; }
-.lantern-cloud:nth-of-type(4) { left: 12%; top: 300px; scale: 1.2; animation-duration: 100s; }
+.lantern-cloud { display: none; position: absolute; width: 190px; height: 52px; background: radial-gradient(circle at 26% 66%, #fff 23px, #fff0 24px), radial-gradient(circle at 48% 42%, #fff 21px, #fff0 22px), radial-gradient(circle at 70% 62%, #fff 24px, #fff0 25px), linear-gradient(#fff 0 0) 50% 100% / 52% 50% no-repeat; opacity: .85; animation: cloud-drift 60s linear infinite alternate; }
 @keyframes cloud-drift { to { translate: 130px 0; } }
-:is([data-phase="morning"], [data-phase="noon"], [data-phase="afternoon"]) :is(.lantern-stars > g, .lantern-glow) { display: none; }
+:is([data-phase="morning"], [data-phase="noon"], [data-phase="afternoon"]) :is(.lantern-stars > rect, .lantern-glow) { display: none; }
 :is([data-phase="morning"], [data-phase="noon"], [data-phase="afternoon"]) .lantern-cloud { display: block; }
 /* The bulbs are off by day. */
 :is([data-phase="morning"], [data-phase="noon"], [data-phase="afternoon"]) .lantern-track::after { animation: none; opacity: .5; }
@@ -190,7 +176,7 @@ main:has(> .event-calendar[data-phase="afternoon"]) {
 .planner-day-list span { font-size: 14px; }
 
 /* Dream Events: ideas that members vote up or down. */
-.dream-events { background: var(--ground); color: #fff6dd; padding: clamp(40px, 5vw, 72px) 0; }
+.dream-events { padding: clamp(40px, 5vw, 72px) 0; }
 .dream-head { max-width: 720px; margin-bottom: 26px; }
 .dream-head p { margin: 8px 0 0; font-size: 17px; }
 .dream-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 26px 20px; }
@@ -220,15 +206,13 @@ main:has(> .event-calendar[data-phase="afternoon"]) {
 .dream-status { min-height: 1.5em; margin: 16px 0 0; }
 .dream-status:empty { min-height: 0; margin: 0; }
 
-/* The page's other sections are sheets of paper on the ground. */
+/* The page's other sections are sheets of paper in front of the scene. */
 main:has(> [data-phase]) > section[data-builder-section] { background: #fffdf6; border-radius: 24px; padding: clamp(28px, 4vw, 52px) clamp(18px, 4vw, 56px); }
 main:has(> [data-phase]) > section[data-builder-section].wrap { margin-block: 0 clamp(36px, 5vw, 64px); }
 main:has(> [data-phase]) > .event-calendar:not(:has(.dream-events)) + section[data-builder-section].wrap { margin-top: 40px; }
 
 @media (max-width: 1080px) { .dream-list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 760px) {
-  .day-picker { justify-content: space-between; gap: 4px; }
-  .day-picker button { flex: 1; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; padding: 7px 2px 6px; border-radius: 14px; font-size: 12px; line-height: 1.2; text-align: center; }
   .lantern-cloud { zoom: .6; }
   .dream-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; }
   .dream-list li { --s: 1.3; padding: 22px 13px 15px; }
@@ -248,5 +232,5 @@ main:has(> [data-phase]) > .event-calendar:not(:has(.dream-events)) + section[da
   .event-calendar .lantern-moon { width: 50px; height: 50px; right: 7%; top: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  main:has(> .event-calendar[data-phase]), .dream-list *, .day-picker * { transition: none; }
+  main:has(> .event-calendar[data-phase]), .dream-list * { transition: none; }
 }

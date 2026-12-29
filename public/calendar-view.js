@@ -2,9 +2,9 @@ import { calendarDefaults, eventPictures, galleryCropStyle, galleryEvents, galle
 import { bundledPhotos, mediaId } from "./layout.js";
 import { calendarExport, calendarRange, eventLink, eventMap, eventText } from "./event-actions.js";
 import { bindPlanner, plannerHtml } from "./event-planner.js";
-import { phaseAt, phasePicker, showPhase } from "./day-phase.js";
+import { phaseAt } from "./day-phase.js";
 import { bindDreams, dreamsHtml } from "./dream-events.js";
-import { bindLanterns, lanternsHtml } from "./event-lanterns.js";
+import { bindLanterns, lanternsHtml, sceneHtml } from "./event-lanterns.js";
 
 const esc = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;")
   .replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -170,7 +170,7 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false, aft
   const phase = phaseAt(now);
   const idea = (dream) => photosFor([dream].filter(({ image }) => image), images).map(({ src, alt }) => `<img loading="lazy" decoding="async" src="${esc(src)}" alt="${esc(eventText(alt, zh))}">`)[0];
   return `<div class="event-calendar" ${marker}${settings.compact ? " data-compact" : ""}${home ? "" : ` data-phase="${phase}"`}>
-    ${home ? "" : phasePicker(lang, phase) + (settings.showGallery ? gallery() : "")}
+    ${home ? "" : sceneHtml + (settings.showGallery ? gallery() : "")}
     ${settings.showUpcoming ? events() : ""}
     ${afterUpcoming}
     ${home && settings.showGallery ? gallery() : ""}
@@ -585,7 +585,7 @@ export function bindCalendar(root, calendar, lang, images) {
       const stopDreams = bindDreams(container, lang);
       bindPhotos(container, calendar, lang, images);
     }
-    if (!home) showPhase(container, now);
+    if (!home) container.dataset.phase = phaseAt(now);
     timer = setTimeout(sync, 60000 - Date.now() % 60000 + 20);
   }
   sync();

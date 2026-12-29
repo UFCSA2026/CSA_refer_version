@@ -150,7 +150,7 @@ try {
     if (orders[event.mediaFolder]) await saveOrder(orders[event.mediaFolder]);
     for (const { id } of files) await request("/api/library", owner, { action: "delete", id });
   }
-  // The About page's lantern turns through the Board folder's public pictures, in its order.
+  // The About page's wall shows the Board folder's public pictures, in its order.
   {
     const upload = (publish, folder = "board") => request(`/api/media?library=1&publish=${publish}&folder=${folder}`, owner, photo, 201);
     const boardPhotos = async () => (await request("/api/site?event-media=1")).data.boardPhotos;

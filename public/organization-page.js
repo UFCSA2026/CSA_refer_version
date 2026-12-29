@@ -1,5 +1,5 @@
 import { textOf } from "./site-content.js";
-import { bindBoardLantern, boardLanternHtml } from "./board-lantern.js";
+import { bindBoardWall, boardWallHtml } from "./board-wall.js";
 import { openViewer } from "./calendar-view.js";
 // The About page. Sites use these defaults until someone edits the page in the website editor.
 const item = (en, zh, enBody = "", zhBody = "", image = "") => ({ title: [en, zh], body: [enBody, zhBody], image, alt: ["", ""] });
@@ -180,7 +180,7 @@ const logoFaces = {
 };
 
 // The Board folder's pictures. Until it has some, the photos already on the About page, or the site's own.
-function lanternPhotos(data, about, images) {
+function wallPhotos(data, about, images) {
   const library = (data.boardPhotos || []).filter((src) => /^\/media\/[a-z0-9/-]+$/.test(src));
   if (library.length) return library.map((src) => ({ src }));
   const chosen = [about.image || data.about.image, ...about.board.map(({ image }) => image)].filter(Boolean);
@@ -198,7 +198,7 @@ export function aboutHtml(data, { lang, marker, heading, tr, esc, photo, contact
   const middle = (about.major.length - 1) / 2;
 
   return `<div id="about" class="about" ${marker}>
-    ${boardLanternHtml(lanternPhotos(data, about, images), lang, heading)}
+    ${boardWallHtml(wallPhotos(data, about, images), lang, heading)}
     <section class="about-wrap about-story" data-builder-section="about:story">
       <div class="about-story-text">
         <h2>${tr(about.title)}</h2>
@@ -253,8 +253,8 @@ export function bindAbout(root, data, { lang, tr, esc, photo, images = {} }) {
   const zh = lang === "zh";
   const t = (en, cn) => zh ? cn : en;
   const about = aboutPageFor(data);
-  const board = lanternPhotos(data, about, images).map(({ src }) => ({ src, alt: t("UFCSA board photo", "学联理事会照片") }));
-  bindBoardLantern(root, board, (start) => openViewer(root, board, start, t("Board photos", "理事会照片"), lang));
+  const board = wallPhotos(data, about, images).map(({ src }) => ({ src, alt: t("UFCSA board photo", "学联理事会照片") }));
+  bindBoardWall(root, board, lang, (start) => openViewer(root, board, start, t("Board photos", "理事会照片"), lang));
   for (const button of root.querySelectorAll("[data-about-event]")) button.onclick = () => {
     const [list, index] = button.dataset.aboutEvent.split("-");
     const entry = about[list][index];

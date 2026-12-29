@@ -2831,34 +2831,20 @@ dialog.partner-form-dialog > button.partner-close {
 .about .about-no-photo img { width: 21%; min-width: 26px; height: auto; object-fit: contain; opacity: .5; }
 .about [data-tilt] { transition: transform .35s ease-out; transform: perspective(700px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)); }
 
-/* A revolving lantern with the Board folder's pictures (board-lantern.js). */
-.board-lantern { --w: min(94vw, 1200px); --side: calc(var(--w) * .235); position: relative; overflow: clip; padding: clamp(14px, 2vw, 26px) 0 clamp(14px, 2vw, 28px); background: radial-gradient(ellipse at 50% 55%, #fff3d3, #fdf6e7 45%, #eaf1fb 90%); }
-.board-frame { position: relative; width: var(--w); margin: auto; }
-.board-roof, .board-base { position: relative; display: block; width: 100%; height: auto; pointer-events: none; }
-.board-roof { z-index: 2; filter: drop-shadow(0 8px 8px #09285a30); }
-.board-base { z-index: 0; margin-top: calc(var(--w) * -.035); }
-.about .board-frame h1 { position: absolute; z-index: 3; left: 50%; top: calc(var(--w) * .066); translate: -50% 0; margin: 0; padding: .2em 1em .24em; max-width: 44%; background: #8f1b12; border: .13em solid #e0a83a; border-radius: .2em; color: #ffe9b8; font: bold clamp(17px, calc(var(--w) * .031), 37px)/1.2 "Huiwen ZhengKai", Georgia, "Songti SC", serif; text-align: center; box-shadow: 0 5px 12px #09285a50; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.board-tassel { position: absolute; z-index: 3; top: calc(var(--w) * .118); left: 1.6%; width: calc(var(--w) * .032); height: auto; transform-origin: 50% 0; animation: board-sway 4s ease-in-out infinite alternate; }
-.board-tassel + .board-tassel { left: auto; right: 1.6%; animation-delay: -2s; }
-@keyframes board-sway { from { rotate: -5deg; } to { rotate: 5deg; } }
-.board-stage { position: relative; z-index: 1; height: calc(var(--side) * 1.08); margin-top: calc(var(--w) * -.004); perspective: calc(var(--w) * 1.35); perspective-origin: 50% 32%; cursor: grab; touch-action: pan-y; user-select: none; }
-.board-stage:focus-visible { outline: 3px solid #2670cd; outline-offset: -4px; }
-.board-stage.is-dragging { cursor: grabbing; }
-/* Twelve panes meet edge to edge: the radius is half a side over tan(15deg). */
-.board-ring { --radius: calc(var(--side) * 1.866); position: absolute; left: 50%; top: 0; width: var(--side); height: 100%; margin-left: calc(var(--side) / -2); transform-style: preserve-3d; transform: translateZ(calc(var(--radius) * -1)); }
-.board-ring a { position: absolute; inset: 0; display: grid; place-items: center; padding: 5.5%; transform: rotateY(calc(var(--angle, 0deg) + var(--turn))) translateZ(var(--radius)); background: radial-gradient(#fffaf0, #ffe9bd); border: solid #b3211a; border-width: 0 calc(var(--w) * .0045); box-shadow: inset 0 0 0 calc(var(--w) * .003) #e0a83a; overflow: hidden; }
-.board-ring a::after { content: ""; position: absolute; inset: 0; background: #7a3a08; opacity: var(--shade, 0); pointer-events: none; }
-.board-ring .is-behind { visibility: hidden; }
-.board-ring img { display: block; width: auto; height: auto; max-width: 100%; max-height: 100%; min-width: 0; min-height: 0; object-fit: contain; border-radius: 3px; box-shadow: 0 3px 12px #5a2a0840; transition: scale .3s; }
-@media (hover: hover) { .board-ring a:hover img { scale: 1.035; } }
-.board-cloud { position: absolute; width: clamp(110px, 15vw, 230px); color: #17488722; animation: board-cloud 16s ease-in-out infinite alternate; }
-.board-cloud svg { display: block; }
-.board-cloud:nth-child(1) { left: 1%; top: 46%; }
-.board-cloud:nth-child(2) { right: 1%; top: 62%; animation-delay: -8s; }
-.board-cloud:nth-child(3) { left: 5%; bottom: 3%; scale: .7; animation-delay: -4s; }
-@keyframes board-cloud { to { translate: 34px 0; } }
-@media (max-width: 640px) { .board-lantern { --w: 150vw; } .board-frame { left: 50%; translate: -50% 0; margin: 0; } .board-tassel { display: none; } .about .board-frame h1 { font-size: 24px; max-width: 60vw; top: 9vw; } }
-@media (prefers-reduced-motion: reduce) { .board-cloud, .board-tassel { animation: none; } }
+/* An endless wall of prints from the Board folder (board-wall.js). */
+.board-wall { --print: clamp(116px, 13.5vw, 214px); position: relative; padding: calc(var(--print) * .16) 0 calc(var(--print) * .34); overflow: clip; background: radial-gradient(circle at 1px 1px, #21395f1c 1px, transparent 1.6px) 0 0 / 22px 22px, linear-gradient(#fdf6e8, #fbeedb); }
+.board-wall::after { content: ""; position: absolute; inset: auto 0 0; height: 5px; background: linear-gradient(90deg, #d3301c 0 34%, #e0a83a 0 66%, #0b55a5 0); }
+/* The wall leans a little, so it is wider than the page. */
+.wall-rows { display: grid; gap: calc(var(--print) * .1); margin-inline: -4vw; rotate: -2.2deg; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.wall-rows:focus-visible { outline: 3px solid #2670cd; outline-offset: 4px; }
+.wall-rows.is-dragging { cursor: grabbing; }
+.wall-row { display: flex; gap: calc(var(--print) * .13); width: max-content; will-change: transform; }
+.wall-row a { --tall: calc(var(--print) * var(--row)); --edge: calc(var(--print) * .042); flex: none; box-sizing: content-box; width: calc(var(--tall) * var(--ratio, 1.34)); height: var(--tall); padding: var(--edge); background: white; border-radius: 4px; box-shadow: 0 1px 2px #21395f30, 0 10px 22px -8px #21395f55; rotate: var(--tilt); -webkit-touch-callout: none; transition: rotate .35s, scale .35s, box-shadow .35s; }
+.wall-row img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 2px; transition: opacity .5s; }
+.wall-row .is-loading img { opacity: 0; }
+@media (hover: hover) { .wall-rows:not(.is-dragging) a:hover { position: relative; z-index: 1; rotate: 2.2deg; scale: 1.09; box-shadow: 0 2px 4px #21395f30, 0 24px 44px -10px #21395f80; } }
+.about .board-wall h1 { position: absolute; z-index: 2; left: 50%; bottom: calc(var(--print) * .13); translate: -50% 0; max-width: 86%; margin: 0; padding: .3em 1.1em .36em; border: 3px solid #e0a83a; border-radius: 8px; background: #b3211a; color: #fff3d3; font: bold clamp(21px, 2.5vw, 36px)/1.2 "Huiwen ZhengKai", Georgia, "Songti SC", serif; text-align: center; box-shadow: 0 10px 24px -6px #21395f80; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .wall-row * { transition: none; } }
 
 .about-story { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 20px clamp(32px, 6vw, 90px); align-items: center; }
 .about-story ol { display: flex; flex-wrap: wrap; gap: 6px 30px; margin: 14px 0 26px; }
@@ -3085,17 +3071,15 @@ dialog.about-dialog { width: min(92%, 520px); max-height: min(86dvh, 760px); ove
   position: relative;
   isolation: isolate;
   overflow: clip;
-  padding: clamp(40px, 5vw, 76px) 0 0;
+  padding: clamp(24px, 3vw, 44px) 0 0;
   color: var(--on-sky);
-  background: linear-gradient(var(--sky-1), var(--sky-2) 46%, var(--sky-3) 70%, var(--sky-4) 90%, var(--sky-5));
 }
 .lantern-sky, .lantern-stars, .lantern-town { position: absolute; }
-.lantern-sky { inset: 0; z-index: -1; pointer-events: none; }
-.lantern-stars { inset: 0 0 auto; width: 100%; height: 70%; }
-.lantern-town { left: 0; bottom: -1px; width: calc(100% + 160px); height: clamp(170px, 21vw, 300px); }
+.lantern-sky { inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.lantern-stars { inset: 0; }
+.lantern-town { left: 0; bottom: -1px; width: 100%; height: var(--town); }
 .lantern-moon { position: absolute; right: 27%; top: 38px; width: 84px; height: 84px; border-radius: 50%; background: radial-gradient(circle at 38% 36%, #fffbe9, #ffe6ab 70%); box-shadow: 0 0 60px 16px #ffe6ab45; }
-.lantern-wish { position: absolute; bottom: 70px; width: calc(20px * var(--size)); height: calc(27px * var(--size)); border-radius: 45% 45% 28% 28%; background: linear-gradient(#ffd27d, #ff8a3c 80%, #d9480f); box-shadow: 0 0 22px 6px #ffa64a70; opacity: 0; animation: lantern-rise 26s linear infinite; animation-play-state: paused; }
-.is-lit .lantern-wish { animation-play-state: running; }
+.lantern-wish { position: absolute; width: calc(20px * var(--size)); height: calc(27px * var(--size)); border-radius: 45% 45% 28% 28%; background: linear-gradient(#ffd27d, #ff8a3c 80%, #d9480f); box-shadow: 0 0 22px 6px #ffa64a70; opacity: 0; animation: lantern-rise 26s linear infinite; }
 @keyframes lantern-rise {
   0% { opacity: 0; translate: 0 0; }
   12% { opacity: .85; }
@@ -3126,7 +3110,9 @@ dialog.about-dialog { width: min(92%, 520px); max-height: min(86dvh, 760px); ove
   justify-content: center;
   width: max-content;
   min-width: 100%;
-  height: calc(560px * var(--k) + 40px);
+  min-height: calc(400px * var(--k));
+  /* Room for the prints to swing. */
+  padding-bottom: 40px;
   padding-inline: max(4vw, calc((100vw - 1180px) / 2));
 }
 /* The rope and its bulbs. The curve matches ropeAt() in event-lanterns.js. */
@@ -3206,7 +3192,7 @@ dialog.about-dialog { width: min(92%, 520px); max-height: min(86dvh, 760px); ove
   .lantern-sign h3 { font-size: 19px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .lantern-walk *, .lantern-track::after { animation: none !important; transition: none !important; }
+  :is(.lantern-walk, .lantern-sky) *, .lantern-track::after { animation: none !important; transition: none !important; }
   .lantern-wish { opacity: .7; }
   .lantern-wish:nth-of-type(odd) { translate: 0 -220px; }
   .lantern-wish:nth-of-type(even) { translate: 0 -340px; }
