@@ -129,21 +129,28 @@ main:has(> .event-calendar[data-phase="day"]) {
 [data-phase="day"] .lantern-wish:nth-of-type(even) { background: conic-gradient(at 50% 36%, #fff 25%, #0b55a5 0 50%, #fff 0 75%, #0b55a5 0); }
 
 /* Calendar boxes in the design of their kind of event. */
-.planner-event { display: flex; align-items: center; gap: 3px; width: 100%; min-height: 27px; padding: 5px 6px; font-size: 11.5px; line-height: 1.22; text-align: left; }
-.planner-event .ev-icon { width: 17px; height: 17px; }
-.planner-event span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.planner-event i { font-style: normal; }
-.planner-event:not(.is-alone) i { display: none; }
-.planner-event.is-alone { flex-direction: column; justify-content: center; min-height: 82px; padding: 9px 9px 8px; text-align: center; }
-.planner-event.is-alone .ev-icon { width: 29px; height: 29px; }
-.planner-event.is-alone span { -webkit-line-clamp: 3; }
-.planner-event.is-alone i { display: block; }
+.planner-event { display: flex; align-items: center; gap: 3px; width: 100%; min-height: 21px; padding: 3px 5px; font-size: 11.5px; line-height: 1.2; text-align: left; }
+.planner-event .ev-icon { width: 15px; height: 15px; flex: none; }
+.planner-event span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; overflow-wrap: break-word; min-width: 0; }
+/* The start time is for screen readers; the list and the event's window show it. */
+.planner-event i { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.planner-event.is-alone { gap: 4px; min-height: 40px; padding: 4px 5px; }
+.planner-event.is-alone .ev-icon { width: 22px; height: 22px; }
+.planner-event.is-alone span { -webkit-line-clamp: 2; }
 .planner-event:is(:hover, :focus-visible) { z-index: 1; filter: brightness(1.05); box-shadow: 0 5px 14px #0b284f40; }
 .ev.is-past { filter: saturate(.55); }
-.planner-list li { display: grid; gap: 13px; padding: 20px 18px 17px; }
-.planner-list li { grid-template-columns: 54px minmax(0, 1fr); }
-.planner-list li > .ev-icon { position: absolute; top: 18px; right: 16px; width: 44px; height: 44px; }
-.planner-list h3 { padding-right: 52px; min-height: 40px; }
+.planner-list li { --s: 1.1; display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 11px; padding: 8px 13px 8px; }
+.planner-list li > .ev-icon { position: absolute; top: 8px; right: 12px; width: 30px; height: 30px; }
+.planner-list h3 { padding-right: 36px; }
+/* Without room, the time has its own line. */
+@container (max-width: 359px) { .planner-list dd:nth-of-type(1) { display: block; } .planner-list dd:nth-of-type(1)::after { display: none; } }
+/* With room, the buttons stand beside the facts. */
+@container (min-width: 480px) {
+  .planner-list li > div:has(.event-actions) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-items: end; }
+  .planner-list h3 { grid-column: 1 / -1; }
+  .planner-list .registration-deadline { justify-self: start; }
+  .planner-list .event-actions { grid-column: 2; grid-row: 2 / span 2; }
+}
 .planner-list .planner-badge { background: #fff; color: #09285a; border-color: var(--edge); }
 .planner-list .planner-badge b { background: var(--edge); color: var(--paper); }
 /* Text and buttons on a design take its colours. */
@@ -206,8 +213,8 @@ main:has(> [data-phase]) > .event-calendar:not(:has(.dream-events)) + section[da
   .dream-list p { font-size: 13px; }
 }
 @media (max-width: 640px) {
-  .planner-event, .planner-event.is-alone { width: 21px; height: 21px; min-height: 0; padding: 2px; margin: auto; pointer-events: none; }
-  .planner-event.is-alone { width: 38px; height: 38px; padding: 6px; }
+  .planner-event, .planner-event.is-alone { width: 20px; height: 20px; min-height: 0; padding: 2px; pointer-events: none; }
+  .planner-event.is-alone { width: 28px; height: 28px; padding: 4px; }
   .planner-event .ev-icon, .planner-event.is-alone .ev-icon { width: 100%; height: 100%; }
   .planner-event span { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
   .planner-event::after { display: none; }
