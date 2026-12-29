@@ -2834,18 +2834,20 @@ dialog.partner-form-dialog > button.partner-close {
 /* Board pictures on a blossoming branch in front of painted mountains (board-wall.js). */
 .board-wall { --print: clamp(148px, 15vw, 226px); --branch: clamp(560px, 62vw, 840px); position: relative; isolation: isolate; overflow: clip; height: calc(var(--print) * 1.36 + var(--branch) * .105); background: linear-gradient(#fff6e6, #fdeadb 55%, #f7ecd9); }
 /* The painting fades into the page below it. */
-.board-painting::after { content: ""; position: absolute; inset: auto 0 0; height: calc(var(--print) * .42); background: linear-gradient(#fffefb00, #fffefb66 45%, #fffefbd9 66%, #fffefb 80%); }
+.board-painting::after { content: ""; position: absolute; inset: auto 0 0; height: calc(var(--print) * .32); background: linear-gradient(#fffefb00, #fffefb66 45%, #fffefbd9 72%, #fffefb 92%); }
 .board-painting { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
 .board-painting > svg { position: absolute; }
 .board-sun { position: absolute; right: 16%; top: 12%; width: calc(var(--print) * .62); aspect-ratio: 1; border-radius: 50%; background: linear-gradient(#f58a6a, #fbc39a 80%, #fbd9b8); opacity: .8; }
 .board-land, .board-branch { position: absolute; left: 0; display: flex; width: max-content; will-change: transform; }
-.board-land { bottom: calc(var(--print) * .08); }
+.board-land { bottom: calc(var(--print) * -.09); }
+/* The boats row on top of the mist. */
+.board-boats { z-index: 1; bottom: calc(var(--print) * .02); }
 .board-land svg { display: block; flex: none; width: calc(var(--print) * 7.2); height: calc(var(--print) * 1.2); margin-right: -.5px; }
 .board-branch { top: 0; pointer-events: none; }
 .board-branch svg { display: block; flex: none; width: var(--branch); height: calc(var(--branch) * 90 / 840); overflow: visible; }
-.board-crane { position: absolute; left: -110px; width: calc(74px * var(--size)); animation: crane-fly 38s linear infinite; animation-play-state: paused; }
+.board-crane { position: absolute; left: -110px; width: calc(88px * var(--size)); animation: crane-fly 38s linear infinite; animation-play-state: paused; }
 .board-crane svg { display: block; overflow: visible; scale: -1 1; }
-.crane-wing { transform-origin: 45px 36px; animation: crane-flap 1.9s ease-in-out infinite alternate; animation-play-state: paused; }
+.crane-wing { transform-origin: 51px 37px; animation: crane-flap 1.9s ease-in-out infinite alternate; animation-play-state: paused; }
 .board-petal { position: absolute; top: -14px; width: 11px; height: 9px; border-radius: 80% 10% 80% 30%; background: #f59ab0; animation: petal-fall 13s linear infinite; animation-play-state: paused; }
 .is-seen :is(.board-crane, .crane-wing, .board-petal, .board-cord) { animation-play-state: running; }
 @keyframes crane-fly { to { translate: calc(100vw + 220px) -34px; } }
