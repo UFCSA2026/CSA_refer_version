@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, globSync, readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { calendarHtml } from "../public/calendar-view.js";
-import { calendarDefaults, dreamLimit } from "../public/event-calendar.js";
+import { calendarDefaults, dreamLimit, dreamList } from "../public/event-calendar.js";
 import { eventStyles, styleFor, styleOf } from "../public/event-styles.js";
 import { layoutFor } from "../public/layout.js";
 import { problemAt } from "../public/schema.js";
@@ -21,7 +21,8 @@ for (const [key, { name, ...colours }] of Object.entries(eventStyles)) {
   const [a, b] = [light(colours.paper), light(colours.ink)];
   assert((Math.max(a, b) + .05) / (Math.min(a, b) + .05) >= 7, key + " contrast");
 }
-for (const [title, style] of [[["Board Game Night", ""], "boardgame"], [["", "中秋晚会"], "moon"], [["A Cappella Auditions", ""], "music"], [["Fall Orientation", ""], "welcome"], [["", "包饺子"], "dumpling"], [["Something else", ""], "classic"]])
+for (const [title, style] of [[["Board Game Night", ""], "boardgame"], [["", "中秋晚会"], "moon"], [["A Cappella Auditions", ""], "music"], [["Fall Orientation", ""], "welcome"], [["", "包饺子"], "dumpling"], [["Something else", ""], "classic"],
+  ...calendarDefaults.dreams.filter(({ key }) => key !== "gator-games").flatMap(({ title: [en, zh], style }) => [[[en, ""], style], [["", zh], style]])])
   assert.equal(styleFor(title), style, title.join(""));
 assert.equal(styleOf({ title: ["Movie", "电影"], style: "tea" }), "tea");
 assert.equal(styleOf({ title: ["Movie", "电影"], style: "toString" }), "movie");
@@ -29,13 +30,21 @@ assert.equal(styleOf({ title: ["Movie", "电影"], style: "toString" }), "movie"
 const event = { day: "2027-06-05", title: ["Movie night", "电影之夜"], start: "18:00", end: "", details: ["", ""], body: ["", ""], link: "", photos: [], style: "tea" };
 const dream = { key: "tea-day", title: ["Tea <day>", "茶会"], body: ["Sit down", "坐下来"], image: "/1.jpg", alt: ["", ""], style: "tea" };
 const page = (extra, home = false) => calendarHtml({ hidden: false, items: [event], ...extra }, "en", {}, new Date("2027-06-05T14:00Z"), home);
-assert.match(page({}), /data-scene.*class="lantern-town".*planner-event ev[^>]*data-style="tea".*data-dream="springs-float"/s);
+assert.match(page({}), /data-scene.*class="lantern-town".*planner-event ev[^>]*data-style="tea".*data-dream="valentines-matchmaking"/s);
 assert.match(page({ dreams: [dream] }), /data-dream="tea-day".*<img[^>]*src="\/1\.jpg".*Tea &lt;day&gt;/s);
 assert.doesNotMatch(page({ dreams: [] }) + page({ showDreams: false }) + page({}, true), /dream-events/);
 assert.doesNotMatch(page({}, true), /data-scene|lantern-town/);
 // No empty gallery above the calendar. The scene stays when the pictures are hidden.
 assert.doesNotMatch(page({}), /lantern-walk/);
 assert.match(page({ showGallery: false }), /class="lantern-town"/);
+
+/* A site saved with the first starting ideas shows the current ones, and keeps the board's own. Other lists stay as saved. */
+const names = (list) => list.map(({ key }) => key), current = names(calendarDefaults.dreams);
+assert.deepEqual(names(dreamList()), current);
+assert.deepEqual(names(dreamList([{ ...dream, key: "hotpot-night" }, dream])), [...current, "tea-day"]);
+assert.deepEqual(names(dreamList([dream])), ["tea-day"]);
+assert.deepEqual(dreamList([]), []);
+assert.doesNotMatch(page({ dreams: [{ ...dream, key: "springs-float" }] }), /springs-float/);
 
 /* What the editor saves. */
 const data = JSON.parse(readFileSync("public/content.json", "utf8"));
@@ -76,7 +85,7 @@ async function student() {
     for (const file of files()) if (!before.has(file)) code ||= readFileSync(file, "utf8").match(/form: (\w+)/)?.[1];
   }
   const { token } = await call("verify-email", { email, password, confirmation: password, code }, null, 201);
-  assert.equal((await call("dreams", { dream: "night-market", vote: 1 }, token, 403)).error, "profile");
+  assert.equal((await call("dreams", { dream: "beach-day", vote: 1 }, token, 403)).error, "profile");
   await call("me", { english: "Private Name", degree: "Undergrad", year: "2027", major: "Physics", gender: "Female" }, token);
   return token;
 }

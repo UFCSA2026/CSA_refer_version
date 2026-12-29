@@ -84,6 +84,7 @@ h2.ev.ev-card { color: var(--title); }
 .dream-heat { height: 5px; margin-top: auto; border-radius: 5px; background: color-mix(in srgb, var(--ink) 17%, transparent); overflow: hidden; }
 .dream-heat i { display: block; width: 0; height: 100%; border-radius: 5px; background: var(--mark); transition: width .5s; }
 .dream-list :is(p, h3) + .dream-heat { margin-top: auto; }
+.dream-list h3:has(+ .dream-heat) { padding-bottom: 12px; }
 .dream-list h3 + p { padding-bottom: 15px; }
 .dream-share { color: inherit; margin-top: 7px; font-size: 13px; font-weight: normal; letter-spacing: 0; text-transform: none; }
 .dream-votes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 11px; }
