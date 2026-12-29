@@ -65,8 +65,13 @@ export function mountHub(main, { lang, me, login, calendar, data }) {
   let place = stallNow()?.[0], homeScroll = 0;
   function go(traverse) {
     const next = stallNow()?.[0], from = place;
-    // Filters and forum sections stay where they are on the page.
-    if (next === from) return void open();
+    // Filters stay where they are on the page. A forum board or post opened from further down starts at its top.
+    if (next === from) {
+      const past = next === "forum" && panel.lastChild.getBoundingClientRect().top < panel.querySelector(".hub-strip").getBoundingClientRect().bottom;
+      open();
+      if (past) panel.lastChild.scrollIntoView({ behavior: "instant" });
+      return;
+    }
     place = next;
     if (!from) homeScroll = scrollY;
     const change = () => {

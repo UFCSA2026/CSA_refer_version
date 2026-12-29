@@ -489,12 +489,14 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
     () => editMedia(null, access, t, saved, true, folders, current), "outlined") : null;
   if (videoUpload) videoUpload.hidden = true;
   // A div with role="navigation": the site's own nav styles (hidden on small screens) don't apply.
-  const trail = select ? null : el(wrap, "div", "media-trail");
+  // The path (or the picker's folders) and the search stay in view while the pictures scroll.
+  const pinned = el(wrap, "div", "media-pinned");
+  const trail = select ? null : el(pinned, "div", "media-trail");
   if (trail) {
     trail.setAttribute("role", "navigation");
     trail.setAttribute("aria-label", t("Location in the media library", "媒体库位置"));
   }
-  const bar = el(wrap, "div", "folder-bar");
+  const bar = el(select ? pinned : wrap, "div", "folder-bar");
   let categories = categoriesOf(folders, t);
   // These categories open straight to their files; the others open to their folders.
   const openCategory = (item) => {
@@ -688,7 +690,7 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
       addCard(semesters.get(label), folder);
     }
   }
-  const toolbar = el(wrap, "div", "media-toolbar");
+  const toolbar = el(pinned, "div", "media-toolbar");
   const search = el(toolbar, "input");
   search.type = "search";
   search.placeholder = t("Search by file name or URL", "按文件名或网址搜索");
@@ -708,7 +710,7 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
     picked = picked ? null : new Set();
     render();
   }, "media-close");
-  const orderHint = el(toolbar, "p", "media-order-hint");
+  const orderHint = el(wrap, "p", "media-order-hint");
   const status = el(wrap, "div", "media-message", t("Loading…", "加载中…"));
   status.setAttribute("role", "status");
   const grid = el(wrap, "div", "media-grid");
@@ -818,7 +820,7 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
       }
       // Near the top or bottom of the window, the page scrolls along.
       function scroll() {
-        const edge = 90, speed = point.y < edge ? point.y - edge : point.y > innerHeight - edge ? point.y - innerHeight + edge : 0;
+        const edge = 90, top = Math.max(edge, pinned.getBoundingClientRect().bottom + 20), speed = point.y < top ? Math.max(-edge, point.y - top) : point.y > innerHeight - edge ? point.y - innerHeight + edge : 0;
         if (speed) {
           scrollBy({ top: speed / 5, behavior: "instant" });
           place();
@@ -1038,7 +1040,7 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
     }
     if (browsing) {
       status.textContent = "";
-      more.hidden = true;
+      more.hidden = orderHint.hidden = true;
       return;
     }
     const q = search.value.trim().toLowerCase();
