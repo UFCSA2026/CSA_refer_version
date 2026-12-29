@@ -3,6 +3,7 @@
 import { campusLinks, iconNames, socialIconNames } from "./student-resources.js";
 import { resourceGroups } from "./resource-groups.js";
 import { stalls } from "./hub-places.js";
+import { signatureEvents } from "./signature-events.js";
 
 const instagramName = (data) => /^https:\/\/(?:www\.)?instagram\.com\/([\w.]+)/i.exec(data?.instagram)?.[1];
 
@@ -39,7 +40,7 @@ const title = ["Title", "标题"], body = ["Text", "文字"], link = ["Link", "�
 const card = (name, zh, words, wordsZh, more) => ({ title: [name, zh], ...(words !== undefined && { body: [words, wordsZh] }), ...more });
 
 // section: where the editor shows the list. item: what one entry is called. fields: what each entry
-// has besides its title. fixed: entries can be edited, but not added, moved or removed.
+// has besides its title (numbers are the most parts or extra pictures one can hold). fixed: entries can be edited, but not added, moved or removed.
 export const cardLists = {
   heroGuide: {
     section: ["hero"], name: ["Shortcut above the title", "标题上方的快捷入口"], item: ["shortcut", "快捷入口"], max: 1,
@@ -56,6 +57,13 @@ export const cardLists = {
         !hidden("about") && card("About Us", "关于我们", undefined, undefined, { link: "/about" }),
         card("New Student Check-In", "新生报到", undefined, undefined, { link: "check-in" })].filter(Boolean);
     },
+  },
+  signature: {
+    section: ["events"], name: ["Signature Events", "特色活动"], item: ["event", "活动"], max: 12,
+    note: ["Each event shows large on the Events page, in this order. The first picture is the main one, and visitors can click any of them to enlarge it.", "每个活动按此顺序在活动页大幅展示。第一张为主图，访客可点击任意图片放大查看。"],
+    fields: { title: ["Name", "名称"], action: ["Small text above the name", "名称上方小字"], body: ["Introduction", "简介"], image: ["Main picture", "主图"],
+      photos: 8, points: 6, prize: ["Highlighted line, such as prizes", "重点提示，如奖品"] },
+    items: signatureEvents,
   },
   involve: {
     section: ["involve"], name: ["Boxes", "卡片"], item: ["box", "卡片"], max: 12,

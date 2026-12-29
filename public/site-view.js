@@ -5,9 +5,10 @@ import { hubHtml } from "./hub-page.js";
 import { openPartnerForm } from "./partner-form.js";
 import { cardIcon, studentIcon } from "./student-resources.js";
 import { cardsOf, resolveLink, textOf } from "./site-content.js";
+import { signatureHtml } from "./signature-events.js";
 import { searchSettings, siteName } from "./search-settings.js";
 import { namedEvent } from "./event-calendar.js";
-import { bindCalendar, calendarHtml } from "./calendar-view.js";
+import { bindCalendar, calendarHtml, openViewer } from "./calendar-view.js";
 import { articleShell, mountArticle, mountPostFeed, postFeedHtml } from "./post-render.js";
 
 const $ = (selector) => document.querySelector(selector);
@@ -266,6 +267,14 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     main.querySelectorAll("button[data-event]").forEach((button) => {
       button.onclick = () => detail(eventLists.get(button.dataset.collection)[Number(button.dataset.event)]);
     });
+    // The calendar redraws around this section, so its clicks are heard from the page.
+    main.onclick = (event) => {
+      const button = event.target.closest("[data-signature]");
+      if (!button) return;
+      const chosen = cards("signature")[button.dataset.signature], name = chosen.title[+zh];
+      openViewer(main, signaturePictures(chosen).map((picture) => ({ src: images[picture.image] || picture.image, alt: picture.alt?.[+zh] || name, caption: picture.alt?.[+zh] ? `${name} · ${picture.alt[+zh]}` : name })),
+        Number(button.dataset.picture), name, lang);
+    };
     for (const link of main.querySelectorAll('.resource-action[href^="#"]')) {
       link.onclick = () => { document.getElementById(link.hash.slice(1)).open = true; };
     }
@@ -291,6 +300,10 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     return `<div class="cards">${items.map((event, i) => `<button data-collection="${esc(collection)}" data-event="${i}" ${item("events", list.indexOf(event))}>${photo(event)}<small>${tr(event.date)}</small><strong>${tr(event.title)} <span class="arrow" aria-hidden="true">→</span></strong></button>`).join("") || words("signatureEmpty")}</div>`;
   }
 
+  function signaturePictures(event) {
+    return [event, ...event.photos || []].filter((picture) => picture.image && photo(picture));
+  }
+
   function builtinBlock(block) {
     const id = block.id;
     const marker = `data-builder-section="${id}"`;
@@ -303,7 +316,8 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
       contact: visible.has("join") ? pageUrl(lang, { slug: "contact" }) : "mailto:" + esc(data.email) });
     if (id === "events") return `<section class="wrap block" id="events" ${marker}>
       <div class="label" data-builder-item="events-texts">${words("signatureLabel")}</div>
-      <div class="row"><h2>${block.title ? tr(block.title) : t("Signature Events", "特色活动")}</h2><a href="${page ? esc(data.instagram) : pageUrl(lang, { slug: "events" })}"${page ? ' target="_blank" rel="noopener noreferrer"' : ""} data-builder-item="events-texts">${words("signatureLink")} <span class="arrow" aria-hidden="true">→</span></a></div>${imageCards(id, signature, data.events)}</section>`;
+      <div class="row"><h2>${block.title ? tr(block.title) : t("Signature Events", "特色活动")}</h2><a href="${page ? esc(data.instagram) : pageUrl(lang, { slug: "events" })}"${page ? ' target="_blank" rel="noopener noreferrer"' : ""} data-builder-item="events-texts">${words("signatureLink")} <span class="arrow" aria-hidden="true">→</span></a></div>${cards("signature").length
+        ? signatureHtml(cards("signature"), { tr, esc, photo, item, pictures: signaturePictures, t }) : `<p>${words("signatureEmpty")}</p>`}</section>`;
     if (id === "directory") return page ? directory(block, marker) : sponsorSection(marker);
     if (id === "involve") return involveSection(block, marker);
     if (!page && id === "join") return socialSection(data.join, marker);

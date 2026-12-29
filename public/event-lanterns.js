@@ -1,6 +1,6 @@
 import { eventText } from "./event-actions.js";
 
-// The Events page's scene, from the sky down to the city at the foot of the page,
+// The Events page's scene, from the kites down to the city at the foot of the page,
 // and its pictures: a walk under a rope of lights. A lantern marks each event
 // and its pictures hang beside it as prints, drifting by like the About page's board pictures.
 const esc = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;")
@@ -68,9 +68,7 @@ export const sceneHtml = `<div class="lantern-sky" aria-hidden="true">
   <svg width="0" height="0"><defs>
     <radialGradient id="lantern-red" cy=".6"><stop stop-color="#ff7a3d"/><stop offset="1" stop-color="#c22312"/></radialGradient>
     <radialGradient id="lantern-orange" cy=".6"><stop stop-color="#ffb54a"/><stop offset="1" stop-color="#ea5414"/></radialGradient></defs></svg>
-  <i class="lantern-sun"></i>${[[44, "60px", 1, 60], [74, "190px", .75, 80], [12, "300px", 1.2, 100], [82, "34%", 1, 90], [3, "47%", .9, 70], [66, "61%", 1.15, 110], [20, "74%", .8, 80], [78, "calc(100% - 520px)", 1, 95]]
-    .map(([x, y, size, time]) => `<i class="lantern-cloud" style="left:${x}%;top:${y};scale:${size};animation-duration:${time}s"></i>`).join("")}
-  ${[[8, 0, 1, 0], [21, 11, .7, 0], [37, 5, .55, 0], [52, 17, .85, 0], [66, 8, .6, 0], [79, 21, 1, 0], [91, 13, .7, 0], [3, 7, .9, 32], [94, 19, .8, 45], [48, 2, .6, 58], [2, 15, .7, 66], [92, 4, .9, 76], [34, 22, .6, 82]]
+  ${[[8, 0, 1, 0], [21, 11, .7, 0], [37, 5, .55, 0], [52, 17, .85, 0], [66, 8, .6, 0], [79, 21, 1, 0], [91, 13, .7, 0], [3, 7, .9, 32], [94, 19, .8, 45], [97, 2, .6, 58], [2, 15, .7, 66], [92, 4, .9, 76], [1, 22, .6, 82]]
     .map(([x, delay, size, up]) => `<i class="lantern-kite" style="left:${x}%;bottom:calc(${up}% + 70px);--size:${size};animation-delay:-${delay}s"></i>`).join("")}
   ${skyline}</div>`;
 

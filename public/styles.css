@@ -3114,10 +3114,9 @@ dialog.about-dialog { width: min(92%, 520px); max-height: min(86dvh, 760px); ove
 .lantern-sky, .lantern-town { position: absolute; }
 .lantern-sky { inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
 .lantern-town { left: 0; bottom: -1px; width: 100%; height: var(--town); }
-.lantern-sun { position: absolute; right: 27%; border-radius: 50%; top: 30px; width: 96px; height: 96px; background: radial-gradient(#fff, #fff1a8 60%, #ffd84d); box-shadow: 0 0 0 16px #fff6c260, 0 0 0 36px #fff6c235, 0 0 90px 50px #fffbe070; }
 /* Kites. */
 .lantern-kite { position: absolute; width: calc(30px * var(--size)); height: calc(42px * var(--size)); clip-path: polygon(50% 0, 100% 36%, 50% 100%, 0 36%); background: conic-gradient(at 50% 36%, #f0b64c 25%, #d3301c 0 50%, #f0b64c 0 75%, #d3301c 0); opacity: 0; animation: kite-rise 26s linear infinite; }
-.lantern-kite:nth-of-type(even) { background: conic-gradient(at 50% 36%, #fff 25%, #0b55a5 0 50%, #fff 0 75%, #0b55a5 0); }
+.lantern-kite:nth-of-type(even) { background: conic-gradient(at 50% 36%, #ffd98a 25%, #f05a14 0 50%, #ffd98a 0 75%, #f05a14 0); }
 @keyframes kite-rise {
   0% { opacity: 0; translate: 0 0; }
   12% { opacity: .85; }

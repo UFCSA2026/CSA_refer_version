@@ -74,18 +74,15 @@
 /* On bigger surfaces the ornaments grow with them. */
 .ev-card { --s: 1.7; }
 
-/* The Events page is one sunny scene from the sky down to the ground. */
+/* The Events page shares Home's cream background. Kites rise over the city at its foot. */
 main:has(> .event-calendar[data-scene]) {
-  --sky-1: #83c8f5; --sky-2: #a9daf8; --sky-3: #cdeafb; --sky-4: #e6f6fd; --sky-5: #f6fcff;
   --far: #c9714a; --ground: #246b43; --lit: #fff2c4; --rope: #7a4a1e;
-  --on-sky: #072a52; --soft: #143a63; --date: #7d2f08; --halo: #e4f4fd; --line: #072a5250; --pane: #ffffffc4; --pick: #0b4a94; --on-pick: #fff; --bar: #bfe3fa; --on-bar: #072a52;
-  /* One sky for the whole page. The city stands at its foot. */
+  --on-sky: var(--blue); --date: #a13a08; --halo: #fcfaf5; --pane: #fff; --pick: #a13a08; --bar: #ffe9d2; --on-bar: var(--blue);
   --town: clamp(170px, 21vw, 330px);
   position: relative;
   isolation: isolate;
   display: flow-root;
   padding-bottom: calc(var(--town) + 40px);
-  background: linear-gradient(var(--sky-1), var(--sky-2) 45%, var(--sky-3) calc(100% - var(--town) - 420px), var(--sky-4) calc(100% - var(--town) * .75), var(--sky-5) calc(100% - 40px));
 }
 .event-calendar[data-scene] { padding-top: 0; color: var(--on-sky); }
 .event-calendar[data-scene] .event-planner { padding-top: clamp(20px, 2.4vw, 34px); }
@@ -101,8 +98,6 @@ main:has(> .event-calendar[data-scene]) {
 .town-near { fill: var(--ground); }
 .town-lit { fill: var(--lit); }
 .town-pole { stroke: var(--ground); }
-.lantern-cloud { position: absolute; width: 190px; height: 52px; background: radial-gradient(circle at 26% 66%, #fff 23px, #fff0 24px), radial-gradient(circle at 48% 42%, #fff 21px, #fff0 22px), radial-gradient(circle at 70% 62%, #fff 24px, #fff0 25px), linear-gradient(#fff 0 0) 50% 100% / 52% 50% no-repeat; opacity: .85; animation: cloud-drift 60s linear infinite alternate; }
-@keyframes cloud-drift { to { translate: 130px 0; } }
 
 /* Calendar boxes in the design of their kind of event. */
 .planner-event { display: flex; align-items: center; gap: 3px; width: 100%; min-height: 21px; padding: 3px 5px; font-size: 11.5px; line-height: 1.2; text-align: left; }
@@ -172,16 +167,59 @@ main:has(> .event-calendar[data-scene]) {
 .dream-status:empty { min-height: 0; margin: 0; }
 
 /* The page's other sections are sheets of paper in front of the scene. */
-main:has(> [data-scene]) > section[data-builder-section], .event-calendar[data-scene] > section[data-builder-section] { color: var(--blue); background: #fffdf6; border-radius: 24px; padding: clamp(28px, 4vw, 52px) clamp(18px, 4vw, 56px); }
+main:has(> [data-scene]) > section[data-builder-section] { color: var(--blue); background: #fffdf6; border-radius: 24px; padding: clamp(28px, 4vw, 52px) clamp(18px, 4vw, 56px); }
 main:has(> [data-scene]) > section[data-builder-section].wrap { margin-block: 0 clamp(36px, 5vw, 64px); }
 main:has(> [data-scene]) > .event-calendar:not(:has(.dream-events)) + section[data-builder-section].wrap { margin-top: 40px; }
 /* Signature Events, below the calendar. */
-.event-calendar[data-scene] > section[data-builder-section] { margin-top: clamp(30px, 3.4vw, 48px); }
+.event-calendar[data-scene] > section[data-builder-section] { padding-block: clamp(44px, 5vw, 76px) 0; }
+.sig-list { display: grid; gap: clamp(52px, 6.5vw, 100px); }
+.sig { --a: #c2460a; --tint: #ffe6d1; display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: clamp(26px, 4.6vw, 70px); align-items: center; padding: 0; }
+.sig:nth-child(5n + 2) { --a: #8a5a00; --tint: #ffefc4; }
+.sig:nth-child(5n + 3) { --a: #6b34b8; --tint: #ece0ff; }
+.sig:nth-child(5n + 4) { --a: #c01f2b; --tint: #ffdcd8; }
+.sig:nth-child(5n) { --a: #b02563; --tint: #ffdcea; }
+.sig:nth-child(even) .sig-pictures { order: 1; }
+.sig:not(:has(.sig-pictures)) { grid-template-columns: minmax(0, 1fr); }
+/* A big picture on a tilted sheet of the event's colour. */
+.sig-pictures { min-width: 0; }
+.sig-main { position: relative; isolation: isolate; }
+.sig-main::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: 26px; background: var(--a); rotate: -2.6deg; scale: 1.012; }
+.sig:nth-child(even) .sig-main::before { rotate: 2.6deg; }
+.sig-pictures button { display: block; width: 100%; padding: 0; overflow: hidden; cursor: zoom-in; border-radius: 22px; background: var(--tint); }
+.sig-pictures button:focus-visible { outline: 3px solid var(--a); outline-offset: 4px; }
+.sig-main img { aspect-ratio: 4 / 3.15; transition: scale .5s; }
+.sig-main img[src="/campus.jpg"] { object-position: 78% 50%; }
+@media (hover: hover) { .sig-pictures button:hover img { scale: 1.035; } }
+.sig-more { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 24px; }
+.sig-more button { border-radius: 12px; }
+.sig-more img { aspect-ratio: 1; transition: scale .5s; }
+.sig-words { position: relative; isolation: isolate; min-width: 0; }
+.sig-number { position: absolute; z-index: -1; top: -.36em; right: 0; font: bold clamp(96px, 11vw, 168px)/1 Georgia, serif; letter-spacing: -.05em; color: var(--tint); }
+.sig small { display: block; color: var(--a); letter-spacing: 1.4px; }
+.sig h3 { margin: 10px 0 14px; font: bold clamp(32px, 3.3vw, 50px)/1.08 "Huiwen ZhengKai", Georgia, "Songti SC", serif; letter-spacing: -.02em; }
+.sig p { margin: 0; font-size: 17px; line-height: 1.65; }
+.sig ol { list-style: none; counter-reset: step; margin: 24px 0 0; padding: 0; }
+.sig li { counter-increment: step; position: relative; padding: 0 0 18px 50px; }
+.sig li:last-child { padding-bottom: 0; }
+.sig li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--a); color: #fff; font-weight: bold; }
+.sig li:not(:last-child)::after { content: ""; position: absolute; left: 16px; top: 40px; bottom: 6px; border-left: 2px dashed var(--a); opacity: .45; }
+.sig li strong { display: block; padding-top: 5px; font-size: 18px; line-height: 1.35; }
+.sig li span { display: block; margin-top: 4px; font-size: 15px; line-height: 1.6; color: #42526b; }
+/* A raffle ticket with a notch at each end. */
+.sig-ticket { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 16px; align-items: center; margin-top: 26px; padding: 16px 28px 16px 26px; background: var(--a); color: #fff; font-weight: bold; line-height: 1.45; border-radius: 12px;
+  mask: radial-gradient(circle 9px at 0 50%, transparent 97%, #000) 0 0 / 51% 100% no-repeat, radial-gradient(circle 9px at 100% 50%, transparent 97%, #000) 100% 0 / 51% 100% no-repeat; }
+.sig-ticket svg { width: 30px; }
+.sig-ticket span { padding-left: 16px; border-left: 2px dashed #ffffff80; }
+@media (max-width: 860px) {
+  .sig { grid-template-columns: minmax(0, 1fr); gap: 34px; }
+  .sig:nth-child(even) .sig-pictures { order: 0; }
+  .sig-main { margin-inline: 6px; }
+  .sig p { font-size: 16px; }
+}
 .event-calendar[data-scene] > section + .dream-events { padding-top: clamp(34px, 4vw, 56px); }
 
 @media (max-width: 1080px) { .dream-list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 760px) {
-  .lantern-cloud { zoom: .6; }
   .dream-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; }
   .dream-list li { --s: 1.3; padding: 22px 13px 15px; }
   .dream-art { height: 92px; margin-bottom: 8px; }
@@ -197,7 +235,6 @@ main:has(> [data-scene]) > .event-calendar:not(:has(.dream-events)) + section[da
   .planner-event .ev-icon, .planner-event.is-alone .ev-icon { width: 100%; height: 100%; }
   .planner-event span { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
   .planner-event::after { display: none; }
-  .event-calendar .lantern-sun { width: 50px; height: 50px; right: 7%; top: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .dream-list * { transition: none; }

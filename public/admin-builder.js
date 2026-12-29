@@ -664,7 +664,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
         const defaults = entry.id === "events" ? homeSections.events : ["Find what you need", "查找所需资源"];
         content.append(bilingual(entry, "title", "Section title", false, defaults));
         if (entry.id === "directory") siteFields(content, "directory");
-        content.append(entry.id === "events" ? collection(draft.events, "events", 60) : collection(draft.directory, "directory", 80));
+        if (entry.id === "directory") content.append(collection(draft.directory, "directory", 80));
       } else {
         const feature = draft[entry.id];
         if (!pageId && entry.id === "partners") content.append(node("p", "search-help",
@@ -685,6 +685,8 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
         }
       }
       if (entry.id !== "directory") siteFields(content, entry.id === "about" ? selected : entry.id);
+      if (pageId && entry.id === "events") content.append(collection(draft.events, "events", 60, t("Home banner slides", "首页横幅幻灯片")),
+        node("p", "search-help", t("The first two follow the main photo in Home's banner.", "前两项会在首页横幅的主图之后轮播。")));
       return;
     }
     content.append(bilingual(entry, "title", "Section title"), bilingual(entry, "body", "Introduction", true));
@@ -815,7 +817,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       add.disabled = items.length >= max;
       rows.replaceChildren(...items.map((item, index) => {
         const details = node("details", "builder-item");
-        const name = () => [item.year, item.name, (item.title || item.body)[+(lang === "zh")]].filter(Boolean).join(" · ") || label;
+        const name = () => [item.year, item.name, (item.title || item.body || item.alt)[+(lang === "zh")]].filter(Boolean).join(" · ") || label;
         const summary = node("summary", "", name());
         const inner = node("div", "builder-item-fields");
         details.append(summary, inner);
@@ -882,12 +884,20 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       box.append(itemList(items, key, t(...item), () => ({
         ...(ids && { id: blockId("task") }), title: ["New " + item[0], "新" + item[1]], ...(fields.icon && { icon: Object.keys(fields.icon)[0] }),
         ...(fields.body && { body: ["", ""] }), ...(fields.action && { action: key === "involve" ? ["Learn more", "了解更多"] : ["", ""] }),
-        ...(fields.link && { link: "" }), ...(fields.links && { links: [] }),
+        ...(fields.link && { link: "" }), ...(fields.links && { links: [] }), ...(fields.image && { image: "", alt: ["", ""] }),
+        ...(fields.photos && { photos: [] }), ...(fields.points && { points: [] }),
       }), (entry, rename) => [
         bilingual(entry, "title", t(...fields.title), false, undefined, rename),
         fields.icon && iconField(entry, fields.icon),
         fields.body && bilingual(entry, "body", t(...fields.body), true),
         fields.image && photoField(entry),
+        fields.photos && node("h4", "", t("More pictures", "更多图片")),
+        fields.photos && itemList(entry.photos ??= [], "photos", t("Picture", "图片"), () => ({ image: "", alt: ["", ""] }), (picture) => [photoField(picture)], { max: fields.photos }),
+        fields.points && node("h4", "", t("What happens, step by step", "活动流程")),
+        fields.points && itemList(entry.points ??= [], "points", t("Part", "环节"), () => ({ title: ["New part", "新环节"], body: ["", ""] }), (point, renamePoint) => [
+          bilingual(point, "title", t("Name", "名称"), false, undefined, renamePoint), bilingual(point, "body", t("Description", "介绍"), true),
+        ], { max: fields.points }),
+        fields.prize && bilingual(entry, "prize", t(...fields.prize)),
         fields.action && bilingual(entry, "action", t(...fields.action)),
         fields.link && linkField(entry, t(...fields.link)),
         fields.links && node("h4", "", t("Links", "链接")),

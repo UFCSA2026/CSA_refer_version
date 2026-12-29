@@ -9,6 +9,7 @@ import { linkUrl } from "../public/post-policy.js";
 import { contactLink, gatorConnect, layoutFor, mapLink, mediaReferences, newItem, newPartner, newSponsors, partnerBackground, partnerList, upgradeSponsors, withoutGatorConnect } from "../public/layout.js";
 import { partnerProblem, problemAt, valid } from "../public/schema.js";
 import { describeProblem } from "../public/schema-message.js";
+import { cardDefaults } from "../public/site-content.js";
 import { pageResponse, publicPage } from "../site-search.js";
 
 const seed = JSON.parse(readFileSync(new URL("../public/content.json", import.meta.url)));
@@ -325,6 +326,28 @@ data.layout.home.find((item) => item.id === "events").hidden = true;
 const calendarOnly = await markup("/en/events");
 assert.match(calendarOnly, /Board Game Night/);
 assert(!calendarOnly.includes(seed.events[0].title[0]));
+// Signature Events come with their pictures and parts, and show what an editor saved.
+{
+  const site = structuredClone(seed);
+  for (const [lang, names] of [["en", ["Orientation", "Mid-Autumn Festival", "Esports Competition", "Spring Festival Gala", "Top Ten Singers"]],
+    ["zh", ["开学迎新会", "中秋晚会", "电竞大赛", "春节联欢晚会", "十佳歌手"]]]) {
+    const page = siteMarkup(site, { lang, page: layoutFor(site).pages.find((entry) => entry.slug === "events") }).main;
+    const shown = [...page.matchAll(/<article class="sig"[\s\S]*?<\/article>/g)].map(([part]) => part);
+    assert.deepEqual(shown.map((part) => /<h3>(.*?)<\/h3>/.exec(part)[1]), names);
+    assert(shown.every((part) => /<img src="\//.test(part) && part.includes("<ol>")));
+  }
+  const [first] = cardDefaults(site, "signature");
+  first.photos = [{ image: "/3.jpg", alt: ["<b>Dumplings", "饺子"] }];
+  site.cards = { signature: [first] };
+  assert(valid(site));
+  const page = siteMarkup(site, { lang: "en", page: layoutFor(site).pages.find((entry) => entry.slug === "events") }).main;
+  assert.equal(page.match(/class="sig"/g).length, 1);
+  assert.match(page, /data-picture="1"[^>]*><img src="\/3\.jpg" alt="&lt;b>Dumplings"/);
+  first.photos[0].image = "javascript:alert(1)";
+  assert(!valid(site));
+  first.photos = []; first.points[0].title = ["Only English", ""];
+  assert(!valid(site));
+}
 // No page links to GatorConnect, even when a saved site still holds such links.
 assert.doesNotMatch(JSON.stringify(defaultCalendar()), /gatorconnect/i);
 for (const url of ["https://gatorconnect.ufl.edu/event/1", "https://www.GatorConnect.ufl.edu", " http://gatorconnect.ufl.edu "]) assert(gatorConnect(url));

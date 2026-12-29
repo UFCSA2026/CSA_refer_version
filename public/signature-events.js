@@ -1,0 +1,86 @@
+// Signature Events on the Events page: the yearly events, each with its pictures, what happens and what there is to win.
+// The wording here is where they start. Editors change it under Edit website → Events → Signature Events (`cards.signature`).
+const part = (en, zh, body, bodyZh) => ({ title: [en, zh], body: [body, bodyZh] });
+
+export const signatureEvents = () => [
+  {
+    title: ["Orientation", "开学迎新会"], action: ["Start of the school year", "新学期第一站"],
+    image: "/campus.jpg", alt: ["Students laughing together near Century Tower", "同学们在世纪塔旁开怀大笑"],
+    body: ["New to UF? Your year starts here. Meet the people behind every UFCSA club, find the campus resources you'll use all semester, then stay for a full hour of live performances.",
+      "刚到佛大？新学期从这里开始。认识学联各个社团的同学，了解整个学期都用得上的校园资源，再留下来看一场整整一小时的现场演出。"],
+    points: [
+      part("Club & resource fair", "社团与资源展位", "For the first hour, all of our clubs set up tables, from music and dance to sports, board games and esports, alongside other UF organizations and campus resources. Collect a stamp at each table and trade them for raffle tickets.",
+        "第一个小时，学联旗下所有社团集体摆台，从音乐、舞蹈到体育、桌游、电竞应有尽有，还有佛大其他组织和校园资源展位。逛展位、集印章，换取稍后的抽奖券。"),
+      part("Live performances", "社团演出", "Then take a seat for an hour with the A Cappella Group, the Chinese Ensemble, the Chinese Christian Student Association, EFGH Band and Meteor.s Dance Crew.",
+        "随后入场就座，欣赏一小时精彩演出：阿卡贝拉合唱团、民乐团、华人基督徒学生会、EFGH 乐队和 Meteor.s 舞团轮番登台。"),
+    ],
+    photos: [], prize: ["Raffle draws between performances. Top prize: a big-screen TV", "演出间隙惊喜抽奖，最大奖：大屏电视"],
+  },
+  {
+    title: ["Mid-Autumn Festival", "中秋晚会"], action: ["Under the full moon", "月圆之夜"],
+    image: "/2.jpg", alt: ["A full moon over a Chinese pavilion and osmanthus blossoms", "圆月高悬，桂花与楼阁相映"],
+    body: ["Mid-Autumn is a night for reunion. When home is an ocean away, we save you a seat at our table: a free dinner, a show and games with friends old and new.",
+      "中秋是团圆的日子。家在大洋彼岸，我们在这里为你留一个座位：免费晚餐、精彩演出和趣味游戏，与新朋老友共度佳节。"],
+    points: [
+      part("Free dinner", "免费晚餐", "Come hungry. Dinner is on us.", "空着肚子来就好，这顿我们请。"),
+      part("Performances", "节目演出", "Sit back and enjoy a festive show by fellow students.", "看同学们登台献艺，一起感受节日气氛。"),
+      part("Festival games", "趣味游戏", "Play a few rounds and leave with new friends.", "玩上几轮游戏，认识几位新朋友。"),
+    ],
+    photos: [],
+  },
+  {
+    title: ["Esports Competition", "电竞大赛"], action: ["Two stages, one champion", "两个阶段，一个冠军"],
+    image: "/signature-esports.svg", alt: ["Illustration of two teams facing off on an esports stage around a golden trophy", "插画：两支战队在电竞舞台上对决，中央是金色奖杯"],
+    body: ["Bring your squad and settle it on stage. Teams face off in several popular games, and every match moves you closer to the grand final.",
+      "带上你的战队，舞台上见真章。多款热门游戏同场竞技，每一场胜利都让你离总决赛更近一步。"],
+    points: [
+      part("Double-elimination bracket", "双败淘汰赛", "Every team that signs up enters the bracket. Lose once and you still have a way back. Lose twice and you're out.",
+        "所有报名队伍进入双败赛程。输一场，还有机会从败者组杀回来；输两场，才会被淘汰。"),
+      part("Grand final", "总决赛", "The last two teams standing play each other for the title.", "最后两支队伍正面交锋，争夺冠军。"),
+    ],
+    photos: [], prize: ["Medals and grand prizes for the winners", "冠军赢取奖牌与丰厚大奖"],
+  },
+  {
+    title: ["Spring Festival Gala", "春节联欢晚会"], action: ["Our biggest night · 500+ guests every year", "年度最大盛典 · 每年 500+ 人到场"],
+    image: "/1.jpg", alt: ["A red lion dance costume in front of lanterns", "红灯笼前的舞狮"],
+    body: ["The biggest event of our year. More than 500 people come together to welcome the Lunar New Year, and everyone who walks in goes home with a goodie bag of Chinese New Year merch.",
+      "全年最盛大的活动！每年都有 500 多人欢聚一堂，共迎农历新年。到场的每一位都能领取一份新春主题周边福袋。"],
+    points: [
+      part("New Year fair", "新春游园会", "The first hour is a fair of Chinese New Year games. Go from table to table and play them all.",
+        "第一个小时是热闹的新春游园会，各式新年小游戏等你逐一挑战。"),
+      part("The gala show", "晚会演出", "Then the lights go down for about an hour and a half of solos, choirs, folk and modern dance, live bands and stand-up comedy by our clubs and student performers.",
+        "随后灯光暗下，约一个半小时的晚会正式开场：独唱、合唱、民族舞、现代舞、乐队、脱口秀，由社团和同学们倾情呈现。"),
+    ],
+    photos: [], prize: ["Raffle draws all through the show: a big-screen TV, AirPods and monitors", "演出间隙多轮抽奖：大屏电视、AirPods、显示器"],
+  },
+  {
+    title: ["Top Ten Singers", "十佳歌手"], action: ["The stage is yours, and so is the vote", "舞台属于你，投票权也属于你"],
+    image: "/signature-singers.svg", alt: ["Illustration of a microphone in the spotlight before a crowd waving light sticks", "插画：聚光灯下的麦克风与挥舞荧光棒的观众"],
+    body: ["One microphone, ten finalists and a room full of voters. Sing your way to the final, or come and help decide who takes the crown.",
+      "一支话筒，十位决赛选手，满场观众投票。来唱进决赛，或者来亲手选出你心中的冠军。"],
+    points: [
+      part("Preliminary round", "初赛", "Everyone who signs up sings for a panel of student representatives and professors. The ten highest scores go through.",
+        "所有报名选手登台演唱，由学生代表和教授担任评委，得分最高的十位晋级决赛。"),
+      part("Final, first song", "决赛第一轮", "All ten finalists sing, and the top five move on.", "十强选手依次献唱，前五名进入下一轮。"),
+      part("Final, second song", "决赛第二轮", "The last five sing once more for the final ranking.", "五强选手演唱第二首歌，决出最终名次。"),
+    ],
+    photos: [], prize: ["In the final, everyone in the audience votes, and more professors from UF's music department join the judges",
+      "决赛现场，全体观众均可投票，更有多位佛大音乐系教授加入评委席"],
+  },
+];
+
+export const signatureHtml = (events, { tr, esc, photo, item, pictures, t }) => `<div class="sig-list">${events.map((event, i) => {
+  const name = tr(event.title), shown = pictures(event);
+  const number = String(i + 1).padStart(2, "0");
+  const picture = (at, label) => `<button type="button" data-signature="${i}" data-picture="${at}" aria-haspopup="dialog" aria-label="${label}">${photo(shown[at])}</button>`;
+  return `<article class="sig" ${item("signature", i)}>
+    ${shown.length ? `<div class="sig-pictures"><div class="sig-main">${picture(0, t("View photo", "查看图片") + " · " + name)}</div>
+      ${shown.length > 1 ? `<div class="sig-more">${shown.slice(1).map((_, at) => picture(at + 1, `${t("View photo", "查看图片")} ${at + 2} · ${name}`)).join("")}</div>` : ""}</div>` : ""}
+    <div class="sig-words"><span class="sig-number" aria-hidden="true">${number}</span>
+      ${event.action && tr(event.action) ? `<small>${tr(event.action)}</small>` : ""}
+      <h3>${name}</h3>
+      ${event.body && tr(event.body) ? `<p>${tr(event.body)}</p>` : ""}
+      ${event.points?.length ? `<ol>${event.points.map((point) => `<li><strong>${tr(point.title)}</strong>${tr(point.body) ? `<span>${tr(point.body)}</span>` : ""}</li>`).join("")}</ol>` : ""}
+      ${event.prize && tr(event.prize) ? `<div class="sig-ticket"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8Z"/></svg><span>${tr(event.prize)}</span></div>` : ""}
+    </div></article>`;
+}).join("")}</div>`;

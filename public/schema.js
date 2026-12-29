@@ -140,7 +140,9 @@ function cardList(key, { fields: has, max, fixed, ids }) {
   if (ids) shape.id = (id) => typeof id === "string" && /^[a-z0-9-]{1,40}$/.test(id);
   // The pictures these cards come with aren't in the media library.
   if (has.image) shape.image = (value) => image(value) || cardDefaults({}, key).some((item) => item.image === value);
-  const more = { ...(has.body && { body: optionalPair }), ...(has.action && { action: optionalPair }), ...(has.image && { alt: optionalPair }) };
+  const more = { ...(has.points && { points: (items) => arrayOf(items, has.points, (entry) => fields(entry, { title: pair, body: optionalPair })) }),
+    ...(has.photos && { photos: (items) => arrayOf(items, has.photos, (entry) => fields(entry, photo)) }), ...(has.prize && { prize: optionalPair }),
+    ...(has.body && { body: optionalPair }), ...(has.action && { action: optionalPair }), ...(has.image && { alt: optionalPair }) };
   return (items) => arrayOf(items, count || max, (item) => fields(item, shape, more)) &&
     (!fixed || items.length === count || note({ reason: "type" })) && (!ids || unique(items, "id"));
 }

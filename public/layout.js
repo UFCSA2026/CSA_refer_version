@@ -28,7 +28,7 @@ export const sectionTemplates = {
   resources: { name: ["Resources", "资源列表"], hint: ["Organize links to forms, documents, or pages.", "整理表单、文档或页面链接。"] },
 };
 
-export const bundledPhotos = ["/campus.jpg", "/board-games.svg", "/a-cappella.svg", "/1.jpg", "/2.jpg", "/3.jpg", "/auia.png", "/costogram.svg", "/haima.svg", orientationPoster];
+export const bundledPhotos = ["/campus.jpg", "/board-games.svg", "/a-cappella.svg", "/1.jpg", "/2.jpg", "/3.jpg", "/auia.png", "/costogram.svg", "/haima.svg", "/signature-esports.svg", "/signature-singers.svg", orientationPoster];
 export const mediaId = (value) =>
   typeof value === "string" ? /^\/media\/([0-9a-f]{32})$/.exec(value)?.[1] : undefined;
 
