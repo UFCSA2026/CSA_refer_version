@@ -127,6 +127,7 @@ for (const lang of ["en", "zh"]) {
       assert.doesNotMatch(view, /event-gallery|event-album/);
       const walk = view.split('class="lantern-walk"')[1];
       assert.equal((walk.match(/class="lantern-stop"/g) || []).length, 2);
+      assert.equal((walk.match(/data-go="/g) || []).length, 2);
       assert.equal((walk.match(/class="lantern-print"/g) || []).length, 4);
       assert(walk.includes("/1.jpg") && walk.includes("/2.jpg") && walk.includes(lang === "zh" ? "灯下时光" : "Under the Lanterns"));
       assert.match(walk, /1\.29<\/text>/);

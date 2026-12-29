@@ -12,7 +12,9 @@ const span = 640, ropeTop = 12, ropeSag = 44;
 const ropeAt = (x) => { const t = (x % span) / span; return ropeTop + 4 * ropeSag * t * (1 - t); };
 const printsPerEvent = 14;
 // Pixels a second, to the left.
-const pace = -26;
+const pace = -65;
+// How long the walk waits at an event chosen with its circle, in milliseconds.
+const rest = 5000;
 
 // How the prints hang: the heights of one or two prints on a string, the string's length and the tilt.
 const strings = [
@@ -94,10 +96,11 @@ export function lanternsHtml(events, lang, title) {
   }).join("");
   return `<section class="lantern-walk" aria-labelledby="lantern-title"><h2 class="only-read" id="lantern-title">${title}</h2>
     <div class="lantern-line" tabindex="0" role="group" aria-label="${zh ? "活动照片，可用方向键移动" : "Event pictures. Use the arrow keys to move along."}"><div class="lantern-track">${stops}</div></div>
+    ${events.length > 1 ? `<div class="lantern-dots" role="group" aria-label="${zh ? "选择活动" : "Choose an event"}">${events.map(({ item }, i) => `<button type="button" data-go="${i}"${i ? "" : ' aria-current="true"'}><span>${esc(eventText(item.title, zh))}</span></button>`).join("")}</div>` : ""}
   </section>`;
 }
 
-// The pictures drift by without an end, at the pace of the About page's board pictures, and wait under the mouse.
+// The pictures drift by without an end and wait under the mouse. A circle below for each event brings it into view.
 // `open` shows one event's pictures, starting with the one that was clicked.
 export function bindLanterns(root, open) {
   const walk = root.querySelector(".lantern-walk"), line = walk?.querySelector(".lantern-line");
@@ -107,6 +110,9 @@ export function bindLanterns(root, open) {
   // `at` is how far the visitor has walked and `round` the length of one round past every event.
   let strings = [], images = [], at = 0, round = 0, speed = still ? 0 : pace, angle = 0, turn = 0, tilt = 0;
   let frame = 0, last = 0, hover = false, seen = false, held, checked = -1e4;
+  // The event that was chosen with its circle, until it is in view, and when the walk goes on after that.
+  const dots = [...walk.querySelectorAll("[data-go]")];
+  let aim, until = 0, current = 0;
 
   // A print takes the shape of its whole picture, in the copies too.
   function fit(image) {
@@ -157,6 +163,18 @@ export function bindLanterns(root, open) {
     place();
     hold();
   }
+  // Where the walk stands when this event's lantern is at the left.
+  const placeOf = (stop) => Math.max(0, stop.offsetLeft - Math.max(16, (line.clientWidth - 1180) / 2));
+  function mark(next) {
+    if (next === current || !dots.length) return;
+    dots[current].removeAttribute("aria-current");
+    dots[next].setAttribute("aria-current", "true");
+    current = next;
+  }
+  // The event nearest the left third of the screen.
+  function look() {
+    if (!aim) mark(Math.max(0, [...track.children].findLastIndex((stop) => stop.offsetLeft - at < line.clientWidth * .35)) % stops.length);
+  }
   function hold() {
     const string = strings.find((string) => string.offsetLeft + string.offsetWidth > at);
     held = string && { string, left: string.offsetLeft };
@@ -170,9 +188,11 @@ export function bindLanterns(root, open) {
     if (Math.abs(at - checked) < 150) return;
     checked = at;
     hold();
-    // Pictures load a little before they come into view.
+    look();
+    // Pictures load a little before they come into view. On the way to a chosen event, only that event's do.
+    const near = aim ? placeOf(aim) : at;
     for (const image of images) if (image.loading === "lazy") {
-      const x = image.closest(".lantern-string").offsetLeft - at;
+      const x = image.closest(".lantern-string").offsetLeft - near;
       if (x > -1200 && x < line.clientWidth + 1200) image.loading = "eager";
     }
   }
@@ -181,17 +201,25 @@ export function bindLanterns(root, open) {
     // The first frame's time can lie before the start.
     const time = Math.max(0, Math.min(60, now - last)) / 1000;
     last = now;
-    const own = hover || track.querySelector("a:focus-visible") ? 0 : pace, was = speed;
-    speed += (own - speed) * Math.min(1, time * 2.4);
-    if (Math.abs(speed - own) < .3) speed = own;
-    at -= speed * time;
+    const own = hover || now < until || track.querySelector("a:focus-visible") ? 0 : pace, was = speed;
+    if (aim) {
+      // The shorter way round.
+      const way = ((placeOf(aim) - at) % round + round * 1.5) % round - round / 2, step = way * Math.min(1, time * 5);
+      at += step;
+      speed = Math.max(-1200, Math.min(1200, time ? -step / time : 0));
+      if (Math.abs(way) < 1) { aim = undefined; speed = 0; until = now + rest; }
+    } else {
+      speed += (own - speed) * Math.min(1, time * 2.4);
+      if (Math.abs(speed - own) < .3) speed = own;
+      at -= speed * time;
+    }
     place();
     // The prints lag behind when the pace changes and settle like pendulums.
     turn = (turn + (was - speed) * .006 - angle * .022) * .94;
     angle = Math.max(-9, Math.min(9, angle + turn));
     if (Math.abs(angle) + Math.abs(turn) < .03) angle = turn = 0;
     if (angle !== tilt) track.style.setProperty("--swing", (tilt = angle).toFixed(2) + "deg");
-    if (speed || angle || own) wake();
+    if (speed || angle || own || aim || now < until) wake();
   }
   function wake() {
     if (frame || still || !seen || document.hidden) return;
@@ -205,6 +233,8 @@ export function bindLanterns(root, open) {
     const by = { ArrowLeft: 1, ArrowRight: -1 }[event.key];
     if (!by || still) return;
     event.preventDefault();
+    aim = undefined;
+    until = 0;
     speed = by * 900;
     wake();
   }, options);
@@ -215,8 +245,16 @@ export function bindLanterns(root, open) {
     if (x < 20 || x + string.offsetWidth > line.clientWidth - 20) { at = Math.max(0, string.offsetLeft - line.clientWidth * .2); speed = 0; place(); }
   }, options);
   line.addEventListener("focusout", wake, options);
+  if (still) line.addEventListener("scroll", () => { at = line.scrollLeft; look(); }, { ...options, passive: true });
   walk.addEventListener("click", (event) => {
-    const print = event.target.closest(".lantern-print");
+    const go = event.target.closest("[data-go]")?.dataset.go, print = event.target.closest(".lantern-print");
+    if (go) {
+      if (still) return line.scrollTo({ left: placeOf(stops[go]) });
+      mark(Number(go));
+      aim = stops[go];
+      checked = -1e4;
+      return wake();
+    }
     if (!print || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     open(Number(print.dataset.stop), Number(print.dataset.picture));
