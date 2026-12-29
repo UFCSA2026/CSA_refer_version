@@ -65,3 +65,18 @@ for (const file of readdirSync(new URL("../public/", import.meta.url)))
   assert(!routes.some((route) => ("/" + file).startsWith(route.slice(0, -1))), `/${file} is hidden by a page route`);
 
 console.log("About page layout, translations, placeholders and validation passed.");
+
+// Two departments got new Chinese names. A page saved before that shows them too; a name an editor chose stays.
+{
+  const old = structuredClone(data);
+  old.aboutPage = newAboutPage();
+  assert.deepEqual(old.aboutPage.departments.map((entry) => entry.title), [["Event Department", "活动部"], ["Tech Department", "技术部"], ["Media Department", "宣传部"], ["PR Department", "外联部"]]);
+  assert.equal(aboutPageFor(old), old.aboutPage, "an up-to-date page is left alone");
+  const names = { "宣传部": "媒体部", "外联部": "公关部", "宣传部部长": "媒体部部长", "外联部部长": "公关部部长" };
+  for (const entry of [...old.aboutPage.board, ...old.aboutPage.departments]) entry.title[1] = names[entry.title[1]] || entry.title[1];
+  old.aboutPage.departments[1].title = ["Tech Department", "网站部"];
+  const shown = aboutPageFor(old);
+  assert.deepEqual(shown.departments.map((entry) => entry.title), [["Event Department", "活动部"], ["Tech Department", "网站部"], ["Media Department", "宣传部"], ["PR Department", "外联部"]]);
+  assert.deepEqual(shown.board.filter((entry) => ["media-lead", "pr-lead"].includes(entry.position)).map((entry) => entry.title), [["Media Department Lead", "宣传部部长"], ["PR Department Lead", "外联部部长"]]);
+  console.log("Department names passed.");
+}

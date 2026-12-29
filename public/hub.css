@@ -342,7 +342,8 @@ button.hub-option:hover { border-color: #b9b4a6; }
 .hub-teams b { color: var(--red); }
 
 /* The forum keeps its own look inside its stall. */
-.hub-stall .forum { width: auto; padding: 0; }
+.hub-stall { --strip-h: 58px; }
+.hub-stall .forum { width: auto; padding: 0; min-height: calc(100dvh - var(--header-h) - var(--strip-h)); scroll-margin-top: var(--strip-h); }
 
 /* The big screen */
 dialog.hub-screen { width: 100vw; height: 100dvh; max-width: none; max-height: none; border-radius: 0; flex-direction: column; background: radial-gradient(circle at 88% 112%, #d93d22 0 24vw, #0000 24.1vw), #16233f; color: #fff; }

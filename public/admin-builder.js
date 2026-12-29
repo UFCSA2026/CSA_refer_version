@@ -2,7 +2,7 @@ import { api } from "./members.js";
 import { optimizeImage } from "./photo-upload.js";
 import { bindCoverCrop, zoomCoverCrop } from "./crop-gestures.js";
 import { confirmDeletion, pickPhoto, resolvePhoto } from "./media-library.js";
-import { aboutLimits, aboutParts, newAboutPage } from "./organization-page.js";
+import { aboutLimits, aboutPageFor, aboutParts, newAboutPage } from "./organization-page.js";
 import { annualTitle, partnerBackground, partnerList, partnerTypes, homeBlocks, sponsorDefaults, partnerStats, newSponsors, newPartner, partnerLimit, socialName, upgradeSponsors, blockId, bundledPhotos, homeSections, layoutFor, mediaId, mediaReferences, newItem, newSection, pageUrl, previewChannel, sectionTemplates, siteSizeLimit, sharedSection, rednoteUrl } from "./layout.js";
 import { partnerProblem, problemAt, valid } from "./schema.js";
 import { describeProblem } from "./schema-message.js";
@@ -565,7 +565,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
         settings.append(brand);
       }
       const slug = page()?.slug;
-      const cover = !pageId ? draft.hero : slug === "about" ? (draft.aboutPage ??= newAboutPage()) : slug === "sponsor" ? draft.partners : (active.banner ??= {});
+      const cover = !pageId ? draft.hero : slug === "about" ? (draft.aboutPage = aboutPageFor(draft)) : slug === "sponsor" ? draft.partners : (active.banner ??= {});
       const background = node("section", "builder-search");
       background.append(node("h3", "", t("Top background", "页首背景")), node("p", "search-help",
         !pageId ? t("The photo at the top of the home page, for both languages.", "首页顶部的照片，中英文页面共用。")
@@ -653,7 +653,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     const content = node("div", "builder-fields");
     inspector.append(content);
     if (entry.type === "builtin") {
-      if (entry.id === "about") aboutEditor(content, draft.aboutPage ??= newAboutPage());
+      if (entry.id === "about") aboutEditor(content, draft.aboutPage = aboutPageFor(draft));
       else if (entry.id === "involve") {
         content.append(bilingual(entry, "title", "Section title", false, homeSections.involve));
       } else if (entry.id === "events" || entry.id === "directory") {

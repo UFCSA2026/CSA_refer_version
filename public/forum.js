@@ -55,8 +55,8 @@ export function mountForum(root, lang, me, login) {
     status.textContent = t("Live discussions are hidden in previews.", "预览模式下不显示实时讨论。");
     return;
   }
-  const errorText = (error) => ({
-    invalid: thread ? t("Write a message or add a picture.", "请填写内容或添加图片。") : t("Add a title, and a message or a picture.", "请填写标题，并填写内容或添加图片。"),
+  const errorText = (error, replying = thread) => ({
+    invalid: replying ? t("Write a message or add a picture.", "请填写内容或添加图片。") : t("Add a title, and a message or a picture.", "请填写标题，并填写内容或添加图片。"),
     missing: t("This discussion is no longer available.", "该讨论已不存在。"),
     muted: t("Posting is disabled for your account.", "您的账号已被禁言。"),
     limit: t("Please wait a minute and try again.", "请稍候一分钟再试。"),
@@ -170,7 +170,12 @@ export function mountForum(root, lang, me, login) {
       image.src = address(file);
       image.alt = "";
       image.loading = "lazy";
-      if (file.width && file.height) { image.width = file.width; image.height = file.height; }
+      if (file.width && file.height) {
+        image.width = file.width;
+        image.height = file.height;
+        // A picture on its own keeps its shape, inside a small box.
+        if (pictures.length === 1) button.style.width = Math.max(60, Math.round(file.width * Math.min(1, 200 / file.width, 180 / file.height))) + "px";
+      }
       button.append(image);
       button.onclick = () => enlarge(pictures, at);
       box.append(button);
@@ -240,7 +245,9 @@ export function mountForum(root, lang, me, login) {
   }
 
   // `kind` is "topic" at the top of its own page, "post" in a board's list, "comment" or "nested" in a thread.
-  function card(item, kind) {
+  // `within` is the thread a comment belongs to: its post, how to reload it, and how to count its replies.
+  const page = { topic: thread, reload: () => load(), count() {} };
+  function card(item, kind, within = page) {
     const node = document.createElement(kind === "nested" ? "div" : "article");
     const link = kind === "post", inThread = kind === "comment" || kind === "nested";
     if (kind === "nested") node.className = "forum-nested";
@@ -248,7 +255,8 @@ export function mountForum(root, lang, me, login) {
       ${item.title ? `<h3>${link ? `<a href="${url(section, item.id)}"></a>` : ""}</h3>` : ""}
       ${item.answers ? `<p class="forum-answers" dir="auto"></p>` : ""}
       ${item.body ? `<p dir="auto"></p>` : ""}<div class="post-actions">
-      ${link ? `<a href="${url(section, item.id)}">${icon("message")}${t(item.replies === 1 ? "1 reply" : item.replies + " replies", item.replies + " 条回复")}</a>` : ""}
+      ${link ? `<button type="button" class="forum-count" aria-expanded="false">${icon("message")}<span></span></button>` : ""}
+      ${link && !me?.muted ? `<form class="forum-quick"><input name="body" maxlength="3000" autocomplete="off" required placeholder="${t("Write a comment…", "写评论…")}" aria-label="${t("Write a comment", "写评论")}"><button>${t("Send", "发送")}</button></form>` : ""}
       ${inThread && !me?.muted ? `<button type="button" class="forum-answer">${icon("message")}${t("Reply", "回复")}</button>` : ""}
       ${item.mine ? `<button type="button" class="forum-delete">${t("Delete", "删除")}</button>` : ""}</div>`;
     node.querySelector("b").textContent = item.author + (item.mine ? t(" (you)", "（我）") : "");
@@ -270,8 +278,8 @@ export function mountForum(root, lang, me, login) {
       try {
         await api("forum", { action: "delete", id: item.id });
         if (kind === "topic") location.assign(url(section));
-        else if (kind === "nested") await node.closest("article").refresh();
-        else load();
+        else if (kind === "nested") { within.count(-1); await node.closest("article").refresh(); }
+        else { within.count(-1 - (item.replies || 0)); await within.reload(); }
       } catch (error) {
         button.disabled = false;
         if (error.message === "login") return login();
@@ -281,20 +289,81 @@ export function mountForum(root, lang, me, login) {
     if (inThread) {
       const answer = node.querySelector(".forum-answer"), place = document.createElement("div");
       actions.after(place);
-      if (answer) answer.onclick = () => composer(place, { to: item, back: answer, done: () => (kind === "nested" ? node.closest("article") : node).refresh() });
+      if (answer) answer.onclick = () => composer(place, { topic: within.topic, to: item, back: answer, done: () => {
+        if (kind === "comment") item.replies += 1;
+        within.count(1);
+        return (kind === "nested" ? node.closest("article") : node).refresh();
+      } });
     }
-    if (kind === "comment") branch(node, item);
+    if (kind === "comment") branch(node, item, within);
+    if (link) comments(node, item);
     return node;
   }
 
+  // Comments on a post in a board's list: read and written there, without opening the post's own page.
+  function comments(node, item) {
+    const box = document.createElement("div"), toggle = node.querySelector(".forum-count"), form = node.querySelector(".forum-quick");
+    box.className = "forum-comments";
+    box.hidden = true;
+    node.append(box);
+    const count = (by) => {
+      item.replies = Math.max(0, item.replies + by);
+      toggle.lastChild.textContent = t(item.replies === 1 ? "1 reply" : item.replies + " replies", item.replies + " 条回复");
+    };
+    count(0);
+    const show = async () => {
+      const result = await api("forum" + url(section, item.id) + "&lang=" + lang);
+      box.replaceChildren(...result.items.map((entry) => card(entry, "comment", { topic: item.id, reload: show, count })));
+      if (result.before) box.insertAdjacentHTML("beforeend", `<a class="forum-rest" href="${url(section, item.id)}">${t("See all replies", "查看全部回复")}</a>`);
+      box.hidden = !result.items.length;
+      toggle.setAttribute("aria-expanded", !box.hidden);
+    };
+    const problem = (error) => {
+      if (error.message === "login") return login();
+      node.querySelector(".forum-problem")?.remove();
+      const note = document.createElement("div");
+      note.className = "forum-problem";
+      note.setAttribute("role", "alert");
+      note.textContent = errorText(error, true);
+      box.before(note);
+    };
+    toggle.onclick = async () => {
+      node.querySelector(".forum-problem")?.remove();
+      if (!item.replies) return form?.elements.body.focus();
+      if (!box.hidden) {
+        box.hidden = true;
+        return toggle.setAttribute("aria-expanded", "false");
+      }
+      toggle.disabled = true;
+      try { await show(); } catch (error) { problem(error); } finally { toggle.disabled = false; }
+    };
+    if (form) form.onsubmit = async (event) => {
+      event.preventDefault();
+      const field = form.elements.body, button = form.querySelector("button");
+      if (button.disabled) return;
+      node.querySelector(".forum-problem")?.remove();
+      button.disabled = field.readOnly = true;
+      try {
+        await api("forum", { action: "post", section, parent: item.id, body: field.value });
+        field.value = "";
+        count(1);
+        await show();
+      } catch (error) {
+        problem(error);
+      } finally {
+        button.disabled = field.readOnly = false;
+      }
+    };
+  }
+
   // The replies under one comment: the first few, then the rest when asked.
-  function branch(node, item) {
+  function branch(node, item, within) {
     const box = document.createElement("div"), rest = document.createElement("button");
     box.className = "forum-branch";
     rest.type = "button";
     rest.className = "forum-rest";
     node.append(box, rest);
-    const page = (after) => api("forum" + url(section, thread) + "&branch=" + item.id + "&lang=" + lang + (after ? "&after=" + after : ""));
+    const read = (after) => api("forum" + url(section, within.topic) + "&branch=" + item.id + "&lang=" + lang + (after ? "&after=" + after : ""));
     const left = (count, open) => {
       rest.hidden = !count;
       rest.textContent = count === true ? t("Show more replies", "查看更多回复") : t(count === 1 ? "Show 1 more reply" : `Show ${count} more replies`, `查看另外 ${count} 条回复`);
@@ -306,16 +375,17 @@ export function mountForum(root, lang, me, login) {
         } finally { rest.disabled = false; }
       };
     };
+    const inside = { ...within, count: (by) => { item.replies += by; within.count(by); } };
     const add = ({ items, after }) => {
-      box.append(...items.map((entry) => card(entry, "nested")));
-      left(Boolean(after), async () => add(await page(after)));
+      box.append(...items.map((entry) => card(entry, "nested", inside)));
+      left(Boolean(after), async () => add(await read(after)));
     };
     node.refresh = async () => {
-      const result = await page();
+      const result = await read();
       box.replaceChildren();
       add(result);
     };
-    box.append(...(item.under || []).map((entry) => card(entry, "nested")));
+    box.append(...(item.under || []).map((entry) => card(entry, "nested", inside)));
     left(item.replies - (item.under?.length || 0), node.refresh);
   }
 
@@ -351,21 +421,21 @@ export function mountForum(root, lang, me, login) {
   }
 
   // One form for posts, comments and replies to a comment (`to`).
-  function composer(place, { to, back, done }) {
+  function composer(place, { topic = thread, to, back, done }) {
     if (!me) return login();
     if (place.firstChild) return place.querySelector("input, textarea").focus();
     place.innerHTML = `<form>
       ${to ? `<p class="forum-answers" dir="auto"></p>` : ""}
-      ${thread ? "" : `<label>${t("Title", "标题")}<input name="title" maxlength="120" required></label>`}
+      ${topic ? "" : `<label>${t("Title", "标题")}<input name="title" maxlength="120" required></label>`}
       <label>${t("Message", "内容")}<textarea name="body" rows="${to ? 3 : 5}" maxlength="3000"></textarea></label>
       <div class="forum-picked"></div>
-      <div class="forum-add"><button type="button">${icon("photo")}${t("Add pictures or a video", "添加图片或视频")}</button>
-        <small>${t(`Up to ${forumFiles} files. One can be a video of up to 15 seconds.`, `最多 ${forumFiles} 个文件，其中可含一个 15 秒以内的视频。`)}</small>
+      <div class="forum-add"><button type="button">${icon("photo")}${t("Add photos or a video", "添加照片或视频")}</button>
+        <small>${t(`Choose up to ${forumFiles} at once. One can be a video of up to 15 seconds.`, `可一次选择多张，最多 ${forumFiles} 张，其中可含一个 15 秒以内的视频。`)}</small>
         <input type="file" multiple hidden accept="${[...forumImages, ...forumVideos].join(",")}"></div>
       <div class="forum-author">${t("Posting as", "发帖身份")} <b dir="auto"></b><span class="class-tag"></span>
         <a href="/account#forum-settings">${t("Change", "修改")}</a></div>
       <p>${t("Every signed-in member can see this. Keep personal details private.", "所有登录会员都能看到。请勿发布个人隐私信息。")}</p>
-      <div class="actions"><button class="btn">${thread ? t("Reply", "回复") : t("Publish post", "发布帖子")}</button>
+      <div class="actions"><button class="btn">${topic ? t("Reply", "回复") : t("Publish post", "发布帖子")}</button>
       <button type="button" class="forum-cancel">${t("Cancel", "取消")}</button></div><div role="status"></div><div role="alert"></div>
     </form>`;
     const form = place.querySelector("form"), tray = form.querySelector(".forum-picked"), input = form.querySelector('[type="file"]');
@@ -385,8 +455,22 @@ export function mountForum(root, lang, me, login) {
       close();
       back.focus();
     };
-    form.querySelector(".forum-add button").onclick = () => input.click();
-    const draw = () => tray.replaceChildren(...picked.map((item, at) => {
+    const choose = form.querySelector(".forum-add button");
+    choose.onclick = () => input.click();
+    const draw = () => {
+      tray.replaceChildren(...picked.map(thumb));
+      choose.hidden = picked.length > 0;
+      if (!picked.length || picked.length >= forumFiles) return;
+      // The next square of the grid adds more.
+      const next = document.createElement("button");
+      next.type = "button";
+      next.className = "forum-next";
+      next.setAttribute("aria-label", t("Add photos or a video", "添加照片或视频"));
+      next.innerHTML = `<span aria-hidden="true">＋</span><small>${picked.length}/${forumFiles}</small>`;
+      next.onclick = () => input.click();
+      tray.append(next);
+    };
+    const thumb = (item, at) => {
       const box = document.createElement("div"), view = document.createElement(item.video ? "video" : "img"), remove = document.createElement("button");
       view.src = item.shown + (item.video ? "#t=0.05" : "");
       if (item.video) { view.muted = view.playsInline = true; view.preload = "metadata"; }
@@ -403,7 +487,7 @@ export function mountForum(root, lang, me, login) {
       box.append(view, remove);
       if (item.video) box.append(Object.assign(document.createElement("span"), { textContent: "▶" }));
       return box;
-    }));
+    };
     const add = async (files) => {
       alert.textContent = "";
       note.textContent = t("Preparing…", "处理中…");
@@ -417,7 +501,7 @@ export function mountForum(root, lang, me, login) {
         picked.push({ ...item, shown: URL.createObjectURL(item.blob) });
         draw();
       } catch (error) {
-        alert.textContent = errorText(error);
+        alert.textContent = errorText(error, topic);
       }
       note.textContent = "";
     };
@@ -445,7 +529,7 @@ export function mountForum(root, lang, me, login) {
           message.focus();
           throw fail("invalid");
         }
-        const base = { section, parent: thread, ...(to && { to: to.id }), ...text };
+        const base = { section, parent: topic, ...(to && { to: to.id }), ...text };
         // The wording is checked before anything is uploaded, and again when it is posted.
         if (picked.some((item) => !item.id)) await api("forum", { ...base, action: "check" });
         for (const [at, item] of picked.entries()) if (!item.id) {
@@ -463,7 +547,7 @@ export function mountForum(root, lang, me, login) {
         note.textContent = "";
         if (error.message === "login") return login();
         if (error.message === "files") for (const item of picked) delete item.id;
-        alert.textContent = errorText(error);
+        alert.textContent = errorText(error, topic);
       }
     };
   }

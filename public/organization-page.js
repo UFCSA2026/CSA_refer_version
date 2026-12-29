@@ -19,9 +19,9 @@ export const boardPositions = {
   "treasurer": ["Treasurer", "财务"],
   "secretary": ["Secretary", "秘书"],
   "tech-lead": ["Tech Department Lead", "技术部部长"],
-  "media-lead": ["Media Department Lead", "媒体部部长"],
+  "media-lead": ["Media Department Lead", "宣传部部长"],
   "event-lead": ["Event Department Lead", "活动部部长"],
-  "pr-lead": ["PR Department Lead", "公关部部长"],
+  "pr-lead": ["PR Department Lead", "外联部部长"],
 };
 // The department each lead runs, by its ID on the dashboard.
 export const leadDepartments = { "tech-lead": "ufcsa-technology", "media-lead": "ufcsa-publicity", "event-lead": "ufcsa-events", "pr-lead": "ufcsa-external-relations" };
@@ -78,8 +78,8 @@ export const newAboutPage = () => ({
   departments: [
     { title: ["Event Department", "活动部"], body: ["Plans and runs our events, from the first idea to the last chair put away.", "负责活动的策划与执行，从最初的创意到散场收尾。"], image: "", alt: ["", ""] },
     { title: ["Tech Department", "技术部"], body: ["Builds and looks after this website and the tools behind our events.", "开发并维护学联网站，为各项活动提供技术支持。"], image: "", alt: ["", ""] },
-    { title: ["Media Department", "媒体部"], body: ["Tells our story through photography, video, design and social media.", "用摄影、视频、设计和社交媒体记录并分享学联的故事。"], image: "", alt: ["", ""] },
-    { title: ["PR Department", "公关部"], body: ["Connects UFCSA with sponsors, local businesses and other organizations.", "联络赞助商、本地商家与其他组织，拓展对外合作。"], image: "", alt: ["", ""] },
+    { title: ["Media Department", "宣传部"], body: ["Tells our story through photography, video, design and social media.", "用摄影、视频、设计和社交媒体记录并分享学联的故事。"], image: "", alt: ["", ""] },
+    { title: ["PR Department", "外联部"], body: ["Connects UFCSA with sponsors, local businesses and other organizations.", "联络赞助商、本地商家与其他组织，拓展对外合作。"], image: "", alt: ["", ""] },
   ],
   clubsTitle: ["10+ affiliated clubs", "10+ 附属社团"],
   clubsBody: ["Whatever you love doing, there are people here who love it too.", "无论你热爱什么，这里都有志同道合的伙伴。"],
@@ -126,7 +126,19 @@ export const newAboutPage = () => ({
   ],
 });
 
-export const aboutPageFor = (data) => data.aboutPage || newAboutPage();
+// The Chinese names these two departments had before. The English names stayed the same.
+const renamed = { "Media Department": ["媒体部", "宣传部"], "Media Department Lead": ["媒体部部长", "宣传部部长"], "PR Department": ["公关部", "外联部"], "PR Department Lead": ["公关部部长", "外联部部长"] };
+const upToDate = (entry) => {
+  const [before, after] = renamed[entry.title[0]] || [];
+  return before && entry.title[1] === before ? { ...entry, title: [entry.title[0], after] } : entry;
+};
+// A page saved with the old names shows the new ones, and keeps them the next time it is saved.
+export function aboutPageFor(data) {
+  const about = data.aboutPage;
+  if (!about) return newAboutPage();
+  const board = about.board.map(upToDate), departments = about.departments.map(upToDate);
+  return [...about.board, ...about.departments].every((entry, i) => entry === [...board, ...departments][i]) ? about : { ...about, board, departments };
+}
 
 // Plain text for Ask UFCSA.
 export function aboutText(data, index) {
