@@ -139,9 +139,9 @@ main:has(> .event-calendar[data-phase="afternoon"]) {
 :is([data-phase="morning"], [data-phase="noon"], [data-phase="afternoon"]) .lantern-track::after { animation: none; opacity: .5; }
 [data-phase="afternoon"] .lantern-cloud { opacity: .45; }
 [data-phase="dawn"] .lantern-moon { background: #fff6dc; box-shadow: none; mask: radial-gradient(circle at 78% 36%, #0000 47%, #000 49%); rotate: 12deg; }
-[data-phase="morning"] .lantern-moon { top: 150px; right: 20%; width: 120px; height: 120px; background: radial-gradient(#fffdf0, #ffe08a 75%); box-shadow: 0 0 90px 40px #ffe9a890; }
-[data-phase="noon"] .lantern-moon { top: 30px; right: 24%; width: 96px; height: 96px; background: radial-gradient(#fff, #fff1a8 60%, #ffd84d); box-shadow: 0 0 0 16px #fff6c260, 0 0 0 36px #fff6c235, 0 0 90px 50px #fffbe070; }
-[data-phase="afternoon"] .lantern-moon { top: 120px; right: 17%; width: 150px; height: 150px; background: radial-gradient(#ffe9a0, #ff9a3c 80%); box-shadow: 0 0 100px 40px #ffcf7a90; }
+[data-phase="morning"] .lantern-moon { top: 34px; width: 120px; height: 120px; background: radial-gradient(#fffdf0, #ffe08a 75%); box-shadow: 0 0 90px 40px #ffe9a890; }
+[data-phase="noon"] .lantern-moon { top: 24px; width: 96px; height: 96px; background: radial-gradient(#fff, #fff1a8 60%, #ffd84d); box-shadow: 0 0 0 16px #fff6c260, 0 0 0 36px #fff6c235, 0 0 90px 50px #fffbe070; }
+[data-phase="afternoon"] .lantern-moon { top: 28px; width: 150px; height: 150px; background: radial-gradient(#ffe9a0, #ff9a3c 80%); box-shadow: 0 0 100px 40px #ffcf7a90; }
 /* By day kites go up instead of wishing lanterns. */
 :is([data-phase="morning"], [data-phase="noon"], [data-phase="afternoon"]) .lantern-wish { width: calc(30px * var(--size)); height: calc(42px * var(--size)); border-radius: 0; box-shadow: none; clip-path: polygon(50% 0, 100% 36%, 50% 100%, 0 36%); background: conic-gradient(at 50% 36%, #f0b64c 25%, #d3301c 0 50%, #f0b64c 0 75%, #d3301c 0); }
 :is([data-phase="morning"], [data-phase="noon"], [data-phase="afternoon"]) .lantern-wish:nth-of-type(even) { background: conic-gradient(at 50% 36%, #fff 25%, #0b55a5 0 50%, #fff 0 75%, #0b55a5 0); }

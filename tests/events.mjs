@@ -270,11 +270,11 @@ assert.match(await markup("/en/contact"), /id="join".*Email us/s);
     assert(valid(site));
     assert.equal(main(slug), plain, slug);
   }
-  // The Events page has no band: the pictures come first, then the calendar.
+  // The Events page has no band: the calendar comes first, then the pictures.
   const events = main("events");
   assert(!events.includes("page-heading"));
   assert.equal(events.match(/<h1/g).length, 1);
-  assert(events.indexOf("lantern-walk") < events.indexOf("event-planner"));
+  assert(events.includes("event-planner") && events.indexOf("event-planner") < events.indexOf("lantern-walk"));
   site.layout.pages.find((item) => item.slug === "events").banner = { image: "javascript:1" };
   assert.match(describeProblem(site, problemAt(site)), /Events.*top background: picture/);
 }

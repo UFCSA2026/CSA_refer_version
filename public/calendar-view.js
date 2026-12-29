@@ -170,10 +170,10 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false, aft
   const phase = phaseAt(now);
   const idea = (dream) => photosFor([dream].filter(({ image }) => image), images).map(({ src, alt }) => `<img loading="lazy" decoding="async" src="${esc(src)}" alt="${esc(eventText(alt, zh))}">`)[0];
   return `<div class="event-calendar" ${marker}${settings.compact ? " data-compact" : ""}${home ? "" : ` data-phase="${phase}"`}>
-    ${home ? "" : sceneHtml + (settings.showGallery ? gallery() : "")}
+    ${home ? "" : sceneHtml}
     ${settings.showUpcoming ? events() : ""}
     ${afterUpcoming}
-    ${home && settings.showGallery ? gallery() : ""}
+    ${settings.showGallery ? gallery() : ""}
     ${showDreams ? dreamsHtml(settings.dreams, lang, tr(settings.dreamTitle), tr(settings.dreamIntro), idea) : ""}
   </div>`;
 }

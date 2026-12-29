@@ -3105,7 +3105,8 @@ dialog.about-dialog { width: min(92%, 520px); max-height: min(86dvh, 760px); ove
 .lantern-sky { inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
 .lantern-stars { inset: 0; }
 .lantern-town { left: 0; bottom: -1px; width: 100%; height: var(--town); }
-.lantern-moon { position: absolute; right: 27%; top: 38px; width: 84px; height: 84px; border-radius: 50%; background: radial-gradient(circle at 38% 36%, #fffbe9, #ffe6ab 70%); box-shadow: 0 0 60px 16px #ffe6ab45; }
+/* It rises behind the calendar, clear of both headings. */
+.lantern-moon { position: absolute; right: 47%; top: 16px; width: 84px; height: 84px; border-radius: 50%; background: radial-gradient(circle at 38% 36%, #fffbe9, #ffe6ab 70%); box-shadow: 0 0 60px 16px #ffe6ab45; }
 .lantern-wish { position: absolute; width: calc(20px * var(--size)); height: calc(27px * var(--size)); border-radius: 45% 45% 28% 28%; background: linear-gradient(#ffd27d, #ff8a3c 80%, #d9480f); box-shadow: 0 0 22px 6px #ffa64a70; opacity: 0; animation: lantern-rise 26s linear infinite; }
 @keyframes lantern-rise {
   0% { opacity: 0; translate: 0 0; }
