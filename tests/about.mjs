@@ -21,8 +21,8 @@ for (const [lang, index, unnamed] of [["en", 0, "To be announced"], ["zh", 1, "å
   assert.equal(html.match(/<h1>/g).length, 1);
   assert(html.includes(`<h1>${pages.about.title[index]}</h1>`));
   assert(html.includes(`<h2>${about.title[index]}</h2>`));
-  assert.equal((html.match(/class="wall-row"/g) || []).length, 2);
-  assert.match(html, /class="wall-row"[^>]*><a href="\/campus.jpg"/, "the wall has pictures before the Board folder does");
+  assert.equal((html.match(/class="board-cord"/g) || []).length, 9);
+  assert.match(html, /class="board-cord"[^>]*><a href="\/campus.jpg"/, "pictures hang there before the Board folder has any");
   assert(!html.includes("page-heading"));
   // Order: story, board, departments, clubs, annual events.
   const order = ["story", "board", "departments", "clubs", "events"].map((id) => html.indexOf(`about-${id}"`));
@@ -36,12 +36,9 @@ for (const [lang, index, unnamed] of [["en", 0, "To be announced"], ["zh", 1, "å
 // Every photo starts empty: the layout shows placeholders until photos are uploaded.
 assert(![about, ...about.board, ...about.departments, ...about.clubs, ...about.major, ...about.other].some((item) => item.image));
 
-// The Board folder's pictures replace the site's own. A small folder fills every row; a large one is shared between them, in order.
-const wall = () => render("en").split('class="wall-row"').slice(1).map((row) => [...row.split("</div>")[0].matchAll(/<img src="([^"]*)"/g)].map(([, src]) => src));
+// The Board folder's pictures replace the site's own, in order, and start again after the last.
 data.boardPhotos = ["/media/aa", "/media/team/bb", "/media/cc", "javascript:alert(1)"];
-assert.deepEqual(wall().map((row) => row.slice(0, 4)), [["/media/aa", "/media/team/bb", "/media/cc", "/media/aa"], ["/media/cc", "/media/aa", "/media/team/bb", "/media/cc"]]);
-data.boardPhotos = Array.from({ length: 14 }, (_, i) => "/media/p" + i);
-assert.deepEqual(wall().map((row) => row.slice(0, 2)), [["/media/p0", "/media/p2"], ["/media/p1", "/media/p3"]]);
+assert.deepEqual([...render("en").matchAll(/data-photo="\d+"[^>]*><img src="([^"]*)"/g)].map(([, src]) => src).slice(0, 5), ["/media/aa", "/media/team/bb", "/media/cc", "/media/aa", "/media/team/bb"]);
 delete data.boardPhotos;
 
 data.aboutPage = aboutPageFor(data);

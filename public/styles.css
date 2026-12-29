@@ -2831,20 +2831,44 @@ dialog.partner-form-dialog > button.partner-close {
 .about .about-no-photo img { width: 21%; min-width: 26px; height: auto; object-fit: contain; opacity: .5; }
 .about [data-tilt] { transition: transform .35s ease-out; transform: perspective(700px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)); }
 
-/* An endless wall of prints from the Board folder (board-wall.js). */
-.board-wall { --print: clamp(100px, 10vw, 160px); position: relative; padding: calc(var(--print) * .16) 0 calc(var(--print) * .34); overflow: clip; background: radial-gradient(circle at 1px 1px, #21395f1c 1px, transparent 1.6px) 0 0 / 22px 22px, linear-gradient(#fdf6e8, #fbeedb); }
+/* Board pictures on a blossoming branch in front of painted mountains (board-wall.js). */
+.board-wall { --print: clamp(148px, 15vw, 226px); --branch: clamp(560px, 62vw, 840px); position: relative; isolation: isolate; overflow: clip; height: calc(var(--print) * 1.36 + var(--branch) * .105); background: linear-gradient(#fff6e6, #fdeadb 55%, #f7ecd9); }
 .board-wall::after { content: ""; position: absolute; inset: auto 0 0; height: 5px; background: linear-gradient(90deg, #d3301c 0 34%, #e0a83a 0 66%, #0b55a5 0); }
-/* The wall leans a little, so it is wider than the page. */
-.wall-rows { display: grid; gap: calc(var(--print) * .1); margin-inline: -4vw; rotate: -1.2deg; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
-.wall-rows:focus-visible { outline: 3px solid #2670cd; outline-offset: 4px; }
-.wall-rows.is-dragging { cursor: grabbing; }
-.wall-row { display: flex; gap: calc(var(--print) * .13); width: max-content; will-change: transform; }
-.wall-row a { --tall: calc(var(--print) * var(--row)); --edge: calc(var(--print) * .042); flex: none; box-sizing: content-box; width: calc(var(--tall) * var(--ratio, 1.34)); height: var(--tall); padding: var(--edge); background: white; border-radius: 4px; box-shadow: 0 1px 2px #21395f30, 0 10px 22px -8px #21395f55; rotate: var(--tilt); -webkit-touch-callout: none; transition: rotate .35s, scale .35s, box-shadow .35s; }
-.wall-row img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 2px; transition: opacity .5s; }
-.wall-row .is-loading img { opacity: 0; }
-@media (hover: hover) { .wall-rows:not(.is-dragging) a:hover { position: relative; z-index: 1; rotate: 2.2deg; scale: 1.09; box-shadow: 0 2px 4px #21395f30, 0 24px 44px -10px #21395f80; } }
-.about .board-wall h1 { position: absolute; z-index: 2; left: 50%; bottom: calc(var(--print) * .13); translate: -50% 0; max-width: 86%; margin: 0; padding: .3em 1.1em .36em; border: 3px solid #e0a83a; border-radius: 8px; background: #b3211a; color: #fff3d3; font: bold clamp(19px, 2vw, 29px)/1.2 "Huiwen ZhengKai", Georgia, "Songti SC", serif; text-align: center; box-shadow: 0 10px 24px -6px #21395f80; pointer-events: none; }
-@media (prefers-reduced-motion: reduce) { .wall-row * { transition: none; } }
+.board-painting { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.board-painting > svg { position: absolute; }
+.board-sun { position: absolute; right: 16%; top: 12%; width: calc(var(--print) * .62); aspect-ratio: 1; border-radius: 50%; background: linear-gradient(#f58a6a, #fbc39a 80%, #fbd9b8); opacity: .8; }
+.board-land, .board-branch { position: absolute; left: 0; display: flex; width: max-content; will-change: transform; }
+.board-land { bottom: 0; }
+.board-land svg { display: block; flex: none; width: calc(var(--print) * 7.2); height: calc(var(--print) * 1.2); margin-right: -.5px; }
+.board-branch { top: 0; pointer-events: none; }
+.board-branch svg { display: block; flex: none; width: var(--branch); height: calc(var(--branch) * 90 / 840); overflow: visible; }
+.board-crane { position: absolute; left: -110px; width: calc(74px * var(--size)); animation: crane-fly 38s linear infinite; animation-play-state: paused; }
+.board-crane svg { display: block; overflow: visible; scale: -1 1; }
+.crane-wing { transform-origin: 45px 36px; animation: crane-flap 1.9s ease-in-out infinite alternate; animation-play-state: paused; }
+.board-petal { position: absolute; top: -14px; width: 11px; height: 9px; border-radius: 80% 10% 80% 30%; background: #f59ab0; animation: petal-fall 13s linear infinite; animation-play-state: paused; }
+.is-seen :is(.board-crane, .crane-wing, .board-petal, .board-cord) { animation-play-state: running; }
+@keyframes crane-fly { to { translate: calc(100vw + 220px) -34px; } }
+@keyframes crane-flap { to { transform: rotate(16deg) scaleY(.62); } }
+@keyframes petal-fall { 0% { opacity: 0; } 8% { opacity: .9; } 50% { translate: 46px 220px; rotate: 210deg; } 85% { opacity: .8; } 100% { opacity: 0; translate: -10px 440px; rotate: 420deg; } }
+.wall-view { position: relative; height: 100%; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.wall-view:focus-visible { outline: 3px solid #2670cd; outline-offset: -5px; }
+.wall-view.is-dragging { cursor: grabbing; }
+.wall-row { display: flex; align-items: flex-start; gap: calc(var(--print) * .17); width: max-content; will-change: transform; }
+.board-cord { --long: calc(var(--print) * var(--drop) / 205); display: flex; flex-direction: column; align-items: center; flex: none; padding-top: calc(var(--tie, 24px) + var(--long) + 13px); transform-origin: 50% var(--tie, 24px); animation: board-sway var(--beat) ease-in-out infinite alternate; animation-play-state: paused; }
+@keyframes board-sway { from { rotate: -.9deg; } to { rotate: .9deg; } }
+.board-cord a { --edge: calc(var(--print) * .036); position: relative; flex: none; box-sizing: content-box; width: min(calc(var(--print) * var(--size) * var(--ratio, 1.34)), 78vw, calc(var(--print) * 2.05)); aspect-ratio: var(--ratio, 1.34); padding: var(--edge); background: var(--mat); border-radius: 5px; box-shadow: inset 0 0 0 1px #d6a54890, 0 2px 3px #4a2a1a26, 0 12px 22px -8px #4a2a1a70; rotate: var(--tilt); -webkit-touch-callout: none; transition: rotate .35s, scale .35s; }
+.board-cord a + a { margin-top: calc(var(--print) * .11); rotate: calc(var(--tilt) * -1.1); }
+/* The red cord, tied with a gold bead. */
+.board-cord a::before { content: ""; position: absolute; left: calc(50% - 1.5px); bottom: calc(100% - 3px); width: 3px; height: calc(var(--print) * .1 + 6px); background: #c5281c; }
+.board-cord a:first-child::before { height: calc(var(--long) + 18px); }
+.board-cord a::after { content: ""; position: absolute; left: calc(50% - 6px); top: -7px; width: 12px; height: 12px; border-radius: 3px; rotate: 45deg; background: #e0a83a; box-shadow: inset 0 0 0 3px #c5281c, 0 1px 2px #0004; }
+.board-cord img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 3px; transition: opacity .5s; }
+.board-cord a svg { position: absolute; right: -11px; bottom: -11px; width: calc(var(--print) * .19); overflow: visible; filter: drop-shadow(0 2px 2px #4a2a1a40); }
+.board-cord a:nth-child(2) svg { right: auto; left: -11px; }
+.board-cord .is-loading img { opacity: 0; }
+@media (hover: hover) { .wall-view:not(.is-dragging) .board-cord a:hover { z-index: 1; rotate: 0deg; scale: 1.07; } }
+.about .board-wall h1 { position: absolute; z-index: 2; left: 50%; bottom: 16px; translate: -50% 0; max-width: 86%; margin: 0; padding: .28em 1.1em .34em; border: 3px solid #e0a83a; border-radius: 8px; background: #b3211a; color: #fff3d3; font: bold clamp(18px, 1.9vw, 27px)/1.2 "Huiwen ZhengKai", Georgia, "Songti SC", serif; text-align: center; box-shadow: 0 8px 20px -6px #4a2a1a90; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .board-wall * { animation: none !important; transition: none !important; } .board-crane { left: 58%; } .board-crane + .board-crane { left: 68%; } .board-crane + .board-crane + .board-crane, .board-petal { display: none; } }
 
 .about-story { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 20px clamp(32px, 6vw, 90px); align-items: center; }
 .about-story ol { display: flex; flex-wrap: wrap; gap: 6px 30px; margin: 14px 0 26px; }
