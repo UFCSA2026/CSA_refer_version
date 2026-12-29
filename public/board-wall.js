@@ -4,8 +4,8 @@ const esc = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("
   .replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 const wrap = (value, size) => ((value % size) + size) % size;
 // Each row's height against the others, and its pace in pixels a second.
-const rows = [{ height: .92, pace: -24 }, { height: 1.14, pace: 18 }, { height: .94, pace: -30 }];
-const firstPrints = 9, hangAhead = 500, takeDownAfter = 1100;
+const rows = [{ height: .94, pace: -24 }, { height: 1.06, pace: 18 }];
+const firstPrints = 12, hangAhead = 500, takeDownAfter = 1100;
 
 // The pictures of one row. A small folder fills every row, starting at a different picture.
 function rowPhotos(count, row) {

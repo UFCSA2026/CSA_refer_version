@@ -2832,10 +2832,10 @@ dialog.partner-form-dialog > button.partner-close {
 .about [data-tilt] { transition: transform .35s ease-out; transform: perspective(700px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)); }
 
 /* An endless wall of prints from the Board folder (board-wall.js). */
-.board-wall { --print: clamp(116px, 13.5vw, 214px); position: relative; padding: calc(var(--print) * .16) 0 calc(var(--print) * .34); overflow: clip; background: radial-gradient(circle at 1px 1px, #21395f1c 1px, transparent 1.6px) 0 0 / 22px 22px, linear-gradient(#fdf6e8, #fbeedb); }
+.board-wall { --print: clamp(100px, 10vw, 160px); position: relative; padding: calc(var(--print) * .16) 0 calc(var(--print) * .34); overflow: clip; background: radial-gradient(circle at 1px 1px, #21395f1c 1px, transparent 1.6px) 0 0 / 22px 22px, linear-gradient(#fdf6e8, #fbeedb); }
 .board-wall::after { content: ""; position: absolute; inset: auto 0 0; height: 5px; background: linear-gradient(90deg, #d3301c 0 34%, #e0a83a 0 66%, #0b55a5 0); }
 /* The wall leans a little, so it is wider than the page. */
-.wall-rows { display: grid; gap: calc(var(--print) * .1); margin-inline: -4vw; rotate: -2.2deg; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.wall-rows { display: grid; gap: calc(var(--print) * .1); margin-inline: -4vw; rotate: -1.2deg; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .wall-rows:focus-visible { outline: 3px solid #2670cd; outline-offset: 4px; }
 .wall-rows.is-dragging { cursor: grabbing; }
 .wall-row { display: flex; gap: calc(var(--print) * .13); width: max-content; will-change: transform; }
@@ -2843,7 +2843,7 @@ dialog.partner-form-dialog > button.partner-close {
 .wall-row img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 2px; transition: opacity .5s; }
 .wall-row .is-loading img { opacity: 0; }
 @media (hover: hover) { .wall-rows:not(.is-dragging) a:hover { position: relative; z-index: 1; rotate: 2.2deg; scale: 1.09; box-shadow: 0 2px 4px #21395f30, 0 24px 44px -10px #21395f80; } }
-.about .board-wall h1 { position: absolute; z-index: 2; left: 50%; bottom: calc(var(--print) * .13); translate: -50% 0; max-width: 86%; margin: 0; padding: .3em 1.1em .36em; border: 3px solid #e0a83a; border-radius: 8px; background: #b3211a; color: #fff3d3; font: bold clamp(21px, 2.5vw, 36px)/1.2 "Huiwen ZhengKai", Georgia, "Songti SC", serif; text-align: center; box-shadow: 0 10px 24px -6px #21395f80; pointer-events: none; }
+.about .board-wall h1 { position: absolute; z-index: 2; left: 50%; bottom: calc(var(--print) * .13); translate: -50% 0; max-width: 86%; margin: 0; padding: .3em 1.1em .36em; border: 3px solid #e0a83a; border-radius: 8px; background: #b3211a; color: #fff3d3; font: bold clamp(19px, 2vw, 29px)/1.2 "Huiwen ZhengKai", Georgia, "Songti SC", serif; text-align: center; box-shadow: 0 10px 24px -6px #21395f80; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .wall-row * { transition: none; } }
 
 .about-story { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 20px clamp(32px, 6vw, 90px); align-items: center; }
