@@ -1,6 +1,6 @@
 """Draws the ink and watercolour pictures of the Events page as SVG files: python3 tools/event-art.py <folder>.
 The site uses them as WebP, rendered from a browser at twice their size (public/art/*.webp)."""
-import math, random, sys
+import json, math, os, random, sys
 R = random.Random(7)
 out = sys.argv[1]
 INK = "#7d5326"
@@ -121,4 +121,180 @@ def sprigs():
     save("spray-summer", W, H, blob(170, 74, 74, 22, "#8fb792", .45) + blob(200, 46, 34, 24, "#f0a9b0", .4), path("M196 56C194 76 198 92 192 110M120 70C122 86 118 98 122 110M74 46C80 70 76 90 82 110", stroke_width=1.7) + pad(222, 82, 44, 15) + pad(122, 74, 48, 15) + pad(48, 92, 30, 9) + lotus(196, 58, 1) + lotus(74, 48, .5) + water(20, 250, 102, 1))
     fan = lambda x, y, a, s, c="#dfa53c": f'<g transform="translate({x} {y}) rotate({a}) scale({s})"><path d="M0 0V14M0 14C-12 18-20 26-22 36-14 40-8 34-1 38L0 30 1 38C8 34 14 40 22 36 20 26 12 18 0 14Z" fill="{c}" fill-opacity=".65"/>' + "".join(path(f"M0 15L{k} {36-abs(k)*.08:.1f}", stroke_width=.6) for k in (-17, -12, -7, 7, 12, 17)) + "</g>"
     save("spray-autumn", W, H, blob(186, 48, 60, 28, "#e6b04a", .4) + blob(100, 74, 50, 22, "#d98a3c", .26), branch + "".join(fan(*p) for p in [(190, 34, 12, 1), (150, 24, 60, .7), (150, 48, -14, 1), (222, 28, -8, .9), (116, 58, 24, .95), (84, 66, -18, .85, "#d98a3c"), (60, 48, 120, .7), (52, 70, 34, .7, "#d98a3c")]))
-frieze(); sprigs()
+
+def lanterns():
+    """Painted silk lanterns: close bamboo ribs, slim wooden rings, a blossom in white and a long tassel."""
+    W, H = 240, 400
+    for name, rx, ry, light, mid, deep in [("a", 92, 78, "#e8795a", "#c23f2d", "#98291d"), ("b", 80, 92, "#eeb46c", "#cf7a33", "#a6521f"), ("c", 96, 70, "#7fa99f", "#4b7d76", "#2f5a57")]:
+        cx, cy = 120, 142; top, foot = cy - ry, cy + ry; r = 34
+        a = math.asin(r / rx); y0 = ry * math.cos(a)
+        body = f"M{cx-r} {cy-y0:.1f}A{rx} {ry} 0 0 0 {cx-r} {cy+y0:.1f}H{cx+r}A{rx} {ry} 0 0 0 {cx+r} {cy-y0:.1f}Z"
+        d = f'<defs><radialGradient id="g" cx=".44" cy=".42" r=".68"><stop stop-color="{light}"/><stop offset=".5" stop-color="{mid}"/><stop offset="1" stop-color="{deep}"/></radialGradient><filter id="silk" x="-6%" y="-6%" width="112%" height="112%"><feTurbulence type="fractalNoise" baseFrequency=".022 .03" numOctaves="4" seed="11" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="5" result="d"/><feColorMatrix in="n" values="0 0 0 0 1 0 0 0 0 .93 0 0 0 0 .82 .7 0 0 0 -.26"/><feComposite in2="d" operator="in"/><feBlend in2="d" mode="screen"/></filter><filter id="glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="20"/></filter></defs>'
+        d += f'<ellipse cx="{cx}" cy="{cy}" rx="{rx*.9}" ry="{ry*.9}" fill="{light}" opacity=".3" filter="url(#glow)"/><path d="{body}" fill="url(#g)" filter="url(#silk)"/>'
+        line = f'<g filter="url(#hand)" fill="none" stroke-linecap="round" stroke-linejoin="round">'
+        for i in range(-9, 10):
+            k = math.sin(i / 9.6 * math.pi / 2); x = cx + k * r; b = cx + k * rx * 1.0
+            q = (b - x) * 4 / 3
+            line += path(f"M{x:.1f} {cy-y0:.1f}C{x+q:.1f} {cy-y0*.62:.1f} {x+q:.1f} {cy+y0*.62:.1f} {x:.1f} {cy+y0:.1f}", stroke="#4a150c", stroke_width=".8", opacity=f"{.36*(1-abs(k)**6*.75):.2f}")
+        line += path(body, stroke="#6b2a16", stroke_width="1.3", opacity=".8")
+        # slim rings
+        for y, t in ((cy - y0, -1), (cy + y0, 1)):
+            line += f'<path d="M{cx-r-3} {y:.1f}q{r+3} {5} {2*r+6} 0v{7*t}q{-r-3} {5} {-2*r-6} 0Z" fill="#6a3b22" stroke="#43210f" stroke-width="1"/>' + path(f"M{cx-r} {y+3.4*t:.1f}q{r} 5 {2*r} 0", stroke="#dcb876", stroke_width="1.5")
+        # hanger
+        hy = cy - y0 - 7
+        line += path(f"M{cx} 0V{hy-20:.1f}M{cx} {hy-20:.1f}C{cx-8} {hy-13:.1f} {cx-20} {hy-8:.1f} {cx-23} {hy+1:.1f}M{cx} {hy-20:.1f}C{cx+8} {hy-13:.1f} {cx+20} {hy-8:.1f} {cx+23} {hy+1:.1f}", stroke="#8c2a1c", stroke_width="2") + f'<circle cx="{cx}" cy="{hy-20:.1f}" r="4" fill="#dcb876" stroke="#7d5326" stroke-width="1"/>'
+        # knot, bead and tassel
+        fy = cy + y0 + 9
+        line += path(f"M{cx} {fy:.1f}v12", stroke="#a5301f", stroke_width="2.2") + f'<circle cx="{cx}" cy="{fy+17:.1f}" r="5.500" fill="#7fa79a" stroke="#3f6a60" stroke-width="1"/>' + path(f"M{cx} {fy+23:.1f}v5", stroke="#a5301f", stroke_width="2.2")
+        ky = fy + 38
+        for u in (-1, 1): line += path(f"M{cx} {ky-9:.1f}c{u*7} -5 {u*17} 1 {u*12} 9 {u*-3} 6 {u*-9} 5 {u*-12} 9M{cx} {ky-9:.1f}c{u*5} 6 {u*10} 5 {u*14} 9", stroke="#b5392a", stroke_width="2.1")
+        ty = ky + 10
+        line += path(f"M{cx} {ky+4:.1f}V{ty+4:.1f}", stroke="#b5392a", stroke_width="2.2") + f'<path d="M{cx-5} {ty+3:.1f}h10l1.500 9h-13Z" fill="#dcb876" stroke="#7d5326" stroke-width=".9"/>'
+        for i in range(-7, 8):
+            e = 68 - abs(i) * 1.1 + R.uniform(-3, 3); line += path(f"M{cx+i*.8:.1f} {ty+12:.1f}q{i*.75:.1f} {e*.5:.1f} {i*.95+R.uniform(-.6,.6):.1f} {e:.1f}", stroke=R.choice(["#a5301f", "#c04a35", "#8c2a1c"]), stroke_width="1")
+        # blossoms painted in white at the shoulder and the foot
+        IV = "#fff1da"
+        def bloom(x, y, q, o=.85):
+            p = f'<g transform="translate({x} {y})" stroke="{IV}" opacity="{o}">'
+            for j in range(5): p += f'<path transform="rotate({72*j+8})" d="M0 0C{-q*.7:.1f} {-q*.3:.1f} {-q*.5:.1f} {-q} 0 {-q}C{q*.5:.1f} {-q} {q*.7:.1f} {-q*.3:.1f} 0 0" fill="{IV}" fill-opacity=".42" stroke-width=".9"/>'
+            return p + "".join(f'<circle cx="{q*.42*math.cos(j):.1f}" cy="{q*.42*math.sin(j):.1f}" r=".8" fill="{IV}" stroke="none"/>' for j in range(6)) + "</g>"
+        by = cy + ry * .48
+        line += path(f"M{cx-54} {by-22:.1f}q22 24 52 24 26 1 48-12M{cx-32} {by-4:.1f}q-2 8-10 11M{cx+14} {by+1:.1f}q8 8 18 7", stroke=IV, stroke_width="1.5", opacity=".72") + bloom(cx - 34, by - 3, 11) + bloom(cx - 4, by + 4, 13) + bloom(cx + 28, by - 2, 9.500) + "".join(f'<circle cx="{cx+x}" cy="{by+y:.1f}" r="2.400" fill="{IV}" opacity=".8"/>' for x, y in [(-55, -24), (47, -11), (33, 8), (-43, 8)])
+        open(f"{out}/lantern-{name}.svg", "w").write(HEAD.format(w=W, h=H).replace('scale="3.4"', 'scale="2.200"') + d + line + "</g></svg>")
+
+def icons():
+    """The picture of each kind of event: its plain drawing in tools/event-icons.json, inked and washed."""
+    for key, d in json.load(open(os.path.join(os.path.dirname(__file__), "event-icons.json"))).items():
+        f = '<defs><filter id="tint" x="-15%" y="-15%" width="130%" height="130%"><feTurbulence type="fractalNoise" baseFrequency=".022" numOctaves="4" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="13" result="d"/><feColorMatrix in="d" values=".62 .13 .05 0 .19 .08 .66 .05 0 .17 .06 .15 .52 0 .17 0 0 0 1 0" result="c"/><feColorMatrix in="n" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.5 0 0 0 .02" result="m"/><feComposite in="c" in2="m" operator="in"/><feGaussianBlur stdDeviation=".7"/></filter><filter id="pen" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="3" seed="6"/><feDisplacementMap in="SourceGraphic" scale="4.500"/></filter></defs>'
+        ink = f'<style>.i *{{stroke:{INK};stroke-width:.42px;fill:none;stroke-linecap:round;stroke-linejoin:round}}</style>'
+        open(f"{out}/event-{key}.svg", "w").write(HEAD.format(w=280, h=280) + f + ink + f'<g filter="url(#tint)"><g transform="translate(20 20) scale(5)">{d}</g></g><g filter="url(#pen)"><g class="i" transform="translate(20 20) scale(5)">{d}</g></g></svg>')
+
+def bust(x, y, s, c, headset=False, back=False):
+    """Head and shoulders; seen from behind when back."""
+    d = f'<g transform="translate({x} {y}) scale({s})">' + f'<path d="M-24 40C-24 18-14 10 0 10S24 18 24 40Z" fill="{c}" fill-opacity=".5"/><path d="M-9 -6C-10 6-5 13 0 13S10 6 9-6 5-18 0-18-8-15-9-6Z" fill="#f7e4cf"/>'
+    short = back and R.random() < .5
+    hair = "M-10-6C-13-18-7-25 0-25S13-18 10-6C8-2-8-2-10-6Z" if short else "M-10-2C-13-18-6-25 1-24S13-15 10-2C9-9 6-12 2-13-3-11-8-10-10-2Z" if not back else "M-10 2C-14-16-7-25 0-25S14-16 10 2C8 10-8 10-10 2Z"
+    d += f'<path d="{hair}" fill="#4a3325" fill-opacity=".85"/>'
+    if headset: d += path("M-11-4C-12-22-6-28 0-28S12-22 11-4", stroke_width=1.8) + '<rect x="-14" y="-7" width="5" height="10" rx="2" fill="#7d5326"/><rect x="9" y="-7" width="5" height="10" rx="2" fill="#7d5326"/>' + path("M-11 3Q-8 10-2 9")
+    if not back and not headset: d += path("M-4-3h1M4-3h1M-2 5q2 2 4 0")
+    if headset: d += path("M-4-2h1.500M3-2h1.500M-1 6h3")
+    return d + "</g>"
+def crowd(y, n, W, sticks):
+    s = ""
+    for i in range(n):
+        x = (i + .5) * W / n + R.uniform(-8, 8); k = R.uniform(1, 1.18); yy = y + R.uniform(-6, 8)
+        if sticks and i % 2 == 0:
+            c = R.choice(["#d8624e", "#e0ad55", "#7fa7a0"]); t = R.uniform(-12, 12)
+            s += f'<g transform="translate({x+24:.1f} {yy-6:.1f}) rotate({t:.1f})"><path d="M-3 22V-6M3 22V-6" /><rect x="-3" y="-38" width="6" height="32" rx="3" fill="{c}" fill-opacity=".7"/></g>'
+        s += bust(round(x, 1), round(yy, 1), round(k, 2), R.choice(["#a98768", "#8d9c8a", "#b0725c", "#98866a"]), back=True)
+    return s
+def note(x, y, s, r=0): return f'<g transform="translate({x} {y}) rotate({r}) scale({s})">' + '<path d="M0 0a6 4.500-20 1 0 .1 0M6-1V-30Q12-22 18-20 20-14 15-8" /><ellipse cx="0" cy="4" rx="6" ry="4.500" transform="rotate(-20)" fill="#7d5326" fill-opacity=".6"/></g>'
+def stage(W, G):
+    """Curtains, a beam with a valance and hanging lanterns, and boards."""
+    s = path(f"M20 34H{W-20}V52H20ZM20 58H{W-20}", stroke_width=1.7)
+    n = 13; w = (W - 40) / n
+    for i in range(n): x = 20 + i * w; s += f'<path d="M{x:.1f} 58Q{x+w/2:.1f} 104 {x+w:.1f} 58Z" fill="#cf5a3c" fill-opacity=".34"/>' + path(f"M{x+w*.3:.1f} 60q4 12 {w*.12:.1f} 18M{x+w*.7:.1f} 60q-4 12-{w*.12:.1f} 18", stroke_width=.8)
+    for u, x0 in ((1, 20), (-1, W - 20)):
+        s += f'<path d="M{x0} 58H{x0+u*96}Q{x0+u*92} 190 {x0+u*40} 272 {x0+u*62} 340 {x0+u*58} {G}H{x0}Z" fill="#cf5a3c" fill-opacity=".38"/>'
+        for k in (18, 36, 54, 74): s += path(f"M{x0+u*k} 62Q{x0+u*k*.98} 190 {x0+u*k*.42:.1f} 272 {x0+u*k*.66:.1f} 340 {x0+u*k*.6:.1f} {G-4}", stroke_width=.9)
+        s += path(f"M{x0} 268Q{x0+u*22} 280 {x0+u*42} 268M{x0} 276Q{x0+u*22} 288 {x0+u*42} 276", stroke="#b8872f", stroke_width=2.4) + path(f"M{x0+u*40} 274l{u*3} 26M{x0+u*40} 274l{u*8} 24M{x0+u*40} 274l{u*-2} 25", stroke="#b8872f", stroke_width=1.4)
+    s += path(f"M20 {G}H{W-20}M20 {G+9}H{W-20}M20 {G+30}H{W-20}", stroke_width=1.5)
+    for i in range(18): x = 34 + i * (W - 68) / 17; s += path(f"M{x:.1f} {G+13}h20v12h-20Z" if i < 17 else "", stroke_width=.7)
+    return s
+PAPER = '<rect width="{0}" height="{1}" fill="#fbf4e6"/>'
+def singers():
+    W, H, G = 800, 630, 452
+    w = blob(400, 250, 168, 164, OCHRE, .62) + blob(90, 240, 90, 200, RED, .42) + blob(710, 240, 90, 200, RED, .42) + blob(400, 470, 330, 30, OCHRE, .5) + blob(400, 70, 380, 34, RED, .36) + blob(200, 560, 190, 60, TEAL, .4) + blob(600, 560, 190, 60, SAGE, .42)
+    s = stage(W, G) + path("M262 250a138 138 0 1 0 276 0a138 138 0 1 0-276 0M274 250a126 126 0 1 0 252 0", stroke_width=1.2) + cloud(262, 372, 1) + cloud(470, 384, .86)
+    for x, k in ((206, 1.5), (250, 1.1), (594, 1.5), (550, 1.1)): s += f'<ellipse cx="{x}" cy="{128+11*k}" rx="{12*k}" ry="{9*k}" fill="#cf5a3c" fill-opacity=".6" stroke="none"/>' + lamp(x, 128, k, 70)
+    # the singer
+    s += '<path d="M352 448C356 384 366 338 378 306 366 326 352 340 338 352L326 336C344 316 356 286 376 270 388 262 412 262 424 270 438 280 448 300 462 306L456 325C440 322 430 314 422 304 434 340 446 388 450 448Z" fill="#c23f2d" fill-opacity=".62" stroke-width="1.700"/>'
+    s += path("M389 268 401 292 413 268M401 292V448M378 306Q400 318 422 304M366 350Q400 366 434 350M360 400Q374 408 384 448M440 400Q428 410 420 448M392 330q9 6 18 0", stroke_width=1) + path("M384 312Q401 322 418 311", stroke="#b8872f", stroke_width=2.6)
+    s += '<path d="M392 254V268Q401 276 410 268V254Z" fill="#f7e4cf"/><path d="M380 226C378 248 388 262 401 262S424 248 422 226 414 200 401 200 382 206 380 226Z" fill="#f7e4cf"/><path d="M378 236C368 204 384 184 403 186 426 186 434 208 424 238 422 222 414 214 404 210 396 218 384 220 378 236Z" fill="#4a3325" fill-opacity=".88"/><path d="M390 186C384 170 404 162 410 176 416 180 412 188 406 189Z" fill="#4a3325" fill-opacity=".88"/>' + path("M414 176 430 166M430 166l4 9M430 166l-1 11", stroke="#b8872f", stroke_width=1.8) + path("M388 230q4-3 8 0M406 230q4-3 8 0M401 234l-2 8h4M395 249q6 7 12 0-6-3-12 0", stroke_width=1.3)
+    s += '<path d="M326 336q-9 3-10 12 5 6 14 5l8-2Z" fill="#f7e4cf"/><path d="M456 325l6-19q10 0 13 7-3 10-12 13Z" fill="#f7e4cf"/>'
+    # the microphone on its stand
+    s += '<path d="M334 448 340 296" stroke-width="3.200"/><path d="M308 448q26-9 52 0" stroke-width="2.400"/><path d="M336 298 350 268 360 272 346 302Z" fill="#7d5326" fill-opacity=".7"/><ellipse cx="359" cy="256" rx="13" ry="16" transform="rotate(24 359 256)" fill="#e0ad55" fill-opacity=".9"/>' + path("M349 248l19 8M347 256l19 9M354 241l16 8M363 241l-14 29M370 249l-12 24", stroke_width=.8)
+    s += note(230, 262, 1.5, -8) + note(560, 236, 1.7, 8) + note(512, 176, 1.1, -10) + note(292, 178, 1.1, 12) + burst(180, 330, 20, 14) + burst(622, 322, 24, 16)
+    s += crowd(532, 9, W, True) + crowd(596, 8, W, False)
+    save("singers", W, H, PAPER.format(W, H) .replace("rect", "rect x='-60' y='-60'").replace(f'width="{W}" height="{H}"', f'width="{W+120}" height="{H+120}"') + w, s)
+def esports():
+    W, H, G = 800, 630, 452
+    w = blob(232, 300, 150, 130, RED, .5) + blob(568, 300, 150, 130, TEAL, .66) + blob(400, 210, 110, 126, OCHRE, .7) + blob(400, 470, 340, 30, OCHRE, .46) + blob(400, 70, 380, 34, RED, .34) + blob(400, 580, 380, 50, SAGE, .42)
+    s = stage(W, G)
+    # a hanging scroll with the trophy
+    s += '<path d="M306 104H494V392H306Z" fill="#fdf7ea" fill-opacity=".8" stroke-width="1.700"/>' + path("M316 114H484V382H316ZM298 98H502V106H298ZM298 390H502V398H298ZM294 97v10M506 97v10M294 389v10M506 389v10M400 60 340 98M400 60 460 98", stroke_width=1.3) + burst(400, 214, 84, 34)
+    s += '<path d="M352 160H448C448 224 432 258 408 266V300H392V266C368 258 352 224 352 160Z" fill="#e0ad55" fill-opacity=".95" stroke-width="1.900"/><path d="M352 172C322 168 320 214 362 230M448 172C478 168 480 214 438 230M360 180C338 178 336 208 366 218M440 180C462 178 464 208 434 218" stroke-width="1.700"/><path d="M374 300H426L434 318H366ZM358 318H442V342H358Z" fill="#b8872f" fill-opacity=".7"/><ellipse cx="400" cy="160" rx="48" ry="8" fill="#f6dca3"/>' + path("M364 178Q366 220 382 246M374 178Q374 214 386 240M388 306h24M372 326h56v10h-56Z", stroke_width=.9) + flower(400, 208, 19, "#cf5a3c") + cloud(326, 374, .56) + cloud(424, 374, .56)
+    for u, c in ((-1, "#cf5a3c"), (1, "#5f9690")):
+        for i, dx in enumerate((124, 194, 264)):
+            x = 400 + u * dx; s += bust(x, 330 + i * 4, 1.22, c, headset=True)
+        a, b = 400 + u * 88, 400 + u * 306; l = min(a, b)
+        s += f'<path d="M{l} 392H{l+218}V{G}H{l}Z" fill="{c}" fill-opacity=".34" stroke-width="1.600"/><path d="M{l-6} 384H{l+224}V393H{l-6}Z" fill="#fbf4e6"/>' + path(f"M{l+10} 402H{l+208}V{G-8}H{l+10}Z", stroke_width=.8) + cloud(l + 72, 436, .84)
+        for i, dx in enumerate((124, 194, 264)):
+            x = 400 + u * dx; s += f'<path d="M{x-25} 350H{x+25}V380H{x-25}Z" fill="#fdf7ea" stroke-width="1.500"/>' + path(f"M{x-21} 354H{x+21}V376H{x-21}ZM{x-5} 380v4h10v-4") + f'<circle cx="{x}" cy="365" r="5" fill="{c}" fill-opacity=".6"/>'
+        # team banners
+        x = 400 + u * 194; s += f'<path d="M{x-32} 118H{x+32}V232L{x} 214 {x-32} 232Z" fill="{c}" fill-opacity=".55" stroke-width="1.500"/>' + path(f"M{x-40} 114H{x+40}M{x-27} 124H{x+27}V223L{x} 208 {x-27} 223ZM{x} 60V114", stroke_width=1)
+    # a tiger and a crane's wing stand for the teams
+    s += path("M190 162q-3-14 6-17 5 5 10 5t10-5q9 3 6 17 2 18-16 24-18-6-16-24ZM200 165h3M209 165h3M203 175q3 3 6 0M206 150v6M200 150l2 5M212 150l-2 5M191 168l6 1M221 168l-6 1", stroke_width=1.6) + path("M578 188q-8-16 6-30 12-12 30-12-4 8-10 10 8-1 12-3-4 9-13 12 7 0 10-1-5 9-14 10 5 1 7 1-8 11-28 13ZM584 182q6-14 20-22", stroke_width=1.6)
+    for i in range(34): x, y = R.uniform(120, 680), R.uniform(112, 330); s += "" if 296 < x < 504 else f'<path transform="translate({x:.0f} {y:.0f}) rotate({R.randint(0,180)})" d="M0 0h7v4H0Z" fill="{R.choice([RED, OCHRE, SAGE, TEAL])}" fill-opacity=".7" stroke-width=".6"/>'
+    s += crowd(540, 10, W, False) + crowd(600, 9, W, False)
+    save("esports", W, H, PAPER.format(W, H).replace("rect", "rect x='-60' y='-60'").replace(f'width="{W}" height="{H}"', f'width="{W+120}" height="{H+120}"') + w, s)
+
+def town():
+    """Gainesville at the foot of the page: Century Tower, brick halls, palms, mossy oaks, a Chinese gate and a gator."""
+    W, H, G = 2000, 300, 284
+    w = s = ""
+    def gable(x, wd, h, floors, bays, c=RED):
+        nonlocal w, s
+        w += blob(x + wd / 2, G - h * .5, wd * .5, h * .56, c, .42)
+        s += path(f"M{x} {G}V{G-h}H{x+wd}V{G}M{x-6} {G-h}H{x+wd+6}L{x+wd-14} {G-h-26}H{x+14}Z", stroke_width=1.5)
+        for i in range(int(wd // 9)): s += path(f"M{x+16+i*9*(wd-32)/wd:.1f} {G-h-25}L{x+i*9+2} {G-h-1}", stroke_width=.6, opacity=.7)
+        m = x + wd / 2; s += f'<path d="M{m-24} {G-h}V{G-h-20}L{m} {G-h-46} {m+24} {G-h-20}V{G-h}Z" fill="#fcf6ea" stroke-width="1.500"/>' + path(f"M{m-7} {G-h-4}v-14q7-8 14 0v14Z")
+        for f in range(floors):
+            for b in range(bays):
+                x0 = x + (b + .5) * wd / bays - 5; y0 = G - h + 12 + f * (h - 12) / floors
+                if f == floors - 1 and abs(x0 + 5 - m) < 14: continue
+                s += path(f"M{x0:.1f} {y0+17:.1f}V{y0+4:.1f}q5-6 10 0V{y0+17:.1f}ZM{x0+5:.1f} {y0+2:.1f}v15M{x0:.1f} {y0+10:.1f}h10", stroke_width=.8)
+        s += path(f"M{m-10} {G}v-24q10-11 20 0v24M{m} {G}v-29")
+        for i in range(14): bx, by = x + R.uniform(6, wd - 16), G - R.uniform(4, h - 8); s += path(f"M{bx:.0f} {by:.0f}h8M{bx+4:.0f} {by+3:.0f}h7", stroke_width=.5, opacity=.6)
+    gable(70, 230, 92, 3, 9); gable(720, 200, 84, 2, 8, OCHRE); gable(1530, 250, 90, 3, 10)
+    # Century Tower
+    x = 480; w += blob(x + 30, 170, 40, 130, RED, .46)
+    s += path(f"M{x} {G}V74H{x+60}V{G}M{x+9} {G}V74M{x+51} {G}V74M{x-3} 74H{x+63}M{x-1} 74V56H{x+61}V74M{x} 56l5-22 5 22M{x+50} 56l5-22 5 22M{x+20} 56l10-32 10 32", stroke_width=1.5)
+    for y in (88, 134, 180): s += path(f"M{x+16} {y+38}V{y+6}q5.500-9 11 0V{y+38}ZM{x+33} {y+38}V{y+6}q5.500-9 11 0V{y+38}ZM{x+21.5} {y}v38M{x+38.5} {y}v38") + path(f"M{x+9} {y+43}H{x+51}", stroke_width=.8)
+    for i in range(30): s += path(f"M{x+R.uniform(11,42):.0f} {R.uniform(80,276):.0f}h7", stroke_width=.5, opacity=.55)
+    s += path(f"M{x+20} {G}v-34q10-12 20 0v34")
+    # the stadium
+    w += blob(1200, 252, 120, 40, OCHRE, .5) + blob(1200, 240, 100, 20, RED, .24)
+    s += path(f"M1080 {G}Q1088 206 1204 202T1330 {G}M1094 246Q1200 216 1316 246M1088 262Q1200 236 1322 262", stroke_width=1.5) + "".join(path(f"M{1100+i*17} {G}v-{18+math.sin(i/12*math.pi)*8:.0f}q5-6 10 0V{G}", stroke_width=.9) for i in range(13))
+    for px in (1104, 1308): s += path(f"M{px} 238V176M{px-9} 176h18v9h-18ZM{px-3} 176v9M{px+3} 176v9")
+    # the gate
+    w += blob(1010, 226, 80, 50, RED, .34)
+    s += roof(1010, 212, 150, 22) + path(f"M952 {G}V218M962 {G}V218M1058 {G}V218M1068 {G}V218M946 228H1074M946 236H1074M986 228v8M1034 228v8M946 {G}h22M1052 {G}h22", stroke_width=1.5) + lamp(984, 250, .6, 13) + lamp(1036, 250, .6, 13)
+    def palm(x, h, s0=1):
+        nonlocal w, s
+        t = G - h; w += blob(x + 3, t, 38 * s0, 24 * s0, SAGE, .62); s += path(f"M{x-4} {G}Q{x+3} {G-h*.5} {x} {t}M{x+5} {G}Q{x+9} {G-h*.5} {x+5} {t}", stroke_width=1.4)
+        for i in range(int(h // 9)): s += path(f"M{x-2} {G-8-i*9}q5 3 9 0", stroke_width=.6)
+        for a in (-172, -150, -122, -90, -58, -30, -8):
+            r = math.radians(a); L = 40 * s0; ex, ey = x + 2 + L * math.cos(r), t + L * .6 * math.sin(r) + 12; mx, my = x + 2 + L * .62 * math.cos(r), t + L * .95 * math.sin(r) - 3
+            s += path(f"M{x+2} {t}Q{mx:.1f} {my:.1f} {ex:.1f} {ey:.1f}", stroke_width=1.2)
+            for k in range(2, 9):
+                q = k / 9; bx = (1-q)**2*(x+2) + 2*q*(1-q)*mx + q*q*ex; b_y = (1-q)**2*t + 2*q*(1-q)*my + q*q*ey; s += path(f"M{bx:.1f} {b_y:.1f}l{3*math.cos(r):.1f} {9*s0:.1f}", stroke_width=.6)
+    def oak(x, k):
+        nonlocal w, s
+        w += blob(x, G - 82 * k, 72 * k, 36 * k, SAGE, .7) + blob(x - 30 * k, G - 70 * k, 44 * k, 26 * k, "#6f9468", .4)
+        s += path(f"M{x-10*k} {G}Q{x-3*k} {G-26*k} {x-6*k} {G-44*k}Q{x-22*k} {G-60*k} {x-44*k} {G-62*k}M{x+11*k} {G}Q{x+4*k} {G-26*k} {x+7*k} {G-44*k}Q{x+22*k} {G-60*k} {x+46*k} {G-64*k}M{x-1*k} {G-46*k}Q{x} {G-66*k} {x+4*k} {G-84*k}", stroke_width=1.6)
+        d = f"M{x-74*k:.0f} {G-58*k:.0f}"
+        for ax, ay in [(-84, -78), (-62, -100), (-34, -114), (-2, -122), (32, -114), (60, -100), (82, -78), (74, -58)]: d += f"Q{x+(ax*1.16)*k:.0f} {G+(ay*1.1-2)*k:.0f} {x+ax*k:.0f} {G+ay*k:.0f}"
+        s += path(d, stroke_width=1.3) + "".join(path(f"M{x+R.uniform(-60,56)*k:.0f} {G-R.uniform(66,106)*k:.0f}q5-7 10 0t9 0", stroke_width=.8) for _ in range(16)) + "".join(path(f"M{x+i*k:.0f} {G-58*k:.0f}q3 {8*k:.0f}-1 {R.uniform(12,24)*k:.0f}", stroke_width=.7) for i in range(-66, 70, 9))
+    for a in ((18, 1.1), (368, .95), (1430, 1), (1850, 1.05), (1985, 1.1)): oak(*a)
+    for a in ((430, 128, 1), (590, 150, 1.1), (636, 104, .86), (900, 116, .9), (1348, 126, 1), (1802, 120, .95), (690, 88, .8)): palm(*a)
+    # the gator strolls with a lantern
+    gx = 862
+    w += blob(gx + 578, 288, 60, 9, SAGE, .7)
+    s += f'<g transform="translate({gx+500} 262) scale(.92)"><path d="M0 24C16 20 28 6 48 4 66 0 88 2 100 6 106 0 114 0 118 5 132 6 146 9 152 12 154 16 150 18 146 18L118 20C112 25 104 26 98 26L101 33H91L87 27H54L56 33H46L41 25C28 28 12 28 0 24Z" fill="#8fae86" stroke-width="1.600"/><path d="M120 13h26M124 13l2 3 2-3M131 13l2 3 2-3M138 13l2 3 2-3M112 5h1M46 5l4-5 4 4 4-5 5 4 5-5 5 5 5-4 5 5M22 15l4-5 4 2 4-5 5 2" stroke-width="1.100"/></g>'
+    s += path(f"M{gx+596} 268Q{gx+610} 246 {gx+622} 234") + f'<ellipse cx="{gx+622}" cy="244" rx="8" ry="6.500" fill="#cf5a3c" fill-opacity=".8" stroke="none"/>' + lamp(gx + 622, 236, .62, 3)
+    s += cloud(300, 60, .8) + cloud(860, 96, .66) + cloud(1640, 76, .84) + "".join(path(f"M{a} {b}q6-7 11 0q5-7 11 0") for a, b in [(200, 50), (224, 40), (1190, 120), (1214, 110), (1440, 60)])
+    xx = -4
+    while xx < W: s += path(f"M{xx} {G+R.randint(0,4)}q10-2 {R.randint(12,30)} 0", stroke_width=1) + path(f"M{xx} {G+R.randint(0,6)}q3-8 5-10M{xx+4} {G+2}q2-6 6-8", stroke_width=.8); xx += R.randint(11, 26)
+    save("gainesville", W, H, w, s)
+for draw in (frieze, sprigs, lanterns, icons, singers, esports, town): draw()

@@ -1,5 +1,5 @@
 import { eventText } from "./event-actions.js";
-import { styleFrame, styleIcon, styleOf } from "./event-styles.js";
+import { styleOf } from "./event-styles.js";
 
 // Events the board might hold. Members vote each idea up or down and the list ranks itself.
 const esc = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;")
@@ -13,8 +13,8 @@ export function dreamsHtml(dreams, lang, title, intro, picture) {
     <div class="dream-head"><h2 id="dream-title">${title}</h2>${intro ? `<p>${intro}</p>` : ""}</div>
     <ol class="dream-list">${dreams.map((dream) => {
       const name = esc(eventText(dream.title, zh)), body = esc(eventText(dream.body, zh)), key = styleOf(dream), photo = picture(dream);
-      return `<li class="ev ev-card" ${styleFrame(key)} data-dream="${esc(dream.key)}"><b class="dream-rank" hidden></b>
-        <div class="dream-art">${photo || styleIcon(key)}</div><h3>${name}</h3>${body ? `<p>${body}</p>` : ""}
+      return `<li class="ev ev-card" data-style="${key}" data-dream="${esc(dream.key)}"><b class="dream-rank" hidden></b>
+        <div class="dream-art">${photo || `<img class="dream-drawing" src="/art/event-${key}.webp" width="280" height="280" alt="" loading="lazy">`}</div><h3>${name}</h3>${body ? `<p>${body}</p>` : ""}
         <div class="dream-heat"><i></i></div><small class="dream-share">&nbsp;</small>
         <div class="dream-votes">${[[1, "Vote up", "支持"], [-1, "Vote down", "不感兴趣"]].map(([vote, en, cn]) => `<button type="button" data-vote="${vote}" aria-pressed="false" aria-label="${zh ? cn : en} · ${name}">${arrow}<span></span></button>`).join("")}</div></li>`;
     }).join("")}</ol>

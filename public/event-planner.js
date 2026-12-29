@@ -1,6 +1,6 @@
 import { eventTime, groupEvents, schedule, validTime } from "./event-calendar.js";
 import { eventText } from "./event-actions.js";
-import { styleFrame, styleSeal, styleOf } from "./event-styles.js";
+import { styleColours, styleSeal, styleOf } from "./event-styles.js";
 
 // The Events page: a month calendar on the left and the upcoming events on the right.
 const esc = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;")
@@ -68,7 +68,7 @@ function eventsByDay(calendar, now) {
 // Each kind of event has its own icon, colours and frame.
 const chip = (calendar, { item, past }, zh, alone) => {
   const time = shortTime(item, zh), key = styleOf(item);
-  return `<button type="button" class="planner-event ev ev-print${alone ? " is-alone" : ""}${past ? " is-past" : ""}" ${styleFrame(key)} aria-haspopup="dialog" data-event-index="${calendar.items.indexOf(item)}">${styleSeal(key)}<span>${time ? `<i>${time}</i> ` : ""}<b>${esc(eventText(item.title, zh))}</b></span></button>`;
+  return `<button type="button" class="planner-event ev${alone ? " is-alone" : ""}${past ? " is-past" : ""}" ${styleColours(key)} aria-haspopup="dialog" data-event-index="${calendar.items.indexOf(item)}">${styleSeal(key)}<span>${time ? `<i>${time}</i> ` : ""}<b>${esc(eventText(item.title, zh))}</b></span></button>`;
 };
 
 export function monthHtml(calendar, lang, month, now) {
@@ -114,7 +114,7 @@ export function plannerHtml(calendar, settings, lang, parts, upcoming, now) {
       ${upcoming.length ? `<ol class="planner-list" tabindex="0" aria-labelledby="next-events">${upcoming.map((item) => {
         const { title, facts, deadline, actions } = parts(item), time = Date.parse(item.day);
         const key = styleOf(item);
-        return `<li class="ev ev-print ev-card" ${styleFrame(key)}><span class="planner-badge" aria-hidden="true"><b>${shortMonth[+zh].format(time)}</b><strong>${Number(item.day.slice(8))}</strong></span>
+        return `<li class="ev ev-card" data-style="${key}"><span class="planner-badge" aria-hidden="true"><b>${shortMonth[+zh].format(time)}</b><strong>${Number(item.day.slice(8))}</strong></span>
           <div><h3><button type="button" aria-haspopup="dialog" data-event-index="${calendar.items.indexOf(item)}">${title}</button></h3>
           ${facts}${deadline}${actions}</div>${styleSeal(key)}</li>`;
       }).join("")}</ol>` : `<p class="planner-empty">${tr(settings.upcomingEmpty)}</p>`}
@@ -147,7 +147,7 @@ export function bindPlanner(root, calendar, lang, { month, parts, ready }) {
   }
   function showEvent(index) {
     const item = calendar.items[index], { title, poster, body, facts, deadline, actions } = parts(item);
-    const dialog = popUp(eventText(item.title, zh), `<h2 class="ev ev-print ev-card planner-banner" ${styleFrame(styleOf(item))}>${styleSeal(styleOf(item))}<span>${title}</span></h2><div class="planner-details">${poster}<div>${body}${facts}${deadline}${actions}</div></div>`);
+    const dialog = popUp(eventText(item.title, zh), `<h2 class="ev ev-card planner-banner" data-style="${styleOf(item)}">${styleSeal(styleOf(item))}<span>${title}</span></h2><div class="planner-details">${poster}<div>${body}${facts}${deadline}${actions}</div></div>`);
     ready(dialog);
   }
   function showDay(day) {
@@ -155,7 +155,7 @@ export function bindPlanner(root, calendar, lang, { month, parts, ready }) {
     if (list.length === 1) return showEvent(calendar.items.indexOf(list[0].item));
     if (!list.length) return;
     const name = fullDay[+zh].format(Date.parse(day));
-    const dialog = popUp(name, `<h2>${name}</h2><div class="planner-day-list">${list.map(({ item, past }) => `<button type="button" class="ev ev-print${past ? " is-past" : ""}" ${styleFrame(styleOf(item))} data-event-index="${calendar.items.indexOf(item)}">${styleSeal(styleOf(item))}<b>${esc(eventText(item.title, zh))}</b><span>${eventTime(item, zh)}</span></button>`).join("")}</div>`);
+    const dialog = popUp(name, `<h2>${name}</h2><div class="planner-day-list">${list.map(({ item, past }) => `<button type="button" class="ev${past ? " is-past" : ""}" ${styleColours(styleOf(item))} data-event-index="${calendar.items.indexOf(item)}">${styleSeal(styleOf(item))}<b>${esc(eventText(item.title, zh))}</b><span>${eventTime(item, zh)}</span></button>`).join("")}</div>`);
     dialog.addEventListener("click", (event) => {
       const button = event.target.closest("[data-event-index]");
       if (!button) return;

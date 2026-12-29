@@ -1440,11 +1440,10 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
           grid.children[key ? Object.keys(eventStyles).indexOf(key) + 1 : 0].focus();
           changed();
         });
-        const sample = node("span", "ev ev-print");
+        const sample = node("span", "ev");
         sample.innerHTML = styleSeal(look);
-        const { frame, paper, ink, edge, accent } = eventStyles[look];
-        sample.dataset.frame = frame;
-        for (const [name, value] of Object.entries({ paper, ink, edge, accent })) sample.style.setProperty("--" + name, value);
+        const { paper, ink, edge } = eventStyles[look];
+        for (const [name, value] of Object.entries({ paper, ink, edge })) sample.style.setProperty("--" + name, value);
         choice.append(sample, node("small", "", key ? t(...eventStyles[key].name) : t("Automatic", "自动")));
         choice.setAttribute("aria-pressed", String((entry.style || "") === key));
         grid.append(choice);

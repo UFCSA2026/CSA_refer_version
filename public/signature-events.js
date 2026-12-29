@@ -1,5 +1,7 @@
 // Signature Events on the Events page: the yearly events, each with its pictures, what happens and what there is to win.
 // The wording here is where they start. Editors change it under Edit website → Events → Signature Events (`cards.signature`).
+import { styleFor, styleSeal } from "./event-styles.js";
+
 const part = (en, zh, body, bodyZh) => ({ title: [en, zh], body: [body, bodyZh] });
 
 export const signatureEvents = () => [
@@ -71,12 +73,11 @@ export const signatureEvents = () => [
 
 export const signatureHtml = (events, { tr, esc, photo, item, pictures, t }) => `<div class="sig-list">${events.map((event, i) => {
   const name = tr(event.title), shown = pictures(event);
-  const number = String(i + 1).padStart(2, "0");
   const picture = (at, label) => `<button type="button" data-signature="${i}" data-picture="${at}" aria-haspopup="dialog" aria-label="${label}">${photo(shown[at])}</button>`;
   return `<article class="sig" ${item("signature", i)}>
     ${shown.length ? `<div class="sig-pictures"><div class="sig-main">${picture(0, t("View photo", "查看图片") + " · " + name)}</div>
       ${shown.length > 1 ? `<div class="sig-more">${shown.slice(1).map((_, at) => picture(at + 1, `${t("View photo", "查看图片")} ${at + 2} · ${name}`)).join("")}</div>` : ""}</div>` : ""}
-    <div class="sig-words"><span class="sig-number" aria-hidden="true">${number}</span>
+    <div class="sig-words">${styleSeal(styleFor(event.title))}
       ${event.action && tr(event.action) ? `<small>${tr(event.action)}</small>` : ""}
       <h3>${name}</h3>
       ${event.body && tr(event.body) ? `<p>${tr(event.body)}</p>` : ""}

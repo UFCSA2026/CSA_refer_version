@@ -2,7 +2,7 @@
 // node tests/dreams.mjs
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { globSync, readFileSync } from "node:fs";
+import { existsSync, globSync, readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { calendarHtml } from "../public/calendar-view.js";
 import { calendarDefaults, dreamLimit } from "../public/event-calendar.js";
@@ -11,13 +11,11 @@ import { layoutFor } from "../public/layout.js";
 import { problemAt } from "../public/schema.js";
 import { describeProblem } from "../public/schema-message.js";
 
-const css = readFileSync("public/event-styles.css", "utf8");
 
-/* Every design is complete and its frame is drawn. Titles in either language choose one. */
-for (const [key, { name, frame, icon, ...colours }] of Object.entries(eventStyles)) {
-  assert(name.length === 2 && name.every(Boolean) && icon.includes("<path"), key);
-  assert(css.includes(`[data-frame="${frame}"]`), frame);
-  for (const part of ["paper", "ink", "edge", "accent"]) assert.match(colours[part], /^#[0-9a-f]{6}$/, key);
+/* Every design is complete and its picture is drawn. Titles in either language choose one. */
+for (const [key, { name, ...colours }] of Object.entries(eventStyles)) {
+  assert(name.length === 2 && name.every(Boolean) && existsSync(`public/art/event-${key}.webp`), key);
+  for (const part of ["paper", "ink", "edge"]) assert.match(colours[part], /^#[0-9a-f]{6}$/, key);
   // Words on a design are easy to read.
   const light = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255).map((c) => c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4).reduce((sum, c, i) => sum + c * [.2126, .7152, .0722][i], 0);
   const [a, b] = [light(colours.paper), light(colours.ink)];

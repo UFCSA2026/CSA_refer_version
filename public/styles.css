@@ -3135,7 +3135,7 @@ dialog.about-dialog { width: min(92%, 520px); max-height: min(86dvh, 760px); ove
 }
 .lantern-sky, .lantern-town { position: absolute; }
 .lantern-sky { inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
-.lantern-town { left: 0; bottom: -1px; width: 100%; height: var(--town); }
+.lantern-town { left: 0; bottom: 0; width: 100%; height: var(--town); background: url("/art/gainesville.webp") 50% 100% / auto 100% repeat-x; }
 .lantern-walk a:focus-visible, .lantern-line:focus-visible .lantern-print { outline: 3px solid var(--pick); outline-offset: 3px; }
 .lantern-line:focus-visible { outline: none; }
 /* The rope is tied to the header: its high points lie 12px down in the drawing. */
@@ -3156,7 +3156,8 @@ dialog.about-dialog { width: min(92%, 520px); max-height: min(86dvh, 760px); ove
   display: flex;
   width: max-content;
   min-width: 100%;
-  min-height: calc(478px * var(--k));
+  /* As tall as with bigger prints, so the drawing below them shows. */
+  min-height: calc(171px + 319px * var(--k));
   /* Room for the prints to swing. */
   padding-bottom: 26px;
   padding-left: max(4vw, calc((100vw - 1180px) / 2));
@@ -3192,7 +3193,7 @@ dialog.about-dialog { width: min(92%, 520px); max-height: min(86dvh, 760px); ove
   position: relative;
   z-index: 1;
   display: grid;
-  padding: 10px 10px 0;
+  padding: 8px 8px 0;
   background: url("/art/paper.svg"), #fffdf7;
   color: #5b4a35;
   border-radius: 2px;
@@ -3204,13 +3205,14 @@ dialog.about-dialog { width: min(92%, 520px); max-height: min(86dvh, 760px); ove
 .lantern-print + .lantern-print { margin-top: 20px; rotate: calc(var(--tilt) * -1.2); }
 .lantern-print + .lantern-print::before { position: absolute; z-index: -1; left: 50%; top: -24px; height: 26px; }
 /* The wooden peg. */
-.lantern-print::after { content: ""; position: absolute; left: 50%; top: -19px; width: 14px; height: 35px; margin-left: -7px; background: url("/art/peg.svg") 0 0 / 100% 100%; filter: drop-shadow(0 2px 1.5px #3a240e59); }
+.lantern-print::after { content: ""; position: absolute; left: 50%; top: -17px; width: 12px; height: 30px; margin-left: -6px; background: url("/art/peg.svg") 0 0 / 100% 100%; filter: drop-shadow(0 2px 1.5px #3a240e59); }
 .lantern-print:is(:hover, :focus-visible) { z-index: 3; scale: 1.05; box-shadow: 0 0 0 .5px #7d53264d, 0 2px 3px #3a240e40, 0 20px 34px -10px #3a240e80; }
-.lantern-print img { display: block; height: min(calc(var(--h) * var(--k) * 1px), calc(min(70vw, 460px) / var(--ratio, 1.334))); width: auto; aspect-ratio: auto 4 / 3; background: #e8ecf3; outline: 1px solid #bf965066; outline-offset: 2px; pointer-events: none; }
-.lantern-print span { width: 0; min-width: 100%; padding: 7px 2px 9px; font: italic 14px/1.35 Georgia, "Huiwen ZhengKai", "Songti SC", serif; letter-spacing: .03em; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lantern-print img { display: block; height: min(calc(var(--h) * var(--k) * 1px), calc(min(70vw, 380px) / var(--ratio, 1.334))); width: auto; aspect-ratio: auto 4 / 3; background: #e8ecf3; outline: 1px solid #bf965066; outline-offset: 2px; pointer-events: none; }
+.lantern-print span { width: 0; min-width: 100%; padding: 6px 0 7px; font: italic 13px/1.3 Georgia, "Huiwen ZhengKai", "Songti SC", serif; letter-spacing: .03em; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lantern-more { position: absolute; inset: 9px 9px 32px; display: grid; place-items: center; background: #0b284fb8; color: #fff6dd; font-size: 30px; }
 .lantern-sign { width: calc(196px * max(var(--k), .84)); text-align: center; }
-.lantern-light { width: calc(150px * var(--k)); height: auto; overflow: visible; }
+.lantern-light { width: calc(136px * var(--k)); height: auto; overflow: visible; }
+.lantern-light text { font: 600 47px "Didot", "Bodoni 72", "Baskerville", "Times New Roman", serif; fill: #fff6e4; }
 /* The paper is bare behind the words, so the drawing never crosses them. */
 .lantern-sign::after { content: ""; position: absolute; z-index: -1; inset: 55% -12px -26px; background: radial-gradient(closest-side, #fcfaf5 62%, #fcfaf500); }
 .lantern-sign h3 { margin: 6px 0 0; font: bold 22px/1.2 "Huiwen ZhengKai", Georgia, "Songti SC", serif; color: inherit; text-shadow: 0 0 10px var(--halo), 0 0 3px var(--halo); overflow-wrap: anywhere; }

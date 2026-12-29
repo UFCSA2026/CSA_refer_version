@@ -17,9 +17,10 @@ const pace = -65;
 const rest = 4000;
 
 // How the prints hang: the heights of one or two prints on a string, the string's length and the tilt.
+// They are as big as the About page's board pictures.
 const strings = [
-  { sizes: [262], drop: 34, tilt: -1.6 }, { sizes: [142, 148], drop: 16, tilt: 1.1 }, { sizes: [206], drop: 86, tilt: 2 },
-  { sizes: [286], drop: 20, tilt: -.8 }, { sizes: [176], drop: 118, tilt: -2.2 }, { sizes: [150, 132], drop: 26, tilt: 1.5 }, { sizes: [236], drop: 54, tilt: -1.2 },
+  { sizes: [190], drop: 40, tilt: -1.6 }, { sizes: [98, 104], drop: 22, tilt: 1.1 }, { sizes: [163], drop: 84, tilt: 2 },
+  { sizes: [190], drop: 26, tilt: -.8 }, { sizes: [150], drop: 104, tilt: -2.2 }, { sizes: [104, 94], drop: 30, tilt: 1.5 }, { sizes: [176], drop: 58, tilt: -1.2 },
 ];
 
 function hang(prints) {
@@ -28,7 +29,7 @@ function hang(prints) {
     const pattern = strings[i % strings.length];
     // The last two prints hang apart, so a short event still fills its place.
     const count = pattern.sizes.length > 1 && prints.length - at > 2 ? 2 : 1;
-    const sizes = count === pattern.sizes.length ? pattern.sizes : [230];
+    const sizes = count === pattern.sizes.length ? pattern.sizes : [176];
     columns.push(`<div class="lantern-string" style="--drop:${pattern.drop};--tilt:${pattern.tilt}deg;--loose:${.75 + i % 4 * .2};--beat:${5 + i % 5 * .7}s">
       ${prints.slice(at, at + count).map((print, j) => print(sizes[j])).join("")}</div>`);
     at += count;
@@ -36,45 +37,12 @@ function hang(prints) {
   return columns.join("");
 }
 
-// A gauze lantern: bamboo ribs, a gilt cap and foot, and a silk tassel.
-const ribs = [-41, -31, -19, -6.5, 6.5, 19, 31, 41].map((x) => `M${x / 2.3 + 60} 31Q${60 + x * 1.42} 68 ${x / 2.3 + 60} 105`).join("");
-const threads = Array.from({ length: 13 }, (_, i) => `M${54 + i} 134q${(i - 6) * .5} 18 ${(i - 6) * .35} ${33 - Math.abs(i - 6) * .7}`).join("");
-const lantern = (day, i) => `<svg class="lantern-light" viewBox="0 0 120 170" aria-hidden="true">
-  <path d="M60 0V22" stroke="#8f2418" stroke-width="2"/><circle cx="60" cy="19" r="3.5" fill="none" stroke="#a87a35" stroke-width="1.6"/>
-  <path d="M42 30C4 40 4 96 42 106H78C116 96 116 40 78 30Z" fill="url(#lantern-${i % 2 ? "amber" : "red"})"/>
-  <path d="${ribs}" fill="none" stroke="#5d140c" stroke-width=".8" opacity=".38"/><path d="M17 55Q60 62 103 55M14 68Q60 74 106 68M17 81Q60 87 103 81" fill="none" stroke="#5d140c" stroke-width=".6" opacity=".26"/>
-  <ellipse cx="60" cy="68" rx="27" ry="23" fill="#fff3d6" opacity=".93"/><ellipse cx="60" cy="68" rx="24" ry="20" fill="none" stroke="#a87a35" stroke-width=".9"/>
-  <path d="M40 22h40l3 10H37ZM37 104h46l-3 10H40Z" fill="url(#lantern-gilt)" stroke="#7d5820" stroke-width=".8"/><path d="M41 28h38M41 108.5h38" stroke="#7d5820" stroke-width=".7" stroke-dasharray="3 2.2"/>
-  <path d="M60 114v8" stroke="#8f2418" stroke-width="2"/><circle cx="60" cy="123.500" r="4" fill="url(#lantern-gilt)" stroke="#7d5820" stroke-width=".7"/><path d="M54 128h12l1 6H53Z" fill="#a8301f"/><path d="${threads}" fill="none" stroke="#a8301f" stroke-width=".9"/>
-  <text x="60" y="75" text-anchor="middle" fill="#8c1d18" font-size="20" font-weight="bold">${day}</text></svg>`;
-
-const palm = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-4 0Q3-60-2-116h7Q10-60 6 0Z"/><path d="M2-116Q-34-150-62-110-28-124 2-116ZQ38-150 66-110 32-124 2-116ZQ-34-126-48-76-24-108 2-116ZQ38-126 52-76 28-108 2-116ZQ-18-166-46-158-14-146 2-116ZQ24-166 50-158 18-146 2-116Z"/></g>`;
-const oak = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-7 0-3-50h8L9 0Z"/><path d="M-78-46a26 26 0 0 1 20-42 34 34 0 0 1 50-24 36 36 0 0 1 56 20 27 27 0 0 1 24 46Q50-30 0-38T-78-46Z"/></g>`;
-const hall = (x, y, w, h) => `<path d="M${x} ${y}V${y - h}l${w * .12}-26 ${w * .12} 26h${w * .52}l${w * .12}-26 ${w * .12} 26V${y}Z"/>`;
-const windows = (x, y, columns, rows, dx = 20, dy = 24) => Array.from({ length: columns * rows }, (_, i) => (i * 7 + columns) % 5 > 1
-  ? `<rect x="${x + i % columns * dx}" y="${y + Math.floor(i / columns) * dy}" width="7" height="11" rx="3"/>` : "").join("");
-
-// Gainesville: Century Tower, brick halls, palms, live oaks, a Chinese gate and a gator with a lantern.
-const skyline = `<svg class="lantern-town" viewBox="0 0 2000 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-  <g class="town-far">${hall(60, 300, 240, 92)}${hall(720, 300, 280, 104)}${hall(1500, 300, 260, 88)}
-    <path d="M1130 300q8-96 150-100t170 100Z"/><path d="M470 300V96h6V72h8v24h44V72h8v24h6V300Z"/><path d="M476 72l4-20 4 20ZM528 72l4-20 4 20ZM490 90l16-46 16 46Z"/></g>
-  <g class="town-lit" opacity=".85">${windows(92, 226, 9, 2)}${windows(756, 214, 11, 2)}${windows(1534, 230, 10, 2)}<path d="M490 116h9v46h-9ZM513 116h9v46h-9ZM490 184h9v26h-9ZM513 184h9v26h-9Z"/>
-    ${Array.from({ length: 13 }, (_, i) => `<circle cx="${1156 + i * 22}" cy="${238 - Math.sin(i / 12 * Math.PI) * 24}" r="3"/>`).join("")}</g>
-  <g class="town-near">${oak(20, 300, 1.15)}${oak(360, 300, .95)}${palm(430, 300, 1)}${palm(600, 300, 1.15)}${palm(640, 300, .8)}${oak(1040, 300, 1.1)}${palm(1120, 300, .95)}${oak(1470, 300, 1)}${palm(1790, 300, 1.1)}${palm(1836, 300, .85)}${oak(1950, 300, 1.2)}
-    <path d="M826 300V196h12V300ZM900 300V178h12V300ZM976 300V178h12V300ZM1050 300V196h12V300Z" transform="translate(-14)"/>
-    <path d="M784 196q20-4 28-18h84v-12q-14 0-24 5 20-12 28-29h58q8 17 28 29-10-5-24-5v12h84q8 14 28 18v10H784Z" transform="translate(4)"/>
-    <path d="M0 292Q500 280 1000 290T2000 286V300H0Z"/>
-    <path d="M1246 292q22-6 44-20 12-10 34-10h34q8-10 14-2 26 0 44 9 4 5-4 8l-46 3q-6 5-14 5l2 7h-9l-4-6h-30l2 6h-9l-5-8q-26 8-53 8Z"/></g>
-  <path d="M1408 270q12-22 20-36" class="town-pole" stroke-width="4" fill="none"/><path d="M1428 234v8" stroke="#f6c86a" stroke-width="2"/><ellipse cx="1428" cy="251" rx="11" ry="9" fill="#ff8a3c"/><circle cx="1428" cy="251" r="26" fill="#ffb347" opacity=".22"/><circle cx="1362" cy="258" r="2" fill="#ffcf7d"/>
-</svg>`;
+// A painted silk lantern (tools/event-art.py) with the event's date on it.
+const lantern = (day, i) => `<svg class="lantern-light" viewBox="0 0 240 400" aria-hidden="true"><image href="/art/lantern-${"abc"[i % 3]}.webp" width="240" height="400"/>
+  <text x="120" y="147" text-anchor="middle">${day}</text></svg>`;
 
 // Fills the whole page behind its sections.
-export const sceneHtml = `<div class="lantern-sky" aria-hidden="true">
-  <svg width="0" height="0"><defs>
-    <radialGradient id="lantern-red" cy=".55" r=".62"><stop stop-color="#ee7a52"/><stop offset=".55" stop-color="#c5382a"/><stop offset="1" stop-color="#8f1f17"/></radialGradient>
-    <radialGradient id="lantern-amber" cy=".55" r=".62"><stop stop-color="#f6c273"/><stop offset=".55" stop-color="#d9823a"/><stop offset="1" stop-color="#a34f1c"/></radialGradient>
-    <linearGradient id="lantern-gilt" x2="1" y2="0"><stop stop-color="#a87a35"/><stop offset=".4" stop-color="#f0d596"/><stop offset="1" stop-color="#9c6f2c"/></linearGradient></defs></svg>
-  ${skyline}</div>`;
+export const sceneHtml = `<div class="lantern-sky" aria-hidden="true"><div class="lantern-town"></div></div>`;
 
 // `events` is [{ item, pictures: [{ src, alt, caption }] }], newest or first chosen first.
 export function lanternsHtml(events, lang, title) {

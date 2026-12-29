@@ -1,87 +1,17 @@
-/* The frames of the event designs in event-styles.js, on calendar boxes, cards, pop-ups and the choices in the editor.
-   --s sets how big the ornaments are. */
-.ev { --s: 1; position: relative; background-color: var(--paper); color: var(--ink); background-repeat: no-repeat; }
-.ev-icon { display: block; width: 48px; height: 48px; flex: none; }
-.ev::after { content: ""; position: absolute; inset: calc(3px * var(--s)); pointer-events: none; border-radius: inherit; }
-.ev[data-frame="gold"] { border: calc(1px * var(--s) + .5px) solid var(--edge); }
-.ev[data-frame="gold"]::after {
-  /* A hairline with a bracket in each corner. */
-  --b: calc(9px * var(--s)); --t: calc(1px * var(--s) + .5px);
-  border-radius: 0;
-  background:
-    linear-gradient(var(--accent) 0 0) 0 0 / var(--b) var(--t), linear-gradient(var(--accent) 0 0) 0 0 / var(--t) var(--b),
-    linear-gradient(var(--accent) 0 0) 100% 0 / var(--b) var(--t), linear-gradient(var(--accent) 0 0) 100% 0 / var(--t) var(--b),
-    linear-gradient(var(--accent) 0 0) 0 100% / var(--b) var(--t), linear-gradient(var(--accent) 0 0) 0 100% / var(--t) var(--b),
-    linear-gradient(var(--accent) 0 0) 100% 100% / var(--b) var(--t), linear-gradient(var(--accent) 0 0) 100% 100% / var(--t) var(--b);
-  background-repeat: no-repeat;
-}
-.ev[data-frame="ticket"] {
-  --n: calc(5px * var(--s));
-  border-radius: calc(5px * var(--s));
-  background-image: linear-gradient(90deg, var(--edge) calc(4px * var(--s)), transparent 0), linear-gradient(270deg, var(--edge) calc(4px * var(--s)), transparent 0);
-  mask: radial-gradient(circle var(--n) at 0 50%, transparent 97%, #000) 0 0 / 51% 100% no-repeat, radial-gradient(circle var(--n) at 100% 50%, transparent 97%, #000) 100% 0 / 51% 100% no-repeat;
-}
-.ev[data-frame="ticket"]::after { inset-block: calc(2px * var(--s)); inset-inline: calc(9px * var(--s)); border: 0 dashed var(--accent); border-width: calc(1px * var(--s)) 0; border-radius: 0; }
-.ev[data-frame="film"] {
-  border-radius: calc(4px * var(--s));
-  background-image: repeating-linear-gradient(90deg, transparent 0 calc(3px * var(--s)), #fffc calc(3px * var(--s)) calc(7px * var(--s)), transparent calc(7px * var(--s)) calc(10px * var(--s))), repeating-linear-gradient(90deg, transparent 0 calc(3px * var(--s)), #fffc calc(3px * var(--s)) calc(7px * var(--s)), transparent calc(7px * var(--s)) calc(10px * var(--s)));
-  background-size: 100% calc(3px * var(--s));
-  background-position: 0 calc(2px * var(--s)), 0 calc(100% - 2px * var(--s));
-}
-.ev[data-frame="scallop"] {
-  border: 1px solid var(--edge);
-  border-radius: calc(5px * var(--s));
-  background-image: radial-gradient(circle at 50% 0, var(--accent) 60%, transparent 64%);
-  background-size: calc(11px * var(--s)) calc(6px * var(--s));
-  background-repeat: repeat-x;
-  background-position: 50% 0;
-}
-.ev[data-frame="wave"] {
-  border: 1px solid var(--edge);
-  border-radius: calc(7px * var(--s));
-  background-image: radial-gradient(circle at 50% 130%, var(--accent) 62%, transparent 66%);
-  background-size: calc(13px * var(--s)) calc(7px * var(--s));
-  background-repeat: repeat-x;
-  background-position: 50% 100%;
-}
-.ev[data-frame="tile"] { border: 1px solid var(--edge); border-bottom-width: calc(4px * var(--s)); border-radius: calc(7px * var(--s)); }
-.ev[data-frame="stitch"] { border-radius: calc(9px * var(--s)); box-shadow: inset 0 0 0 1px var(--edge); }
-.ev[data-frame="stitch"]::after { border: calc(1px * var(--s)) dashed var(--edge); border-radius: calc(6px * var(--s)); }
-.ev[data-frame="bunting"] {
-  border: 1px solid var(--edge);
-  border-radius: calc(5px * var(--s));
-  background-image: conic-gradient(from -35deg at 50% 100%, var(--accent) 70deg, transparent 0), conic-gradient(from -35deg at 50% 100%, var(--edge) 70deg, transparent 0);
-  background-size: calc(18px * var(--s)) calc(6px * var(--s));
-  background-repeat: repeat-x;
-  background-position: 0 0, calc(9px * var(--s)) 0;
-}
-.ev[data-frame="curtain"] {
-  --w: calc(3px * var(--s));
-  border-radius: calc(4px * var(--s));
-  border-top: calc(3px * var(--s)) solid var(--accent);
-  background-image: linear-gradient(90deg, var(--edge) 33%, #e0607f 33% 66%, var(--edge) 66%), linear-gradient(90deg, var(--edge) 33%, #e0607f 33% 66%, var(--edge) 66%);
-  background-size: calc(var(--w) * 2) 100%;
-  background-position: 0 0, 100% 0;
-}
-.ev[data-frame="scroll"] {
-  border: 0 solid var(--edge);
-  border-width: 1px 0;
-  background-image: linear-gradient(90deg, #6d3a1c, #b5713a, #6d3a1c), linear-gradient(90deg, #6d3a1c, #b5713a, #6d3a1c);
-  background-size: calc(5px * var(--s)) 100%;
-  background-position: 0 0, 100% 0;
-}
-.ev[data-frame="scroll"]::after { inset-inline: calc(8px * var(--s)); border: 0 solid var(--accent); border-width: 1px 0; border-radius: 0; }
-/* On bigger surfaces the ornaments grow with them. */
-.ev-card { --s: 1.7; }
+/* The colours of each kind of event (event-styles.js) on calendar boxes, cards, pop-ups and the choices in the editor:
+   tinted paper, one ink, a fine double frame and a carved seal. */
+.ev.ev { position: relative; color: var(--ink); background: url("/art/paper.svg"), color-mix(in srgb, var(--paper) 62%, #fffdf7); border: 1px solid color-mix(in srgb, var(--edge) 62%, #fffdf7); border-radius: 4px; }
+.ev::after { content: ""; position: absolute; inset: 2.5px; pointer-events: none; border: .75px solid color-mix(in srgb, var(--edge), #0000 68%); border-radius: 2px; }
 
 /* The Events page shares Home's cream background. The city stands at its foot. */
 main:has(> .event-calendar[data-scene]) {
-  --far: #c9714a; --ground: #246b43; --lit: #fff2c4; --rope: #7a4a1e;
+  --rope: #a5301f;
   --on-sky: var(--blue); --date: #a13a08; --halo: #fcfaf5; --pick: #a13a08;
-  --town: clamp(170px, 21vw, 330px);
+  --town: clamp(150px, 15.6vw, 330px);
   position: relative;
   isolation: isolate;
   display: flow-root;
+  overflow-x: clip;
   padding-bottom: calc(var(--town) + 40px);
 }
 .event-calendar[data-scene] { padding-top: 0; color: var(--on-sky); }
@@ -89,20 +19,15 @@ main:has(> .event-calendar[data-scene]) {
 .event-calendar[data-scene] h2 { color: inherit; }
 .event-planner :is(.planner-month, .planner-list, .planner-empty) { color: var(--blue); }
 
-/* The scene behind the page. */
-.town-far { fill: var(--far); }
-.town-near { fill: var(--ground); }
-.town-lit { fill: var(--lit); }
-.town-pole { stroke: var(--ground); }
-
 /* Calendar boxes in the design of their kind of event. */
 .planner-event { display: flex; align-items: center; gap: 3px; width: 100%; min-height: 21px; padding: 3px 5px; font-size: 11.5px; line-height: 1.2; text-align: left; }
-/* On the calendar and in the list the designs are printed quietly: tinted paper, one ink, a fine frame and a carved seal. */
-.ev.ev-print[data-frame] { background: url("/art/paper.svg"), color-mix(in srgb, var(--paper) 62%, #fffdf7); border: 1px solid color-mix(in srgb, var(--edge) 62%, #fffdf7); }
-.ev.ev-print[data-frame]:is([data-style="moon"], [data-style="movie"], [data-style="halloween"]) { background: url("/art/paper.svg"), var(--paper); }
-.ev.ev-print[data-frame]::after { inset: 2.5px; background: none; border: .75px solid color-mix(in srgb, var(--edge), #0000 68%); border-radius: 2px; }
-.ev.ev-print[data-frame] { border-radius: 4px; box-shadow: none; }
-.ev.ev-print[data-frame="ticket"] { --n: 5px; }
+/* Cards are in the calendar's own colours: ivory paper, gold lines, red dates and navy titles. The seal tells their kind. */
+.ev-card { --paper: #f8efdb; --edge: #bf9650; --ink: #5b4a35; --title: #0b284f; --mark: #a8231c; }
+.ev.ev-card { background: url("/art/paper.svg"), #fcf6e9; border-color: #d3b57c; }
+.ev-card :is(h3, h3 button) { color: var(--title); }
+.planner-list .planner-badge { color: var(--mark); }
+.planner-list .planner-badge b { color: #7a5314; }
+h2.ev.ev-card { color: var(--title); }
 .ev-seal { display: block; flex: none; width: 34px; height: 34px; }
 .planner-event .ev-seal { width: 16px; height: 16px; }
 .planner-event span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; overflow-wrap: break-word; min-width: 0; }
@@ -113,7 +38,7 @@ main:has(> .event-calendar[data-scene]) {
 .planner-event.is-alone span { -webkit-line-clamp: 2; }
 .planner-event:is(:hover, :focus-visible) { z-index: 1; filter: brightness(1.05); box-shadow: 0 5px 14px #0b284f40; }
 .ev.is-past { filter: saturate(.55); }
-.planner-list li { --s: 1.1;  display: grid; grid-template-columns: 50px minmax(0, 1fr); gap: 11px; padding: 11px 14px 10px 10px; }
+.planner-list li { display: grid; grid-template-columns: 50px minmax(0, 1fr); gap: 11px; padding: 11px 14px 10px 10px; }
 .planner-list li { grid-template-rows: auto 1fr; row-gap: 7px; }
 .planner-list li > div { grid-row: span 2; border-left: 1.5px dashed color-mix(in srgb, var(--edge), #0000 45%); padding-left: 13px; }
 .planner-list li > .ev-seal { grid-area: 2 / 1; justify-self: center; rotate: -3deg; }
@@ -128,15 +53,16 @@ main:has(> .event-calendar[data-scene]) {
   .planner-list .event-actions { grid-column: 2; grid-row: 2 / span 2; }
 }
 /* Text and buttons on a design take its colours. */
-.ev-card :is(dt, .event-map, .calendar-link), .event-calendar .planner-list h3 button:hover { color: inherit; }
+.ev-card dt { color: inherit; }
+.ev-card :is(.event-map, .calendar-link), .event-calendar .planner-list h3 button:hover { color: var(--mark); }
 .ev-card .calendar-link { text-decoration: underline; text-underline-offset: 3px; }
 .ev-card .event-save { background: var(--ink); color: var(--paper); }
 .ev-card .event-save:hover { background: var(--edge); color: var(--paper); }
-.planner-list .event-save { background: #0000; color: inherit; border: 1px solid color-mix(in srgb, var(--edge), #0000 35%); border-radius: 3px; }
-.planner-list .event-save:hover { background: var(--ink); }
+.planner-list .event-save { background: #fffdf7; color: var(--title); border: 1px solid color-mix(in srgb, var(--edge), #0000 35%); border-radius: 3px; }
+.planner-list .event-save:hover { background: var(--title); color: #fffdf7; }
 .planner-dialog .planner-banner { display: flex; align-items: center; gap: 14px; margin: 0 44px 20px 0; padding: 18px 20px 16px; }
 .planner-dialog h2.ev { font-size: clamp(20px, 2.8vw, 28px); }
-.planner-day-list button { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; text-align: left; padding: 13px 16px; --s: 1.4; }
+.planner-day-list button { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; text-align: left; padding: 13px 16px; }
 .planner-day-list .ev-seal { width: 40px; height: 40px; grid-row: span 2; align-self: center; }
 .planner-day-list span { font-size: 14px; }
 
@@ -145,26 +71,26 @@ main:has(> .event-calendar[data-scene]) {
 .dream-head { max-width: 720px; margin-bottom: 26px; }
 .dream-head p { margin: 8px 0 0; font-size: 17px; }
 .dream-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 26px 20px; }
-.dream-list li { display: flex; flex-direction: column; padding: 28px 22px 22px; text-align: center; min-width: 0; }
-.dream-art { display: grid; place-items: center; height: 138px; margin-bottom: 12px; }
-.dream-art .ev-icon { width: 122px; height: 122px; filter: drop-shadow(0 8px 8px #0000002e); transition: transform .35s cubic-bezier(.3, 1.6, .5, 1); }
-.dream-list li:hover .ev-icon { transform: translateY(-5px) rotate(-5deg) scale(1.06); }
-.dream-art img { width: 138px; height: 138px; border-radius: 50%; object-fit: cover; border: 4px solid var(--edge); }
+.dream-list li { display: flex; flex-direction: column; padding: 22px 22px 20px; text-align: center; min-width: 0; }
+.dream-list li::after { inset: 5px; }
+.dream-art { display: grid; place-items: center; height: 158px; margin-bottom: 10px; }
+.dream-art img { width: 138px; height: 138px; border-radius: 50%; object-fit: cover; border: 1px solid var(--edge); outline: 1px solid color-mix(in srgb, var(--edge), #0000 60%); outline-offset: 4px; }
+.dream-art .dream-drawing { width: 158px; height: 158px; border: 0; border-radius: 0; outline: 0; mix-blend-mode: multiply; transition: transform .35s; }
+.dream-list li:hover .dream-drawing { transform: translateY(-4px) rotate(-2deg); }
 .dream-list h3 { margin: 0; font: bold 21px/1.2 "Huiwen ZhengKai", Georgia, "Songti SC", serif; overflow-wrap: anywhere; }
 .dream-list p { margin: 7px 0 0; font-size: 14.5px; line-height: 1.45; }
-.dream-rank { position: absolute; z-index: 1; top: 18px; left: 18px; min-width: 34px; height: 34px; padding: 0 7px; border-radius: 17px; background: var(--ink); color: var(--paper); font-size: 16px; line-height: 34px; }
-[data-top] .dream-rank { width: auto; background: #f0b64c; color: #3a2000; }
-[data-top] .dream-rank::before { content: "★ "; }
-.dream-heat { height: 9px; margin-top: auto; border-radius: 5px; background: color-mix(in srgb, var(--ink) 17%, transparent); overflow: hidden; }
-.dream-heat i { display: block; width: 0; height: 100%; border-radius: 5px; background: var(--edge); transition: width .5s; }
+.dream-rank { position: absolute; z-index: 1; top: 16px; left: 16px; min-width: 32px; height: 32px; padding: 0 7px; border: 1px solid var(--edge); border-radius: 3px; color: var(--ink); font: bold 17px/30px Georgia, serif; }
+[data-top] .dream-rank { width: auto; background: #a8231c; border-color: #a8231c; color: #fdf3e6; rotate: -3deg; }
+.dream-heat { height: 5px; margin-top: auto; border-radius: 5px; background: color-mix(in srgb, var(--ink) 17%, transparent); overflow: hidden; }
+.dream-heat i { display: block; width: 0; height: 100%; border-radius: 5px; background: var(--mark); transition: width .5s; }
 .dream-list :is(p, h3) + .dream-heat { margin-top: auto; }
 .dream-list h3 + p { padding-bottom: 15px; }
 .dream-share { color: inherit; margin-top: 7px; font-size: 13px; font-weight: normal; letter-spacing: 0; text-transform: none; }
 .dream-votes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 11px; }
-.dream-votes button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; border-radius: 12px; border: 1.5px solid var(--ink); color: var(--ink); background: transparent; font-weight: bold; font-variant-numeric: tabular-nums; transition: transform .15s; }
-.dream-votes button:hover { background: color-mix(in srgb, var(--ink) 11%, transparent); }
+.dream-votes button { background: #fffdf7; align-items: center; justify-content: center; gap: 7px; min-height: 44px; border-radius: 3px; border: 1px solid color-mix(in srgb, var(--edge), #0000 35%); color: var(--title); display: flex; font-weight: bold; font-variant-numeric: tabular-nums; transition: transform .15s; }
+.dream-votes button:hover { background: #f5e8cc; }
 .dream-votes button:active { transform: scale(.94); }
-.dream-votes [aria-pressed="true"], .dream-votes [aria-pressed="true"]:hover { background: var(--ink); color: var(--paper); }
+.dream-votes [aria-pressed="true"], .dream-votes [aria-pressed="true"]:hover { background: var(--mark); border-color: var(--mark); color: #fffdf7; }
 .dream-votes svg { width: 19px; height: 19px; fill: currentColor; }
 .dream-votes [data-vote="-1"] svg { rotate: 180deg; }
 .dream-votes button:focus-visible { outline: 3px solid var(--edge); outline-offset: 2px; }
@@ -172,49 +98,60 @@ main:has(> .event-calendar[data-scene]) {
 .dream-status:empty { min-height: 0; margin: 0; }
 
 /* The page's other sections are sheets of paper in front of the scene. */
-main:has(> [data-scene]) > section[data-builder-section] { color: var(--blue); background: #fffdf6; border-radius: 24px; padding: clamp(28px, 4vw, 52px) clamp(18px, 4vw, 56px); }
+main:has(> [data-scene]) > section[data-builder-section] { color: var(--blue); background: url("/art/paper.svg"), #fffdf8; border: 1px solid #d9bd86; border-radius: 6px; padding: clamp(28px, 4vw, 52px) clamp(18px, 4vw, 56px); }
 main:has(> [data-scene]) > section[data-builder-section].wrap { margin-block: 0 clamp(36px, 5vw, 64px); }
 main:has(> [data-scene]) > .event-calendar:not(:has(.dream-events)) + section[data-builder-section].wrap { margin-top: 40px; }
 /* Signature Events, below the calendar. */
 .event-calendar[data-scene] > section[data-builder-section] { padding-block: clamp(44px, 5vw, 76px) 0; }
 .sig-list { display: grid; gap: clamp(52px, 6.5vw, 100px); }
-.sig { --a: #c2460a; --tint: #ffe6d1; display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: clamp(26px, 4.6vw, 70px); align-items: center; padding: 0; }
-.sig:nth-child(5n + 2) { --a: #8a5a00; --tint: #ffefc4; }
-.sig:nth-child(5n + 3) { --a: #6b34b8; --tint: #ece0ff; }
-.sig:nth-child(5n + 4) { --a: #c01f2b; --tint: #ffdcd8; }
-.sig:nth-child(5n) { --a: #b02563; --tint: #ffdcea; }
+.sig { --a: #a8481f; --spray: url("/art/spray-spring.webp"); display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: clamp(26px, 4.6vw, 70px); align-items: center; padding: 0; }
+.sig:nth-child(5n + 2) { --a: #865a17; --spray: url("/art/spray-autumn.webp"); }
+.sig:nth-child(5n + 3) { --a: #34655d; --spray: url("/art/spray-summer.webp"); }
+.sig:nth-child(5n + 4) { --a: #a8231c; --spray: url("/art/spray-winter.webp"); }
+.sig:nth-child(5n) { --a: #8a3550; }
 .sig:nth-child(even) .sig-pictures { order: 1; }
 .sig:not(:has(.sig-pictures)) { grid-template-columns: minmax(0, 1fr); }
-/* A big picture on a tilted sheet of the event's colour. */
+/* A big picture on a sheet of paper, with a spray of flowers behind its corner. */
 .sig-pictures { min-width: 0; }
 .sig-main { position: relative; isolation: isolate; }
-.sig-main::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: 26px; background: var(--a); rotate: -2.6deg; scale: 1.012; }
-.sig:nth-child(even) .sig-main::before { rotate: 2.6deg; }
-.sig-pictures button { display: block; width: 100%; padding: 0; overflow: hidden; cursor: zoom-in; border-radius: 22px; background: var(--tint); }
+.sig-main::before { content: ""; position: absolute; z-index: -1; top: -52px; right: -26px; width: min(290px, 60%); aspect-ratio: 260 / 110; background: var(--spray) 0 0 / 100% 100%; rotate: 8deg; }
+.sig:nth-child(even) .sig-main::before { right: auto; left: -26px; transform: scaleX(-1); rotate: -8deg; }
+.sig-pictures button { display: block; width: 100%; padding: 14px; cursor: zoom-in; border-radius: 2px; background: url("/art/paper.svg"), #fffdf7; box-shadow: 0 0 0 .5px #7d53264d, 0 1px 2px #3a240e40, 0 14px 30px -10px #3a240e59; }
+.sig-main button { rotate: -.9deg; }
+.sig:nth-child(even) .sig-main button { rotate: .9deg; }
+.sig-pictures img { outline: 1px solid #bf965080; outline-offset: 4px; }
 .sig-pictures button:focus-visible { outline: 3px solid var(--a); outline-offset: 4px; }
-.sig-main img { aspect-ratio: 4 / 3.15; transition: scale .5s; }
+.sig-main img { aspect-ratio: 4 / 3.15; }
 .sig-main img[src="/campus.jpg"] { object-position: 78% 50%; }
-@media (hover: hover) { .sig-pictures button:hover img { scale: 1.035; } }
-.sig-more { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 24px; }
-.sig-more button { border-radius: 12px; }
-.sig-more img { aspect-ratio: 1; transition: scale .5s; }
+.sig-pictures button { transition: translate .3s, box-shadow .3s; }
+@media (hover: hover) { .sig-pictures button:hover { translate: 0 -4px; box-shadow: 0 0 0 .5px #7d53264d, 0 2px 3px #3a240e40, 0 24px 38px -12px #3a240e80; } }
+.sig-more { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 24px; }
+.sig-more button { padding: 6px; }
+.sig-more img { aspect-ratio: 1; outline-offset: 2px; }
 .sig-words { position: relative; isolation: isolate; min-width: 0; }
-.sig-number { position: absolute; z-index: -1; top: -.36em; right: 0; font: bold clamp(96px, 11vw, 168px)/1 Georgia, serif; letter-spacing: -.05em; color: var(--tint); }
+.sig-words > .ev-seal { float: right; width: 58px; height: 58px; margin: 2px 4px 6px 18px; rotate: 4deg; }
 .sig small { display: block; color: var(--a); letter-spacing: 1.4px; }
 .sig h3 { margin: 10px 0 14px; font: bold clamp(32px, 3.3vw, 50px)/1.08 "Huiwen ZhengKai", Georgia, "Songti SC", serif; letter-spacing: -.02em; }
 .sig p { margin: 0; font-size: 17px; line-height: 1.65; }
 .sig ol { list-style: none; counter-reset: step; margin: 24px 0 0; padding: 0; }
 .sig li { counter-increment: step; position: relative; padding: 0 0 18px 50px; }
 .sig li:last-child { padding-bottom: 0; }
-.sig li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--a); color: #fff; font-weight: bold; }
-.sig li:not(:last-child)::after { content: ""; position: absolute; left: 16px; top: 40px; bottom: 6px; border-left: 2px dashed var(--a); opacity: .45; }
+.sig li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--a); outline: 1px solid color-mix(in srgb, var(--a), #0000 65%); outline-offset: 2px; color: var(--a); font: bold 17px/1 Georgia, serif; }
+.sig li:not(:last-child)::after { content: ""; position: absolute; left: 17px; top: 43px; bottom: 6px; border-left: 1px solid var(--a); opacity: .4; }
 .sig li strong { display: block; padding-top: 5px; font-size: 18px; line-height: 1.35; }
 .sig li span { display: block; margin-top: 4px; font-size: 15px; line-height: 1.6; color: #42526b; }
-/* A raffle ticket with a notch at each end. */
-.sig-ticket { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 16px; align-items: center; margin-top: 26px; padding: 16px 28px 16px 26px; background: var(--a); color: #fff; font-weight: bold; line-height: 1.45; border-radius: 12px;
+/* A printed raffle ticket with a notch at each end. */
+.sig-ticket { position: relative; display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 16px; align-items: center; margin-top: 26px; padding: 16px 26px; background: url("/art/paper.svg"), #f8edd3; color: #0b284f; font-weight: bold; line-height: 1.45; border-radius: 3px;
   mask: radial-gradient(circle 9px at 0 50%, transparent 97%, #000) 0 0 / 51% 100% no-repeat, radial-gradient(circle 9px at 100% 50%, transparent 97%, #000) 100% 0 / 51% 100% no-repeat; }
-.sig-ticket svg { width: 30px; }
-.sig-ticket span { padding-left: 16px; border-left: 2px dashed #ffffff80; }
+.sig-ticket::after { content: ""; position: absolute; inset: 5px 14px; border: 1px solid #c9a560; border-radius: 2px; pointer-events: none; }
+.sig-ticket svg { width: 26px; color: #a8231c; }
+.sig-ticket span { padding-left: 16px; border-left: 1.5px dashed #c9a560; }
+.event-calendar[data-scene] .label { color: #a8231c; }
+.event-calendar[data-scene] .label::before { background: #bf9650; }
+dialog.planner-dialog { background: url("/art/paper.svg"), #fffdf8; border: 1px solid #bf9650; border-radius: 6px; }
+dialog.planner-dialog .event-save { background: #a8231c; border-radius: 3px; }
+dialog.planner-dialog .event-save:hover { background: #8c1d18; }
+dialog.planner-dialog .event-map { color: #a8231c; }
 @media (max-width: 860px) {
   .sig { grid-template-columns: minmax(0, 1fr); gap: 34px; }
   .sig:nth-child(even) .sig-pictures { order: 0; }
@@ -226,10 +163,10 @@ main:has(> [data-scene]) > .event-calendar:not(:has(.dream-events)) + section[da
 @media (max-width: 1080px) { .dream-list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 760px) {
   .dream-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; }
-  .dream-list li { --s: 1.3; padding: 22px 13px 15px; }
-  .dream-art { height: 92px; margin-bottom: 8px; }
-  .dream-art .ev-icon { width: 80px; height: 80px; }
-  .dream-art img { width: 92px; height: 92px; }
+  .dream-list li { padding: 22px 13px 15px; }
+  .dream-art { height: 104px; margin-bottom: 8px; }
+  .dream-art .dream-drawing { width: 108px; height: 108px; }
+  .dream-art img:not(.dream-drawing) { width: 92px; height: 92px; }
   .dream-rank { top: 12px; left: 12px; min-width: 28px; height: 28px; line-height: 28px; font-size: 14px; }
   .dream-list h3 { font-size: 17px; }
   .dream-list p { font-size: 13px; }
