@@ -7,9 +7,10 @@ const wrap = (value, size) => ((value % size) + size) % size;
 const pace = -26, firstCords = 9, hangAhead = 500, takeDownAfter = 1200;
 
 // How the pictures hang, over and over: the heights of the one or two prints on a cord, its length and the tilt.
+// All of them end above the hats of the gators rowing below.
 const cords = [
-  { sizes: [1], drop: 14, tilt: -1.8 }, { sizes: [.52, .5], drop: 8, tilt: 1.3 }, { sizes: [.8], drop: 40, tilt: 2.2 },
-  { sizes: [.94], drop: 20, tilt: -1.1 }, { sizes: [.47, .56], drop: 12, tilt: -1.6 }, { sizes: [.74], drop: 52, tilt: 1.5 },
+  { sizes: [.88], drop: 14, tilt: -1.8 }, { sizes: [.42, .39], drop: 6, tilt: 1.3 }, { sizes: [.76], drop: 38, tilt: 2.2 },
+  { sizes: [.85], drop: 20, tilt: -1.1 }, { sizes: [.38, .42], drop: 9, tilt: -1.6 }, { sizes: [.7], drop: 50, tilt: 1.5 },
 ];
 const printsPerRound = cords.reduce((sum, { sizes }) => sum + sizes.length, 0);
 const mats = ["#fffdf8", "#fdeae4", "#e8f2ec", "#fff3d6"];
@@ -65,7 +66,7 @@ const rower = `<path d="M-60 22h34M-14 27h62M40 21h36" stroke="#8fc3c8" stroke-w
   <path d="M-64 2Q-44 11 0 11T72-2Q62 20 38 23H-30Q-52 20-64 2Z" fill="#9a5a34"/><path d="M-64 2Q-44 11 0 11T72-2L70 3Q44 15 0 15T-61 7Z" fill="#c98a55"/><path d="M-51 15Q-20 20 4 20T58 13" fill="none" stroke="#7a4225" stroke-width="1.3"/>
   <path d="M12-20 34 29" stroke="#7a4a2a" stroke-width="3" stroke-linecap="round"/><path d="M29 17l5-2 8 16q-1 5-6 3Z" fill="#b97a45"/>
   <path d="M-4-8Q2 6 17-5" fill="none" stroke="#5aa854" stroke-width="7" stroke-linecap="round"/><circle cx="18" cy="-6" r="4.3" fill="#5aa854"/><path d="M-9-10Q-4-13 2-10L1-3Q-5-3-8-5Z" fill="#f2762e"/>`;
-const boats = `<symbol id="board-boats" viewBox="0 0 ${landSpan} 300">${[[640, 1], [1420, -1]].map(([x, way]) => `<g transform="translate(${x} 262) scale(${way} 1)">${rower}</g>`).join("")}</symbol>`;
+const boats = `<symbol id="board-boats" viewBox="0 0 ${landSpan} 300">${[[640, 1], [1420, -1]].map(([x, way]) => `<g transform="translate(${x} 270) scale(${way * .86} .86)">${rower}</g>`).join("")}</symbol>`;
 const crane = `<svg viewBox="0 0 110 64"><path d="M70 39 104 34M70 41l32-1" stroke="#3a3f4a" stroke-width="1.6" stroke-linecap="round"/><g class="crane-wing"><path d="M44 33Q48 14 74 4 72 22 60 35Z" fill="#dfe9ee"/><path d="M74 4Q66 7 61 11q4 5 4 16 8-9 9-23Z" fill="#21395f"/></g>
   <path d="M34 33Q46 26 62 33L82 37 64 43Q46 47 34 38Z" fill="#fff"/><path d="M36 38Q28 40 21 34T9 27" fill="none" stroke="#fff" stroke-width="4.4" stroke-linecap="round"/><path d="M27 37.5Q22 35.5 19 32T11 27.5" fill="none" stroke="#21395f" stroke-width="3" stroke-linecap="round"/><circle cx="9" cy="27" r="3.4" fill="#fff"/><path d="M7 26-2 28l9 1.5Z" fill="#c9963c"/><path d="M6.5 24.8q2.5-2.200 5 0-2.5 1.5-5 0Z" fill="#d3301c"/><circle cx="8" cy="27" r=".8" fill="#21395f"/>
   <g class="crane-wing"><path d="M40 35Q34 14 48 0 62 14 62 36 50 42 40 35Z" fill="#fff" stroke="#cfdbe1" stroke-width=".8"/><path d="M48 0Q42 6 40 13l5-2 3 5 4-4 4 4Q53 5 48 0Z" fill="#21395f"/></g></svg>`;
