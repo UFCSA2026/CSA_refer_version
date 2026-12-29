@@ -120,7 +120,7 @@ const calendarEvent = (value) => fields(value, {
 const calendar = (value) => fields(value, {
   hidden: bool, items: (items) => arrayOf(items, 60, calendarEvent),
 }, {
-  calendarTitle: pair, upcomingTitle: pair, galleryTitle: pair, upcomingEmpty: pair, galleryEmpty: pair,
+  calendarTitle: pair, upcomingTitle: pair, galleryTitle: pair, lanternTitle: pair, upcomingEmpty: pair, galleryEmpty: pair,
   showUpcoming: bool, showGallery: bool, autoplay: bool, compact: bool, seconds: validInterval,
   gallery: (list) => Array.isArray(list) && list.length <= galleryLimit && list.every(uuid) && new Set(list).size === list.length,
 });

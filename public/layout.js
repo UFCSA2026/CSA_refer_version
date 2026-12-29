@@ -200,6 +200,15 @@ export function contactLink(value = "") {
   if (/^\+?[\d\s().-]{7,}$/.test(text)) return "tel:" + text.replace(/[^\d+]/g, "");
   return "";
 }
+// The website doesn't link to GatorConnect. Sites saved with such links lose them when they load.
+export function gatorConnect(value) {
+  if (typeof value !== "string" || !/gatorconnect/i.test(value)) return false;
+  try { return /(^|\.)gatorconnect\./i.test(new URL(value.trim()).hostname); } catch { return false; }
+}
+export function withoutGatorConnect(data) {
+  if (!/gatorconnect/i.test(JSON.stringify(data))) return data;
+  return JSON.parse(JSON.stringify(data), (_, value) => gatorConnect(value) ? "" : value);
+}
 export const mapLink = (address) => "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(address.trim());
 // Sites saved before the single list kept two lists, platinum and more.
 export function partnerList(sponsors) {

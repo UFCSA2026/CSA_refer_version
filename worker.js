@@ -10,7 +10,7 @@ import { logActivity } from "./editor-activity.js";
 import { DurableObject } from "cloudflare:workers";
 import model from "./public/content.json";
 import { problemAt, valid } from "./public/schema.js";
-import { mediaId, mediaSizeLimit, videoSizeLimit, siteSizeLimit } from "./public/layout.js";
+import { mediaId, mediaSizeLimit, videoSizeLimit, siteSizeLimit, withoutGatorConnect } from "./public/layout.js";
 import {
   accountRequest,
   checkSession,
@@ -162,6 +162,7 @@ export class SiteEditor extends DurableObject {
       if (site.data.instagram === legacyInstagram) site.data.instagram = model.instagram;
       if (site.data.directory.gallery?.link === legacyInstagram)
         site.data.directory.gallery.link = site.data.instagram;
+      site.data = withoutGatorConnect(site.data);
       if (new URL(request.url).searchParams.has("event-media")) return reply(await withEventMedia(db, site));
       const etag = `W/"site-${site.version}"`;
       const response = request.headers.get("If-None-Match") === etag

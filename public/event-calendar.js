@@ -2,6 +2,7 @@ export const calendarDefaults = {
   calendarTitle: ["UFCSA Calendar", "学联日历"],
   upcomingTitle: ["Upcoming Events", "近期活动"],
   galleryTitle: ["Gallery", "活动相册"],
+  lanternTitle: ["Under the Lanterns", "灯下时光"],
   upcomingEmpty: ["Check back soon for new events.", "暂无近期活动，敬请期待。"],
   galleryEmpty: ["Event photos will appear here.", "暂无活动照片。"],
   showUpcoming: true, showGallery: true, autoplay: true, compact: true, seconds: 5,
@@ -11,7 +12,6 @@ export const validInterval = value => Number.isInteger(value) && value >= 2 && v
 
 export const newEventTitle = ["New event", "新活动"];
 export const orientationPoster = "/orientation-2026.jpg";
-export const csaEventsUrl = "https://gatorconnect.ufl.edu/organization/csa/events";
 
 // A draft keeps its original position in the editor. Public views skip untouched titles.
 export function namedEvent(item) {
@@ -30,7 +30,7 @@ export function defaultCalendar() {
         start: "18:30", end: "22:30",
         details: ["Reitz Union, Room 2335", "Reitz Union 2335 室"],
         body: ["Play board games and meet other Gators on Friday night.", "周五晚上来和大家玩桌游，认识几个新朋友。"],
-        link: "https://gatorconnect.ufl.edu/event/12854634",
+        link: "",
         photos: [{ image: "/board-games.svg", alt: ["", ""], caption: ["", ""] }],
       },
       {
@@ -39,7 +39,7 @@ export function defaultCalendar() {
         start: "18:00", end: "23:00",
         details: ["Reitz Union, Rooms 2335 & 2340", "Reitz Union 2335 和 2340 室"],
         body: ["The fall game night brought students together over board games and cards.", "秋季桌游夜，大家围坐在一起玩桌游、打牌。"],
-        link: "https://gatorconnect.ufl.edu/event/12781792",
+        link: "",
         photos: [{ image: "/board-games.svg", alt: ["", ""], caption: ["", ""] }],
       },
       {
@@ -48,7 +48,7 @@ export function defaultCalendar() {
         start: "17:00", end: "20:00",
         details: ["Reitz Union, Room G315", "Reitz Union G315 室"],
         body: ["CSA’s Chinese a cappella group held auditions for new singers.", "学生会的中文无伴奏合唱团举行了新成员试音。"],
-        link: "https://gatorconnect.ufl.edu/event/12764082",
+        link: "",
         photos: [{ image: "/a-cappella.svg", alt: ["", ""], caption: ["", ""] }],
       },
       {
@@ -57,7 +57,7 @@ export function defaultCalendar() {
         start: "16:00", end: "19:00",
         details: ["Reitz Union, Rion Ballroom", "Reitz Union · Rion Ballroom"],
         body: ["The club fair featured a stamp raffle and performances by student dance and music groups.", "迎新会上有社团摊位、集章抽奖，还有学生舞团、乐队和民乐社的演出。"],
-        link: "https://gatorconnect.ufl.edu/event/12659789",
+        link: "",
         photos: [{
           image: orientationPoster,
           alt: ["UFCSA welcome poster with a Gator in an orange UF hoodie beside Century Tower", "迎新会海报上，穿橙色 UF 卫衣的小鳄鱼站在世纪塔旁"],

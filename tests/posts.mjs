@@ -36,6 +36,7 @@ for (const kept of ["display: flex", "flex-flow: row nowrap", 'background-image:
   'fill="url(#g1)"', 'src="https://v.qq.com/', "sandbox=", 'target="_blank"'])
   assert.ok(html.toLowerCase().includes(kept.toLowerCase()), "kept " + kept);
 assert.ok(!/<animate/i.test(html), "SVG animation removed");
+assert.ok(html.includes("https://example.org/signup") && html.includes("报名 Register") && !/gatorconnect/i.test(html), "GatorConnect link removed, its words kept");
 assert.ok(!/data-src|data-ratio|<!--/.test(html), "lazy-load attributes and comments removed");
 assert.equal(created.external.length, 2, "external Xiumi background and WeChat image flagged");
 await request("/api/posts/" + slug, null, null, 404);

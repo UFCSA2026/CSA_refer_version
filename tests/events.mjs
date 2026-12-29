@@ -5,7 +5,8 @@ import { readFileSync } from "node:fs";
 import { calendarHtml } from "../public/calendar-view.js";
 import { monthHtml } from "../public/event-planner.js";
 import { defaultCalendar, groupEvents, namedEvent, orientationPoster, validDay } from "../public/event-calendar.js";
-import { contactLink, layoutFor, mapLink, mediaReferences, newItem, newPartner, newSponsors, partnerBackground, partnerList, upgradeSponsors } from "../public/layout.js";
+import { linkUrl } from "../public/post-policy.js";
+import { contactLink, gatorConnect, layoutFor, mapLink, mediaReferences, newItem, newPartner, newSponsors, partnerBackground, partnerList, upgradeSponsors, withoutGatorConnect } from "../public/layout.js";
 import { partnerProblem, problemAt, valid } from "../public/schema.js";
 import { describeProblem } from "../public/schema-message.js";
 import { pageResponse, publicPage } from "../site-search.js";
@@ -121,6 +122,17 @@ for (const lang of ["en", "zh"]) {
       { ...entry, body: ["Private body", "活动介绍"], photos: [...entry.photos, { ...photo, image: "/2.jpg" }] },
       { ...entry, photos: [] },
     ] }, lang, {}, afterStart, home);
+    if (!home) {
+      // The Events page hangs the posters and photos under lanterns instead of the wheel.
+      assert.doesNotMatch(view, /event-gallery|event-album/);
+      const walk = view.split('class="lantern-walk"')[1];
+      assert.equal((walk.match(/class="lantern-stop"/g) || []).length, 2);
+      assert.equal((walk.match(/class="lantern-print"/g) || []).length, 4);
+      assert(walk.includes("/1.jpg") && walk.includes("/2.jpg") && walk.includes(lang === "zh" ? "灯下时光" : "Under the Lanterns"));
+      assert.match(walk, /1\.29<\/text>/);
+      assert.doesNotMatch(walk, /Private body|活动介绍|"cards" <3/);
+      continue;
+    }
     const gallery = view.split('class="event-gallery"')[1].split("</section>")[0];
     const slideshow = gallery.split('class="event-album-photos"')[1].split('</div>')[0];
     assert.equal((slideshow.match(/<img /g) || []).length, 2);
@@ -158,7 +170,8 @@ assert.equal((en.match(/<time datetime=/g) || []).length, 1);
 assert(en.includes(orientationPoster));
 assert.match(en, /Board Game Night/);
 assert.doesNotMatch(en, /New event|2345678/);
-assert.match(await markup("/zh/events"), /活动相册/);
+assert.match(await markup("/zh/events"), /灯下时光/);
+assert.match(await markup("/zh"), /活动相册/);
 const home = await markup("/en");
 const launch = newSponsors();
 assert(valid({ ...seed, sponsors: launch }));
@@ -185,23 +198,25 @@ assert.doesNotMatch(await markup("/en/sponsor"), /data-partner=|Annual Partners/
 delete data.sponsors;
 assert.match(home, /data-compact/);
 const settings = {
-  calendarTitle: ["Dates", "活动日历"], upcomingTitle: ["Next on campus", "校园预告"], galleryTitle: ["Recaps", "活动回顾"],
+  calendarTitle: ["Dates", "活动日历"], upcomingTitle: ["Next on campus", "校园预告"], galleryTitle: ["Recaps", "活动回顾"], lanternTitle: ["Good nights", "美好夜晚"],
   upcomingEmpty: ["Coming soon", "敬请期待"], galleryEmpty: ["No photos yet", "暂无照片"],
   compact: false, seconds: 8, autoplay: false, showGallery: true, showUpcoming: true,
 };
 Object.assign(saved, settings);
 saved.items[0].linkLabel = ["Details here", "查看详情"];
+saved.items[0].link = "https://example.org/event";
 assert(valid(data));
 for (const path of ["/en", "/en/events", "/zh", "/zh/events"]) {
   const view = await markup(path);
   const zh = path.startsWith("/zh");
-  assert(view.includes(settings.upcomingTitle[+zh]) && view.includes(settings.galleryTitle[+zh]));
+  assert(view.includes(settings.upcomingTitle[+zh]) && view.includes(settings[path.endsWith("events") ? "lanternTitle" : "galleryTitle"][+zh]));
   assert(view.includes(saved.items[0].linkLabel[+zh]));
   assert.doesNotMatch(view, /data-compact/);
 }
 saved.items[0].hidden = true;
 saved.showGallery = false;
-assert.doesNotMatch(await markup("/en"), /event-gallery|12854634/);
+assert.doesNotMatch(await markup("/en"), /event-gallery/);
+assert.doesNotMatch(await markup("/en/events"), /lantern-walk/);
 for (const invalid of [0, 1, 5.5, 61, "5"]) {
   saved.seconds = invalid;
   assert(!valid(data));
@@ -300,6 +315,29 @@ data.layout.home.find((item) => item.id === "events").hidden = true;
 const calendarOnly = await markup("/en/events");
 assert.match(calendarOnly, /Board Game Night/);
 assert(!calendarOnly.includes(seed.events[0].title[0]));
+// No page links to GatorConnect, even when a saved site still holds such links.
+assert.doesNotMatch(JSON.stringify(defaultCalendar()), /gatorconnect/i);
+for (const url of ["https://gatorconnect.ufl.edu/event/1", "https://www.GatorConnect.ufl.edu", " http://gatorconnect.ufl.edu "]) assert(gatorConnect(url));
+for (const url of ["", "GatorConnect", "https://ufl.edu/gatorconnect", "https://notgatorconnect.org", null]) assert(!gatorConnect(url));
+{
+  const old = structuredClone(seed), link = "https://gatorconnect.ufl.edu/organization/csa";
+  const oldCalendar = layoutFor(old);
+  old.layout = oldCalendar;
+  calendarOf(old).items.forEach(item => { item.link = link; });
+  old.events.forEach(item => { item.link = link; });
+  old.cards = { heroButtons: [{ title: ["Events", "活动"], link }] };
+  assert(valid(old));
+  const clean = withoutGatorConnect(old);
+  assert(valid(clean));
+  assert.equal(withoutGatorConnect(clean), clean);
+  assert(JSON.stringify(old).includes(link));
+  assert(!JSON.stringify(clean).includes("gatorconnect"));
+  for (const page of [undefined, ...old.layout.pages]) for (const lang of ["en", "zh"]) {
+    const view = siteMarkup(old, { lang, page });
+    assert.doesNotMatch(view.header + view.main + view.footer, /gatorconnect/i);
+  }
+  assert.equal(linkUrl(link), null);
+}
 console.log("Event calendar, Gainesville dates, gallery data and bilingual rendering passed.");
 
 assert.match(home, /event-album-empty/);

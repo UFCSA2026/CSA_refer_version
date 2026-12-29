@@ -1,5 +1,5 @@
 import { schedule, ufLocalMinute, ufTimeZone, validDay, validTime } from "./event-calendar.js";
-import { mapLink } from "./layout.js";
+import { gatorConnect, mapLink } from "./layout.js";
 
 const reitzAddress = "655 Reitz Union Dr, Gainesville, FL 32611";
 const reitz = /\bReitz(?:\s+Union\b|(?=\s*(?:$|[,·#\d]|room\b)))/i;
@@ -14,7 +14,7 @@ export function eventMap(details) {
 }
 
 export function eventLink(value) {
-  if (!/^https:\/\/[^\s\\]+$/i.test(value)) return "";
+  if (!/^https:\/\/[^\s\\]+$/i.test(value) || gatorConnect(value)) return "";
   try {
     const url = new URL(value);
     return url.username || url.password ? "" : url.href;

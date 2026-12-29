@@ -1469,7 +1469,8 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       node("h4", "builder-calendar-subhead", "All events"),
       poolList,
       texts(
-        bilingual(calendar, "galleryTitle", "Gallery heading", false, calendarDefaults.galleryTitle),
+        bilingual(calendar, "galleryTitle", "Gallery heading (Home)", false, calendarDefaults.galleryTitle),
+        bilingual(calendar, "lanternTitle", "Pictures heading (Events page)", false, calendarDefaults.lanternTitle),
         bilingual(calendar, "galleryEmpty", "Empty gallery message", false, calendarDefaults.galleryEmpty),
       ),
     );
