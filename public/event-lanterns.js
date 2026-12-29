@@ -278,7 +278,7 @@ export function bindLanterns(root, open) {
   size.observe(track);
   size.observe(line);
   // Lanterns only move while they are on the screen.
-  const sight = new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; walk.classList.toggle("is-lit", seen); wake(); });
+  const sight = new IntersectionObserver((entries) => { seen = entries.at(-1).isIntersecting; walk.classList.toggle("is-lit", seen); wake(); });
   sight.observe(walk);
   document.addEventListener("visibilitychange", wake, options);
   tie();

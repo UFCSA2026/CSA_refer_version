@@ -119,8 +119,17 @@ export function bindBoardWall(root, photos, lang, open) {
   let hover = false, seen = true, frame = 0, last = 0, width = 0, gap = 0, span = 1, landWidth = 1;
   const row = [...strip.children].map((node) => ({ node, width: 0 })), cordOf = new Map(row.map((item) => [item.node, item]));
 
+  // On the way to another page everything measures 0, and no number of cords would fill the wall.
+  function gone() {
+    if (section.isConnected) return false;
+    sizes.disconnect();
+    fits.disconnect();
+    sight.disconnect();
+    return true;
+  }
   // A print takes the shape of its picture when that loads. What is in view stays where it is.
   const sizes = new ResizeObserver((entries) => {
+    if (gone()) return;
     for (const { target } of entries) {
       const item = cordOf.get(target);
       if (!item || item.width === target.offsetWidth) continue;
@@ -159,6 +168,7 @@ export function bindBoardWall(root, photos, lang, open) {
     cordOf.delete(node);
   }
   function place() {
+    if (!width) return;
     let end = row.reduce((sum, item) => sum + item.width + gap, x);
     while (x > -hangAhead) hang(true);
     while (end < width + hangAhead) end += hang(false);
@@ -189,7 +199,7 @@ export function bindBoardWall(root, photos, lang, open) {
 
   function run(now) {
     frame = 0;
-    if (!section.isConnected) return sizes.disconnect();
+    if (gone()) return;
     const time = Math.min(60, now - last) / 1000;
     last = now;
     // After an arrow key, the pictures slow down to their own pace.
@@ -235,13 +245,15 @@ export function bindBoardWall(root, photos, lang, open) {
     span = branches.firstElementChild.getBoundingClientRect().width || 1;
     landWidth = lands[0].firstElementChild.getBoundingClientRect().width || 1;
   };
+  const fits = new ResizeObserver(() => { if (!gone()) { measure(); place(); } });
+  const sight = new IntersectionObserver((entries) => { seen = entries.at(-1).isIntersecting; section.classList.toggle("is-seen", seen); wake(); });
   measure();
   for (const { node } of row) { shape(node); sizes.observe(node); }
   for (const item of row) item.width = item.node.offsetWidth;
   place();
   settled = true;
-  new ResizeObserver(() => { measure(); place(); }).observe(view);
-  new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; section.classList.toggle("is-seen", seen); wake(); }).observe(section);
+  fits.observe(view);
+  sight.observe(section);
   document.addEventListener("visibilitychange", function check() { if (section.isConnected) wake(); else document.removeEventListener("visibilitychange", check); });
   wake();
 }
