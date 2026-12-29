@@ -31,20 +31,22 @@ export function slideBoard(root, open) {
 export function boardHtml(cards, { title, hint, tap, close, photo, tr, esc, item, linkTag, directory, still }) {
   const open = still || opened, half = Math.ceil(cards.length / 2);
   let i = 0;
-  const button = (card) => {
-    const at = i++, attrs = `class="board-button" style="--c:${at % 7}" ${item("resourceBoard", at)}`;
-    const inner = `<i>${cardIcon(card.icon)}</i><span>${tr(card.title)}</span>`;
+  // The rows curve around the logo: --bow is how far one reaches toward it, from 0 in the middle to 1 at the ends.
+  const button = (card, row, list) => {
+    const at = i++, bow = list.length > 1 ? Math.abs(row * 2 / (list.length - 1) - 1) * (list.length - 1) / Math.max(half - 1, 1) : 0;
+    const attrs = `class="board-button" style="--n:${at};--bow:${(bow * bow).toFixed(2)}" ${item("resourceBoard", at)}`, about = tr(card.body);
+    const inner = `<i>${cardIcon(card.icon)}</i><span>${tr(card.title)}</span>${about ? `<small aria-hidden="true">${about}</small>` : ""}`;
     return card.link ? linkTag(card.link, card.title, attrs, inner)
       : `<button type="button" ${attrs} aria-haspopup="dialog" id="${esc(card.id)}" data-resource="${at}" data-old="${esc(oldNames(card.id, directory).join(" "))}">${inner}</button>`;
   };
   const side = (name, list) => `<div class="board-side is-${name}">${list.map(button).join("")}</div>`;
   // Each panel shows its own part of the picture.
   const panel = (name) => `<div class="board-panel is-${name}"><div class="board-picture" data-builder-page>${photo}<div class="board-art"></div><p class="board-title">${title}</p><img class="board-logo" src="/art/board-logo.webp" alt=""></div></div>`;
-  return `<section class="chalk-board${photo && " has-photo"}${open ? " is-open" : ""}${still ? " is-still" : ""}${cards.length % 2 ? " is-odd" : ""}" data-builder-section="campus">${chalkFilter}<h1 class="board-heading">${title}</h1>
+  return `<section class="chalk-board${photo && " has-photo"}${open ? " is-open" : ""}${still ? " is-still" : ""}" data-builder-section="campus">${chalkFilter}<h1 class="board-heading">${title}</h1>
     <div class="board-frame">
       <div class="board-screen"${open ? "" : " inert"}><div class="board-display">
-        <div class="board-bar"><p data-builder-item="campus-texts">${hint}</p><button type="button" class="board-close" data-board="close">${close}</button></div>
-        <div class="board-plan">${side("left", cards.slice(0, half))}<img class="board-emblem" src="/csa.svg" alt="UFCSA">${side("right", cards.slice(half))}</div></div></div>
+        <div class="board-bar"><p data-builder-item="campus-texts">${hint}</p><button type="button" class="board-close" data-board="close">${close}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h6m-3-3 3 3-3 3M21 12h-6m3-3-3 3 3 3"/></svg></button></div>
+        <div class="board-plan" style="--rows:${half}">${side("left", cards.slice(0, half))}<div class="board-emblem"><img src="/csa.svg" alt="UFCSA"></div>${side("right", cards.slice(half))}</div></div></div>
       <div class="board-panels" aria-hidden="true">${["one", "four", "two", "three"].map(panel).join("")}</div>
       <button type="button" class="board-opener" data-board="open" aria-expanded="${open}"${open ? " inert" : ""}><span>${tap}</span></button>
     </div>
@@ -57,8 +59,7 @@ export function openResource(root, card, { tr, photo, linkTag, close }) {
   dialog.className = "board-window";
   dialog.setAttribute("aria-labelledby", "board-window-title");
   const text = tr(card.body);
-  dialog.innerHTML = `<div><button type="button" class="board-window-close" aria-label="${close}" autofocus>×</button>
-    <h2 id="board-window-title">${cardIcon(card.icon)}${tr(card.title)}</h2>${text ? `<p>${text}</p>` : ""}${photo(card)}
+  dialog.innerHTML = `<header><i>${cardIcon(card.icon)}</i><h2 id="board-window-title">${tr(card.title)}</h2><button type="button" class="board-window-close" aria-label="${close}" autofocus>×</button></header><div>${text ? `<p>${text}</p>` : ""}${photo(card)}
     ${card.links?.length ? `<div class="board-links">${card.links.map((link) => linkTag(link.link, card.title, "", `<span>${tr(link.title)}</span><span aria-hidden="true">→</span>`)).join("")}</div>` : ""}</div>`;
   dialog.onclick = (event) => {
     // A link to another pop-up is opened by the page (showSite).
