@@ -1,16 +1,30 @@
 export const calendarDefaults = {
+  calendarTitle: ["UFCSA Calendar", "学联日历"],
   upcomingTitle: ["Upcoming Events", "近期活动"],
   galleryTitle: ["Gallery", "活动相册"],
+  lanternTitle: ["Under the Lanterns", "灯下时光"],
   upcomingEmpty: ["Check back soon for new events.", "暂无近期活动，敬请期待。"],
+  dreamTitle: ["Dream Events", "梦想活动"],
+  dreamIntro: ["What should UFCSA host next? Vote the ideas up or down.", "学联下一场办什么？给你想要的活动投票吧。"],
+  // Ideas to vote on until the board saves its own list.
+  dreams: [
+    { key: "springs-float", title: ["Springs float day", "泉水漂流日"], body: ["Tubes, snacks and a slow ride down the river.", "带上泳圈和零食，一起去泉水里漂流。"], style: "outdoor" },
+    { key: "hotpot-night", title: ["All-you-can-eat hotpot night", "火锅畅吃夜"], body: ["Spicy, mushroom or tomato broth, one long table.", "麻辣、菌菇、番茄锅底，一张长桌坐到底。"], style: "hotpot" },
+    { key: "campus-ktv", title: ["Campus KTV showdown", "校园 K 歌大赛"], body: ["Bring your go-to song. The crowd picks the winner.", "带上你的必点曲目，由全场观众选出冠军。"], style: "music" },
+    { key: "night-market", title: ["Gator night market", "鳄鱼夜市"], body: ["Skewers, boba, ring toss and student stalls.", "烤串、奶茶、套圈，还有同学们自己的摊位。"], style: "market" },
+    { key: "murder-mystery", title: ["Murder mystery night", "剧本杀之夜"], body: ["Dress up, take a role and find out who did it.", "换装入戏，找出真凶。"], style: "boardgame" },
+    { key: "lawn-movie", title: ["Movie on the lawn", "草坪电影夜"], body: ["Blankets, popcorn and a Chinese classic.", "毯子、爆米花，再放一部华语经典。"], style: "movie" },
+    { key: "hanfu-day", title: ["Hanfu photo day", "汉服拍照日"], body: ["Borrow an outfit and take portraits around campus.", "现场借汉服，在校园里拍一组写真。"], style: "culture" },
+    { key: "hoops-cup", title: ["UFCSA basketball cup", "学联篮球赛"], body: ["Three-on-three, any level, one very small trophy.", "三对三，水平不限，奖杯很小。"], style: "sports" },
+  ],
   galleryEmpty: ["Event photos will appear here.", "暂无活动照片。"],
-  showUpcoming: true, showGallery: true, autoplay: true, compact: true, seconds: 5,
+  showUpcoming: true, showGallery: true, showDreams: true, autoplay: true, compact: true, seconds: 5,
 };
 
 export const validInterval = value => Number.isInteger(value) && value >= 2 && value <= 60;
 
 export const newEventTitle = ["New event", "新活动"];
 export const orientationPoster = "/orientation-2026.jpg";
-export const csaEventsUrl = "https://gatorconnect.ufl.edu/organization/csa/events";
 
 // A draft keeps its original position in the editor. Public views skip untouched titles.
 export function namedEvent(item) {
@@ -29,7 +43,7 @@ export function defaultCalendar() {
         start: "18:30", end: "22:30",
         details: ["Reitz Union, Room 2335", "Reitz Union 2335 室"],
         body: ["Play board games and meet other Gators on Friday night.", "周五晚上来和大家玩桌游，认识几个新朋友。"],
-        link: "https://gatorconnect.ufl.edu/event/12854634",
+        link: "",
         photos: [{ image: "/board-games.svg", alt: ["", ""], caption: ["", ""] }],
       },
       {
@@ -38,7 +52,7 @@ export function defaultCalendar() {
         start: "18:00", end: "23:00",
         details: ["Reitz Union, Rooms 2335 & 2340", "Reitz Union 2335 和 2340 室"],
         body: ["The fall game night brought students together over board games and cards.", "秋季桌游夜，大家围坐在一起玩桌游、打牌。"],
-        link: "https://gatorconnect.ufl.edu/event/12781792",
+        link: "",
         photos: [{ image: "/board-games.svg", alt: ["", ""], caption: ["", ""] }],
       },
       {
@@ -47,7 +61,7 @@ export function defaultCalendar() {
         start: "17:00", end: "20:00",
         details: ["Reitz Union, Room G315", "Reitz Union G315 室"],
         body: ["CSA’s Chinese a cappella group held auditions for new singers.", "学生会的中文无伴奏合唱团举行了新成员试音。"],
-        link: "https://gatorconnect.ufl.edu/event/12764082",
+        link: "",
         photos: [{ image: "/a-cappella.svg", alt: ["", ""], caption: ["", ""] }],
       },
       {
@@ -56,7 +70,7 @@ export function defaultCalendar() {
         start: "16:00", end: "19:00",
         details: ["Reitz Union, Rion Ballroom", "Reitz Union · Rion Ballroom"],
         body: ["The club fair featured a stamp raffle and performances by student dance and music groups.", "迎新会上有社团摊位、集章抽奖，还有学生舞团、乐队和民乐社的演出。"],
-        link: "https://gatorconnect.ufl.edu/event/12659789",
+        link: "",
         photos: [{
           image: orientationPoster,
           alt: ["UFCSA welcome poster with a Gator in an orange UF hoodie beside Century Tower", "迎新会海报上，穿橙色 UF 卫衣的小鳄鱼站在世纪塔旁"],
@@ -113,6 +127,7 @@ export function ufLocalMinute(instant) {
 
 // The gallery holds up to this many events; the wheel always has this many segments.
 export const galleryLimit = 10;
+export const dreamLimit = 24;
 // A stable id for an event, used by the gallery list.
 export const eventRef = (item) => item.eventKey || item.mediaFolder || "";
 

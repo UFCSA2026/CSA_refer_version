@@ -3,6 +3,7 @@ import { localizedPost } from "./public/post-language.js";
 import { forum, forumFile, forumPhoto, prepareForum } from "./forum.js";
 import { forumImageLimit, forumVideoLimit } from "./public/forum-fields.js";
 import { hub, prepareHub } from "./hub.js";
+import { dreams, prepareDreams } from "./dreams.js";
 import { posts, preparePosts } from "./posts.js";
 import { postRequestLimit } from "./public/post-policy.js";
 import { queueSync, initializeSync, runSync, syncStatus } from "./editor-sync.js";
@@ -10,7 +11,7 @@ import { logActivity } from "./editor-activity.js";
 import { DurableObject } from "cloudflare:workers";
 import model from "./public/content.json";
 import { problemAt, valid } from "./public/schema.js";
-import { mediaId, mediaSizeLimit, videoSizeLimit, siteSizeLimit } from "./public/layout.js";
+import { mediaId, mediaSizeLimit, videoSizeLimit, siteSizeLimit, withoutGatorConnect } from "./public/layout.js";
 import {
   accountRequest,
   checkSession,
@@ -118,6 +119,16 @@ export class SiteEditor extends DurableObject {
         return this.hubReady;
       });
     }
+    if (path === "/api/dreams") {
+      const site = (await db.get("site")) ?? { data: model };
+      return dreams(request, db, this.env.DB, site.data, () => {
+        this.dreamsReady ??= prepareDreams(this.env.DB).catch((error) => {
+          this.dreamsReady = null;
+          throw error;
+        });
+        return this.dreamsReady;
+      });
+    }
     if (path === "/api/posts" || path.startsWith("/api/posts/")) {
       return posts(request, db, this.env.DB, () => {
         this.postsReady ??= preparePosts(this.env.DB).catch((error) => {
@@ -162,6 +173,7 @@ export class SiteEditor extends DurableObject {
       if (site.data.instagram === legacyInstagram) site.data.instagram = model.instagram;
       if (site.data.directory.gallery?.link === legacyInstagram)
         site.data.directory.gallery.link = site.data.instagram;
+      site.data = withoutGatorConnect(site.data);
       if (new URL(request.url).searchParams.has("event-media")) return reply(await withEventMedia(db, site));
       const etag = `W/"site-${site.version}"`;
       const response = request.headers.get("If-None-Match") === etag
@@ -379,14 +391,14 @@ export default {
     }
     if (
       request.method === "POST" &&
-      (isAuthRoute(pathname) || ["/api/password", "/api/management", "/api/accounts", "/api/board", "/api/me", "/api/forum", "/api/hub", "/api/partner-message"].includes(pathname))
+      (isAuthRoute(pathname) || ["/api/password", "/api/management", "/api/accounts", "/api/board", "/api/me", "/api/forum", "/api/hub", "/api/dreams", "/api/partner-message"].includes(pathname))
     ) {
       if (request.headers.get("content-type")?.split(";")[0].trim() !== "application/json")
         return reply(null, 415);
       const ip = request.headers.get("CF-Connecting-IP") || "local";
       const { success } = await env.AUTH_LIMIT.limit({
         // A whole event may vote from one campus address, so the hub counts each account there by itself.
-        key: (pathname === "/api/hub" ? "hub:" + account() : pathname === "/api/forum" ? "forum:" + account() : pathname === "/api/partner-message" ? "partner:" : isAuthRoute(pathname) ? "ip:" : "management:") + ip,
+        key: (pathname === "/api/hub" ? "hub:" + account() : pathname === "/api/dreams" ? "dreams:" + account() : pathname === "/api/forum" ? "forum:" + account() : pathname === "/api/partner-message" ? "partner:" : isAuthRoute(pathname) ? "ip:" : "management:") + ip,
       });
       if (!success) return reply({ error: "limit" }, 429);
     }

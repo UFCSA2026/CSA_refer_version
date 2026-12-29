@@ -1,0 +1,194 @@
+/* The colours of each kind of event (event-styles.js) on calendar boxes, cards, pop-ups and the choices in the editor:
+   tinted paper, one ink, a fine double frame and a carved seal. */
+.ev.ev { position: relative; color: var(--ink); background: url("/art/paper.svg"), color-mix(in srgb, var(--paper) 62%, #fffdf7); border: 1px solid color-mix(in srgb, var(--edge) 62%, #fffdf7); border-radius: 4px; }
+.ev::after { content: ""; position: absolute; inset: 2.5px; pointer-events: none; border: .75px solid color-mix(in srgb, var(--edge), #0000 68%); border-radius: 2px; }
+
+/* The Events page shares Home's cream background. The city stands at its foot. */
+main:has(> .event-calendar[data-scene]) {
+  --rope: #a5301f;
+  --on-sky: var(--blue); --date: #a13a08; --halo: #fcfaf5; --pick: #a13a08;
+  --town: clamp(150px, 15.6vw, 330px);
+  position: relative;
+  isolation: isolate;
+  display: flow-root;
+  overflow-x: clip;
+  padding-bottom: calc(var(--town) + 40px);
+}
+.event-calendar[data-scene] { padding-top: 0; color: var(--on-sky); }
+.event-calendar[data-scene] .event-planner { padding-top: clamp(20px, 2.4vw, 34px); }
+.event-calendar[data-scene] h2 { color: inherit; }
+.event-planner :is(.planner-month, .planner-list, .planner-empty) { color: var(--blue); }
+
+/* Calendar boxes in the design of their kind of event. */
+.planner-event { display: flex; align-items: center; gap: 3px; width: 100%; min-height: 21px; padding: 3px 5px; font-size: 11.5px; line-height: 1.2; text-align: left; }
+/* Cards are in the calendar's own colours: ivory paper, gold lines, red dates and navy titles. The seal tells their kind. */
+.ev-card { --paper: #f8efdb; --edge: #bf9650; --ink: #5b4a35; --title: #0b284f; --mark: #a8231c; }
+.ev.ev-card { background: url("/art/paper.svg"), #fcf6e9; border-color: #d3b57c; }
+.ev-card :is(h3, h3 button) { color: var(--title); }
+.planner-list .planner-badge { color: var(--mark); }
+.planner-list .planner-badge b { color: #7a5314; }
+h2.ev.ev-card { color: var(--title); }
+.ev-seal { display: block; flex: none; width: 34px; height: 34px; }
+.planner-event .ev-seal { width: 16px; height: 16px; }
+.planner-event span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; overflow-wrap: break-word; min-width: 0; }
+/* The start time is for screen readers; the list and the event's window show it. */
+.planner-event i { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.planner-event.is-alone { gap: 4px; min-height: 40px; padding: 4px 5px; }
+.planner-event.is-alone .ev-seal { width: 23px; height: 23px; }
+.planner-event.is-alone span { -webkit-line-clamp: 2; }
+.planner-event:is(:hover, :focus-visible) { z-index: 1; filter: brightness(1.05); box-shadow: 0 5px 14px #0b284f40; }
+.ev.is-past { filter: saturate(.55); }
+.planner-list li { display: grid; grid-template-columns: 50px minmax(0, 1fr); gap: 11px; padding: 11px 14px 10px 10px; }
+.planner-list li { grid-template-rows: auto 1fr; row-gap: 7px; }
+.planner-list li > div { grid-row: span 2; border-left: 1.5px dashed color-mix(in srgb, var(--edge), #0000 45%); padding-left: 13px; }
+.planner-list li > .ev-seal { grid-area: 2 / 1; justify-self: center; rotate: -3deg; }
+.planner-list h3 { padding-right: 36px; }
+/* Without room, the time has its own line. */
+@container (max-width: 359px) { .planner-list dd:nth-of-type(1) { display: block; } .planner-list dd:nth-of-type(1)::after { display: none; } }
+/* With room, the buttons stand beside the facts. */
+@container (min-width: 480px) {
+  .planner-list li > div:has(.event-actions) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-items: end; }
+  .planner-list h3 { grid-column: 1 / -1; }
+  .planner-list .registration-deadline { justify-self: start; }
+  .planner-list .event-actions { grid-column: 2; grid-row: 2 / span 2; }
+}
+/* Text and buttons on a design take its colours. */
+.ev-card dt { color: inherit; }
+.ev-card :is(.event-map, .calendar-link), .event-calendar .planner-list h3 button:hover { color: var(--mark); }
+.ev-card .calendar-link { text-decoration: underline; text-underline-offset: 3px; }
+.ev-card .event-save { background: var(--ink); color: var(--paper); }
+.ev-card .event-save:hover { background: var(--edge); color: var(--paper); }
+.planner-list .event-save { background: #fffdf7; color: var(--title); border: 1px solid color-mix(in srgb, var(--edge), #0000 35%); border-radius: 3px; }
+.planner-list .event-save:hover { background: var(--title); color: #fffdf7; }
+.planner-dialog .planner-banner { display: flex; align-items: center; gap: 14px; margin: 0 44px 20px 0; padding: 18px 20px 16px; }
+.planner-dialog h2.ev { font-size: clamp(20px, 2.8vw, 28px); }
+.planner-day-list button { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; text-align: left; padding: 13px 16px; }
+.planner-day-list .ev-seal { width: 40px; height: 40px; grid-row: span 2; align-self: center; }
+.planner-day-list span { font-size: 14px; }
+
+/* Dream Events: ideas that members vote up or down. */
+.dream-events { padding: clamp(40px, 5vw, 72px) 0; }
+.dream-head { max-width: 720px; margin-bottom: 26px; }
+.dream-head p { margin: 8px 0 0; font-size: 17px; }
+.dream-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 26px 20px; }
+.dream-list li { display: flex; flex-direction: column; padding: 22px 22px 20px; text-align: center; min-width: 0; }
+.dream-list li::after { inset: 5px; }
+.dream-art { display: grid; place-items: center; height: 158px; margin-bottom: 10px; }
+.dream-art img { width: 138px; height: 138px; border-radius: 50%; object-fit: cover; border: 1px solid var(--edge); outline: 1px solid color-mix(in srgb, var(--edge), #0000 60%); outline-offset: 4px; }
+.dream-art .dream-drawing { width: 158px; height: 158px; border: 0; border-radius: 0; outline: 0; mix-blend-mode: multiply; transition: transform .35s; }
+.dream-list li:hover .dream-drawing { transform: translateY(-4px) rotate(-2deg); }
+.dream-list h3 { margin: 0; font: bold 21px/1.2 "Huiwen ZhengKai", Georgia, "Songti SC", serif; overflow-wrap: anywhere; }
+.dream-list p { margin: 7px 0 0; font-size: 14.5px; line-height: 1.45; }
+.dream-rank { position: absolute; z-index: 1; top: 16px; left: 16px; min-width: 32px; height: 32px; padding: 0 7px; border: 1px solid var(--edge); border-radius: 3px; color: var(--ink); font: bold 17px/30px Georgia, serif; }
+[data-top] .dream-rank { width: auto; background: #a8231c; border-color: #a8231c; color: #fdf3e6; rotate: -3deg; }
+.dream-heat { height: 5px; margin-top: auto; border-radius: 5px; background: color-mix(in srgb, var(--ink) 17%, transparent); overflow: hidden; }
+.dream-heat i { display: block; width: 0; height: 100%; border-radius: 5px; background: var(--mark); transition: width .5s; }
+.dream-list :is(p, h3) + .dream-heat { margin-top: auto; }
+.dream-list h3 + p { padding-bottom: 15px; }
+.dream-share { color: inherit; margin-top: 7px; font-size: 13px; font-weight: normal; letter-spacing: 0; text-transform: none; }
+.dream-votes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 11px; }
+.dream-votes button { background: #fffdf7; align-items: center; justify-content: center; gap: 7px; min-height: 44px; border-radius: 3px; border: 1px solid color-mix(in srgb, var(--edge), #0000 35%); color: var(--title); display: flex; font-weight: bold; font-variant-numeric: tabular-nums; transition: transform .15s; }
+.dream-votes button:hover { background: #f5e8cc; }
+.dream-votes button:active { transform: scale(.94); }
+.dream-votes [aria-pressed="true"], .dream-votes [aria-pressed="true"]:hover { background: var(--mark); border-color: var(--mark); color: #fffdf7; }
+.dream-votes svg { width: 19px; height: 19px; fill: currentColor; }
+.dream-votes [data-vote="-1"] svg { rotate: 180deg; }
+.dream-votes button:focus-visible { outline: 3px solid var(--edge); outline-offset: 2px; }
+.dream-status { min-height: 1.5em; margin: 16px 0 0; }
+.dream-status:empty { min-height: 0; margin: 0; }
+
+/* The page's other sections are sheets of paper in front of the scene. */
+main:has(> [data-scene]) > section[data-builder-section] { color: var(--blue); background: url("/art/paper.svg"), #fffdf8; border: 1px solid #d9bd86; border-radius: 6px; padding: clamp(28px, 4vw, 52px) clamp(18px, 4vw, 56px); }
+main:has(> [data-scene]) > section[data-builder-section].wrap { margin-block: 0 clamp(36px, 5vw, 64px); }
+main:has(> [data-scene]) > .event-calendar:not(:has(.dream-events)) + section[data-builder-section].wrap { margin-top: 40px; }
+/* Signature Events, below the calendar. */
+.event-calendar[data-scene] > section[data-builder-section] { padding-block: clamp(44px, 5vw, 76px) 0; }
+.sig-list { display: grid; gap: clamp(52px, 6.5vw, 100px); }
+.sig { --a: #a8481f; --spray: url("/art/spray-spring-over.webp"); display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: clamp(26px, 4.6vw, 70px); align-items: center; padding: 0; }
+.sig:nth-child(5n + 2) { --a: #865a17; --spray: url("/art/spray-autumn-over.webp"); }
+.sig:nth-child(5n + 3) { --a: #34655d; --spray: url("/art/spray-summer-over.webp"); }
+.sig:nth-child(5n + 4) { --a: #a8231c; --spray: url("/art/spray-winter-over.webp"); }
+.sig:nth-child(5n) { --a: #8a3550; }
+.sig:nth-child(even) .sig-pictures { order: 1; }
+.sig:not(:has(.sig-pictures)) { grid-template-columns: minmax(0, 1fr); }
+/* The pictures are a deck of paper cards that shuffles, under a spray of flowers. --p is a card's place in the deck, 0 at the front. */
+.sig-pictures { min-width: 0; }
+.sig-deck { --out: -1; position: relative; isolation: isolate; display: grid; margin: 10px 26px 0 0; }
+.sig:nth-child(even) .sig-deck { --out: 1; margin: 10px 0 0 26px; }
+.sig-deck::before, .sig-deck::after { content: ""; position: absolute; z-index: 30; top: -34px; right: -44px; width: min(400px, 74%); aspect-ratio: 260 / 110; background: var(--spray) 0 0 / 100% 100%; rotate: 7deg; filter: drop-shadow(0 3px 3px #2a160866); pointer-events: none; }
+.sig-deck::after { top: auto; right: auto; left: -26px; bottom: -22px; width: min(230px, 44%); rotate: 186deg; }
+.sig:nth-child(even) .sig-deck::before { right: auto; left: -44px; scale: -1 1; rotate: -7deg; }
+.sig:nth-child(even) .sig-deck::after { left: auto; right: -26px; scale: -1 1; rotate: 174deg; }
+.sig-card { --s: min(var(--p), 3); grid-area: 1 / 1; display: block; width: 100%; padding: 14px; cursor: zoom-in; border-radius: 3px; background: url("/art/paper.svg"), #fffdf7; box-shadow: 0 0 0 .5px #7d53264d, 0 1px 2px #3a240e40, 0 14px 30px -10px #3a240e59; z-index: calc(20 - var(--p)); transform: translate(calc(var(--s) * var(--out) * -9px), calc(var(--s) * 7px)) rotate(calc((var(--s) * 2.3deg - .9deg) * var(--out) * -1)); transition: transform .9s cubic-bezier(.3, .7, .2, 1), box-shadow .3s; }
+.sig-card img { display: block; width: 100%; aspect-ratio: 4 / 3.15; object-fit: cover; outline: 1px solid #bf965080; outline-offset: 4px; }
+.sig-card img[src="/campus.jpg"] { object-position: 78% 50%; }
+.sig-card:focus-visible { outline: 3px solid var(--a); outline-offset: 4px; }
+/* The front card is drawn out to the side, then slipped in at the back. */
+.sig-card.is-leaving { animation: sig-shuffle 1.15s cubic-bezier(.45, .05, .3, 1); }
+@keyframes sig-shuffle {
+  0% { z-index: 25; transform: rotate(calc(.9deg * var(--out))); }
+  48% { z-index: 25; transform: translate(calc(var(--out) * 62%), -5%) rotate(calc(var(--out) * 13deg)); }
+  49% { z-index: 0; }
+  100% { z-index: 0; }
+}
+@media (hover: hover) { .sig-card:hover { box-shadow: 0 0 0 .5px #7d53264d, 0 2px 3px #3a240e40, 0 24px 38px -12px #3a240e80; } }
+.sig-dots { position: relative; z-index: 1; display: flex; justify-content: center; gap: 2px; margin-top: 34px; }
+.sig-dots button { width: 28px; height: 28px; padding: 9px; background: none; }
+.sig-dots button::before { content: ""; display: block; width: 10px; height: 10px; border: 1.5px solid var(--a); border-radius: 50%; transition: background .3s, scale .3s; }
+.sig-dots button[aria-pressed="true"]::before { background: var(--a); scale: 1.2; }
+@media (prefers-reduced-motion: reduce) { .sig-card { transition: none; } .sig-card.is-leaving { animation: none; } }
+.sig-words { position: relative; isolation: isolate; min-width: 0; }
+.sig-words > .ev-seal { float: right; width: 58px; height: 58px; margin: 2px 4px 6px 18px; rotate: 4deg; }
+.sig small { display: block; color: var(--a); letter-spacing: 1.4px; }
+.sig h3 { margin: 10px 0 14px; font: bold clamp(32px, 3.3vw, 50px)/1.08 "Huiwen ZhengKai", Georgia, "Songti SC", serif; letter-spacing: -.02em; }
+.sig p { margin: 0; font-size: 17px; line-height: 1.65; }
+.sig ol { list-style: none; counter-reset: step; margin: 24px 0 0; padding: 0; }
+.sig li { counter-increment: step; position: relative; padding: 0 0 18px 50px; }
+.sig li:last-child { padding-bottom: 0; }
+.sig li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--a); outline: 1px solid color-mix(in srgb, var(--a), #0000 65%); outline-offset: 2px; color: var(--a); font: bold 17px/1 Georgia, serif; }
+.sig li:not(:last-child)::after { content: ""; position: absolute; left: 17px; top: 43px; bottom: 6px; border-left: 1px solid var(--a); opacity: .4; }
+.sig li strong { display: block; padding-top: 5px; font-size: 18px; line-height: 1.35; }
+.sig li span { display: block; margin-top: 4px; font-size: 15px; line-height: 1.6; color: #42526b; }
+/* A printed raffle ticket with a notch at each end. */
+.sig-ticket { position: relative; display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 16px; align-items: center; margin-top: 26px; padding: 16px 26px; background: url("/art/paper.svg"), #f8edd3; color: #0b284f; font-weight: bold; line-height: 1.45; border-radius: 3px;
+  mask: radial-gradient(circle 9px at 0 50%, transparent 97%, #000) 0 0 / 51% 100% no-repeat, radial-gradient(circle 9px at 100% 50%, transparent 97%, #000) 100% 0 / 51% 100% no-repeat; }
+.sig-ticket::after { content: ""; position: absolute; inset: 5px 14px; border: 1px solid #c9a560; border-radius: 2px; pointer-events: none; }
+.sig-ticket svg { width: 26px; color: #a8231c; }
+.sig-ticket span { padding-left: 16px; border-left: 1.5px dashed #c9a560; }
+.event-calendar[data-scene] .label { color: #a8231c; }
+.event-calendar[data-scene] .label::before { background: #bf9650; }
+dialog.planner-dialog { background: url("/art/paper.svg"), #fffdf8; border: 1px solid #bf9650; border-radius: 6px; }
+dialog.planner-dialog .event-save { background: #a8231c; border-radius: 3px; }
+dialog.planner-dialog .event-save:hover { background: #8c1d18; }
+dialog.planner-dialog .event-map { color: #a8231c; }
+@media (max-width: 860px) {
+  .sig { grid-template-columns: minmax(0, 1fr); gap: 34px; }
+  .sig:nth-child(even) .sig-pictures { order: 0; }
+  .sig .sig-deck, .sig:nth-child(even) .sig-deck { margin: 0 14px; }
+  .sig-card { padding: 10px; }
+  .sig-deck::before { right: -22px; } .sig:nth-child(even) .sig-deck::before { left: -22px; }
+  .sig p { font-size: 16px; }
+}
+.event-calendar[data-scene] > section + .dream-events { padding-top: clamp(34px, 4vw, 56px); }
+
+@media (max-width: 1080px) { .dream-list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .dream-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; }
+  .dream-list li { padding: 22px 13px 15px; }
+  .dream-art { height: 104px; margin-bottom: 8px; }
+  .dream-art .dream-drawing { width: 108px; height: 108px; }
+  .dream-art img:not(.dream-drawing) { width: 92px; height: 92px; }
+  .dream-rank { top: 12px; left: 12px; min-width: 28px; height: 28px; line-height: 28px; font-size: 14px; }
+  .dream-list h3 { font-size: 17px; }
+  .dream-list p { font-size: 13px; }
+}
+@media (max-width: 640px) {
+  .planner-event, .planner-event.is-alone { width: 20px; height: 20px; min-height: 0; padding: 2px; pointer-events: none; }
+  .planner-event.is-alone { width: 28px; height: 28px; padding: 4px; }
+  .planner-event .ev-seal, .planner-event.is-alone .ev-seal { width: 100%; height: 100%; }
+  .planner-event span { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+  .planner-event::after { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dream-list * { transition: none; }
+}

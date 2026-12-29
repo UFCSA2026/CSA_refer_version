@@ -847,6 +847,7 @@ summary {
 .top-anchor#top {
   min-height: 0;
 }
+.only-read { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .page-heading {
   background: #e9f0fa;
   padding: clamp(28px, 5vw, 68px) 0;
@@ -1094,7 +1095,7 @@ dialog.event-options {
 }
 .calendar-viewer { width: min(92vw, 950px); }
 .calendar-viewer figure { margin: 0; }
-.calendar-viewer img { height: auto; max-height: 68vh; object-fit: contain; }
+.calendar-viewer img { display: block; margin-inline: auto; height: auto; max-height: 68vh; object-fit: contain; }
 .calendar-viewer figcaption { padding: 16px 22px; text-align: center; white-space: pre-line; }
 .calendar-viewer > div { display: flex; justify-content: center; align-items: center; gap: 20px; padding-bottom: 14px; }
 .calendar-viewer button { min-width: 44px; min-height: 44px; font-size: 23px; box-shadow: 0 0 0 1px #09285a35; border-radius: 50%; }
@@ -2830,11 +2831,47 @@ dialog.partner-form-dialog > button.partner-close {
 .about .about-no-photo img { width: 21%; min-width: 26px; height: auto; object-fit: contain; opacity: .5; }
 .about [data-tilt] { transition: transform .35s ease-out; transform: perspective(700px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)); }
 
-.about-hero { position: relative; height: clamp(170px, 25vh, 300px); overflow: hidden; }
-.about-hero > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 42%; }
-.about-hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #04163699, transparent 60%); }
-.about-hero .wrap { position: relative; z-index: 1; height: 100%; display: flex; align-items: flex-end; }
-.about .about-hero h1 { color: white; font-size: clamp(40px, 4.6vw, 68px); line-height: 1; margin: 0 0 24px; max-width: none; }
+/* Board pictures on a blossoming branch in front of painted mountains (board-wall.js). */
+.board-wall { --print: clamp(168px, 17vw, 256px); --branch: clamp(560px, 62vw, 840px); --above: calc(var(--branch) * .026); position: relative; box-sizing: border-box; padding-top: var(--above); isolation: isolate; overflow: clip; height: calc(var(--print) * 1.36 + var(--branch) * .105 + var(--above)); background: linear-gradient(#fff6e6, #fdeadb 55%, #f7ecd9); }
+/* The painting fades into the page below it. */
+.board-painting::after { content: ""; position: absolute; inset: auto 0 0; height: calc(var(--print) * .32); background: linear-gradient(#fffefb00, #fffefb66 45%, #fffefbd9 72%, #fffefb 92%); }
+.board-painting { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.board-painting > svg { position: absolute; }
+.board-sun { position: absolute; right: 16%; top: 12%; width: calc(var(--print) * .62); aspect-ratio: 1; border-radius: 50%; background: linear-gradient(#f58a6a, #fbc39a 80%, #fbd9b8); opacity: .8; }
+.board-land, .board-branch { position: absolute; left: 0; display: flex; width: max-content; will-change: transform; }
+.board-land { bottom: calc(var(--print) * -.09); }
+/* The boats row on top of the mist. */
+.board-boats { z-index: 1; bottom: 0; }
+.board-land svg { display: block; flex: none; width: calc(var(--print) * 7.2); height: calc(var(--print) * 1.2); margin-right: -.5px; }
+/* Room for the highest blossoms under the header. */
+.board-branch { top: var(--above); pointer-events: none; }
+.board-branch svg { display: block; flex: none; width: var(--branch); height: calc(var(--branch) * 90 / 840); overflow: visible; }
+.board-crane { position: absolute; left: -110px; width: calc(88px * var(--size)); animation: crane-fly 38s linear infinite; animation-play-state: paused; }
+.board-crane svg { display: block; overflow: visible; scale: -1 1; }
+.crane-wing { transform-origin: 51px 37px; animation: crane-flap 1.9s ease-in-out infinite alternate; animation-play-state: paused; }
+.board-petal { position: absolute; top: -14px; width: 11px; height: 9px; border-radius: 80% 10% 80% 30%; background: #f59ab0; animation: petal-fall 13s linear infinite; animation-play-state: paused; }
+.is-seen :is(.board-crane, .crane-wing, .board-petal, .board-cord) { animation-play-state: running; }
+@keyframes crane-fly { to { translate: calc(100vw + 220px) -34px; } }
+@keyframes crane-flap { to { transform: rotate(16deg) scaleY(.62); } }
+@keyframes petal-fall { 0% { opacity: 0; } 8% { opacity: .9; } 50% { translate: 46px 220px; rotate: 210deg; } 85% { opacity: .8; } 100% { opacity: 0; translate: -10px 440px; rotate: 420deg; } }
+.wall-view { position: relative; height: 100%; user-select: none; -webkit-user-select: none; }
+.wall-view:focus-visible { outline: none; }
+.wall-view:focus-visible .board-cord a { outline: 3px solid #2670cd; outline-offset: 2px; }
+.wall-row { display: flex; align-items: flex-start; gap: calc(var(--print) * .17); width: max-content; will-change: transform; }
+.board-cord { --long: calc(var(--print) * var(--drop) / 205); display: flex; flex-direction: column; align-items: center; flex: none; padding-top: calc(var(--tie, 24px) + var(--long) + 13px); transform-origin: 50% var(--tie, 24px); animation: board-sway var(--beat) ease-in-out infinite alternate; animation-play-state: paused; }
+@keyframes board-sway { from { rotate: -.9deg; } to { rotate: .9deg; } }
+.board-cord a { --edge: calc(var(--print) * .036); position: relative; flex: none; box-sizing: content-box; width: min(calc(var(--print) * var(--size) * var(--ratio, 1.34)), 78vw, calc(var(--print) * 2.05)); aspect-ratio: var(--ratio, 1.34); padding: var(--edge); background: var(--mat); border-radius: 5px; box-shadow: inset 0 0 0 1px #d6a54890, 0 2px 3px #4a2a1a26, 0 12px 22px -8px #4a2a1a70; rotate: var(--tilt); -webkit-touch-callout: none; transition: rotate .35s, scale .35s; }
+.board-cord a + a { margin-top: calc(var(--print) * .085); rotate: calc(var(--tilt) * -1.1); }
+/* The red cord, tied with a gold bead. */
+.board-cord a::before { content: ""; position: absolute; left: calc(50% - 1.5px); bottom: calc(100% - 3px); width: 3px; height: calc(var(--print) * .1 + 6px); background: #c5281c; }
+.board-cord a:first-child::before { height: calc(var(--long) + 18px); }
+.board-cord a::after { content: ""; position: absolute; left: calc(50% - 6px); top: -7px; width: 12px; height: 12px; border-radius: 3px; rotate: 45deg; background: #e0a83a; box-shadow: inset 0 0 0 3px #c5281c, 0 1px 2px #0004; }
+.board-cord img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 3px; transition: opacity .5s; }
+.board-cord a svg { position: absolute; right: -11px; bottom: -11px; width: calc(var(--print) * .19); overflow: visible; filter: drop-shadow(0 2px 2px #4a2a1a40); }
+.board-cord a:nth-child(2) svg { right: auto; left: -11px; }
+.board-cord .is-loading img { opacity: 0; }
+@media (hover: hover) { .board-cord a:hover { z-index: 1; rotate: 0deg; scale: 1.07; } }
+@media (prefers-reduced-motion: reduce) { .board-wall * { animation: none !important; transition: none !important; } .board-crane { left: 58%; } .board-crane + .board-crane { left: 68%; } .board-crane + .board-crane + .board-crane, .board-petal { display: none; } }
 
 .about-story { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 20px clamp(32px, 6vw, 90px); align-items: center; }
 .about-story ol { display: flex; flex-wrap: wrap; gap: 6px 30px; margin: 14px 0 26px; }
@@ -2962,4 +2999,231 @@ dialog.about-dialog { width: min(92%, 520px); max-height: min(86dvh, 760px); ove
   .about-screen li:nth-child(n):nth-child(n) { display: grid; grid-template-columns: 40% minmax(0, 1fr); margin: 0; transform: none; border-width: 5px; }
   .about-screen li::before, .about-screen li::after { content: none; }
   .about-screen .about-picture { aspect-ratio: auto; min-height: 140px; border: 0; border-right: 4px solid #2d4a78; }
+}
+
+/* Events page: month calendar on the left, upcoming events on the right. */
+.event-planner {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+  gap: clamp(20px, 2.6vw, 38px);
+}
+.planner-side { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+/* The list is as tall as the calendar and scrolls inside. */
+.planner-agenda { height: 0; min-height: 100%; }
+/* Both are framed like a printed invitation: ivory paper, two fine gold lines and cut-in corners. */
+.planner-month, .planner-list, .planner-empty {
+  --edge: 18px;
+  border: var(--edge) solid #0000;
+  border-image: url("/art/invite-frame.svg") 40 fill / calc(var(--edge) * 2.2) stretch;
+  filter: drop-shadow(0 10px 20px #5a3a1218);
+}
+.planner-month { overflow: hidden; }
+/* The month stands between its arrows, over a fine rule. */
+.planner-bar { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto minmax(0, 1fr); align-items: center; gap: 0 8px; padding: 8px 10px 19px; background: url("/art/rule.svg") 50% calc(100% - 4px) / 280px 12px no-repeat; }
+/* A spray of the season reaches in from the corner. */
+.planner-bar::after { content: ""; position: absolute; z-index: -1; right: -6px; top: -10px; width: 196px; height: 83px; background: var(--spray) 100% 0 / contain no-repeat; mask: linear-gradient(90deg, #0000, #000 22%); }
+[data-season="winter"] { --spray: url("/art/spray-winter.webp"); }
+[data-season="spring"] { --spray: url("/art/spray-spring.webp"); }
+[data-season="summer"] { --spray: url("/art/spray-summer.webp"); }
+[data-season="autumn"] { --spray: url("/art/spray-autumn.webp"); }
+/* The Chinese date beside each day, and the festivals. */
+.planner-date small { margin-left: 4px; font: 11px/1 "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif; letter-spacing: 0; text-transform: none; color: #7d6b4e; }
+.planner-date small.is-festival { color: #a8231c; font-weight: bold; }
+.planner-date small.is-festival:lang(en) { display: block; margin: -4px 0 1px; line-height: 13px; }
+.planner-bar strong { grid-area: 1 / 3; min-width: 7.2em; text-align: center; font: bold 27px/1.15 "Huiwen ZhengKai", Georgia, "Songti SC", serif; color: #8c1d18; }
+.planner-bar button { grid-row: 1; width: 34px; height: 34px; border-radius: 50%; font-size: 25px; line-height: 1; padding: 0 0 4px; color: #a5792c; }
+.planner-bar [data-month="1"] { grid-column: 4; }
+.planner-bar .planner-today { justify-self: start; width: auto; height: 32px; padding: 0 17px; border: 1px solid #bf9650; border-radius: 17px; font-size: 13.5px; font-weight: bold; color: #7a5314; }
+.planner-bar button:hover { background: #f7ecd6; }
+.planner-month table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.planner-month th { padding: 6px 0; font-size: 12.5px; letter-spacing: .06em; color: #7a5314; border-top: 1px solid #bf965045; }
+.planner-month td { height: 68px; padding: 0; vertical-align: top; border-top: 1px solid #bf965045; }
+.planner-month :is(td, th) + :is(td, th) { border-left: 1px solid #bf965045; }
+.planner-month td > div { padding: 2px 4px 4px; display: grid; gap: 3px; }
+.planner-month .is-outside { background: #faf5ea80; }
+.planner-month .is-outside .planner-date { color: #64748b; }
+.planner-month .has-events { cursor: pointer; }
+.planner-date { font-size: 12.5px; text-align: center; line-height: 22px; white-space: nowrap; }
+.planner-date :is(i, em) { font-style: normal; }
+.planner-date em { display: inline-block; min-width: 24px; }
+.planner-date i + em { min-width: 0; }
+.is-today .planner-date em { min-width: 24px; line-height: 24px; margin-block: -1px; background: #a8231c; color: white; border-radius: 50%; font-weight: bold; box-shadow: 0 0 0 2px #fffdf8, 0 0 0 3px #bf9650; }
+.planner-more {
+  display: block;
+  width: 100%;
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: left;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.planner-more { color: #175b9b; font-weight: bold; }
+.planner-more:hover { background: #e9f0fb; }
+.planner-list { list-style: none; margin: 0; padding: 10px; flex: 1; min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 8px; container-type: inline-size; }
+/* A line drawing where the list has room. */
+@media (min-width: 961px) { .planner-list:not(:has(li:nth-child(3)))::after { content: ""; place-self: end center; width: min(100%, 340px); aspect-ratio: 2; background: url("/art/moonlit-gate.svg") 50% 100% / contain no-repeat; } }
+/* The day in print, on the stub of the ticket. */
+.planner-badge { display: grid; justify-items: center; align-content: start; line-height: 1; padding-top: 3px; }
+.planner-badge strong { order: -1; font: bold 30px/1 Georgia, "Songti SC", serif; letter-spacing: -.03em; }
+.planner-badge b { margin-top: 4px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; }
+.planner-list h3 { margin: 0; font: bold 18px/1.25 "Huiwen ZhengKai", Georgia, "Songti SC", serif; letter-spacing: 0; }
+.planner-list h3 button { text-align: left; font: inherit; color: inherit; padding: 0; overflow-wrap: anywhere; }
+.planner-list h3 button:hover { color: #175b9b; text-decoration: underline; text-underline-offset: 3px; }
+/* In the list, one line has the date and time and the next the place. The labels stay for screen readers. */
+.planner-list dl { margin: 1px 0 4px; font-size: 13.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.planner-list dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.planner-list dd { display: inline-block; }
+.planner-list dd:nth-of-type(1)::after { content: "·"; margin: 0 5px; }
+.planner-list dd:nth-of-type(3) { display: block; }
+.planner-list .registration-deadline { margin: 0 0 5px; padding: 1px 8px; font-size: 12.5px; }
+.planner-details dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 12px; margin: 8px 0 10px; font-size: 14px; overflow-wrap: anywhere; }
+:is(.event-planner, .planner-details) dt { font-weight: bold; color: #a5370b; }
+:is(.event-planner, .planner-details) dd { margin: 0; }
+:is(.event-planner, .planner-details) .registration-deadline { display: inline-block; margin: 0 0 10px; padding: 4px 10px; background: #fff2e9; color: #87300c; border-radius: 6px; font-size: 14px; }
+.event-planner .event-actions { gap: 4px 14px; }
+.event-planner .event-actions :is(button, a) { min-height: 28px; }
+.event-planner .event-save { padding: 2px 10px; gap: 6px; font-size: 13px; }
+.event-planner .event-save svg { width: 15px; height: 15px; }
+.event-planner .calendar-link { font-size: 13px; }
+.planner-empty { margin: 0; padding: 28px 22px; color: #405571; }
+:is(.event-planner, .planner-dialog) :is(a, button):focus-visible, .planner-list:focus-visible { outline: 3px solid #2670cd; outline-offset: 2px; }
+.planner-month td :focus-visible { outline-offset: -1px; }
+.planner-dialog { width: min(92vw, 700px); max-height: 90dvh; overflow-y: auto; padding: 24px; border: 0; border-radius: 18px; color: var(--blue); }
+.planner-dialog::backdrop { background: #061e4288; }
+.planner-dialog .planner-close { position: absolute; z-index: 1; top: 12px; right: 12px; width: 40px; height: 40px; border-radius: 50%; background: #edf3fb; font: 24px Arial, sans-serif; }
+.planner-dialog h2 { font-size: clamp(22px, 3vw, 30px); line-height: 1.15; margin: 0; padding-right: 44px; overflow-wrap: anywhere; }
+.planner-details { display: grid; grid-template-columns: minmax(0, 230px) minmax(0, 1fr); gap: 26px; align-items: start; }
+.planner-details p { color: #405571; white-space: pre-line; margin: 10px 0; overflow-wrap: anywhere; }
+.planner-day-list { display: grid; gap: 8px; margin-top: 18px; }
+@media (max-width: 960px) {
+  .event-planner { grid-template-columns: minmax(0, 1fr); }
+  .planner-agenda { height: auto; min-height: 0; }
+  .planner-list { max-height: none; overflow: visible; }
+}
+@media (max-width: 640px) {
+  /* Days show a mark for each event; tapping the day opens them. */
+  .planner-month, .planner-list, .planner-empty { --edge: 13px; }
+  .planner-bar { grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 0 4px; padding: 6px 4px 18px; background-size: 240px 12px; }
+  .planner-bar::after { display: none; }
+  .planner-date small { display: none; }
+  .planner-month td:not(.is-today) .planner-date:has(.is-festival) em { color: #a8231c; font-weight: bold; }
+  .planner-bar [data-month="-1"] { justify-self: end; }
+  .planner-bar strong { min-width: 0; font-size: 20px; }
+  .planner-month td { height: 48px; }
+  .planner-month td > div { padding: 1px 1px 3px; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 1px; }
+  .planner-date { width: 100%; }
+  .planner-date i { display: none; }
+  .planner-more { padding: 0; font-size: 10px; line-height: 1.1; text-align: center; text-overflow: clip; pointer-events: none; }
+  .planner-list { padding: 8px; }
+  .planner-dialog { padding: 20px; }
+  .planner-details { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .planner-details .calendar-cover { width: 62%; margin: 0 auto; }
+  .planner-details .calendar-cover.fallback { display: none; }
+}
+
+/* Events page: pictures on a rope of lights above Gainesville (event-lanterns.js). Colours come from event-styles.css. */
+.lantern-walk {
+  --k: 1;
+  position: relative;
+  isolation: isolate;
+  /* Shadows fade out below instead of ending at an edge. */
+  overflow: clip visible;
+  color: var(--on-sky);
+}
+.lantern-sky, .lantern-town { position: absolute; }
+.lantern-sky { inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.lantern-town { left: 0; bottom: 0; width: 100%; height: var(--town); background: url("/art/gainesville.webp") 50% 100% / auto 100% repeat-x; }
+.lantern-walk a:focus-visible, .lantern-line:focus-visible .lantern-print { outline: 3px solid var(--pick); outline-offset: 3px; }
+.lantern-line:focus-visible { outline: none; }
+/* The rope is tied to the header: its high points lie 12px down in the drawing. */
+.lantern-line { overflow: clip visible; margin-top: -12px; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.lantern-line.is-dragging, .lantern-line.is-dragging a { cursor: grabbing; }
+/* A circle for each event. Its name shows above it. */
+.lantern-dots { position: relative; z-index: 2; display: flex; flex-wrap: wrap; justify-content: center; width: max-content; max-width: 100%; margin: 0 auto; }
+.lantern-dots button { position: relative; width: 32px; height: 36px; padding: 0; display: grid; place-items: center; }
+.lantern-dots button::before { content: ""; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid #bf9650; background: #fffdf7; transition: scale .25s, background .25s; }
+.lantern-dots button:hover::before { scale: 1.3; }
+.lantern-dots [aria-current]::before { background: #a8231c; border-color: #a8231c; scale: 1.2; box-shadow: 0 0 0 2.5px #fcfaf5, 0 0 0 3.5px #bf9650; }
+.lantern-dots span { position: absolute; bottom: 34px; left: 50%; translate: -50% 0; width: max-content; max-width: 220px; padding: 5px 12px; border-radius: 10px; background: #fffdf6; color: #0b284f; box-shadow: 0 5px 16px #03102a60; font-size: 13px; font-weight: bold; line-height: 1.3; opacity: 0; pointer-events: none; transition: opacity .2s; }
+.lantern-dots button:focus-visible span { opacity: 1; }
+@media (hover: hover) { .lantern-dots button:hover span { opacity: 1; } }
+.lantern-dots button:focus-visible { outline: 3px solid var(--pick); outline-offset: -3px; border-radius: 10px; }
+.lantern-track {
+  position: relative;
+  display: flex;
+  width: max-content;
+  min-width: 100%;
+  /* As tall as with bigger prints, so the drawing below them shows. */
+  min-height: calc(171px + 319px * var(--k));
+  /* Room for the prints to swing. */
+  padding-bottom: 26px;
+  padding-left: max(4vw, calc((100vw - 1180px) / 2));
+}
+/* The silk cord, and the ink drawing behind the pictures (tools/event-art.py). The curve matches ropeAt() in event-lanterns.js. */
+.lantern-track::before, .lantern-track::after { content: ""; position: absolute; inset: 0; pointer-events: none; }
+.lantern-track::before { background: url("/art/cord.svg") 0 0 / var(--span, 640px) 110px repeat-x; }
+.lantern-track::after { z-index: -1; top: auto; height: calc(440px * var(--k)); background: url("/art/festival.webp") 0 100% / var(--decor, 1600px) 100% repeat-x; mask: linear-gradient(#0000, #000 22%, #000 90%, #0000); }
+.lantern-stop { display: flex; align-items: flex-start; gap: calc(26px * var(--k)); }
+.lantern-stop + .lantern-stop { margin-left: calc(64px * var(--k)); }
+.lantern-string {
+  --rope: 40;
+  flex: none;
+  display: grid;
+  justify-items: center;
+  margin-top: calc(var(--rope) * 1px);
+  transform-origin: 50% 0;
+  /* Wide prints swing less: --heavy is set from their width. */
+  transform: rotate(calc(var(--swing, 0deg) * var(--loose) * var(--heavy, 1)));
+  animation: lantern-sway var(--beat) ease-in-out infinite alternate;
+  animation-play-state: paused;
+}
+.is-lit .lantern-string { animation-play-state: running; }
+@keyframes lantern-sway { from { rotate: -1.1deg; } to { rotate: 1.1deg; } }
+/* The string down to the first print, and between two prints. */
+.lantern-string:not(.lantern-sign)::before, .lantern-print + .lantern-print::before {
+  content: "";
+  width: 2px;
+  height: calc(var(--drop) * var(--k) * 1px + 8px);
+  background: var(--rope);
+}
+.lantern-print {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  padding: 8px 8px 0;
+  background: url("/art/paper.svg"), #fffdf7;
+  color: #5b4a35;
+  border-radius: 2px;
+  box-shadow: 0 0 0 .5px #7d53264d, 0 1px 2px #3a240e40, 0 10px 22px -6px #3a240e59;
+  rotate: var(--tilt);
+  transform-origin: 50% 0;
+  transition: scale .3s, box-shadow .3s;
+}
+.lantern-print + .lantern-print { margin-top: 20px; rotate: calc(var(--tilt) * -1.2); }
+.lantern-print + .lantern-print::before { position: absolute; z-index: -1; left: 50%; top: -24px; height: 26px; }
+/* The wooden peg. */
+.lantern-print::after { content: ""; position: absolute; left: 50%; top: -17px; width: 12px; height: 30px; margin-left: -6px; background: url("/art/peg.svg") 0 0 / 100% 100%; filter: drop-shadow(0 2px 1.5px #3a240e59); }
+.lantern-print:is(:hover, :focus-visible) { z-index: 3; scale: 1.05; box-shadow: 0 0 0 .5px #7d53264d, 0 2px 3px #3a240e40, 0 20px 34px -10px #3a240e80; }
+.lantern-print img { display: block; height: min(calc(var(--h) * var(--k) * 1px), calc(min(70vw, 380px) / var(--ratio, 1.334))); width: auto; aspect-ratio: auto 4 / 3; background: #e8ecf3; outline: 1px solid #bf965066; outline-offset: 2px; pointer-events: none; }
+.lantern-print span { width: 0; min-width: 100%; padding: 6px 0 7px; font: italic 13px/1.3 Georgia, "Huiwen ZhengKai", "Songti SC", serif; letter-spacing: .03em; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lantern-more { position: absolute; inset: 9px 9px 32px; display: grid; place-items: center; background: #0b284fb8; color: #fff6dd; font-size: 30px; }
+.lantern-sign { width: calc(196px * max(var(--k), .84)); text-align: center; }
+.lantern-light { width: calc(136px * var(--k)); height: auto; overflow: visible; }
+.lantern-light text { font: 600 47px "Didot", "Bodoni 72", "Baskerville", "Times New Roman", serif; fill: #fff6e4; }
+/* The paper is bare behind the words, so the drawing never crosses them. */
+.lantern-sign::after { content: ""; position: absolute; z-index: -1; inset: 55% -12px -26px; background: radial-gradient(closest-side, #fcfaf5 62%, #fcfaf500); }
+.lantern-sign h3 { margin: 6px 0 0; font: bold 22px/1.2 "Huiwen ZhengKai", Georgia, "Songti SC", serif; color: inherit; text-shadow: 0 0 10px var(--halo), 0 0 3px var(--halo); overflow-wrap: anywhere; }
+.lantern-sign p { margin: 6px 0 0; font-size: 14px; color: var(--date); text-shadow: 0 0 8px var(--halo), 0 0 3px var(--halo); }
+@media (max-width: 960px) { .lantern-walk { --k: .86; } }
+@media (max-width: 640px) {
+  .lantern-walk { --k: .74; }
+  .lantern-sign h3 { font-size: 19px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.lantern-walk, .lantern-sky) *, .lantern-track::after { animation: none !important; transition: none !important; }
+  /* Nothing moves by itself, so the pictures scroll. */
+  .lantern-line { overflow: auto hidden; cursor: auto; touch-action: auto; }
 }

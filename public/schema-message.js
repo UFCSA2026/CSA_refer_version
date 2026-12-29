@@ -28,6 +28,8 @@ const fieldNames = {
   start: ["start time", "开始时间"],
   end: ["end time", "结束时间"],
   icon: ["icon", "图标"],
+  style: ["event design", "活动样式"],
+  dreamTitle: ["Dream Events heading", "梦想活动标题"],
   slug: ["web address", "网址"],
   linkLabel: ["link text", "链接文字"],
   deadline: ["deadline", "截止日期"],
@@ -114,6 +116,9 @@ export function describeProblem(data, problem, lang = "en") {
     } else if (key === "calendar" && path[i + 1] === "items" && typeof path[i + 2] === "number") {
       step(); step(); step();
       place.push(t("Event calendar → ", "活动日历 → ") + quote(pick(node?.title) || t("Untitled event", "未命名活动")) + (node?.day ? ` (${node.day})` : ""));
+    } else if (key === "calendar" && path[i + 1] === "dreams" && typeof path[i + 2] === "number") {
+      step(); step(); step();
+      place.push(t("Dream Events → ", "梦想活动 → ") + quote(pick(node?.title)));
     } else if (key === "calendar") {
       step();
       place.push(t("Event calendar", "活动日历"));

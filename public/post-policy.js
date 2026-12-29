@@ -2,6 +2,8 @@
 // saving; browsers apply it again with DOMPurify when pasting and rendering.
 // Anything not listed here is removed. Keep both sides in sync by editing only this file.
 
+import { gatorConnect } from "./layout.js";
+
 export const postBodyLimit = 1_000_000;
 export const postRequestLimit = 1_300_000;
 export const postFieldLimits = { title: 200, subtitle: 300, summary: 600, coverAlt: 300, slug: 80 };
@@ -76,7 +78,7 @@ export function linkUrl(value) {
   const url = compact(value);
   if (url.startsWith("#") || /^\/(?!\/)/.test(url)) return url;
   const parsed = parseUrl(url.startsWith("//") ? "https:" + url : url);
-  return parsed && ["https:", "http:", "mailto:", "tel:"].includes(parsed.protocol) ? parsed.href : null;
+  return parsed && ["https:", "http:", "mailto:", "tel:"].includes(parsed.protocol) && !gatorConnect(parsed.href) ? parsed.href : null;
 }
 
 export function iframeUrl(value) {

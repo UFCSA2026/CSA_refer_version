@@ -3,10 +3,13 @@ import { siteMarkup } from "../public/site-view.js";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { calendarHtml } from "../public/calendar-view.js";
+import { lunarDay, monthHtml } from "../public/event-planner.js";
 import { defaultCalendar, groupEvents, namedEvent, orientationPoster, validDay } from "../public/event-calendar.js";
-import { contactLink, layoutFor, mapLink, mediaReferences, newItem, newPartner, newSponsors, partnerBackground, partnerList, upgradeSponsors } from "../public/layout.js";
+import { linkUrl } from "../public/post-policy.js";
+import { contactLink, gatorConnect, layoutFor, mapLink, mediaReferences, newItem, newPartner, newSponsors, partnerBackground, partnerList, upgradeSponsors, withoutGatorConnect } from "../public/layout.js";
 import { partnerProblem, problemAt, valid } from "../public/schema.js";
 import { describeProblem } from "../public/schema-message.js";
+import { cardDefaults } from "../public/site-content.js";
 import { pageResponse, publicPage } from "../site-search.js";
 
 const seed = JSON.parse(readFileSync(new URL("../public/content.json", import.meta.url)));
@@ -58,12 +61,38 @@ const timed = ["16:30", "09:30", "12:00"].map(start => ({ ...event("2027-06-05",
 const noon = groupEvents(timed, new Date("2027-06-05T16:00:00Z"));
 assert.deepEqual(names(noon.upcoming), ["16:30"]);
 assert.deepEqual(names(noon.past), ["12:00", "09:30"]);
-const timedHtml = calendarHtml({ items: timed }, "en", {}, new Date("2027-06-05T13:00:00Z"));
+const timedHtml = calendarHtml({ items: timed }, "en", {}, new Date("2027-06-05T13:00:00Z"), true);
 assert.match(timedHtml, /id="next-events".*class="event-stage".*class="event-controls".*data-step="1"/s);
 assert.doesNotMatch(timedHtml.split('</section>')[0], /data-play/);
 assert.match(timedHtml, /1 \/ 3/);
 assert.match(timedHtml, /9:30 AM ET/);
 assert.match(timedHtml, /4:30 PM ET/);
+// The Events page has a month calendar with the upcoming events beside it instead of the slider.
+const planned = (lang, items, now, extra) => calendarHtml({ items, ...extra }, lang, {}, new Date(now));
+for (const [lang, title, month, clock] of [["en", "UFCSA Calendar", "June 2027", "4:30pm"], ["zh", "学联日历", "2027年6月", "16:30"]]) {
+  const view = planned(lang, timed, "2027-06-05T14:00:00Z");
+  assert.doesNotMatch(view, /event-stage|event-controls|event-item/);
+  assert(view.includes(title) && view.includes(month) && view.includes(clock));
+  const [grid, agenda] = view.split('planner-agenda'), list = agenda.split("</ol>")[0];
+  assert.equal((grid.match(/<td/g) || []).length, 35);
+  assert.equal((grid.match(/class="planner-event/g) || []).length, 3);
+  assert.equal((grid.match(/class="planner-event ev[^"]* is-past/g) || []).length, 1);
+  assert.match(grid, /class="is-today has-events" data-day="2027-06-05" aria-current="date"/);
+  assert.equal((list.match(/<li class="ev/g) || []).length, 2);
+  for (const label of lang === "en" ? ["Date", "Time", "Location"] : ["日期", "时间", "地点"]) assert(list.includes(`<dt>${label}</dt>`));
+}
+const crowded = planned("en", [...timed, ...timed], "2027-06-05T13:00:00Z");
+assert.equal((crowded.match(/class="planner-event/g) || []).length, 2);
+assert.match(crowded, /\+4 more/);
+// Opens on the next event's month when this month has none; hidden events and drafts stay out.
+assert.match(planned("en", dates, "2026-12-20T12:00:00Z"), /January 2027/);
+assert.match(planned("en", dates, "2026-10-01T12:00:00Z"), /October 2026/);
+assert.match(planned("en", dates.map(item => ({ ...item, hidden: true })), "2026-12-20T12:00:00Z", { upcomingEmpty: ["None", "无"] }), /December 2026.*planner-empty">None/s);
+assert.doesNotMatch(planned("en", timed, "2027-06-05T13:00:00Z", { showUpcoming: false }), /event-planner/);
+const february = monthHtml({ items: [] }, "en", "2026-02", new Date("2026-02-28T12:00Z"));
+assert.equal((february.match(/<td/g) || []).length, 28);
+assert.equal((monthHtml({ items: [] }, "zh", "2026-08", new Date()).match(/<td/g) || []).length, 42);
+
 const legacy = { ...event("2027-01-29", "Legacy"), details: ["6:30–10:30 PM ET · Reitz", "美东时间 18:30–22:30 · Reitz"] };
 delete legacy.start;
 assert.equal(groupEvents([legacy], new Date("2027-01-29T23:30:00Z")).past.length, 1);
@@ -77,14 +106,15 @@ entry.photos.push({ ...photo, image: "/1.jpg" });
 saved.items = [entry];
 assert(valid(data));
 assert(mediaReferences(data).has(id));
-const rendered = calendarHtml(saved, "en", { [photo.image]: "blob:preview" }, new Date("2027-01-29T12:00Z"));
+const rendered = calendarHtml(saved, "en", { [photo.image]: "blob:preview" }, new Date("2027-01-29T12:00Z"), true);
 assert.match(rendered, /Upcoming Events/);
 assert.match(rendered, /Board games &amp; &quot;cards&quot; &lt;3/);
 assert.match(rendered, /src="blob:preview"/);
 assert.match(rendered, /View poster/);
 assert.doesNotMatch(rendered, /\/1.jpg/);
+assert.match(calendarHtml(saved, "en", {}, new Date("2027-01-29T12:00Z")), /Board games &amp; &quot;cards&quot; &lt;3<\/b>/);
 const { poster, ...legacyPictures } = entry;
-assert.match(calendarHtml({ items: [{ ...legacyPictures, photos: [poster, ...entry.photos] }] }, "en", {}, new Date("2027-01-29T12:00Z")), /View poster/);
+assert.match(calendarHtml({ items: [{ ...legacyPictures, photos: [poster, ...entry.photos] }] }, "en", {}, new Date("2027-01-29T12:00Z"), true), /View poster/);
 assert.doesNotMatch(rendered, /calendar-past/);
 const afterStart = new Date("2027-01-30T12:00Z");
 for (const lang of ["en", "zh"]) {
@@ -93,6 +123,18 @@ for (const lang of ["en", "zh"]) {
       { ...entry, body: ["Private body", "活动介绍"], photos: [...entry.photos, { ...photo, image: "/2.jpg" }] },
       { ...entry, photos: [] },
     ] }, lang, {}, afterStart, home);
+    if (!home) {
+      // The Events page hangs the posters and photos under lanterns instead of the wheel.
+      assert.doesNotMatch(view, /event-gallery|event-album/);
+      const walk = view.split('class="lantern-walk"')[1];
+      assert.equal((walk.match(/class="lantern-stop"/g) || []).length, 2);
+      assert.equal((walk.match(/data-go="/g) || []).length, 2);
+      assert.equal((walk.match(/class="lantern-print"/g) || []).length, 4);
+      assert(walk.includes("/1.jpg") && walk.includes("/2.jpg") && walk.includes(lang === "zh" ? "灯下时光" : "Under the Lanterns"));
+      assert.match(walk, /1\.29<\/text>/);
+      assert.doesNotMatch(walk, /Private body|活动介绍|"cards" <3/);
+      continue;
+    }
     const gallery = view.split('class="event-gallery"')[1].split("</section>")[0];
     const slideshow = gallery.split('class="event-album-photos"')[1].split('</div>')[0];
     assert.equal((slideshow.match(/<img /g) || []).length, 2);
@@ -130,7 +172,8 @@ assert.equal((en.match(/<time datetime=/g) || []).length, 1);
 assert(en.includes(orientationPoster));
 assert.match(en, /Board Game Night/);
 assert.doesNotMatch(en, /New event|2345678/);
-assert.match(await markup("/zh/events"), /活动相册/);
+assert.match(await markup("/zh/events"), /灯下时光/);
+assert.match(await markup("/zh"), /活动相册/);
 const home = await markup("/en");
 const launch = newSponsors();
 assert(valid({ ...seed, sponsors: launch }));
@@ -157,23 +200,25 @@ assert.doesNotMatch(await markup("/en/sponsor"), /data-partner=|Annual Partners/
 delete data.sponsors;
 assert.match(home, /data-compact/);
 const settings = {
-  upcomingTitle: ["Next on campus", "校园预告"], galleryTitle: ["Recaps", "活动回顾"],
+  calendarTitle: ["Dates", "活动日历"], upcomingTitle: ["Next on campus", "校园预告"], galleryTitle: ["Recaps", "活动回顾"], lanternTitle: ["Good nights", "美好夜晚"],
   upcomingEmpty: ["Coming soon", "敬请期待"], galleryEmpty: ["No photos yet", "暂无照片"],
   compact: false, seconds: 8, autoplay: false, showGallery: true, showUpcoming: true,
 };
 Object.assign(saved, settings);
 saved.items[0].linkLabel = ["Details here", "查看详情"];
+saved.items[0].link = "https://example.org/event";
 assert(valid(data));
 for (const path of ["/en", "/en/events", "/zh", "/zh/events"]) {
   const view = await markup(path);
   const zh = path.startsWith("/zh");
-  assert(view.includes(settings.upcomingTitle[+zh]) && view.includes(settings.galleryTitle[+zh]));
+  assert(view.includes(settings.upcomingTitle[+zh]) && view.includes(settings[path.endsWith("events") ? "lanternTitle" : "galleryTitle"][+zh]));
   assert(view.includes(saved.items[0].linkLabel[+zh]));
   assert.doesNotMatch(view, /data-compact/);
 }
 saved.items[0].hidden = true;
 saved.showGallery = false;
-assert.doesNotMatch(await markup("/en"), /event-gallery|12854634/);
+assert.doesNotMatch(await markup("/en"), /event-gallery/);
+assert.doesNotMatch(await markup("/en/events"), /lantern-walk/);
 for (const invalid of [0, 1, 5.5, 61, "5"]) {
   saved.seconds = invalid;
   assert(!valid(data));
@@ -210,12 +255,12 @@ for (const id of ["wechat", "wechat-official", "rednote"]) assert(home.includes(
 }
 assert.match(await markup("/en/contact"), /id="join".*Email us/s);
 {
-  // Each page can have a photo behind its title; without one it looks as before.
+  // Each page with a title band can have a photo behind it; without one it looks as before.
   const image = "/media/0123456789abcdef0123456789abcdef";
   const site = structuredClone(data);
   site.layout = layoutFor(site);
   const main = (slug) => siteMarkup(site, { lang: "zh", page: layoutFor(site).pages.find((page) => page.slug === slug) }).main;
-  for (const slug of ["events", "resources", "contact", "forum"]) {
+  for (const slug of ["resources", "contact", "forum"]) {
     const page = site.layout.pages.find((item) => item.slug === slug);
     const plain = main(slug);
     assert(!plain.includes("has-photo"), slug);
@@ -227,6 +272,15 @@ assert.match(await markup("/en/contact"), /id="join".*Email us/s);
     assert(valid(site));
     assert.equal(main(slug), plain, slug);
   }
+  // The Events page has no band: the pictures come first, then the calendar.
+  const events = main("events");
+  assert(!events.includes("page-heading"));
+  assert.equal(events.match(/<h1/g).length, 1);
+  assert(events.includes("lantern-walk") && events.indexOf("lantern-walk") < events.indexOf("event-planner"));
+  // Signature Events stand once, below the calendar and above Dream Events.
+  assert.equal(events.match(/id="events"/g).length, 1);
+  assert(events.indexOf("event-planner") < events.indexOf('id="events"'));
+  if (events.includes("dream-events")) assert(events.indexOf('id="events"') < events.indexOf("dream-events"));
   site.layout.pages.find((item) => item.slug === "events").banner = { image: "javascript:1" };
   assert.match(describeProblem(site, problemAt(site)), /Events.*top background: picture/);
 }
@@ -272,6 +326,58 @@ data.layout.home.find((item) => item.id === "events").hidden = true;
 const calendarOnly = await markup("/en/events");
 assert.match(calendarOnly, /Board Game Night/);
 assert(!calendarOnly.includes(seed.events[0].title[0]));
+// Signature Events come with their pictures and parts, and show what an editor saved.
+{
+  const site = structuredClone(seed);
+  for (const [lang, names] of [["en", ["Orientation", "Mid-Autumn Festival", "Esports Competition", "Spring Festival Gala", "Top Ten Singers"]],
+    ["zh", ["开学迎新会", "中秋晚会", "电竞大赛", "春节联欢晚会", "十佳歌手"]]]) {
+    const page = siteMarkup(site, { lang, page: layoutFor(site).pages.find((entry) => entry.slug === "events") }).main;
+    const shown = [...page.matchAll(/<article class="sig"[\s\S]*?<\/article>/g)].map(([part]) => part);
+    assert.deepEqual(shown.map((part) => /<h3>(.*?)<\/h3>/.exec(part)[1]), names);
+    assert(shown.every((part) => /<img src="\//.test(part) && part.includes("<ol>")));
+  }
+  const [first] = cardDefaults(site, "signature");
+  first.photos = [{ image: "/3.jpg", alt: ["<b>Dumplings", "饺子"] }];
+  site.cards = { signature: [first] };
+  assert(valid(site));
+  const page = siteMarkup(site, { lang: "en", page: layoutFor(site).pages.find((entry) => entry.slug === "events") }).main;
+  assert.equal(page.match(/class="sig"/g).length, 1);
+  assert.match(page, /data-picture="1"[^>]*><img src="\/3\.jpg" alt="&lt;b>Dumplings"/);
+  // The pictures are one deck with a dot for each. Only the front card can be reached; a single picture has no dots.
+  assert.equal(page.match(/class="sig-card"/g).length, 2);
+  assert.equal(page.match(/data-sig-dot=/g).length, 2);
+  assert.match(page, /data-picture="0"(?![^>]*aria-hidden)[^>]*>/);
+  assert.match(page, /data-picture="1"[^>]*tabindex="-1" aria-hidden="true">/);
+  first.photos = [];
+  assert(!siteMarkup(site, { lang: "en", page: layoutFor(site).pages.find((entry) => entry.slug === "events") }).main.includes("data-sig-dot"));
+  first.photos = [{ image: "javascript:alert(1)", alt: ["", ""] }];
+  assert(!valid(site));
+  first.photos = []; first.points[0].title = ["Only English", ""];
+  assert(!valid(site));
+}
+// No page links to GatorConnect, even when a saved site still holds such links.
+assert.doesNotMatch(JSON.stringify(defaultCalendar()), /gatorconnect/i);
+for (const url of ["https://gatorconnect.ufl.edu/event/1", "https://www.GatorConnect.ufl.edu", " http://gatorconnect.ufl.edu "]) assert(gatorConnect(url));
+for (const url of ["", "GatorConnect", "https://ufl.edu/gatorconnect", "https://notgatorconnect.org", null]) assert(!gatorConnect(url));
+{
+  const old = structuredClone(seed), link = "https://gatorconnect.ufl.edu/organization/csa";
+  const oldCalendar = layoutFor(old);
+  old.layout = oldCalendar;
+  calendarOf(old).items.forEach(item => { item.link = link; });
+  old.events.forEach(item => { item.link = link; });
+  old.cards = { heroButtons: [{ title: ["Events", "活动"], link }] };
+  assert(valid(old));
+  const clean = withoutGatorConnect(old);
+  assert(valid(clean));
+  assert.equal(withoutGatorConnect(clean), clean);
+  assert(JSON.stringify(old).includes(link));
+  assert(!JSON.stringify(clean).includes("gatorconnect"));
+  for (const page of [undefined, ...old.layout.pages]) for (const lang of ["en", "zh"]) {
+    const view = siteMarkup(old, { lang, page });
+    assert.doesNotMatch(view.header + view.main + view.footer, /gatorconnect/i);
+  }
+  assert.equal(linkUrl(link), null);
+}
 console.log("Event calendar, Gainesville dates, gallery data and bilingual rendering passed.");
 
 assert.match(home, /event-album-empty/);
@@ -444,4 +550,11 @@ data.sponsors.partners[0].image = "";
   assert.doesNotMatch(wheel, /foreignObject|<img/);
   assert.match(wheel, /<image [^>]*data-src="\/1\.jpg" data-crop="\{&quot;zoom&quot;:1\.4,&quot;x&quot;:-0\.2,&quot;y&quot;:0\.1\}"/);
   console.log("Wheel drawing passed.");
+}
+
+// The Chinese dates on the calendar, a leap month and a New Year that browsers place a day late included.
+{
+  const day = (date) => { const { festival, name } = lunarDay(Date.parse(date)); return festival?.[1] || name; };
+  assert.deepEqual(["2027-02-05", "2027-02-06", "2027-02-20", "2026-06-19", "2026-09-25", "2025-07-25", "2024-01-01"].map(day), ["除夕", "春节", "元宵节", "端午节", "中秋节", "闰六月", undefined]);
+  console.log("Chinese dates passed.");
 }

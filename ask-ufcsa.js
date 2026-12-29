@@ -1,4 +1,5 @@
 import { aboutText } from "./public/organization-page.js";
+import { cardsOf } from "./public/site-content.js";
 import { groupEvents, schedule, eventTime } from "./public/event-calendar.js";
 import { layoutFor, pageUrl } from "./public/layout.js";
 
@@ -29,6 +30,10 @@ export function sourcesFor(data, lang, now) {
   if (visible("join")) add(page("contact"), copy(data.join?.body, index));
   add(page("contact"), "Official contact email: " + text(data.email));
   const events = page("events");
+  if (visible("events")) for (const item of cardsOf(data, "signature")) {
+    add(events, ["Signature event (every year, no date given)", copy(item.title, index), copy(item.action, index), copy(item.body, index),
+      ...(item.points || []).map((part) => copy(part.title, index) + ": " + copy(part.body, index)), copy(item.prize, index)].filter(Boolean).join(" · "));
+  }
   if (!events.calendar.hidden) {
     const { today, upcoming, past } = visibleEvents(events.calendar, now);
     add(events, "Gainesville date: " + today + ". Published upcoming event count: " + upcoming.length);

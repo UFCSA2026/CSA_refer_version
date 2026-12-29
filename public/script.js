@@ -37,10 +37,15 @@ let activeTransition;
 // Muted members can't edit their profile, so an unfinished one doesn't hold them up.
 const ready = () => Boolean(me && (me.muted || profileComplete(me.profile)));
 const t = (en, zh) => (lang === "zh" ? zh : en);
+// Parts of a page ask for the sign-in window with this event; detail runs once the member is ready.
+let signIn;
+document.addEventListener("ufcsa:sign-in", ({ detail }) => signIn?.(detail));
+
 const isPreview =
   window.parent !== window &&
   new URLSearchParams(location.search).has("builder-preview");
 
+let boardPhotos;
 if (isPreview) {
   document.body.classList.add("site-preview");
   window.addEventListener("message", async (event) => {
@@ -52,6 +57,9 @@ if (isPreview) {
       message.type !== "render"
     )
       return;
+    // Drafts don't hold the Board folder's pictures.
+    boardPhotos ??= fetch("/api/site?event-media=1").then((response) => response.json()).then(({ data }) => data.boardPhotos).catch(() => []);
+    message.data.boardPhotos = await boardPhotos;
     const page = layoutFor(message.data).pages.find(
       (item) => item.id === message.pageId,
     );
@@ -291,6 +299,7 @@ async function render(data, hydrate = false, site) {
   if (!accountPage) {
     let refresh;
     const login = () => studentDialog(icon, refresh);
+    signIn = (after) => studentDialog(icon, after);
     if (!me) icon.onclick = (event) => {
       event.preventDefault();
       login();

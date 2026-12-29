@@ -1,13 +1,14 @@
-import { annualTitle, contactLink, homeBlocks, homeSections, mapLink, partnerBackground, sponsorDefaults, partnerList, partnerStats, newSponsors, layoutFor, menuPages, pageUrl, sharedSection, rednoteUrl, socialName } from "./layout.js";
+import { annualTitle, contactLink, homeBlocks, homeSections, mapLink, partnerBackground, sponsorDefaults, partnerList, partnerStats, newSponsors, layoutFor, menuPages, pageUrl, sharedSection, rednoteUrl, socialName, withoutGatorConnect } from "./layout.js";
 import { aboutHtml, bindAbout } from "./organization-page.js";
 import { groupedResources } from "./resource-groups.js";
 import { hubHtml } from "./hub-page.js";
 import { openPartnerForm } from "./partner-form.js";
 import { cardIcon, studentIcon } from "./student-resources.js";
 import { cardsOf, resolveLink, textOf } from "./site-content.js";
+import { shuffleSignature, signatureHtml } from "./signature-events.js";
 import { searchSettings, siteName } from "./search-settings.js";
-import { csaEventsUrl, namedEvent } from "./event-calendar.js";
-import { bindCalendar, calendarHtml } from "./calendar-view.js";
+import { namedEvent } from "./event-calendar.js";
+import { bindCalendar, calendarHtml, openViewer } from "./calendar-view.js";
 import { articleShell, mountArticle, mountPostFeed, postFeedHtml } from "./post-render.js";
 
 const $ = (selector) => document.querySelector(selector);
@@ -149,6 +150,7 @@ const openPartner = (button, data, lang) => openPartnerForm(button, { lang, titl
   body: data.partners.body[+(lang === "zh")], email: data.sponsors?.email || data.email, data });
 
 export function siteMarkup(data, { lang, page, missing, admin, images = {}, selected, post, posts, preview }) {
+  data = withoutGatorConnect(data);
   const zh = lang === "zh";
   const t = (en, cn) => zh ? cn : en;
   const tr = (pair) => esc(pair?.[+zh]);
@@ -215,7 +217,11 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   const banner = page?.banner ? photo(page.banner, true) : "";
   if (page) heading = `<div class="page-heading${banner && " has-photo"}" data-builder-page>${banner}<div class="wrap"><h1>${tr(page.title)}</h1></div></div>`;
   if (["sponsor", "about"].includes(page?.slug) && builtIn && !builtIn.hidden) heading = "";
-  if (page?.calendar) heading += calendarHtml(page.calendar, lang, images);
+  // On the Events page, Signature Events stand below the calendar, above Dream Events.
+  const inCalendar = page?.calendar && builtIn && !builtIn.hidden ? builtinBlock(builtIn) : "";
+  const events = page?.calendar ? calendarHtml(page.calendar, lang, images, undefined, false, inCalendar) : "";
+  // The Events page opens with its pictures. Its name stays for screen readers and search engines.
+  if (events) heading = `<h1 class="only-read">${tr(page.title)}</h1>${events}`;
   if (page?.slug === "resources") {
     const guide = cards("resourceBanner")[0];
     // Phones show the short name, so what screen readers say includes it.
@@ -243,7 +249,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   // Older saved layouts use the directory slot on Home and Resources.
   // Keep the two sections' visibility and data independent.
   const main = heading + blocks.filter(block => {
-    if (!block) return false;
+    if (!block || events && inCalendar && block === builtIn) return false;
     if (!page && block.id === "directory") return !sponsors.hidden;
     return !block.hidden || (!page && block.id === "events");
   }).map((block) => block.type === "builtin" ? builtinBlock(block) : contentBlock(block)).join("");
@@ -255,12 +261,23 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     mountPostFeed(main, lang);
     animateStats(main);
     const about = main.querySelector(".about");
-    if (about) bindAbout(about, data, { lang, tr, esc, photo });
+    if (about) bindAbout(about, data, { lang, tr, esc, photo, images });
     const showcase = main.querySelector(".sponsor-page, .partner-showcase");
     if (showcase) bindPartners(showcase);
     main.querySelectorAll("button[data-event]").forEach((button) => {
       button.onclick = () => detail(eventLists.get(button.dataset.collection)[Number(button.dataset.event)]);
     });
+    // The calendar redraws around this section, so its clicks are heard from the page.
+    const showPicture = shuffleSignature(main);
+    main.onclick = (event) => {
+      const dot = event.target.closest("[data-sig-dot]");
+      if (dot) return showPicture(dot);
+      const button = event.target.closest("[data-signature]");
+      if (!button) return;
+      const chosen = cards("signature")[button.dataset.signature], name = chosen.title[+zh];
+      openViewer(main, signaturePictures(chosen).map((picture) => ({ src: images[picture.image] || picture.image, alt: picture.alt?.[+zh] || name, caption: picture.alt?.[+zh] ? `${name} · ${picture.alt[+zh]}` : name })),
+        Number(button.dataset.picture), name, lang);
+    };
     for (const link of main.querySelectorAll('.resource-action[href^="#"]')) {
       link.onclick = () => { document.getElementById(link.hash.slice(1)).open = true; };
     }
@@ -286,6 +303,10 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     return `<div class="cards">${items.map((event, i) => `<button data-collection="${esc(collection)}" data-event="${i}" ${item("events", list.indexOf(event))}>${photo(event)}<small>${tr(event.date)}</small><strong>${tr(event.title)} <span class="arrow" aria-hidden="true">→</span></strong></button>`).join("") || words("signatureEmpty")}</div>`;
   }
 
+  function signaturePictures(event) {
+    return [event, ...event.photos || []].filter((picture) => picture.image && photo(picture));
+  }
+
   function builtinBlock(block) {
     const id = block.id;
     const marker = `data-builder-section="${id}"`;
@@ -294,11 +315,12 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
       const feed = postFeedHtml(lang, posts, textOf(data, "postsTitle")[+zh]);
       return calendarHtml(calendar, lang, images, undefined, true, feed) || feed;
     }
-    if (id === "about") return aboutHtml(data, { lang, marker, heading: tr(page?.title), tr, esc, photo,
+    if (id === "about") return aboutHtml(data, { lang, marker, heading: tr(page?.title), tr, esc, photo, images,
       contact: visible.has("join") ? pageUrl(lang, { slug: "contact" }) : "mailto:" + esc(data.email) });
     if (id === "events") return `<section class="wrap block" id="events" ${marker}>
       <div class="label" data-builder-item="events-texts">${words("signatureLabel")}</div>
-      <div class="row"><h2>${block.title ? tr(block.title) : t("Signature Events", "特色活动")}</h2><a href="${page ? csaEventsUrl : pageUrl(lang, { slug: "events" })}" data-builder-item="events-texts">${words("signatureLink")} <span class="arrow" aria-hidden="true">→</span></a></div>${imageCards(id, signature, data.events)}</section>`;
+      <div class="row"><h2>${block.title ? tr(block.title) : t("Signature Events", "特色活动")}</h2><a href="${page ? esc(data.instagram) : pageUrl(lang, { slug: "events" })}"${page ? ' target="_blank" rel="noopener noreferrer"' : ""} data-builder-item="events-texts">${words("signatureLink")} <span class="arrow" aria-hidden="true">→</span></a></div>${cards("signature").length
+        ? signatureHtml(cards("signature"), { tr, esc, photo, item, pictures: signaturePictures, t }) : `<p>${words("signatureEmpty")}</p>`}</section>`;
     if (id === "directory") return page ? directory(block, marker) : sponsorSection(marker);
     if (id === "involve") return involveSection(block, marker);
     if (!page && id === "join") return socialSection(data.join, marker);
@@ -575,8 +597,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
 
   function detail(event) {
     const dialog = $("dialog");
-    const link = validHttps(event.link) ? event.link : csaEventsUrl;
-    dialog.innerHTML = `<button aria-label="${t("Close", "关闭")}">×</button>${photo(event)}<article><small>${tr(event.date)}</small><h2>${tr(event.title)}</h2><p>${tr(event.body)}</p><a class="btn" href="${esc(link)}">${words("eventButton")} <span class="arrow" aria-hidden="true">→</span></a></article>`;
+    dialog.innerHTML = `<button aria-label="${t("Close", "关闭")}">×</button>${photo(event)}<article><small>${tr(event.date)}</small><h2>${tr(event.title)}</h2><p>${tr(event.body)}</p>${validHttps(event.link) ? `<a class="btn" href="${esc(event.link)}">${words("eventButton")} <span class="arrow" aria-hidden="true">→</span></a>` : ""}</article>`;
     dialog.querySelector("button").onclick = () => dialog.close();
     if (!dialog.open) dialog.showModal();
   }

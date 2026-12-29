@@ -28,7 +28,7 @@ export const sectionTemplates = {
   resources: { name: ["Resources", "资源列表"], hint: ["Organize links to forms, documents, or pages.", "整理表单、文档或页面链接。"] },
 };
 
-export const bundledPhotos = ["/campus.jpg", "/board-games.svg", "/a-cappella.svg", "/1.jpg", "/2.jpg", "/3.jpg", "/auia.png", "/costogram.svg", "/haima.svg", orientationPoster];
+export const bundledPhotos = ["/campus.jpg", "/board-games.svg", "/a-cappella.svg", "/1.jpg", "/2.jpg", "/3.jpg", "/auia.png", "/costogram.svg", "/haima.svg", "/signature-esports.svg", "/signature-singers.svg", orientationPoster, ...["campus", "fair", "reunion", "swamp", "night-fair", "pavilion"].map((name) => `/art/card-${name}.webp`)];
 export const mediaId = (value) =>
   typeof value === "string" ? /^\/media\/([0-9a-f]{32})$/.exec(value)?.[1] : undefined;
 
@@ -95,6 +95,7 @@ export function newItem(type) {
   switch (type) {
     case "events": return { title: [...newEventTitle], body: ["", ""], date: ["", ""], image: "", alt: ["", ""], link: "" };
     case "calendar": return { eventKey: crypto.randomUUID(), title: [...newEventTitle], body: ["", ""], day: "", start: "", end: "", details: ["", ""], link: "", linkLabel: ["", ""], deadline: ["", ""], poster: { image: "", alt: ["", ""], caption: ["", ""] }, photos: [] };
+    case "dream": return { key: crypto.randomUUID(), title: ["New idea", "新点子"], body: ["", ""], image: "", alt: ["", ""] };
     case "gallery": return { image: "", alt: ["", ""], caption: ["", ""] };
     case "sponsor": return { title: ["", ""], body: ["", ""], image: "", alt: ["", ""], link: "" };
     case "resources": return { title: ["New resource", "新资源"], body: ["", ""], link: "" };
@@ -199,6 +200,15 @@ export function contactLink(value = "") {
   if (/^[\w.+-]+@[\w-]+(\.[\w-]+)+$/.test(text)) return "mailto:" + text;
   if (/^\+?[\d\s().-]{7,}$/.test(text)) return "tel:" + text.replace(/[^\d+]/g, "");
   return "";
+}
+// The website doesn't link to GatorConnect. Sites saved with such links lose them when they load.
+export function gatorConnect(value) {
+  if (typeof value !== "string" || !/gatorconnect/i.test(value)) return false;
+  try { return /(^|\.)gatorconnect\./i.test(new URL(value.trim()).hostname); } catch { return false; }
+}
+export function withoutGatorConnect(data) {
+  if (!/gatorconnect/i.test(JSON.stringify(data))) return data;
+  return JSON.parse(JSON.stringify(data), (_, value) => gatorConnect(value) ? "" : value);
 }
 export const mapLink = (address) => "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(address.trim());
 // Sites saved before the single list kept two lists, platinum and more.

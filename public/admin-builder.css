@@ -1762,3 +1762,12 @@
   white-space: normal;
   cursor: pointer;
 }
+.builder-event-styles { border: 0; margin: 14px 0; padding: 0; min-width: 0; }
+.builder-event-styles > legend { font-weight: bold; padding: 0; }
+.builder-event-styles > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: 8px; max-height: 290px; overflow-y: auto; padding: 4px; }
+.builder .builder-event-styles button { display: grid; justify-items: center; align-content: start; gap: 5px; padding: 7px 4px; border: 2px solid transparent; border-radius: 10px; background: transparent; }
+.builder .builder-event-styles button:hover { background: #edf3fb; }
+.builder .builder-event-styles [aria-pressed="true"] { border-color: #174887; background: #edf3fb; }
+.builder-event-styles .ev { display: grid; place-items: center; width: 62px; height: 52px; }
+.builder-event-styles .ev-seal { width: 32px; height: 32px; }
+.builder-event-styles small { font-size: 11.5px; line-height: 1.25; letter-spacing: 0; text-transform: none; font-weight: normal; text-align: center; color: #33415a; }

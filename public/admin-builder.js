@@ -11,7 +11,8 @@ import { resourceGroup, resourceGroups } from "./resource-groups.js";
 import { cardDefaults, cardLists, cardsOf, linkActions, siteOnlyActions, siteTexts, textOf, validLink } from "./site-content.js";
 import { cardIcon } from "./student-resources.js";
 import { stalls } from "./hub-places.js";
-import { calendarDefaults, eventPictures, eventRef, eventTerm, fillCrop, galleryCropStyle, pictureCrop, wholeCrop, galleryEvents, galleryLimit, eventTime, groupEvents, namedEvent, validDay, validTime, validInterval, schedule } from "./event-calendar.js";
+import { eventStyles, styleFor, styleSeal } from "./event-styles.js";
+import { calendarDefaults, dreamLimit, eventPictures, eventRef, eventTerm, fillCrop, galleryCropStyle, pictureCrop, wholeCrop, galleryEvents, galleryLimit, eventTime, groupEvents, namedEvent, validDay, validTime, validInterval, schedule } from "./event-calendar.js";
 
 const node = (tag, className = "", content) => {
   const element = document.createElement(tag);
@@ -31,7 +32,7 @@ function move(items, from, to) {
   items.splice(to, 0, items.splice(from, 1)[0]);
 }
 
-const itemNames = { sponsor: "partner", events: "event", calendar: "event", gallery: "photo", resources: "resource", directory: "entry" };
+const itemNames = { sponsor: "partner", events: "event", calendar: "event", dream: "dream event", gallery: "photo", resources: "resource", directory: "entry" };
 const icons = { story: "¶", events: "◇", gallery: "▧", resources: "↗", builtin: "▤" };
 
 export async function mountBuilder(root, { site, token, lang, signOut, access, eventsOnly = false, partnersOnly = false }) {
@@ -571,11 +572,14 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
         !pageId ? t("The photo at the top of the home page, for both languages.", "首页顶部的照片，中英文页面共用。")
           : slug === "resources" ? t("The photo behind First Week at UF, for both languages. Without one, the campus drawing shows.", "“新生第一周指南”背后的照片，中英文页面共用。未选择时显示校园插画。")
           : slug === "forum" ? t("Replaces the sky and distant hills behind the campus, for both languages. Without one, the painted sky follows the time of day.", "替换校园画面后方的天空与远山，中英文页面共用。未选择时，天空随时间变化。")
-          : ["about", "sponsor"].includes(slug) ? t("The photo behind the title, for both languages. Without one, the original photo shows.", "标题背后的照片，中英文页面共用。未选择时显示原有照片。")
+          : slug === "about" ? t("The branch at the top shows the public pictures in the media library’s Board folder, in the folder’s order. This photo shows only while that folder is empty.", "页首的花枝会按顺序循环展示媒体库“理事会”文件夹中的公开照片。仅当该文件夹为空时，才显示这里的照片。")
+          : slug === "sponsor" ? t("The photo behind the title, for both languages. Without one, the original photo shows.", "标题背后的照片，中英文页面共用。未选择时显示原有照片。")
           : t("The photo behind the title, for both languages. Without one, the title has a plain light blue background.", "标题背后的照片，中英文页面共用。未选择时，标题背景为浅蓝色。")),
-      node("p", "search-help", t("Wide photos of at least 1600 px work best. The top and bottom are cropped.", "建议使用宽度至少 1600 像素的横向照片，上下边缘会被裁切。")),
+      slug === "about" ? "" : node("p", "search-help", t("Wide photos of at least 1600 px work best. The top and bottom are cropped.", "建议使用宽度至少 1600 像素的横向照片，上下边缘会被裁切。")),
       photoField(cover));
-      settings.append(background, node("small", "search-label", "Browser tab"), tab);
+      // The Events page has no title band: it opens with the event pictures.
+      if (slug !== "events") settings.append(background);
+      settings.append(node("small", "search-label", "Browser tab"), tab);
       const search = node("section", "builder-search");
       active.search ??= {};
       const preview = node("div", "search-preview");
@@ -660,7 +664,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
         const defaults = entry.id === "events" ? homeSections.events : ["Find what you need", "查找所需资源"];
         content.append(bilingual(entry, "title", "Section title", false, defaults));
         if (entry.id === "directory") siteFields(content, "directory");
-        content.append(entry.id === "events" ? collection(draft.events, "events", 60) : collection(draft.directory, "directory", 80));
+        if (entry.id === "directory") content.append(collection(draft.directory, "directory", 80));
       } else {
         const feature = draft[entry.id];
         if (!pageId && entry.id === "partners") content.append(node("p", "search-help",
@@ -681,6 +685,8 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
         }
       }
       if (entry.id !== "directory") siteFields(content, entry.id === "about" ? selected : entry.id);
+      if (pageId && entry.id === "events") content.append(collection(draft.events, "events", 60, t("Home banner slides", "首页横幅幻灯片")),
+        node("p", "search-help", t("The first two follow the main photo in Home's banner.", "前两项会在首页横幅的主图之后轮播。")));
       return;
     }
     content.append(bilingual(entry, "title", "Section title"), bilingual(entry, "body", "Introduction", true));
@@ -811,7 +817,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       add.disabled = items.length >= max;
       rows.replaceChildren(...items.map((item, index) => {
         const details = node("details", "builder-item");
-        const name = () => [item.year, item.name, (item.title || item.body)[+(lang === "zh")]].filter(Boolean).join(" · ") || label;
+        const name = () => [item.year, item.name, (item.title || item.body || item.alt)[+(lang === "zh")]].filter(Boolean).join(" · ") || label;
         const summary = node("summary", "", name());
         const inner = node("div", "builder-item-fields");
         details.append(summary, inner);
@@ -878,12 +884,20 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       box.append(itemList(items, key, t(...item), () => ({
         ...(ids && { id: blockId("task") }), title: ["New " + item[0], "新" + item[1]], ...(fields.icon && { icon: Object.keys(fields.icon)[0] }),
         ...(fields.body && { body: ["", ""] }), ...(fields.action && { action: key === "involve" ? ["Learn more", "了解更多"] : ["", ""] }),
-        ...(fields.link && { link: "" }), ...(fields.links && { links: [] }),
+        ...(fields.link && { link: "" }), ...(fields.links && { links: [] }), ...(fields.image && { image: "", alt: ["", ""] }),
+        ...(fields.photos && { photos: [] }), ...(fields.points && { points: [] }),
       }), (entry, rename) => [
         bilingual(entry, "title", t(...fields.title), false, undefined, rename),
         fields.icon && iconField(entry, fields.icon),
         fields.body && bilingual(entry, "body", t(...fields.body), true),
         fields.image && photoField(entry),
+        fields.photos && node("h4", "", t("More pictures", "更多图片")),
+        fields.photos && itemList(entry.photos ??= [], "photos", t("Picture", "图片"), () => ({ image: "", alt: ["", ""] }), (picture) => [photoField(picture)], { max: fields.photos }),
+        fields.points && node("h4", "", t("What happens, step by step", "活动流程")),
+        fields.points && itemList(entry.points ??= [], "points", t("Part", "环节"), () => ({ title: ["New part", "新环节"], body: ["", ""] }), (point, renamePoint) => [
+          bilingual(point, "title", t("Name", "名称"), false, undefined, renamePoint), bilingual(point, "body", t("Description", "介绍"), true),
+        ], { max: fields.points }),
+        fields.prize && bilingual(entry, "prize", t(...fields.prize)),
         fields.action && bilingual(entry, "action", t(...fields.action)),
         fields.link && linkField(entry, t(...fields.link)),
         fields.links && node("h4", "", t("Links", "链接")),
@@ -1410,6 +1424,37 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     return field;
   }
 
+  // The look of an event: every design as it appears, or one picked from the title.
+  function stylePicker(entry) {
+    const t = (en, zh) => lang === "zh" ? zh : en;
+    const group = node("fieldset", "builder-event-styles");
+    const grid = node("div");
+    const draw = () => {
+      grid.replaceChildren();
+      for (const key of ["", ...Object.keys(eventStyles)]) {
+        const look = key || styleFor(entry.title);
+        const choice = button("", () => {
+          if (key) entry.style = key;
+          else delete entry.style;
+          draw();
+          grid.children[key ? Object.keys(eventStyles).indexOf(key) + 1 : 0].focus();
+          changed();
+        });
+        const sample = node("span", "ev");
+        sample.innerHTML = styleSeal(look);
+        const { paper, ink, edge } = eventStyles[look];
+        for (const [name, value] of Object.entries({ paper, ink, edge })) sample.style.setProperty("--" + name, value);
+        choice.append(sample, node("small", "", key ? t(...eventStyles[key].name) : t("Automatic", "自动")));
+        choice.setAttribute("aria-pressed", String((entry.style || "") === key));
+        grid.append(choice);
+      }
+    };
+    draw();
+    group.append(node("legend", "", t("Event design", "活动样式")),
+      node("p", "search-help", t("The icon, colours and frame on the calendar. Automatic chooses from the title.", "日历上的图标、颜色和边框。“自动”会根据标题选择。")), grid);
+    return group;
+  }
+
   function calendarEditor(container) {
     const calendar = eventCalendar();
     if (eventsOnly) {
@@ -1450,6 +1495,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       node("h4", "builder-calendar-subhead", "Upcoming events on the website"),
       upcomingList,
       texts(
+        bilingual(calendar, "calendarTitle", "Calendar heading (Events page)", false, calendarDefaults.calendarTitle),
         bilingual(calendar, "upcomingTitle", "Upcoming heading", false, calendarDefaults.upcomingTitle),
         bilingual(calendar, "upcomingEmpty", "No upcoming events message", false, calendarDefaults.upcomingEmpty),
       ),
@@ -1468,11 +1514,23 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       node("h4", "builder-calendar-subhead", "All events"),
       poolList,
       texts(
-        bilingual(calendar, "galleryTitle", "Gallery heading", false, calendarDefaults.galleryTitle),
+        bilingual(calendar, "galleryTitle", "Gallery heading (Home)", false, calendarDefaults.galleryTitle),
         bilingual(calendar, "galleryEmpty", "Empty gallery message", false, calendarDefaults.galleryEmpty),
       ),
     );
     if (!pageId) siteFields(galleryFields, "posts");
+
+    const [dreamBox, dreamFields] = section("Dream Events (Events page)");
+    calendar.dreams ??= structuredClone(calendarDefaults.dreams);
+    dreamFields.append(
+      option("showDreams", "Show Dream Events"),
+      node("p", "search-help", "Signed-in members vote each idea up or down, and the most wanted shows first. Votes stay with an idea when you edit it."),
+      texts(
+        bilingual(calendar, "dreamTitle", "Dream Events heading", false, calendarDefaults.dreamTitle),
+        bilingual(calendar, "dreamIntro", "Dream Events introduction", true, calendarDefaults.dreamIntro),
+      ),
+      collection(calendar.dreams, "dream", dreamLimit),
+    );
 
     const eventLabel = (item) => {
       const info = schedule(item);
@@ -1689,6 +1747,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       }),
       upcomingBox,
       galleryBox,
+      dreamBox,
       display,
       node("p", "search-help", "Publish once to update Home and Events. Posters appear on event cards. Edit dates, posters and photos under Dated events."),
       collection(calendar.items, "calendar", 60),
@@ -1709,7 +1768,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       list.querySelector("details[open] input")?.focus();
       changed();
     }, "builder-add");
-    if (!grouped) group.append(node("h3", "", label || { events: "Event cards", calendar: "Dated events", gallery: "Photos", resources: "Resource links", directory: "Directory entries" }[type]));
+    if (!grouped) group.append(node("h3", "", label || { events: "Event cards", calendar: "Dated events", dream: "Ideas to vote on", gallery: "Photos", resources: "Resource links", directory: "Directory entries" }[type]));
     if (!grouped && (type === "calendar" || type === "events"))
       group.append(node("p", "search-help", "Rename New event / 新活动 to show it on the website."));
     if (grouped) {
@@ -1799,6 +1858,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
                 entry.poster = poster || newItem("gallery");
                 entry.photos = photos;
               }
+              details.append(stylePicker(entry));
               const poster = node("fieldset", "builder-event-poster");
               const { crop, show } = wheelCrop(entry);
               const posterField = photoField(entry.poster, grouped, source => {
@@ -1838,7 +1898,9 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
               contents.append(label);
             }
             if (type === "events") contents.append(bilingual(entry, "date", "When & where"));
+            if (type === "dream") contents.append(stylePicker(entry), node("p", "search-help", "A picture is optional. It replaces the drawing on the card."));
             if (type !== "resources" && type !== "calendar") contents.append(photoField(entry));
+            if (type === "dream") return contents;
             const registration = grouped ? node("details", "builder-item builder-event-optional") : contents;
             const links = grouped ? node("div", "builder-event-registration") : registration;
             links.append(["directory", "resources"].includes(type) ? linkField(entry) : urlField(entry));

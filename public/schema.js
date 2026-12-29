@@ -1,5 +1,6 @@
 import { bundledPhotos, homeSections, mediaId, partnerLimit, partnerTypes, sectionTemplates } from "./layout.js";
-import { galleryLimit, validCoverCrop, validDay, validTime, validInterval } from "./event-calendar.js";
+import { validEventStyle } from "./event-styles.js";
+import { dreamLimit, galleryLimit, validCoverCrop, validDay, validTime, validInterval } from "./event-calendar.js";
 import { aboutLimits, boardPositions } from "./organization-page.js";
 import { resourceGroups } from "./resource-groups.js";
 import { cardDefaults, cardLists, siteTexts, validLink } from "./site-content.js";
@@ -116,12 +117,15 @@ const uuid = value => typeof value === "string" && /^[a-f0-9]{8}(?:-[a-f0-9]{4})
 const calendarEvent = (value) => fields(value, {
   day: validDay, title: pair, details: optionalPair, body: optionalPair, link: optionalLink,
   photos: (photos) => arrayOf(photos, 40, galleryPhoto),
-}, { coverCrop: validCoverCrop, poster: value => fields(value, { image: source => image(source, true), alt: optionalPair, caption: optionalPair }), wheelPhoto: value => fields(value, { image: source => image(source, true), alt: optionalPair, caption: optionalPair }), eventKey: uuid, mediaFolder: uuid, folderOnly: bool, hidden: bool, linkLabel: optionalPair, deadline: optionalPair, start: validTime, end: value => value === "" || validTime(value) });
+}, { style: validEventStyle, coverCrop: validCoverCrop, poster: value => fields(value, { image: source => image(source, true), alt: optionalPair, caption: optionalPair }), wheelPhoto: value => fields(value, { image: source => image(source, true), alt: optionalPair, caption: optionalPair }), eventKey: uuid, mediaFolder: uuid, folderOnly: bool, hidden: bool, linkLabel: optionalPair, deadline: optionalPair, start: validTime, end: value => value === "" || validTime(value) });
+const dreamKey = (value) => typeof value === "string" && /^[a-z0-9-]{3,40}$/.test(value);
 const calendar = (value) => fields(value, {
   hidden: bool, items: (items) => arrayOf(items, 60, calendarEvent),
 }, {
-  upcomingTitle: pair, galleryTitle: pair, upcomingEmpty: pair, galleryEmpty: pair,
-  showUpcoming: bool, showGallery: bool, autoplay: bool, compact: bool, seconds: validInterval,
+  calendarTitle: pair, upcomingTitle: pair, galleryTitle: pair, lanternTitle: pair, dreamTitle: pair, dreamIntro: optionalPair, upcomingEmpty: pair, galleryEmpty: pair,
+  showUpcoming: bool, showGallery: bool, showDreams: bool, autoplay: bool, compact: bool, seconds: validInterval,
+  dreams: (items) => arrayOf(items, dreamLimit, (value) => fields(value, { key: dreamKey, title: pair, body: optionalPair }, { ...photo, style: validEventStyle })) &&
+    (new Set(items.map(({ key }) => key)).size === items.length || note({ reason: "duplicate" })),
   gallery: (list) => Array.isArray(list) && list.length <= galleryLimit && list.every(uuid) && new Set(list).size === list.length,
 });
 
@@ -136,7 +140,9 @@ function cardList(key, { fields: has, max, fixed, ids }) {
   if (ids) shape.id = (id) => typeof id === "string" && /^[a-z0-9-]{1,40}$/.test(id);
   // The pictures these cards come with aren't in the media library.
   if (has.image) shape.image = (value) => image(value) || cardDefaults({}, key).some((item) => item.image === value);
-  const more = { ...(has.body && { body: optionalPair }), ...(has.action && { action: optionalPair }), ...(has.image && { alt: optionalPair }) };
+  const more = { ...(has.points && { points: (items) => arrayOf(items, has.points, (entry) => fields(entry, { title: pair, body: optionalPair })) }),
+    ...(has.photos && { photos: (items) => arrayOf(items, has.photos, (entry) => fields(entry, photo)) }), ...(has.prize && { prize: optionalPair }),
+    ...(has.body && { body: optionalPair }), ...(has.action && { action: optionalPair }), ...(has.image && { alt: optionalPair }) };
   return (items) => arrayOf(items, count || max, (item) => fields(item, shape, more)) &&
     (!fixed || items.length === count || note({ reason: "type" })) && (!ids || unique(items, "id"));
 }

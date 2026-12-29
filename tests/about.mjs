@@ -18,10 +18,11 @@ for (const list of ["board", "departments", "clubs", "major", "other"]) assert(r
 
 for (const [lang, index, unnamed] of [["en", 0, "To be announced"], ["zh", 1, "即将公布"]]) {
   const html = render(lang);
-  assert.equal(html.match(/<h1>/g).length, 1);
-  assert(html.includes(`<h1>${pages.about.title[index]}</h1>`));
+  assert.equal(html.match(/<h1/g).length, 1);
+  assert(html.includes(`<h1 class="only-read">${pages.about.title[index]}</h1>`));
   assert(html.includes(`<h2>${about.title[index]}</h2>`));
-  assert.match(html, /about-hero"[^>]*><img src="\/campus.jpg"/, "the banner has a photo before one is chosen");
+  assert.equal((html.match(/class="board-cord"/g) || []).length, 9);
+  assert.match(html, /class="board-cord"[^>]*><a href="\/campus.jpg"/, "pictures hang there before the Board folder has any");
   assert(!html.includes("page-heading"));
   // Order: story, board, departments, clubs, annual events.
   const order = ["story", "board", "departments", "clubs", "events"].map((id) => html.indexOf(`about-${id}"`));
@@ -34,6 +35,11 @@ for (const [lang, index, unnamed] of [["en", 0, "To be announced"], ["zh", 1, "�
 }
 // Every photo starts empty: the layout shows placeholders until photos are uploaded.
 assert(![about, ...about.board, ...about.departments, ...about.clubs, ...about.major, ...about.other].some((item) => item.image));
+
+// The Board folder's pictures replace the site's own, in order, and start again after the last.
+data.boardPhotos = ["/media/aa", "/media/team/bb", "/media/cc", "javascript:alert(1)"];
+assert.deepEqual([...render("en").matchAll(/data-photo="\d+"[^>]*><img src="([^"]*)"/g)].map(([, src]) => src).slice(0, 5), ["/media/aa", "/media/team/bb", "/media/cc", "/media/aa", "/media/team/bb"]);
+delete data.boardPhotos;
 
 data.aboutPage = aboutPageFor(data);
 assert(valid(data), JSON.stringify(problemAt(data)));

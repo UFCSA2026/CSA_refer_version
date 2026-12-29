@@ -2,6 +2,7 @@
 import { groupEvents, schedule, ufLocalMinute } from "./event-calendar.js";
 import { boards, cuisines, heartsEachMonth, itemLimits, postLimits, resultPolicies, say } from "./hub-fields.js";
 import { art } from "./hub-art.js";
+import { gatorConnect } from "./layout.js";
 import { ridge } from "./hub-campus.js";
 import { hubUrl, placesOf, stallUrl } from "./hub-page.js";
 import { busy, dayText, el, errorText, field, minuteText, read, send, showError, shuffled, timeText } from "./hub-ui.js";
@@ -132,7 +133,7 @@ export function mountHub(main, { lang, me, login, calendar, data }) {
       const { news } = await fetchHome();
       return news.length ? el("div", { class: "hub-notes" }, news.map(({ title, body, link, created, pinned }) => el("article", { class: "hub-note" + (pinned ? " is-pinned" : "") },
         el("time", {}, pinned && el("b", {}, t("Pinned", "置顶")), new Intl.DateTimeFormat(zh ? "zh-CN" : "en-US", { dateStyle: "medium" }).format(created)),
-        el("h3", {}, tr(title)), tr(body) && el("p", {}, tr(body)), link && el("a", { class: "hub-more", href: link, ...(link[0] !== "/" && { target: "_blank", rel: "noopener" }) }, t("Learn more →", "了解详情 →")))))
+        el("h3", {}, tr(title)), tr(body) && el("p", {}, tr(body)), link && !gatorConnect(link) && el("a", { class: "hub-more", href: link, ...(link[0] !== "/" && { target: "_blank", rel: "noopener" }) }, t("Learn more →", "了解详情 →")))))
         : empty(t("No announcements right now.", "暂时没有公告。"));
     },
     buddy: (here) => board("buddy", here), carpool: (here) => board("carpool", here), market: (here) => board("market", here),
