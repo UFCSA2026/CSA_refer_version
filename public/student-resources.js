@@ -20,6 +20,7 @@ const icons = {
   megaphone: '<path d="M3 9h4l13-6v18L7 15H3zM7 9v6l2 6h4l-2-4"/>',
   group: '<path d="M15 21v-2a6 6 0 0 0-12 0v2M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M17 4a4 4 0 0 1 0 7M17 14q5 1 5 7"/>',
   calendar: '<path d="M3 5h18v16H3zM7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5"/>',
+  briefcase: '<path d="M3 7h18v13H3zM8 7V4h8v3M3 12q9 5 18 0M12 13v3"/>',
   mail: '<path d="M3 5h18v14H3zm0 1 9 7 9-7"/>',
   phone: '<path d="M5 3h4l2 5-2.5 2q1.5 3.5 5.5 5.5L16 13l5 2v4q0 2-2 2Q4 20 3 5q0-2 2-2z"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-6 6-6 12 0 18m0-18c6 6 6 12 0 18"/>',
@@ -63,7 +64,7 @@ export const iconNames = {
   book: ["Book", "书本"], people: ["People", "人物"], checkin: ["Checklist", "清单"], forum: ["Message", "留言"], calendar: ["Calendar", "日历"],
   map: ["Map", "地图"], bus: ["Bus", "公交"], shuttle: ["Shuttle", "接驳车"], housing: ["House", "房屋"], dining: ["Dining", "餐饮"],
   megaphone: ["Megaphone", "喇叭"], group: ["Group", "群体"], mail: ["Mail", "邮件"], phone: ["Phone", "电话"], globe: ["Website", "网站"],
-  link: ["Link", "链接"], heart: ["Heart", "爱心"], star: ["Star", "星星"], music: ["Music", "音乐"], trophy: ["Trophy", "奖杯"],
+  link: ["Link", "链接"], heart: ["Heart", "爱心"], star: ["Star", "星星"], music: ["Music", "音乐"], trophy: ["Trophy", "奖杯"], briefcase: ["Briefcase", "公文包"],
 };
 export const socialIconNames = {
   instagram: ["Instagram", "Instagram"], wechat: ["WeChat", "微信"], official: ["WeChat Official Account", "微信公众号"], rednote: ["RedNote", "小红书"],

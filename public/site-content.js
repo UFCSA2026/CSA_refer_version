@@ -72,7 +72,7 @@ export const cardLists = {
       card("New to UF?", "刚到佛大？", "Follow the checklist for your first week on campus.", "跟着清单，安排好开学第一周。",
         { icon: "book", action: ["Open the guide", "打开指南"], link: "/first-week" }),
       card("Find a mentor", "寻找导师", "Ask another student about classes and life in Gainesville.", "和学长学姐聊聊选课和在甘村的生活。",
-        { icon: "people", action: ["See the program", "了解项目"], link: "/resources#mentor-mentee" }),
+        { icon: "people", action: ["See the program", "了解项目"], link: "/resources#mentor" }),
       card("Volunteer with us", "成为志愿者", "Perform, work backstage or help plan an event.", "上台表演、参与幕后，或一起策划活动。",
         { icon: "checkin", action: ["Email us", "发送邮件"], link: "email" }),
       card("Ask the community", "问问大家", "Post a question or share a resource in the Student Hub forum.", "在学生中心的论坛提问，或分享实用资源。",
@@ -113,22 +113,37 @@ export const cardLists = {
       ["Event support", "活动支持", "calendar", "events", "Support student performances with a venue, refreshments or equipment.", "为学生演出提供场地、茶点或设备，一起办好校园晚会。"],
     ].map(([en, zh, icon, saved, words, wordsZh]) => card(en, zh, words, wordsZh, { icon, ...(data?.sponsors?.[saved] && { body: [...data.sponsors[saved]] }) })),
   },
+  resourceBoard: {
+    section: ["campus"], name: ["Buttons on the board", "黑板上的按钮"], item: ["button", "按钮"], max: 10, ids: true,
+    note: ["The first half stands left of the logo and the rest right. A button with a link goes there. With “No link”, it opens a small board with the text, picture and links you set here. The page name and background photo are under Page settings.", "前一半显示在会徽左侧，其余在右侧。设置了链接的按钮会直接跳转；选择“无链接”时，点击后弹出小黑板，显示这里填写的文字、图片和链接。页面名称和背景照片在“页面设置”中修改。"],
+    fields: { title: ["Button text", "按钮文字"], icon: iconNames, link: ["Where the button goes", "按钮跳转到"], body: ["Text on the small board", "小黑板文字"], image: ["Picture, such as a QR code", "图片，如二维码"], links: 8 },
+    items: (data) => {
+      const pop = (id, icon, en, zh, words, wordsZh, links, more) => card(en, zh, words, wordsZh, { id, icon, link: "", image: "", links, ...more });
+      const to = (en, zh, link) => ({ title: [en, zh], link });
+      const wechat = cardsOf(data, "popups")[0];
+      return [
+        pop("new", "star", "New to UF", "初到佛大", "Follow the checklist for your first week on campus.", "跟着清单，安排好开学第一周。", [], { link: "/first-week" }),
+        pop("handbook", "book", "Student Handbook", "学生手册", "Email us and we’ll send you the student handbook.", "给我们发邮件，即可领取学生手册。", [to("Email us", "发送邮件", "email")]),
+        pop("groupchat", "forum", "Student Groupchat", "学生群聊", "Scan the code to add UFCSA on WeChat, then ask us to add you to the student group chat.", "扫码添加学联微信，我们会邀请你加入学生群。", [], { image: wechat.image, alt: [...wechat.alt || wechat.title] }),
+        pop("mentor", "people", "Mentor & Mentee", "学长学姐计划", "Pair up for a semester of academic guidance, campus tips and friendship.", "与学长学姐结对，在一个学期里交流学习经验和校园生活。", [to("Email us to join", "发邮件报名", "email")]),
+        pop("career", "briefcase", "Career & Internships", "职业与实习", "Find internships, résumé help and career advice.", "查找实习机会，获取简历修改和求职建议。", [to("UF Career Connections Center", "佛大职业发展中心", "https://career.ufl.edu/"), to("Ask UFCSA", "咨询学联", "email")]),
+        pop("sports", "trophy", "Sports & Activities", "体育与活动", "Find a team, a gym or something to do this week.", "找队友、找健身房，或看看这周有什么活动。", [to("Upcoming events", "近期活动", "/events"), to("UF RecSports", "佛大体育中心", "https://recsports.ufl.edu/")]),
+        pop("campus", "map", "Campus Resources", "校园资源", "UF pages you’ll use all semester.", "整个学期都用得上的佛大网站。",
+          [...cardsOf(data, "campusLinks").slice(0, 7).map(({ title, link }) => ({ title: [...title], link })), to("Student organizations", "学生组织", "https://studentinvolvement.ufl.edu/")]),
+      ];
+    },
+  },
+  // Lists from before the board. The editor doesn't show them, but sites saved with them stay valid.
   resourceBanner: {
-    section: ["campus"], name: ["Banner", "横幅"], item: ["banner", "横幅"], fixed: true,
-    note: ["The page name and background photo are under Page settings.", "页面名称和背景照片在“页面设置”中修改。"],
-    fields: { title, body, action: ["Button text", "按钮文字"], link },
-    items: () => [card("First Week at UF", "新生第一周指南", "Check in, find your classroom and meet other Gators.", "报到、找教室、认识同学，跟着清单熟悉校园。",
-      { action: ["Open the guide", "打开指南"], link: "/first-week" })],
+    section: [], name: ["Banner", "横幅"], item: ["banner", "横幅"], fixed: true, fields: { title, body, action: linkText, link },
+    items: () => [card("First Week at UF", "新生第一周指南", "Check in, find your classroom and meet other Gators.", "报到、找教室、认识同学，跟着清单熟悉校园。", { action: ["Open the guide", "打开指南"], link: "/first-week" })],
   },
   campusLinks: {
-    section: ["campus"], name: ["Campus links", "校园链接"], item: ["link", "链接"], max: 10,
-    fields: { title: ["Name", "名称"], icon: iconNames, action: ["Short name on phones", "手机上的简称"], link },
+    section: [], name: ["Campus links", "校园链接"], item: ["link", "链接"], max: 10, fields: { title, icon: iconNames, action: linkText, link },
     items: () => Object.entries(campusLinks).map(([icon, [en, zh, link, short, shortZh]]) => card(en, zh, undefined, undefined, { icon, action: [short, shortZh], link })),
   },
   resourceGroups: {
-    section: ["directory"], name: ["Resource groups", "资源分组"], item: ["group", "分组"], fixed: true,
-    note: ["Choose the group of each entry under Directory entries.", "每个条目所属的分组在下方的资源条目中选择。"],
-    fields: { title, body, action: ["Button text", "按钮文字"] },
+    section: [], name: ["Resource groups", "资源分组"], item: ["group", "分组"], fixed: true, fields: { title, body, action: linkText },
     items: () => Object.values(resourceGroups).map(({ title, description, action }) => ({ title: [...title], body: [...description], action: [...action] })),
   },
   hubPlaces: {
@@ -149,7 +164,7 @@ export const cardLists = {
         card("Find your first class", "找到上课的教室", "Find your classroom building on the map, then plan your walk or bus ride before classes start.", "在地图上找到第一节课的教学楼，提前走一遍，或者查好去学校的公交路线。",
           { id: "1", icon: "map", links: [to("map"), to("bus"), to("shuttle")] }),
         card("Meet other students", "认识新同学", "Pick a UFCSA event to attend or find a mentor to ask about classes and life in Gainesville.", "挑一场感兴趣的活动加入日历，也可以找学长学姐聊聊选课和在甘村的生活。",
-          { id: "2", icon: "people", links: [{ title: ["Upcoming events", "近期活动"], link: "/events" }, { title: ["Find a mentor", "导师项目"], link: "/resources#mentor-mentee" }] }),
+          { id: "2", icon: "people", links: [{ title: ["Upcoming events", "近期活动"], link: "/events" }, { title: ["Find a mentor", "导师项目"], link: "/resources#mentor" }] }),
         card("Find a place to eat", "看看去哪儿吃饭", "Find a dining hall or café near your next class. Check today’s hours on the UF Dining page before you go.", "在教室附近找一家食堂或咖啡馆。出发前，记得到 UF 餐饮页面查看当天的营业时间。",
           { id: "3", icon: "dining", links: [to("dining")] }),
       ];
@@ -184,10 +199,12 @@ export const siteTexts = {
   annualEmpty: ["partnerRows", ["Message without annual partners", "暂无年度合作伙伴时的提示"], "Become an annual partner of UFCSA’s student programs.", "成为年度合作伙伴，支持佛大学生会的学生活动。"],
   moreEmpty: ["partnerRows", ["Message without more partners", "暂无更多合作伙伴时的提示"], "We welcome partnerships with local businesses and campus organizations.", "欢迎本地商家和校园组织与我们合作。"],
   contactEmail: ["join", ["Email button on the Contact page", "联系页面的邮件按钮"], "Email us", "发送邮件"],
-  directorySearch: ["directory", ["Search box", "搜索框提示"], "Search programs and resources", "搜索项目和资源"],
-  directoryEmpty: ["directory", ["Message without results", "无结果时的提示"], "No matching entries", "暂无匹配结果"],
-  directoryVisit: ["directory", ["Link in an entry with a link", "有链接的条目按钮"], "Visit website", "访问网站"],
-  directoryAsk: ["directory", ["Link in an entry without one", "无链接的条目按钮"], "Email us", "联系我们"],
+  boardHint: ["campus", ["Text under the logo", "会徽下方文字"], "Pick a topic to get started.", "点一点，找到你需要的资源。", { blank: true }],
+  // From before the board; not shown in the editor.
+  directorySearch: ["", ["Search box", "搜索框提示"], "Search programs and resources", "搜索项目和资源"],
+  directoryEmpty: ["", ["Message without results", "无结果时的提示"], "No matching entries", "暂无匹配结果"],
+  directoryVisit: ["", ["Link in an entry with a link", "有链接的条目按钮"], "Visit website", "访问网站"],
+  directoryAsk: ["", ["Link in an entry without one", "无链接的条目按钮"], "Email us", "联系我们"],
   cubeHint: ["about:story", ["Text under the logo cube", "标志立方体下方文字"], "Go on, give it a spin", "拖一拖，转转看"],
   boardOpen: ["about:board", ["Name for an open position", "空缺职位显示的姓名"], "To be announced", "即将公布"],
   aboutMore: ["about:events", ["Button in the event pop-up", "活动弹窗按钮"], "Learn more", "了解更多"],

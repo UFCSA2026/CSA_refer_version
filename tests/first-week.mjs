@@ -1,6 +1,8 @@
 // Run against local Wrangler. The SPA fallback can return HTTP 200 for a missing guide.
 import assert from "node:assert/strict";
 import { campusLinks } from "../public/student-resources.js";
+import { cardDefaults } from "../public/site-content.js";
+import seed from "../public/content.json" with { type: "json" };
 
 const base = "http://127.0.0.1:" + (Number(process.env.TEST_PORT) || 8787);
 async function read(path, type) {
@@ -20,13 +22,15 @@ for (const [i, lang] of ["en", "zh"].entries()) {
   const resources = await read("/" + lang + "/resources", /text\/html/);
   const main = resources.split("<main>")[1]?.split("</main>")[0];
   assert.ok(main?.includes(`href="${path}"`), "Missing resource page link for " + lang);
-  const shortcuts = main.split('<div class="campus-links">')[1]?.split("</div>")[0];
-  assert.equal(shortcuts?.match(/<a /g)?.length, 5);
+  // The board: seven buttons, and the small boards the older links open.
+  assert.equal(main.match(/class="chalk-button"/g)?.length, 7);
+  assert.match(main, /id="mentor"[^>]*data-old="mentor-mentee"/);
+  assert.match(main, /class="chalk-logo"/);
+  const campus = cardDefaults(seed, "resourceBoard").find(({ id }) => id === "campus").links;
   for (const link of Object.values(campusLinks)) {
     assert.match(link[2], /^https:\/\/[a-z]+\.ufl\.edu\//);
-    assert.ok(shortcuts.includes(`href="${link[2]}"`) && shortcuts.includes(link[i]), link[i]);
+    assert.ok(campus.some((entry) => entry.link === link[2] && entry.title[i] === link[i]), link[i]);
   }
-  assert.match(main, /<details id="mentor-mentee"/);
   const guide = await read(path, /text\/html/);
   assert.match(guide, /<ul id="tasks">/);
   assert.match(guide, /<progress id="progress"/);

@@ -135,7 +135,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
   const aboutPart = (id) => shared()?.id === "about" && Object.hasOwn(aboutParts, id) ? id : "";
   // Parts of a page that aren't sections of their own, and the first-week guide, which is a page of its own.
   const onGuide = () => pageId === "guide";
-  const extraPart = () => ({ resources: ["campus", ["First week banner & campus links", "第一周横幅与校园链接"]], forum: ["hub", ["Campus & places", "校园与地点"]] })[page()?.slug];
+  const extraPart = () => ({ resources: ["campus", ["Resource board", "资源黑板"]], forum: ["hub", ["Campus & places", "校园与地点"]] })[page()?.slug];
   const address = () => onGuide() ? "/first-week?lang=" + lang : pageUrl(lang, page());
   const block = () => selected === shared()?.id || aboutPart(selected) ? shared() : blocks().find((entry) => entry.id === selected);
   const liveImages = mediaReferences(site.data);
@@ -463,7 +463,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       selected = extraPart()[0];
       refresh("section", "inspector");
     }));
-    const entries = !pageId ? homeBlocks(blocks()) : shared() ? [shared(), ...blocks()] : blocks();
+    const entries = !pageId ? homeBlocks(blocks()) : shared() && page().slug !== "resources" ? [shared(), ...blocks()] : blocks();
     for (const entry of entries) {
       const name = !pageId && entry.id === "events" ? ["Upcoming events & gallery", "近期活动与相册"] :
         !pageId && entry.id === "directory" ? ["Sponsors & partners", "赞助商与合作伙伴"] : entry.title || (entry.type === "builtin" && ((entry.id !== "about" && draft[entry.id]?.title) || homeSections[entry.id]));
@@ -570,7 +570,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       const background = node("section", "builder-search");
       background.append(node("h3", "", t("Top background", "页首背景")), node("p", "search-help",
         !pageId ? t("The photo at the top of the home page, for both languages.", "首页顶部的照片，中英文页面共用。")
-          : slug === "resources" ? t("The photo behind First Week at UF, for both languages. Without one, the campus drawing shows.", "“新生第一周指南”背后的照片，中英文页面共用。未选择时显示校园插画。")
+          : slug === "resources" ? t("A photo under the green board, for both languages. Without one, the board is plain with a chalk drawing of campus.", "绿色黑板下的照片，中英文页面共用。未选择时，黑板上显示粉笔画校园。")
           : slug === "forum" ? t("Replaces the sky and distant hills behind the campus, for both languages. Without one, the painted sky follows the time of day.", "替换校园画面后方的天空与远山，中英文页面共用。未选择时，天空随时间变化。")
           : slug === "about" ? t("The branch at the top shows the public pictures in the media library’s Board folder, in the folder’s order. This photo shows only while that folder is empty.", "页首的花枝会按顺序循环展示媒体库“理事会”文件夹中的公开照片。仅当该文件夹为空时，才显示这里的照片。")
           : slug === "sponsor" ? t("The photo behind the title, for both languages. Without one, the original photo shows.", "标题背后的照片，中英文页面共用。未选择时显示原有照片。")
@@ -942,7 +942,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       ["/first-week", t(...textOf(draft, "guideTitle"))]]);
     choices(t("On this website", "本网站功能"), Object.entries(linkActions).filter(([key]) => !onGuide() || !siteOnlyActions.includes(key)).map(([key, text]) => [key, t(...text)]));
     choices(t("Student Hub", "学生中心"), cardsOf(draft, "hubPlaces").map((place, i) => ["/forum?stall=" + stalls[i][0], t(...place.title)]));
-    choices(t("Resources", "资源条目"), Object.entries(draft.directory).map(([id, entry]) => ["/resources#" + id, t(...entry.title)]));
+    choices(t("Resources", "资源条目"), cardsOf(draft, "resourceBoard").filter(({ link }) => !link).map(({ id, title }) => ["/resources#" + id, t(...title)]));
     const custom = { https: ["Web address", "https://"], mailto: ["Email address", "name@example.com"], tel: ["Phone number", "352-555-0100"] };
     choices(t("Somewhere else", "其他"), [["https", t("Web address", "网页地址")], ["mailto", t("Another email address", "其他邮箱")], ["tel", t("Phone number", "电话号码")]]);
     const listed = (value) => [...select.options].some((option) => option.value === value);

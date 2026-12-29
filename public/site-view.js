@@ -1,6 +1,6 @@
 import { annualTitle, contactLink, homeBlocks, homeSections, mapLink, partnerBackground, sponsorDefaults, partnerList, partnerStats, newSponsors, layoutFor, menuPages, pageUrl, sharedSection, rednoteUrl, socialName, withoutGatorConnect } from "./layout.js";
 import { aboutHtml, bindAbout } from "./organization-page.js";
-import { groupedResources } from "./resource-groups.js";
+import { boardHtml, openResource } from "./chalk-board.js";
 import { hubHtml } from "./hub-page.js";
 import { openPartnerForm } from "./partner-form.js";
 import { cardIcon, studentIcon } from "./student-resources.js";
@@ -223,22 +223,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   // The Events page opens with its pictures. Its name stays for screen readers and search engines.
   if (events) heading = `<h1 class="only-read">${tr(page.title)}</h1>${events}`;
   if (page?.slug === "resources") {
-    const guide = cards("resourceBanner")[0];
-    // Phones show the short name, so what screen readers say includes it.
-    const label = ({ title, action }) => {
-      const [name, short] = [tr(title), tr(action)];
-      return name.toLowerCase().includes(short.toLowerCase()) ? name : `${name} (${short})`;
-    };
-    heading = `<section class="wrap first-week-entry" data-builder-section="campus">
-    <div class="campus-banner${banner && " has-photo"}" ${item("resourceBanner", 0)}>${banner}
-      <div data-builder-page><h1>${tr(page.title)}</h1></div>
-      <h2>${tr(guide.title)}</h2>
-      ${tr(guide.body) ? `<p>${tr(guide.body)}</p>` : ""}
-      ${tr(guide.action) && guide.link ? linkTag(guide.link, guide.title, "", `${studentIcon("book")}${tr(guide.action)} <span aria-hidden="true">→</span>`) : ""}
-    </div>
-    ${cards("campusLinks").length ? `<div class="campus-links">${cards("campusLinks").map((place, i) => linkTag(place.link, place.title,
-      `${item("campusLinks", i)} aria-label="${label(place)}"`, `${cardIcon(place.icon)}<span>${tr(place.title)}</span><span>${tr(place.action) || tr(place.title)}</span>`)).join("")}</div>` : ""}
-  </section>`;
+    heading = boardHtml(cards("resourceBoard"), { title: tr(page.title), hint: words("boardHint"), photo: banner, tr, esc, item, linkTag, directory: data.directory, still: preview });
   }
   if (page?.slug === "contact") heading += `<section class="wrap contact-links" data-builder-section="footer">
     <a href="mailto:${esc(data.email)}">${esc(data.email)} ↗</a>
@@ -246,10 +231,9 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     <a href="${esc(rednoteUrl(data))}">${t("RedNote", "小红书")} ↗</a></section>`;
   if (page?.slug === "forum") heading = hubHtml(lang, tr(page.title), banner, data);
   const slides = [data.hero, ...(visible.has("events") ? signature.slice(0, 2) : [])];
-  // Older saved layouts use the directory slot on Home and Resources.
-  // Keep the two sections' visibility and data independent.
+  // Home keeps its sponsors in the slot that Resources once used for its directory.
   const main = heading + blocks.filter(block => {
-    if (!block || events && inCalendar && block === builtIn) return false;
+    if (!block || block === builtIn && (events && inCalendar || page.slug === "resources")) return false;
     if (!page && block.id === "directory") return !sponsors.hidden;
     return !block.hidden || (!page && block.id === "events");
   }).map((block) => block.type === "builtin" ? builtinBlock(block) : contentBlock(block)).join("");
@@ -275,17 +259,15 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
       openPopup?.(event);
       const dot = event.target.closest("[data-sig-dot]");
       if (dot) return showPicture(dot);
+      const topic = event.target.closest("[data-resource]");
+      if (topic) return preview || openResource(main, cards("resourceBoard")[topic.dataset.resource], { tr, photo: (card) => photo(card, true), linkTag, close: t("Close", "关闭") });
       const button = event.target.closest("[data-signature]");
       if (!button) return;
       const chosen = cards("signature")[button.dataset.signature], name = chosen.title[+zh];
       openViewer(main, signaturePictures(chosen).map((picture) => ({ src: images[picture.image] || picture.image, alt: picture.alt?.[+zh] || name, caption: picture.alt?.[+zh] ? `${name} · ${picture.alt[+zh]}` : name })),
         Number(button.dataset.picture), name, lang);
     };
-    for (const link of main.querySelectorAll('.resource-action[href^="#"]')) {
-      link.onclick = () => { document.getElementById(link.hash.slice(1)).open = true; };
-    }
     for (const inquiry of main.querySelectorAll("[data-partner-form]")) inquiry.onclick = () => openPartner(inquiry, data, lang);
-    $("#search")?.addEventListener("input", filterDirectory);
     bindHero(0);
     if (selected) {
       const marked = [...main.querySelectorAll("[data-builder-section]")].find((node) => node.dataset.builderSection === selected);
@@ -324,7 +306,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
       <div class="label" data-builder-item="events-texts">${words("signatureLabel")}</div>
       <div class="row"><h2>${block.title ? tr(block.title) : t("Signature Events", "特色活动")}</h2><a href="${page ? esc(data.instagram) : pageUrl(lang, { slug: "events" })}"${page ? ' target="_blank" rel="noopener noreferrer"' : ""} data-builder-item="events-texts">${words("signatureLink")} <span class="arrow" aria-hidden="true">→</span></a></div>${cards("signature").length
         ? signatureHtml(cards("signature"), { tr, esc, photo, item, pictures: signaturePictures, t }) : `<p>${words("signatureEmpty")}</p>`}</section>`;
-    if (id === "directory") return page ? directory(block, marker) : sponsorSection(marker);
+    if (id === "directory") return sponsorSection(marker);
     if (id === "involve") return involveSection(block, marker);
     if (!page && id === "join") return socialSection(data.join, marker);
     const content = data[id];
@@ -546,29 +528,6 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     });
   }
 
-  function directory(block, marker) {
-    const order = Object.keys(data.directory);
-    // Entries without a link of their own send an email.
-    const entry = ([id, resource]) => `<details id="${esc(id)}" ${item("directory", order.indexOf(id))}><summary>${tr(resource.title)}</summary>${photo(resource)}<p>${tr(resource.body)}</p>
-      ${linkTag(resource.link || "email", resource.title, "", `${words(resource.link && resource.link !== "email" ? "directoryVisit" : "directoryAsk")} →`)}</details>`;
-    const entries = `<div class="resource-groups">${groupedResources(data.directory, cards("resourceGroups")).map((group) => {
-      const featured = group.entries.find(([id]) => id === group.featured);
-      const [target, first] = featured || group.entries[0];
-      const inner = `${featured ? tr(group.action) || tr(first.title) : tr(first.title)} <span aria-hidden="true">→</span>`;
-      return `<section class="resource-group" aria-labelledby="resource-group-${group.id}" ${item("resourceGroups", group.index)}>
-        <h3 id="resource-group-${group.id}">${tr(group.title)}</h3><p>${tr(group.description)}</p>
-        ${first.link ? linkTag(first.link, first.title, 'class="resource-action"', inner) : `<a class="resource-action" href="#${esc(target)}">${inner}</a>`}
-        <div class="entries">${group.entries.map(entry).join("")}</div>
-      </section>`;
-    }).join("")}</div>`;
-    const heading = t("Find what you need", "查找所需资源");
-    return `<section class="wrap directory" id="programs" ${marker}>
-      <div class="row"><h2>${block.title ? tr(block.title) : heading}</h2>
-      <input type="search" id="search" aria-label="${t("Search directory", "搜索目录")}" placeholder="${words("directorySearch")}"></div>
-      <p ${Object.keys(data.directory).length ? "hidden" : ""} id="empty">${words("directoryEmpty")}</p>
-      ${entries}</section>`;
-  }
-
   function contentBlock(block) {
     const body = tr(block.body) ? `<p>${tr(block.body)}</p>` : "";
     const heading = `<h2>${tr(block.title)}</h2>${body}`;
@@ -640,26 +599,10 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   }
 }
 
-function filterDirectory() {
-  const query = $("#search").value.trim().toLowerCase();
-  for (const item of document.querySelectorAll(".entries details")) {
-    const groupName = item.closest(".resource-group")?.querySelector("h3").textContent || "";
-    item.hidden = !`${groupName} ${item.textContent}`.toLowerCase().includes(query);
-  }
-  for (const group of document.querySelectorAll(".resource-group")) {
-    group.hidden = !group.querySelector(".entries details:not([hidden])");
-  }
-  $("#empty").hidden = !!$(".entries details:not([hidden])");
-}
-
 export function updateAnchor() {
-  const target = document.getElementById(location.hash.slice(1));
-  if (target?.matches(".entries details") && $("#search")) {
-    $("#search").value = "";
-    filterDirectory();
-    target.open = true;
-    target.scrollIntoView();
-  }
+  // A link to one of the Resources page's buttons opens it.
+  const name = decodeURIComponent(location.hash.slice(1)), topic = name && [...document.querySelectorAll("[data-resource]")].find((button) => button.id === name || button.dataset.old.split(" ").includes(name));
+  if (topic && !document.querySelector("dialog[open]")) topic.click();
   if (location.hash === "#home") scrollTo(0, 0);
   if (location.hash === "#sponsors") $("#partners")?.scrollIntoView();
   document.querySelectorAll("nav a").forEach((link) => {

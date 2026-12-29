@@ -727,83 +727,13 @@ summary {
     );
   }
 }
-.directory {
-  padding-bottom: 60px;
-}
-.resource-groups {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
-  align-items: start;
-}
-.resource-group {
-  padding: clamp(16px, 3vw, 26px);
-  border: 1px solid #175b9b33;
-  border-radius: 12px;
-  background: rgba(23, 91, 155, 0.04);
-}
-.resource-group h3 {
-  font-size: 1.3rem;
-  margin: 0 0 6px;
-}
-.resource-group > p {
-  margin: 0 0 12px;
-}
-.resource-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 42px;
-  font-weight: 700;
-  text-decoration: underline;
-}
-.resource-group .entries {
-  grid-template-columns: minmax(0, 1fr);
-  margin-top: 12px;
-}
-@media (max-width: 690px) {
-  .resource-groups {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-.entries {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-  align-items: start;
-}
-.entries details {
-  margin: 0;
-  background: white;
-}
-.entries summary {
-  background: #e9eff7;
-}
-.entries p,
-.entries a {
-  display: block;
-  margin: 16px;
-  font-weight: 400;
-}
-.entries a {
-  font-weight: bold;
-  color: #063788;
-}
 [hidden] {
   display: none;
-}
-#search {
-  max-width: 320px;
 }
 @media (max-width: 1160px) {
   .bar,
   nav {
     gap: clamp(14px, 1.5vw, 22px);
-  }
-}
-@media (max-width: 850px) {
-  .entries {
-    grid-template-columns: 1fr;
   }
 }
 
@@ -912,12 +842,6 @@ summary {
 .content-resources b {
   grid-column: 2;
   grid-row: 1;
-}
-.entries img {
-  display: block;
-  width: 100%;
-  max-height: 260px;
-  object-fit: cover;
 }
 .cards button:not(:has(img)) {
   min-height: 105px;
@@ -1099,7 +1023,6 @@ dialog.event-options {
 .calendar-viewer figcaption { padding: 16px 22px; text-align: center; white-space: pre-line; }
 .calendar-viewer > div { display: flex; justify-content: center; align-items: center; gap: 20px; padding-bottom: 14px; }
 .calendar-viewer button { min-width: 44px; min-height: 44px; font-size: 23px; box-shadow: 0 0 0 1px #09285a35; border-radius: 50%; }
-.page-heading + .directory { padding-top: 40px; }
 .contact-links {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
@@ -2583,7 +2506,7 @@ dialog.check-in-preview {
 @media (min-width: 1051px) {
   main:has(.ask-launcher) #top .controls { padding-right: max(0px, 184px - (100% - min(90%, 1340px)) / 2); }
 }
-.first-week-entry, .guide .campus-banner {
+.guide .campus-banner {
   margin-block: clamp(18px, 2.4vw, 34px);
   border: 1px solid #cedeea;
   border-radius: 18px;
@@ -2594,7 +2517,7 @@ dialog.check-in-preview {
     #e8f4ff url("/first-week-campus.svg") right bottom / auto 100% no-repeat;
   padding: clamp(26px, 3vw, 46px) 45% clamp(26px, 3vw, 46px) clamp(24px, 4vw, 62px);
 }
-.first-week-entry h1, .campus-banner .campus-kicker {
+.campus-banner .campus-kicker {
   display: flex;
   align-items: center;
   margin: 0;
@@ -2605,7 +2528,7 @@ dialog.check-in-preview {
   letter-spacing: .08em;
   text-transform: uppercase;
 }
-.first-week-entry h1::before, .campus-kicker::before { content: ""; width: 28px; height: 3px; background: var(--orange); }
+.campus-kicker::before { content: ""; width: 28px; height: 3px; background: var(--orange); }
 .campus-banner :is(h2, #heading) {
   max-width: none;
   margin: 12px 0;
@@ -2616,9 +2539,6 @@ dialog.check-in-preview {
 .campus-banner p { margin: 0; font-size: 17px; line-height: 1.55; color: #334f71; text-wrap: pretty; }
 .campus-banner a { margin-top: 21px; color: white; background: var(--blue); }
 .campus-banner a:hover { background: #164883; }
-.campus-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(130px, 100% / 6), 1fr)); background: white; }
-.campus-links:not(:has(> :nth-child(6))) { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: minmax(0, 1fr); }
-.campus-links > * {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2627,15 +2547,9 @@ dialog.check-in-preview {
   text-align: center;
   line-height: 1.35;
 }
-.campus-links > * + * { border-inline-start: 1px solid #dfe8ef; }
-.campus-links > :is(a, button):hover { background: #f1f7ff; color: #124e9e; }
-.campus-links svg { color: #1c5792; flex: none; }
-.campus-links span:last-child { display: none; }
-.campus-links :focus-visible { outline: 3px solid #166bc0; outline-offset: -4px; }
 @media (max-width: 1040px) {
   .campus-banner { background-size: auto, 62% auto; }
   .campus-banner p { max-width: 92%; }
-  .campus-links > * { flex-direction: column; gap: 7px; font-size: 14px; padding-block: 14px; }
 }
 @media (max-width: 720px) {
   .intro:has(> .guide-shortcut) {
@@ -2651,34 +2565,16 @@ dialog.check-in-preview {
   .campus-banner p { font-size: 15px; max-width: 75%; }
   .campus-banner :is(h2, #heading) { font-size: clamp(26px, 6.5vw, 34px); margin-block: 10px; }
   .campus-banner a { min-height: 44px; gap: 7px; font-size: 15px; padding: 8px 12px; margin-top: 16px; }
-  .campus-links span:last-child { display: inline; }
-  .campus-links span:first-of-type { display: none; }
-  .campus-links > * { padding-inline: 1px; font-size: clamp(12px, 3.35vw, 14px); }
-  .campus-links svg { width: 21px; height: 21px; }
 }
 @media (max-width: 420px) {
   .campus-banner { padding: 21px 16px; background-size: auto, 56% auto; }
   .campus-banner p { max-width: 56%; font-size: 14px; }
   .campus-banner a { font-size: 14px; gap: 5px; padding-inline: 10px; }
   .campus-banner a svg { width: 19px; }
-  .campus-links > * { font-size: 12px; }
 }
 @media (max-width: 360px) {
   .campus-banner:lang(en) a span { display: none; }
 }
-.campus-banner.has-photo { position: relative; isolation: isolate; background: var(--blue); }
-.campus-banner.has-photo > img, .campus-banner.has-photo::before { content: ""; position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.campus-banner.has-photo > img { z-index: -2; }
-.campus-banner.has-photo::before { background: linear-gradient(90deg, #041d47f0, #041d47cc 45%, #041d4720 85%); }
-.campus-banner.has-photo :is(h1, h2, p) { color: white; }
-.campus-banner.has-photo a { color: var(--blue); background: white; }
-.campus-banner.has-photo a:hover { background: #e3edfa; }
-@media (max-width: 720px) {
-  .campus-banner.has-photo { padding-right: 20px; }
-  .campus-banner.has-photo::before { background: linear-gradient(90deg, #041d47e6, #041d4799); }
-  .campus-banner.has-photo p { max-width: none; }
-}
-
 /* Home: social media accounts and ways to get involved */
 .home-social, .home-involve { padding-block: clamp(36px, 4.4vw, 64px); text-align: center; }
 .home-social ul {

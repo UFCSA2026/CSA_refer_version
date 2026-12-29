@@ -305,6 +305,7 @@ assert.match(await markup("/en/contact"), /id="join".*Email us/s);
 }
 assert.doesNotMatch(home, /id="(about|conference|gator-games|stem-connect|interns|career-team|web-dev|sports)"/);
 assert.match(await markup("/en/resources"), /id="sports"/);
+assert.doesNotMatch(await markup("/en/resources"), /resource-groups|id="search"|Find what you need/);
 assert.match(await markup("/en/about"), /id="about"/);
 assert.match(await markup("/zh"), /近期活动.*活动相册.*年度合作伙伴.*更多合作伙伴.*服务学生/s);
 assert.deepEqual([...home.matchAll(/data-count="(\d+)"/g)].map(x => x[1]), ["1500", "15", "30"]);
