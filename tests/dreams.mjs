@@ -43,8 +43,12 @@ const names = (list) => list.map(({ key }) => key), current = names(calendarDefa
 assert.deepEqual(names(dreamList()), current);
 assert.deepEqual(names(dreamList([{ ...dream, key: "hotpot-night" }, dream])), [...current, "tea-day"]);
 assert.deepEqual(names(dreamList([dream])), ["tea-day"]);
+assert.deepEqual(names(dreamList([dream, { ...dream, key: "gator-sport-day" }])), ["tea-day", "food-fest"]);
 assert.deepEqual(dreamList([]), []);
 assert.doesNotMatch(page({ dreams: [{ ...dream, key: "springs-float" }] }), /springs-float/);
+
+/* A ranking: one numbered idea on each line, with its score between the arrows. */
+assert.match(page({}), /class="dream-rank">1<.*data-vote="1".*class="dream-score">0<.*data-vote="-1".*class="dream-rank">2</s);
 
 /* What the editor saves. */
 const data = JSON.parse(readFileSync("public/content.json", "utf8"));

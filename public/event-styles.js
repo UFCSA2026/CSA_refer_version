@@ -11,7 +11,7 @@ export const eventStyles = {
   halloween: style("Halloween", "万圣节", ["#f3eaf0", "#472449", "#77436f"], /halloween|spooky|haunted|costume|万圣|鬼屋/i),
   winter: style("Winter holidays", "冬日节庆", ["#e8f3fa", "#124a5c", "#1b6a80"], /christmas|holiday|winter|snow|圣诞|冬|雪/i),
   graduation: style("Graduation", "毕业", ["#f0edfb", "#2b2166", "#43349a"], /graduat|commencement|毕业/i),
-  gameday: style("Gators game day", "Gators 比赛日", ["#ffeee3", "#0a2a7a", "#0a2a7a"], /tailgate|football|game ?day|go gators|gators? (?:game|vs)|gators? sports? day|橄榄球|校运会/i),
+  gameday: style("Gators game day", "Gators 比赛日", ["#ffeee3", "#0a2a7a", "#0a2a7a"], /tailgate|football|game ?day|go gators|gators? (?:game|vs)|橄榄球/i),
   boardgame: style("Board games & mahjong", "桌游麻将", ["#f5f1e4", "#17324f", "#2b5d46"], /board ?game|game night|mah-?jong|poker|chess|trivia|桌游|麻将|狼人杀|棋|扑克|剧本杀/i),
   hotpot: style("Hotpot & BBQ", "火锅烧烤", ["#ffe9df", "#8a1f0c", "#b82e12"], /hot ?pot|bbq|barbecue|cookout|火锅|烧烤|烤肉|麻辣/i),
   valentine: style("Valentine's & matchmaking", "情人节联谊", ["#ffecef", "#86182f", "#b52a48"], /valentine|matchmak|speed dat|blind date|情人节|七夕|非诚勿扰|相亲/i),

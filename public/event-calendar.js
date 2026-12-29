@@ -15,7 +15,7 @@ export const calendarDefaults = {
     { key: "halloween", title: ["Halloween Event", "万圣节主题活动"], body: ["", ""], style: "halloween" },
     { key: "arts-crafts", title: ["Arts & Crafts Workshop", "艺术创作活动"], body: ["", ""], style: "art" },
     { key: "fun-sports", title: ["Fun Sports Socials", "趣味运动会"], body: ["", ""], style: "sports" },
-    { key: "gator-sport-day", title: ["Gator Sport Day", "校运会"], body: ["", ""], style: "gameday" },
+    { key: "food-fest", title: ["Food Fest", "美食节"], body: ["", ""], style: "dumpling" },
   ],
   galleryEmpty: ["Event photos will appear here.", "暂无活动照片。"],
   showUpcoming: true, showGallery: true, showDreams: true, autoplay: true, compact: true, seconds: 5,
@@ -132,6 +132,11 @@ export const dreamLimit = 24;
 const retiredDreams = new Set(["springs-float", "hotpot-night", "campus-ktv", "night-market", "murder-mystery", "lawn-movie", "hanfu-day", "hoops-cup"]);
 export function dreamList(saved) {
   if (!saved) return structuredClone(calendarDefaults.dreams);
+  // Food Fest took the place of Gator Sport Day.
+  if (saved.some(({ key }) => key === "gator-sport-day")) {
+    const fest = calendarDefaults.dreams.find(({ key }) => key === "food-fest");
+    saved = saved.filter(({ key }) => key !== fest.key).map((dream) => dream.key === "gator-sport-day" ? structuredClone(fest) : dream);
+  }
   if (!saved.some(({ key }) => retiredDreams.has(key))) return saved;
   const own = saved.filter(({ key }) => !retiredDreams.has(key)), kept = new Set(own.map(({ key }) => key));
   return [...structuredClone(calendarDefaults.dreams).filter(({ key }) => !kept.has(key)), ...own].slice(0, dreamLimit);

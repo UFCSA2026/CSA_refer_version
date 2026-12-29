@@ -1524,7 +1524,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     calendar.dreams = dreamList(calendar.dreams);
     dreamFields.append(
       option("showDreams", "Show Dream Events"),
-      node("p", "search-help", "Signed-in members vote each idea up or down, and the most wanted shows first. Votes stay with an idea when you edit it."),
+      node("p", "search-help", "Signed-in members vote each idea up or down. The page ranks them live, one per line, by votes up less votes down. Votes stay with an idea when you edit it."),
       texts(
         bilingual(calendar, "dreamTitle", "Dream Events heading", false, calendarDefaults.dreamTitle),
         bilingual(calendar, "dreamIntro", "Dream Events introduction", true, calendarDefaults.dreamIntro),
