@@ -124,7 +124,7 @@ for (const lang of ["en", "zh"]) {
       { ...entry, photos: [] },
     ] }, lang, {}, afterStart, home);
     if (!home) {
-      // The Events page puts the posters and photos on a classroom board instead of the wheel.
+      // The Events page hangs the posters and photos under lanterns instead of the wheel.
       assert.doesNotMatch(view, /event-gallery|event-album/);
       const walk = view.split('class="lantern-walk"')[1];
       assert.equal((walk.match(/class="lantern-stop"/g) || []).length, 2);

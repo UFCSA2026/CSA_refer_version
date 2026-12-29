@@ -1,29 +1,26 @@
 import { eventText } from "./event-actions.js";
 
-// The Events page's scene, from the kites down to the city at the foot of the page,
-// and its pictures: a classroom board. Each event's name and date are written in chalk
-// and its pictures are held beside them with magnets, drifting by like the About page's board pictures.
-// The gallery first showed lanterns on a rope, and its class names keep that word.
+// The Events page's scene, from the balloons down to the city at the foot of the page,
+// and its pictures: a walk under a party rope of flags and lights. A lantern marks each event
+// and its pictures hang beside it as prints, drifting by like the About page's board pictures.
 const esc = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;")
   .replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 const longDate = ["en-US", "zh-CN"].map((locale) => new Intl.DateTimeFormat(locale, { timeZone: "UTC", year: "numeric", month: "long", day: "numeric" }));
 
-// The chalk drawings behind the pictures repeat after about this many pixels (chalk-doodles.svg).
-const span = 1200;
+// The rope sags between posts this far apart; styles.css draws the same curve.
+const span = 640, ropeTop = 12, ropeSag = 44;
+const ropeAt = (x) => { const t = (x % span) / span; return ropeTop + 4 * ropeSag * t * (1 - t); };
 const printsPerEvent = 14;
 // Pixels a second, to the left.
 const pace = -65;
 // How long the walk waits at an event whose circle was tapped, in milliseconds. A mouse holds it by itself.
 const rest = 4000;
 
-// How the prints are placed: the heights of one or two prints in a column, how far down it starts and the tilt.
+// How the prints hang: the heights of one or two prints on a string, the string's length and the tilt.
 const strings = [
   { sizes: [262], drop: 34, tilt: -1.6 }, { sizes: [142, 148], drop: 16, tilt: 1.1 }, { sizes: [206], drop: 86, tilt: 2 },
   { sizes: [286], drop: 20, tilt: -.8 }, { sizes: [176], drop: 118, tilt: -2.2 }, { sizes: [150, 132], drop: 26, tilt: 1.5 }, { sizes: [236], drop: 54, tilt: -1.2 },
 ];
-
-const magnets = ["#e8481c", "#f3b62f", "#2f9e74", "#e2628a", "#f5f0e2"];
-const chalks = ["#ffe58a", "#ffb9c8", "#bff0c8", "#ffcf9c", "#fdfcf4"];
 
 function hang(prints) {
   const columns = [];
@@ -32,17 +29,19 @@ function hang(prints) {
     // The last two prints hang apart, so a short event still fills its place.
     const count = pattern.sizes.length > 1 && prints.length - at > 2 ? 2 : 1;
     const sizes = count === pattern.sizes.length ? pattern.sizes : [230];
-    columns.push(`<div class="lantern-string" style="--drop:${pattern.drop};--tilt:${pattern.tilt}deg;--magnet:${magnets[i % magnets.length]}">
+    columns.push(`<div class="lantern-string" style="--drop:${pattern.drop};--tilt:${pattern.tilt}deg;--loose:${.75 + i % 4 * .2};--beat:${5 + i % 5 * .7}s">
       ${prints.slice(at, at + count).map((print, j) => print(sizes[j])).join("")}</div>`);
     at += count;
   }
   return columns.join("");
 }
 
-// The date in a circle drawn by hand.
-const dateHtml = (day) => `<svg class="lantern-light" viewBox="0 0 150 104" aria-hidden="true">
-  <path d="M96 9C46 2 9 24 10 54c1 28 34 43 70 42 38-1 62-20 61-47C140 20 104 6 62 13" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/>
-  <text x="75" y="68" text-anchor="middle" fill="currentColor" font-size="46">${day}</text></svg>`;
+const lantern = (day, i) => `<svg class="lantern-light" viewBox="0 0 120 168" aria-hidden="true">
+  <path d="M60 0V24M60 114V128" stroke="#f6c86a" stroke-width="2.5"/><rect x="42" y="22" width="36" height="9" rx="3" fill="#f6c86a"/>
+  <ellipse cx="60" cy="68" rx="47" ry="39" fill="url(#lantern-${i % 2 ? "orange" : "red"})"/>
+  <path d="M60 29V107M60 29C26 40 26 96 60 107M60 29C94 40 94 96 60 107" fill="none" stroke="#ffd98a" stroke-width="1.5" opacity=".6"/>
+  <rect x="42" y="105" width="36" height="9" rx="3" fill="#f6c86a"/><path d="M52 128h16l3 36H49Z" fill="#e8481c"/><path d="M50 128h20" stroke="#f6c86a" stroke-width="5"/><path d="M56 134v30M60 134v30M64 134v30" stroke="#a92a0c" stroke-width="1"/>
+  <text x="60" y="77" text-anchor="middle" fill="#fff6dd" font-size="25" font-weight="bold">${day}</text></svg>`;
 
 const palm = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-4 0Q3-60-2-116h7Q10-60 6 0Z"/><path d="M2-116Q-34-150-62-110-28-124 2-116ZQ38-150 66-110 32-124 2-116ZQ-34-126-48-76-24-108 2-116ZQ38-126 52-76 28-108 2-116ZQ-18-166-46-158-14-146 2-116ZQ24-166 50-158 18-146 2-116Z"/></g>`;
 const oak = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-7 0-3-50h8L9 0Z"/><path d="M-78-46a26 26 0 0 1 20-42 34 34 0 0 1 50-24 36 36 0 0 1 56 20 27 27 0 0 1 24 46Q50-30 0-38T-78-46Z"/></g>`;
@@ -66,8 +65,11 @@ const skyline = `<svg class="lantern-town" viewBox="0 0 2000 300" preserveAspect
 
 // Fills the whole page behind its sections.
 export const sceneHtml = `<div class="lantern-sky" aria-hidden="true">
+  <svg width="0" height="0"><defs>
+    <radialGradient id="lantern-red" cy=".6"><stop stop-color="#ff7a3d"/><stop offset="1" stop-color="#c22312"/></radialGradient>
+    <radialGradient id="lantern-orange" cy=".6"><stop stop-color="#ffb54a"/><stop offset="1" stop-color="#ea5414"/></radialGradient></defs></svg>
   ${[[8, 0, 1, 0], [21, 11, .7, 0], [37, 5, .55, 0], [52, 17, .85, 0], [66, 8, .6, 0], [79, 21, 1, 0], [91, 13, .7, 0], [3, 7, .9, 32], [94, 19, .8, 45], [97, 2, .6, 58], [2, 15, .7, 66], [92, 4, .9, 76], [1, 22, .6, 82]]
-    .map(([x, delay, size, up]) => `<i class="lantern-kite" style="left:${x}%;bottom:calc(${up}% + 70px);--size:${size};animation-delay:-${delay}s"></i>`).join("")}
+    .map(([x, delay, size, up]) => `<i class="lantern-balloon" style="left:${x}%;bottom:calc(${up}% + 70px);--size:${size};animation-delay:-${delay}s"></i>`).join("")}
   ${skyline}</div>`;
 
 // `events` is [{ item, pictures: [{ src, alt, caption }] }], newest or first chosen first.
@@ -84,12 +86,12 @@ export function lanternsHtml(events, lang, title) {
       return `<a class="lantern-print" href="${esc(picture.src)}" data-stop="${i}" data-picture="${at}" aria-haspopup="dialog" aria-label="${zh ? "查看图片" : "View photo"} · ${esc(alt)}">
         <img src="${esc(picture.src)}" alt="" loading="lazy" decoding="async" style="--h:${height}">${more}<span>${esc(words) || stamp}</span></a>`;
     });
-    return `<section class="lantern-stop" aria-label="${esc(name)}"><div class="lantern-sign lantern-string" style="--drop:16;--chalk:${chalks[i % chalks.length]}">${dateHtml(`${month}.${day}`)}
-        <h3>${esc(name)}</h3><svg class="lantern-stroke" viewBox="0 0 190 16" aria-hidden="true"><path d="M4 9Q50 2 96 7T186 5M34 14Q90 9 150 12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg><p>${longDate[+zh].format(Date.parse(item.day))}</p></div>${hang(prints)}</section>`;
+    return `<section class="lantern-stop" aria-label="${esc(name)}"><div class="lantern-sign lantern-string" style="--drop:0;--tilt:0deg;--loose:.6;--beat:${6 + i % 3}s">${lantern(`${month}.${day}`, i)}
+        <h3>${esc(name)}</h3><p>${longDate[+zh].format(Date.parse(item.day))}</p></div>${hang(prints)}</section>`;
   }).join("");
   return `<section class="lantern-walk" aria-labelledby="lantern-title"><h2 class="only-read" id="lantern-title">${title}</h2>
     <div class="lantern-line" tabindex="0" role="group" aria-label="${zh ? "活动照片，可拖动或用方向键移动" : "Event pictures. Drag them or use the arrow keys to move along."}"><div class="lantern-track">${stops}</div></div>
-    <div class="lantern-tray"><i class="tray-chalk" aria-hidden="true"></i>${events.length > 1 ? `<div class="lantern-dots" role="group" aria-label="${zh ? "选择活动" : "Choose an event"}">${events.map(({ item }, i) => `<button type="button" data-go="${i}"${i ? "" : ' aria-current="true"'}><span>${esc(eventText(item.title, zh))}</span></button>`).join("")}</div>` : ""}<i class="tray-eraser" aria-hidden="true"></i></div>
+    ${events.length > 1 ? `<div class="lantern-dots" role="group" aria-label="${zh ? "选择活动" : "Choose an event"}">${events.map(({ item }, i) => `<button type="button" data-go="${i}"${i ? "" : ' aria-current="true"'}><span>${esc(eventText(item.title, zh))}</span></button>`).join("")}</div>` : ""}
   </section>`;
 }
 
@@ -101,7 +103,7 @@ export function bindLanterns(root, open) {
   const track = line.firstElementChild, stops = [...track.children], still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const listeners = new AbortController(), options = { signal: listeners.signal };
   // `at` is how far the visitor has walked and `round` the length of one round past every event.
-  let strings = [], images = [], at = 0, round = 0, speed = still ? 0 : pace;
+  let strings = [], images = [], at = 0, round = 0, speed = still ? 0 : pace, angle = 0, turn = 0, tilt = 0;
   let frame = 0, last = 0, hover = false, seen = false, held, checked = -1e4;
   // The event that was chosen with its circle, until it is in view, and when the walk goes on after that.
   const dots = [...walk.querySelectorAll("[data-go]")];
@@ -137,16 +139,27 @@ export function bindLanterns(root, open) {
       if (image.complete) fit(image); else image.addEventListener("load", () => fit(image), options);
     }
   }
-  // A whole number of chalk drawings fits in one round, so they don't jump when it starts over.
+  // Every string starts on the rope, wherever the pictures' widths put it. A whole number of sags and of decorations fits in one round.
   function tie() {
     repeat();
-    track.style.setProperty("--span", (round ? round / Math.max(1, Math.round(round / span)) : span).toFixed(2) + "px");
+    const sag = round ? round / Math.max(1, Math.round(round / span)) : span;
+    track.style.setProperty("--span", sag.toFixed(2) + "px");
+    track.style.setProperty("--decor", (round ? round / Math.max(1, Math.round(round / 1400)) : 1400).toFixed(2) + "px");
+    const places = strings.map((string) => {
+      let x = string.offsetWidth / 2;
+      for (let node = string; node !== track; node = node.offsetParent) x += node.offsetLeft;
+      return [string, ropeAt(x * span / sag), Math.min(1, 210 / string.offsetWidth)];
+    });
+    for (const [string, y, heavy] of places) {
+      string.style.setProperty("--rope", y.toFixed(1));
+      string.style.setProperty("--heavy", heavy.toFixed(2));
+    }
     // Pictures that load late widen their prints. What is in view stays where it is.
     if (held && at > 0 && !still) at += held.string.offsetLeft - held.left;
     place();
     hold();
   }
-  // Where the walk stands when this event's name is at the left.
+  // Where the walk stands when this event's lantern is at the left.
   const placeOf = (stop) => Math.max(0, stop.offsetLeft - Math.max(16, (line.clientWidth - 1180) / 2));
   function mark(next) {
     if (next === current || !dots.length) return;
@@ -184,7 +197,7 @@ export function bindLanterns(root, open) {
     // The first frame's time can lie before the start.
     const time = Math.max(0, Math.min(60, now - last)) / 1000;
     last = now;
-    const own = hover || tabbed || now < until ? 0 : pace;
+    const own = hover || tabbed || now < until ? 0 : pace, was = speed;
     if (drag) {
       // The hand moves the pictures; how fast it went counts when it lets go.
       if (now - drag.time > 80) speed = 0;
@@ -200,7 +213,12 @@ export function bindLanterns(root, open) {
       at -= speed * time;
     }
     place();
-    if (speed || own || aim || drag || now < until) wake();
+    // The prints lag behind when the pace changes and settle like pendulums.
+    turn = (turn + (was - speed) * .006 - angle * .022) * .94;
+    angle = Math.max(-9, Math.min(9, angle + turn));
+    if (Math.abs(angle) + Math.abs(turn) < .03) angle = turn = 0;
+    if (angle !== tilt) track.style.setProperty("--swing", (tilt = angle).toFixed(2) + "deg");
+    if (speed || angle || own || aim || drag || now < until) wake();
   }
   function wake() {
     if (frame || still || !seen || document.hidden) return;
@@ -287,8 +305,8 @@ export function bindLanterns(root, open) {
   const size = new ResizeObserver(tie);
   size.observe(track);
   size.observe(line);
-  // The pictures only move while they are on the screen.
-  const sight = new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; wake(); });
+  // Lanterns only move while they are on the screen.
+  const sight = new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; walk.classList.toggle("is-lit", seen); wake(); });
   sight.observe(walk);
   document.addEventListener("visibilitychange", wake, options);
   tie();

@@ -74,14 +74,10 @@
 /* On bigger surfaces the ornaments grow with them. */
 .ev-card { --s: 1.7; }
 
-/* The Events page shares Home's cream background. Kites rise over the city at its foot. */
+/* The Events page shares Home's cream background. Balloons rise over the city at its foot. */
 main:has(> .event-calendar[data-scene]) {
-  --far: #c9714a; --ground: #246b43; --lit: #fff2c4;
-  --on-sky: var(--blue); --pick: #a13a08;
-  /* The classroom boards: green slate with wiped chalk dust, and their wooden frames. */
-  --slate: radial-gradient(52% 34% at 18% 72%, #ffffff17, #fff0), radial-gradient(40% 26% at 67% 22%, #ffffff14, #fff0), radial-gradient(34% 40% at 92% 80%, #ffffff12, #fff0),
-    repeating-linear-gradient(168deg, #fff0 0 46px, #ffffff08 60px 84px, #fff0 104px 150px), linear-gradient(#2b5b48 0 0);
-  --wood: repeating-linear-gradient(91deg, #0000 0 38px, #5a2c0e1c 39px 41px, #0000 43px 71px, #fff2 72px 73px), linear-gradient(#c98a4e, #a9682f);
+  --far: #c9714a; --ground: #246b43; --lit: #fff2c4; --rope: #7a4a1e;
+  --on-sky: var(--blue); --date: #a13a08; --halo: #fcfaf5; --pick: #a13a08;
   --town: clamp(170px, 21vw, 330px);
   position: relative;
   isolation: isolate;
@@ -91,7 +87,8 @@ main:has(> .event-calendar[data-scene]) {
 .event-calendar[data-scene] { padding-top: 0; color: var(--on-sky); }
 .event-calendar[data-scene] .event-planner { padding-top: clamp(20px, 2.4vw, 34px); }
 .event-calendar[data-scene] h2 { color: inherit; }
-.planner-bar button { color: inherit; }
+.event-planner :is(.planner-month, .planner-list, .planner-empty) { color: var(--blue); }
+.planner-bar button:not(.planner-today) { color: inherit; }
 
 /* The scene behind the page. */
 .town-far { fill: var(--far); }
@@ -110,7 +107,7 @@ main:has(> .event-calendar[data-scene]) {
 .planner-event.is-alone span { -webkit-line-clamp: 2; }
 .planner-event:is(:hover, :focus-visible) { z-index: 1; filter: brightness(1.05); box-shadow: 0 5px 14px #0b284f40; }
 .ev.is-past { filter: saturate(.55); }
-.planner-list li { --s: 1.1; box-shadow: 0 4px 9px #0006; display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 11px; padding: 8px 13px 8px; }
+.planner-list li { --s: 1.1; box-shadow: 0 3px 8px #7a1a0c24; display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 11px; padding: 8px 13px 8px; }
 .planner-list li > .ev-icon { position: absolute; top: 8px; right: 12px; width: 30px; height: 30px; }
 .planner-list h3 { padding-right: 36px; }
 /* Without room, the time has its own line. */
