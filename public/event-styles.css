@@ -73,19 +73,19 @@ h2.ev.ev-card { color: var(--title); }
 .dream-live { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border: 1px solid #a8231c66; border-radius: 99px; color: #a8231c; font-size: 14px; font-weight: bold; }
 .dream-live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: dream-pulse 2s infinite; }
 @keyframes dream-pulse { 0% { box-shadow: 0 0 0 0 #a8231c80; } 70%, 100% { box-shadow: 0 0 0 7px #a8231c00; } }
-/* A ranking, one idea on each line. The drawing stands behind the lower edge, and a wash of gold shows how popular the idea is beside the first. */
+/* A ranking, one idea on each line. A wash of gold shows how popular the idea is beside the first. */
 .dream-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-.dream-list li { display: grid; grid-template-columns: 46px 132px minmax(0, 1fr) auto; align-items: center; gap: 0 20px; min-height: 112px; min-width: 0; padding: 0 28px 0 26px; overflow: hidden; }
+.dream-list li { display: grid; grid-template-columns: 46px 96px minmax(0, 1fr) auto; align-items: center; gap: 0 22px; min-height: 112px; min-width: 0; padding: 0 28px 0 26px; overflow: hidden; }
 .dream-list li::after { inset: 5px; }
 .dream-heat { position: absolute; inset: 0 auto 0 0; width: 0; background: linear-gradient(90deg, #e9c06a2e, #e2ad4a5c calc(100% - 90px), #e2ad4a00); transition: width .7s cubic-bezier(.3, .9, .3, 1); }
 .dream-list li > :not(.dream-heat) { position: relative; z-index: 1; }
-.dream-rank { justify-self: center; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 4px; color: var(--ink); font: bold 27px/1 Georgia, serif; font-variant-numeric: lining-nums; }
+.dream-rank { justify-self: center; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 4px; color: var(--ink); font: bold 28px/1 "Times New Roman", Times, serif; }
 [data-top] .dream-rank { background: #c08a2e; color: #fffaf0; font-size: 23px; rotate: -3deg; }
 [data-top]:first-child .dream-rank { background: #a8231c; }
-.dream-art { align-self: stretch; }
-.dream-art img { position: absolute; top: 12px; left: 0; width: 128px; height: 128px; border-radius: 50%; object-fit: cover; border: 1px solid var(--edge); transition: transform .35s; }
-.dream-art .dream-drawing { width: 132px; height: 132px; border: 0; border-radius: 0; mix-blend-mode: multiply; }
-.dream-list li:hover .dream-art img { transform: translateY(-5px) rotate(-2deg); }
+.dream-art { display: grid; place-items: center; }
+.dream-art img { width: 84px; height: 84px; border-radius: 50%; object-fit: cover; border: 1px solid var(--edge); transition: transform .35s; }
+.dream-art .dream-drawing { width: 96px; height: 96px; border: 0; border-radius: 0; mix-blend-mode: multiply; }
+.dream-list li:hover .dream-art img { transform: rotate(-3deg) scale(1.04); }
 .dream-words { padding: 14px 0; }
 .dream-list h3 { margin: 0; font: bold 23px/1.2 "Huiwen ZhengKai", Georgia, "Songti SC", serif; overflow-wrap: anywhere; }
 .dream-list p { margin: 5px 0 0; font-size: 15px; line-height: 1.4; }
@@ -181,7 +181,7 @@ dialog.planner-dialog .event-map { color: #a8231c; }
 @media (max-width: 760px) {
   .dream-list { gap: 10px; }
   /* The name has a line to itself, above the votes. */
-  .dream-list li { grid-template-columns: 28px 74px minmax(0, 1fr) auto; gap: 0 8px; min-height: 104px; padding: 12px 8px 4px 12px; }
+  .dream-list li { grid-template-columns: 28px 74px minmax(0, 1fr) auto; gap: 0 8px; min-height: 104px; padding: 8px 8px 8px 12px; }
   .dream-rank, .dream-art { grid-row: 1 / span 3; }
   .dream-words { display: contents; }
   .dream-words > * { position: relative; z-index: 1; }
@@ -189,8 +189,8 @@ dialog.planner-dialog .event-map { color: #a8231c; }
   .dream-list :is(h3, p) { grid-column: 3 / -1; }
   .dream-share, .dream-votes { grid-row: 3; }
   .dream-rank, [data-top] .dream-rank { width: 28px; height: 28px; font-size: 18px; }
-  .dream-art img { top: 4px; width: 72px; height: 72px; }
-  .dream-art .dream-drawing { top: 0; left: -5px; width: 82px; height: 82px; }
+  .dream-art img { width: 66px; height: 66px; }
+  .dream-art .dream-drawing { width: 74px; height: 74px; }
   .dream-list h3 { font-size: 18px; }
   .dream-share { margin: 0; font-size: 12.5px; line-height: 1.35; }
   .dream-votes { gap: 0; }
