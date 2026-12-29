@@ -1,4 +1,4 @@
-import { calendarDefaults } from "./public/event-calendar.js";
+import { dreamList } from "./public/event-calendar.js";
 import { forumMember, reply, sessionCredentials } from "./editor-auth.js";
 
 // Votes on the Events page's dream events: one per member and idea, up or down.
@@ -9,7 +9,7 @@ export async function dreams(request, storage, db, site, initialize) {
   const read = request.method === "GET";
   if (!read && request.method !== "POST") return reply(null, 405);
   const calendar = site.layout?.pages.find((page) => page.slug === "events")?.calendar;
-  const listed = new Set((calendar?.dreams ?? calendarDefaults.dreams).map(({ key }) => key));
+  const listed = new Set(dreamList(calendar?.dreams).map(({ key }) => key));
   const credentials = await sessionCredentials(request);
   const member = credentials?.portal === "student" ? await forumMember(storage, credentials, !read) : null;
   if (read) {

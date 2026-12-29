@@ -12,7 +12,7 @@ import { cardDefaults, cardLists, cardsOf, linkActions, siteOnlyActions, siteTex
 import { cardIcon } from "./student-resources.js";
 import { stalls } from "./hub-places.js";
 import { eventStyles, styleFor, styleSeal } from "./event-styles.js";
-import { calendarDefaults, dreamLimit, eventPictures, eventRef, eventTerm, fillCrop, galleryCropStyle, pictureCrop, wholeCrop, galleryEvents, galleryLimit, eventTime, groupEvents, namedEvent, validDay, validTime, validInterval, schedule } from "./event-calendar.js";
+import { calendarDefaults, dreamLimit, dreamList, eventPictures, eventRef, eventTerm, fillCrop, galleryCropStyle, pictureCrop, wholeCrop, galleryEvents, galleryLimit, eventTime, groupEvents, namedEvent, validDay, validTime, validInterval, schedule } from "./event-calendar.js";
 
 const node = (tag, className = "", content) => {
   const element = document.createElement(tag);
@@ -1521,10 +1521,10 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     if (!pageId) siteFields(galleryFields, "posts");
 
     const [dreamBox, dreamFields] = section("Dream Events (Events page)");
-    calendar.dreams ??= structuredClone(calendarDefaults.dreams);
+    calendar.dreams = dreamList(calendar.dreams);
     dreamFields.append(
       option("showDreams", "Show Dream Events"),
-      node("p", "search-help", "Signed-in members vote each idea up or down, and the most wanted shows first. Votes stay with an idea when you edit it."),
+      node("p", "search-help", "Signed-in members vote each idea up or down. The page ranks them live, one per line, by votes up less votes down. Votes stay with an idea when you edit it."),
       texts(
         bilingual(calendar, "dreamTitle", "Dream Events heading", false, calendarDefaults.dreamTitle),
         bilingual(calendar, "dreamIntro", "Dream Events introduction", true, calendarDefaults.dreamIntro),

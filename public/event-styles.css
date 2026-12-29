@@ -68,32 +68,39 @@ h2.ev.ev-card { color: var(--title); }
 
 /* Dream Events: ideas that members vote up or down. */
 .dream-events { padding: clamp(40px, 5vw, 72px) 0; }
-.dream-head { max-width: 720px; margin-bottom: 26px; }
-.dream-head p { margin: 8px 0 0; font-size: 17px; }
-.dream-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 26px 20px; }
-.dream-list li { display: flex; flex-direction: column; padding: 22px 22px 20px; text-align: center; min-width: 0; }
+.dream-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; margin-bottom: 24px; }
+.dream-head p { flex-basis: 100%; margin: 8px 0 0; font-size: 17px; }
+.dream-live { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border: 1px solid #a8231c66; border-radius: 99px; color: #a8231c; font-size: 14px; font-weight: bold; }
+.dream-live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: dream-pulse 2s infinite; }
+@keyframes dream-pulse { 0% { box-shadow: 0 0 0 0 #a8231c80; } 70%, 100% { box-shadow: 0 0 0 7px #a8231c00; } }
+/* A ranking, one idea on each line. A wash of gold shows how popular the idea is beside the first. */
+.dream-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.dream-list li { display: grid; grid-template-columns: 46px 96px minmax(0, 1fr) auto; align-items: center; gap: 0 22px; min-height: 112px; min-width: 0; padding: 0 28px 0 26px; overflow: hidden; }
 .dream-list li::after { inset: 5px; }
-.dream-art { display: grid; place-items: center; height: 158px; margin-bottom: 10px; }
-.dream-art img { width: 138px; height: 138px; border-radius: 50%; object-fit: cover; border: 1px solid var(--edge); outline: 1px solid color-mix(in srgb, var(--edge), #0000 60%); outline-offset: 4px; }
-.dream-art .dream-drawing { width: 158px; height: 158px; border: 0; border-radius: 0; outline: 0; mix-blend-mode: multiply; transition: transform .35s; }
-.dream-list li:hover .dream-drawing { transform: translateY(-4px) rotate(-2deg); }
-.dream-list h3 { margin: 0; font: bold 21px/1.2 "Huiwen ZhengKai", Georgia, "Songti SC", serif; overflow-wrap: anywhere; }
-.dream-list p { margin: 7px 0 0; font-size: 14.5px; line-height: 1.45; }
-.dream-rank { position: absolute; z-index: 1; top: 16px; left: 16px; min-width: 32px; height: 32px; padding: 0 7px; border: 1px solid var(--edge); border-radius: 3px; color: var(--ink); font: bold 17px/30px Georgia, serif; }
-[data-top] .dream-rank { width: auto; background: #a8231c; border-color: #a8231c; color: #fdf3e6; rotate: -3deg; }
-.dream-heat { height: 5px; margin-top: auto; border-radius: 5px; background: color-mix(in srgb, var(--ink) 17%, transparent); overflow: hidden; }
-.dream-heat i { display: block; width: 0; height: 100%; border-radius: 5px; background: var(--mark); transition: width .5s; }
-.dream-list :is(p, h3) + .dream-heat { margin-top: auto; }
-.dream-list h3 + p { padding-bottom: 15px; }
-.dream-share { color: inherit; margin-top: 7px; font-size: 13px; font-weight: normal; letter-spacing: 0; text-transform: none; }
-.dream-votes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 11px; }
-.dream-votes button { background: #fffdf7; align-items: center; justify-content: center; gap: 7px; min-height: 44px; border-radius: 3px; border: 1px solid color-mix(in srgb, var(--edge), #0000 35%); color: var(--title); display: flex; font-weight: bold; font-variant-numeric: tabular-nums; transition: transform .15s; }
-.dream-votes button:hover { background: #f5e8cc; }
-.dream-votes button:active { transform: scale(.94); }
-.dream-votes [aria-pressed="true"], .dream-votes [aria-pressed="true"]:hover { background: var(--mark); border-color: var(--mark); color: #fffdf7; }
-.dream-votes svg { width: 19px; height: 19px; fill: currentColor; }
+.dream-heat { position: absolute; inset: 0 auto 0 0; width: 0; background: linear-gradient(90deg, #e9c06a2e, #e2ad4a5c calc(100% - 90px), #e2ad4a00); transition: width .7s cubic-bezier(.3, .9, .3, 1); }
+.dream-list li > :not(.dream-heat) { position: relative; z-index: 1; }
+.dream-rank { justify-self: center; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 4px; color: var(--ink); font: bold 28px/1 "Times New Roman", Times, serif; }
+[data-top] .dream-rank { background: #c08a2e; color: #fffaf0; font-size: 23px; rotate: -3deg; }
+[data-top]:first-child .dream-rank { background: #a8231c; }
+.dream-art { display: grid; place-items: center; }
+.dream-art img { width: 84px; height: 84px; border-radius: 50%; object-fit: cover; border: 1px solid var(--edge); transition: transform .35s; }
+.dream-art .dream-drawing { width: 96px; height: 96px; border: 0; border-radius: 0; mix-blend-mode: multiply; }
+.dream-list li:hover .dream-art img { transform: rotate(-3deg) scale(1.04); }
+.dream-words { padding: 14px 0; }
+.dream-list h3 { margin: 0; font: bold 23px/1.2 "Huiwen ZhengKai", Georgia, "Songti SC", serif; overflow-wrap: anywhere; }
+.dream-list p { margin: 5px 0 0; font-size: 15px; line-height: 1.4; }
+.dream-share { display: block; color: inherit; margin-top: 6px; font-size: 14px; font-weight: normal; letter-spacing: 0; text-transform: none; }
+.dream-votes { display: flex; align-items: center; gap: 4px; }
+.dream-score { min-width: 58px; color: var(--title); text-align: center; font-size: 21px; font-variant-numeric: tabular-nums; }
+.dream-votes button { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: none; color: var(--title); transition: transform .15s, background .2s; }
+.dream-votes svg { width: 29px; height: 29px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
+.dream-votes button:hover { background: #f5e3bd; }
+.dream-votes button:active { transform: scale(.9); }
+.dream-votes [aria-pressed="true"] { color: #a8231c; }
+.dream-votes [data-vote="-1"][aria-pressed="true"] { color: var(--title); }
+.dream-votes [aria-pressed="true"] svg { fill: currentColor; }
 .dream-votes [data-vote="-1"] svg { rotate: 180deg; }
-.dream-votes button:focus-visible { outline: 3px solid var(--edge); outline-offset: 2px; }
+.dream-votes button:focus-visible { outline: 3px solid var(--edge); outline-offset: -2px; }
 .dream-status { min-height: 1.5em; margin: 16px 0 0; }
 .dream-status:empty { min-height: 0; margin: 0; }
 
@@ -171,15 +178,25 @@ dialog.planner-dialog .event-map { color: #a8231c; }
 }
 .event-calendar[data-scene] > section + .dream-events { padding-top: clamp(34px, 4vw, 56px); }
 
-@media (max-width: 1080px) { .dream-list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 760px) {
-  .dream-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; }
-  .dream-list li { padding: 22px 13px 15px; }
-  .dream-art { height: 104px; margin-bottom: 8px; }
-  .dream-art .dream-drawing { width: 108px; height: 108px; }
-  .dream-art img:not(.dream-drawing) { width: 92px; height: 92px; }
-  .dream-rank { top: 12px; left: 12px; min-width: 28px; height: 28px; line-height: 28px; font-size: 14px; }
-  .dream-list h3 { font-size: 17px; }
+  .dream-list { gap: 10px; }
+  /* The name has a line to itself, above the votes. */
+  .dream-list li { grid-template-columns: 28px 74px minmax(0, 1fr) auto; gap: 0 8px; min-height: 104px; padding: 8px 8px 8px 12px; }
+  .dream-rank, .dream-art { grid-row: 1 / span 3; }
+  .dream-words { display: contents; }
+  .dream-words > * { position: relative; z-index: 1; }
+  .dream-share span { display: none; }
+  .dream-list :is(h3, p) { grid-column: 3 / -1; }
+  .dream-share, .dream-votes { grid-row: 3; }
+  .dream-rank, [data-top] .dream-rank { width: 28px; height: 28px; font-size: 18px; }
+  .dream-art img { width: 66px; height: 66px; }
+  .dream-art .dream-drawing { width: 74px; height: 74px; }
+  .dream-list h3 { font-size: 18px; }
+  .dream-share { margin: 0; font-size: 12.5px; line-height: 1.35; }
+  .dream-votes { gap: 0; }
+  .dream-votes button { width: 44px; height: 46px; }
+  .dream-votes svg { width: 24px; height: 24px; }
+  .dream-score { min-width: 32px; font-size: 16px; }
   .dream-list p { font-size: 13px; }
 }
 @media (max-width: 640px) {
@@ -191,4 +208,5 @@ dialog.planner-dialog .event-map { color: #a8231c; }
 }
 @media (prefers-reduced-motion: reduce) {
   .dream-list * { transition: none; }
+  .dream-live::before { animation: none; }
 }

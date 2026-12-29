@@ -1,4 +1,4 @@
-import { calendarDefaults, eventPictures, galleryCropStyle, galleryEvents, galleryLimit, groupEvents, pictureCrop, schedule, eventTime, validInterval } from "./event-calendar.js";
+import { calendarDefaults, dreamList, eventPictures, galleryCropStyle, galleryEvents, galleryLimit, groupEvents, pictureCrop, schedule, eventTime, validInterval } from "./event-calendar.js";
 import { bundledPhotos, mediaId } from "./layout.js";
 import { calendarExport, calendarRange, eventLink, eventMap, eventText } from "./event-actions.js";
 import { bindPlanner, plannerHtml } from "./event-planner.js";
@@ -104,7 +104,7 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false, aft
   const zh = lang === "zh";
   const tr = pair => esc(pair[+zh]);
   const { upcoming, past } = groupEvents(calendar.items, now);
-  const settings = { ...calendarDefaults, ...calendar };
+  const settings = { ...calendarDefaults, ...calendar, dreams: dreamList(calendar.dreams) };
   const showDreams = !home && settings.showDreams && settings.dreams.length > 0;
   if (!settings.showUpcoming && !settings.showGallery && !showDreams) return "";
   if (!home && !upcoming.length && !past.length && !calendar.upcomingEmpty && !calendar.galleryEmpty && !calendar.dreams?.length) return "";

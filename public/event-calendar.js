@@ -8,14 +8,14 @@ export const calendarDefaults = {
   dreamIntro: ["What should UFCSA host next? Vote the ideas up or down.", "学联下一场办什么？给你想要的活动投票吧。"],
   // Ideas to vote on until the board saves its own list.
   dreams: [
-    { key: "springs-float", title: ["Springs float day", "泉水漂流日"], body: ["Tubes, snacks and a slow ride down the river.", "带上泳圈和零食，一起去泉水里漂流。"], style: "outdoor" },
-    { key: "hotpot-night", title: ["All-you-can-eat hotpot night", "火锅畅吃夜"], body: ["Spicy, mushroom or tomato broth, one long table.", "麻辣、菌菇、番茄锅底，一张长桌坐到底。"], style: "hotpot" },
-    { key: "campus-ktv", title: ["Campus KTV showdown", "校园 K 歌大赛"], body: ["Bring your go-to song. The crowd picks the winner.", "带上你的必点曲目，由全场观众选出冠军。"], style: "music" },
-    { key: "night-market", title: ["Gator night market", "鳄鱼夜市"], body: ["Skewers, boba, ring toss and student stalls.", "烤串、奶茶、套圈，还有同学们自己的摊位。"], style: "market" },
-    { key: "murder-mystery", title: ["Murder mystery night", "剧本杀之夜"], body: ["Dress up, take a role and find out who did it.", "换装入戏，找出真凶。"], style: "boardgame" },
-    { key: "lawn-movie", title: ["Movie on the lawn", "草坪电影夜"], body: ["Blankets, popcorn and a Chinese classic.", "毯子、爆米花，再放一部华语经典。"], style: "movie" },
-    { key: "hanfu-day", title: ["Hanfu photo day", "汉服拍照日"], body: ["Borrow an outfit and take portraits around campus.", "现场借汉服，在校园里拍一组写真。"], style: "culture" },
-    { key: "hoops-cup", title: ["UFCSA basketball cup", "学联篮球赛"], body: ["Three-on-three, any level, one very small trophy.", "三对三，水平不限，奖杯很小。"], style: "sports" },
+    { key: "valentines-matchmaking", title: ["Valentine's Day / Matchmaking Event", "情人节专场 / 非诚勿扰"], body: ["", ""], style: "valentine" },
+    { key: "photo-contest", title: ["Campus Photography Contest", "校园摄影大赛"], body: ["", ""], style: "photo" },
+    { key: "gator-games", title: ["Gator Games / Interactive Games", "团建趣味游戏活动"], body: ["", ""], style: "boardgame" },
+    { key: "beach-day", title: ["Beach Day", "沙滩活动"], body: ["", ""], style: "beach" },
+    { key: "halloween", title: ["Halloween Event", "万圣节主题活动"], body: ["", ""], style: "halloween" },
+    { key: "arts-crafts", title: ["Arts & Crafts Workshop", "艺术创作活动"], body: ["", ""], style: "art" },
+    { key: "fun-sports", title: ["Fun Sports Socials", "趣味运动会"], body: ["", ""], style: "sports" },
+    { key: "food-fest", title: ["Food Fest", "美食节"], body: ["", ""], style: "dumpling" },
   ],
   galleryEmpty: ["Event photos will appear here.", "暂无活动照片。"],
   showUpcoming: true, showGallery: true, showDreams: true, autoplay: true, compact: true, seconds: 5,
@@ -128,6 +128,19 @@ export function ufLocalMinute(instant) {
 // The gallery holds up to this many events; the wheel always has this many segments.
 export const galleryLimit = 10;
 export const dreamLimit = 24;
+// The first starting ideas were replaced. A site saved with them shows the current ones instead, and keeps the board's own ideas.
+const retiredDreams = new Set(["springs-float", "hotpot-night", "campus-ktv", "night-market", "murder-mystery", "lawn-movie", "hanfu-day", "hoops-cup"]);
+export function dreamList(saved) {
+  if (!saved) return structuredClone(calendarDefaults.dreams);
+  // Food Fest took the place of Gator Sport Day.
+  if (saved.some(({ key }) => key === "gator-sport-day")) {
+    const fest = calendarDefaults.dreams.find(({ key }) => key === "food-fest");
+    saved = saved.filter(({ key }) => key !== fest.key).map((dream) => dream.key === "gator-sport-day" ? structuredClone(fest) : dream);
+  }
+  if (!saved.some(({ key }) => retiredDreams.has(key))) return saved;
+  const own = saved.filter(({ key }) => !retiredDreams.has(key)), kept = new Set(own.map(({ key }) => key));
+  return [...structuredClone(calendarDefaults.dreams).filter(({ key }) => !kept.has(key)), ...own].slice(0, dreamLimit);
+}
 // A stable id for an event, used by the gallery list.
 export const eventRef = (item) => item.eventKey || item.mediaFolder || "";
 
