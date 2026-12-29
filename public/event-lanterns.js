@@ -13,8 +13,8 @@ const ropeAt = (x) => { const t = (x % span) / span; return ropeTop + 4 * ropeSa
 const printsPerEvent = 14;
 // Pixels a second, to the left.
 const pace = -65;
-// How long the walk waits at an event chosen with its circle, in milliseconds.
-const rest = 5000;
+// How long the walk waits at an event whose circle was tapped, in milliseconds. A mouse holds it by itself.
+const rest = 4000;
 
 // How the prints hang: the heights of one or two prints on a string, the string's length and the tilt.
 const strings = [
@@ -112,7 +112,7 @@ export function bindLanterns(root, open) {
   let frame = 0, last = 0, hover = false, seen = false, held, checked = -1e4;
   // The event that was chosen with its circle, until it is in view, and when the walk goes on after that.
   const dots = [...walk.querySelectorAll("[data-go]")];
-  let aim, until = 0, current = 0;
+  let aim, until = 0, current = 0, tapped = false, key = "", tabbed = false;
 
   // A print takes the shape of its whole picture, in the copies too.
   function fit(image) {
@@ -201,13 +201,13 @@ export function bindLanterns(root, open) {
     // The first frame's time can lie before the start.
     const time = Math.max(0, Math.min(60, now - last)) / 1000;
     last = now;
-    const own = hover || now < until || track.querySelector("a:focus-visible") ? 0 : pace, was = speed;
+    const own = hover || tabbed || now < until ? 0 : pace, was = speed;
     if (aim) {
       // The shorter way round.
       const way = ((placeOf(aim) - at) % round + round * 1.5) % round - round / 2, step = way * Math.min(1, time * 5);
       at += step;
       speed = Math.max(-1200, Math.min(1200, time ? -step / time : 0));
-      if (Math.abs(way) < 1) { aim = undefined; speed = 0; until = now + rest; }
+      if (Math.abs(way) < 1) { aim = undefined; speed = 0; until = tapped ? now + rest : 0; }
     } else {
       speed += (own - speed) * Math.min(1, time * 2.4);
       if (Math.abs(speed - own) < .3) speed = own;
@@ -226,8 +226,10 @@ export function bindLanterns(root, open) {
     if (performance.now() - last > 100) last = performance.now();
     frame = requestAnimationFrame(run);
   }
-  line.addEventListener("pointerenter", (event) => { if (event.pointerType === "mouse") hover = true; }, options);
-  line.addEventListener("pointerleave", () => { hover = false; wake(); }, options);
+  // The walk stands still while the mouse is on the pictures or their circles and goes on as soon as it leaves.
+  walk.addEventListener("pointermove", (event) => { if (event.pointerType === "mouse") hover = true; }, options);
+  walk.addEventListener("pointerleave", () => { hover = tabbed = false; wake(); }, options);
+  document.addEventListener("keydown", (event) => { key = event.key; }, { ...options, capture: true });
   line.addEventListener("dragstart", (event) => event.preventDefault(), options);
   line.addEventListener("keydown", (event) => {
     const by = { ArrowLeft: 1, ArrowRight: -1 }[event.key];
@@ -240,17 +242,19 @@ export function bindLanterns(root, open) {
   }, options);
   // A print that is reached with the Tab key comes into view and the walk waits.
   line.addEventListener("focusin", ({ target }) => {
-    if (still || !target.matches(".lantern-print:focus-visible")) return;
+    if (still || key !== "Tab" || !target.matches(".lantern-print:focus-visible")) return;
+    tabbed = true;
     const string = target.closest(".lantern-string"), x = string.offsetLeft - at;
     if (x < 20 || x + string.offsetWidth > line.clientWidth - 20) { at = Math.max(0, string.offsetLeft - line.clientWidth * .2); speed = 0; place(); }
   }, options);
-  line.addEventListener("focusout", wake, options);
+  line.addEventListener("focusout", () => { tabbed = false; wake(); }, options);
   if (still) line.addEventListener("scroll", () => { at = line.scrollLeft; look(); }, { ...options, passive: true });
   walk.addEventListener("click", (event) => {
     const go = event.target.closest("[data-go]")?.dataset.go, print = event.target.closest(".lantern-print");
     if (go) {
       if (still) return line.scrollTo({ left: placeOf(stops[go]) });
       mark(Number(go));
+      tapped = event.pointerType !== "mouse";
       aim = stops[go];
       checked = -1e4;
       return wake();
