@@ -1,6 +1,7 @@
 import { calendarDefaults, eventPictures, galleryCropStyle, galleryEvents, galleryLimit, groupEvents, pictureCrop, schedule, eventTime, validInterval } from "./event-calendar.js";
 import { bundledPhotos, mediaId } from "./layout.js";
 import { calendarExport, calendarRange, eventLink, eventMap, eventText } from "./event-actions.js";
+import { bindPlanner, plannerHtml } from "./event-planner.js";
 
 const esc = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;")
   .replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -51,6 +52,44 @@ function albumWheel(albums) {
   </svg>`;
 }
 
+// The pieces of one event, for Home's cards and the Events page.
+function eventParts(calendar, item, lang, images) {
+  const zh = lang === "zh", tr = pair => esc(pair[+zh]);
+  const title = tr(item.title);
+  const itemIndex = calendar.items.indexOf(item);
+  const photos = photosFor([eventPictures(item).poster].filter(Boolean), images);
+  const src = esc(photos[0]?.src || "/campus.jpg");
+  const image = `<img loading="lazy" decoding="async" src="${src}" alt="${photos.length ? tr(photos[0].alt) || title : ""}">`;
+  const poster = photos.length ? `<a class="calendar-cover" data-photo-index="${itemIndex}" href="${src}" aria-label="${zh ? "查看海报" : "View poster"} · ${title}">${image}<span aria-hidden="true">⤢</span></a>`
+    : `<div class="calendar-cover fallback">${image}<strong>UFCSA</strong></div>`;
+  const url = eventLink(item.link);
+  const label = /^https:\/\/gatorconnect\.ufl\.edu\//i.test(url) ? "GatorConnect" : zh ? "活动详情" : "Event details";
+  const link = url ? `<a class="calendar-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(eventText(item.linkLabel, zh)) || label} ↗</a>` : "";
+  const info = schedule(item);
+  const time = eventTime(info, zh);
+  const when = item.day + (time ? "T" + info.start : "");
+  const map = eventMap(info.details);
+  const venue = esc(eventText(info.details, zh)) || (zh ? "未公布" : "Not listed");
+  const directions = map ? ` <a class="event-map" href="${esc(map)}" target="_blank" rel="noopener noreferrer">${zh ? "查看地图" : "View map"} ↗</a>` : "";
+  const deadline = eventText(item.deadline, zh);
+  const range = calendarRange(info);
+  const add = range ? `<button type="button" class="event-save" aria-haspopup="dialog" data-calendar-index="${itemIndex}">
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+      <rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M12 13v5m-2.5-2.5h5"/>
+    </svg>${range.dateOnly ? (zh ? "保存日期" : "Save the date") : (zh ? "加入日历" : "Add to calendar")}</button>` : "";
+  return {
+    title, poster,
+    body: tr(item.body) ? `<p>${tr(item.body)}</p>` : "",
+    facts: `<dl>
+          <dt>${zh ? "日期" : "Date"}</dt><dd><time datetime="${when}">${dateFormats[+zh].format(new Date(item.day))}</time></dd>
+          <dt>${zh ? "时间" : "Time"}</dt><dd>${time || (zh ? "未公布" : "Not listed")}</dd>
+          <dt>${zh ? "地点" : "Location"}</dt><dd>${venue}${directions}</dd>
+        </dl>`,
+    deadline: deadline ? `<p class="registration-deadline"><strong>${zh ? "报名截止 " : "Registration closes "}</strong>${esc(deadline)}</p>` : "",
+    actions: add || link ? `<div class="event-actions">${add}${link}</div>` : "",
+  };
+}
+
 export function calendarHtml(calendar, lang, images = {}, now, home = false, afterUpcoming = "") {
   if (!calendar || calendar.hidden) return "";
   const zh = lang === "zh";
@@ -60,41 +99,17 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false, aft
   if (!settings.showUpcoming && !settings.showGallery) return "";
   if (!home && !upcoming.length && !past.length && !calendar.upcomingEmpty && !calendar.galleryEmpty) return "";
 
+  const parts = item => eventParts(calendar, item, lang, images);
   function card(item, index) {
-    const title = tr(item.title);
-    const itemIndex = calendar.items.indexOf(item);
-    const photos = photosFor([eventPictures(item).poster].filter(Boolean), images);
-    const src = esc(photos[0]?.src || "/campus.jpg");
-    const image = `<img loading="lazy" decoding="async" src="${src}" alt="${photos.length ? tr(photos[0].alt) || title : ""}">`;
-    const poster = photos.length ? `<a class="calendar-cover" data-photo-index="${itemIndex}" href="${src}" aria-label="${zh ? "查看海报" : "View poster"} · ${title}">${image}<span aria-hidden="true">⤢</span></a>`
-      : `<div class="calendar-cover fallback">${image}<strong>UFCSA</strong></div>`;
-    const url = eventLink(item.link);
-    const label = /^https:\/\/gatorconnect\.ufl\.edu\//i.test(url) ? "GatorConnect" : zh ? "活动详情" : "Event details";
-    const link = url ? `<a class="calendar-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(eventText(item.linkLabel, zh)) || label} ↗</a>` : "";
-    const info = schedule(item);
-    const time = eventTime(info, zh);
-    const when = item.day + (time ? "T" + info.start : "");
-    const map = eventMap(info.details);
-    const venue = esc(eventText(info.details, zh)) || (zh ? "未公布" : "Not listed");
-    const directions = map ? ` <a class="event-map" href="${esc(map)}" target="_blank" rel="noopener noreferrer">${zh ? "查看地图" : "View map"} ↗</a>` : "";
-    const deadline = eventText(item.deadline, zh);
-    const range = calendarRange(info);
-    const add = range ? `<button type="button" class="event-save" aria-haspopup="dialog" data-calendar-index="${itemIndex}">
-      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-        <rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M12 13v5m-2.5-2.5h5"/>
-      </svg>${range.dateOnly ? (zh ? "保存日期" : "Save the date") : (zh ? "加入日历" : "Add to calendar")}</button>` : "";
+    const { title, poster, body, facts, deadline, actions } = parts(item);
     const slot = ` data-slot="${index ? "off" : "0"}"${index ? " inert" : ""}`;
     return `<article class="event-item"${slot}>${poster}<div class="calendar-info">
       <div class="event-facts">
-        <h3>${title}</h3>${tr(item.body) ? `<p>${tr(item.body)}</p>` : ""}
-        <dl>
-          <dt>${zh ? "日期" : "Date"}</dt><dd><time datetime="${when}">${dateFormats[+zh].format(new Date(item.day))}</time></dd>
-          <dt>${zh ? "时间" : "Time"}</dt><dd>${time || (zh ? "未公布" : "Not listed")}</dd>
-          <dt>${zh ? "地点" : "Location"}</dt><dd>${venue}${directions}</dd>
-        </dl>
-        ${deadline ? `<p class="registration-deadline"><strong>${zh ? "报名截止 " : "Registration closes "}</strong>${esc(deadline)}</p>` : ""}
+        <h3>${title}</h3>${body}
+        ${facts}
+        ${deadline}
       </div>
-      ${add || link ? `<div class="event-actions">${add}${link}</div>` : ""}</div></article>`;
+      ${actions}</div></article>`;
   }
 
   const controls = (count, gallery = false) => count > 1 ? `<div class="${gallery ? "gallery-controls" : "event-controls"}">
@@ -104,12 +119,13 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false, aft
     ${gallery ? `<button type="button" data-play>${zh ? "暂停" : "Pause"}</button>` : ""}
   </div>` : "";
   const marker = home ? 'id="events" data-builder-section="events"' : 'data-builder-section="calendar"';
-  const slider = `<section class="calendar-upcoming" aria-labelledby="next-events">
+  // Home slides through the events. The Events page has a month calendar with a list beside it.
+  const events = () => home ? `<section class="calendar-upcoming" aria-labelledby="next-events">
       <div class="wrap event-heading"><h2 id="next-events">${tr(settings.upcomingTitle)}</h2></div>
       ${upcoming.length ? `<div class="event-stage">${upcoming.map(card).join("")}</div>`
         : `<p class="wrap">${tr(settings.upcomingEmpty)}</p>`}
       ${controls(upcoming.length)}
-    </section>`;
+    </section>` : plannerHtml(calendar, settings, lang, parts, upcoming, now);
   const albums = (settings.showGallery ? galleryEvents(calendar, now) : []).flatMap(item => {
     const { poster, photos } = eventPictures(item);
     const pictures = photosFor(photos.filter(photo => photo.image !== poster?.image), images);
@@ -140,7 +156,7 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false, aft
     </div>` : `<p>${tr(settings.galleryEmpty)}</p>`}
   </section>`;
   return `<div class="event-calendar" ${marker}${settings.compact ? " data-compact" : ""}>
-    ${settings.showUpcoming ? slider : ""}
+    ${settings.showUpcoming ? events() : ""}
     ${afterUpcoming}
     ${settings.showGallery ? gallery : ""}
   </div>`;
@@ -511,15 +527,22 @@ export function bindCalendar(root, calendar, lang, images) {
   let container = root.querySelector(".event-calendar");
   if (!calendar || !container) return;
   const home = container.id === "events";
-  let stop, timer, key;
+  let stop, timer, key, shownMonth = () => undefined;
+  const parts = item => eventParts(calendar, item, lang, images);
+  function bindExports(root) {
+    for (const button of root.querySelectorAll("[data-calendar-index]")) {
+      const item = calendar.items[Number(button.dataset.calendarIndex)];
+      button.onclick = () => openCalendar(button, item, lang);
+    }
+  }
   function sync() {
     clearTimeout(timer);
     const now = new Date();
-    const { upcoming } = groupEvents(calendar.items, now);
-    const current = upcoming.map(item => calendar.items.indexOf(item)).join(",");
+    const { today, upcoming } = groupEvents(calendar.items, now);
+    const current = upcoming.map(item => calendar.items.indexOf(item)).join(",") + (home ? "" : " " + today);
     if (key !== current) {
       stop?.();
-      if (key !== undefined || container.querySelectorAll(".event-stage article").length !== (calendar.showUpcoming === false ? 0 : upcoming.length)) {
+      if (key !== undefined || container.querySelectorAll(".event-stage article, .planner-list li").length !== (calendar.showUpcoming === false ? 0 : upcoming.length)) {
         // Keep Posts, which sit between the two lists on Home.
         const middle = [...container.children].filter((child) => child.matches(".post-feed"));
         container.outerHTML = calendarHtml(calendar, lang, images, now, home);
@@ -531,10 +554,11 @@ export function bindCalendar(root, calendar, lang, images) {
       key = current;
       const stopEvents = carousel(container, lang === "zh", calendar);
       // Attach after the carousel clones slides. Each clone keeps the original CMS index.
-      for (const button of container.querySelectorAll("[data-calendar-index]")) {
-        const item = calendar.items[Number(button.dataset.calendarIndex)];
-        button.onclick = () => openCalendar(button, item, lang);
-      }
+      bindExports(container);
+      shownMonth = bindPlanner(container, calendar, lang, { month: shownMonth(), parts, ready(dialog) {
+        bindExports(dialog);
+        bindPhotos(dialog, calendar, lang, images);
+      } });
       const stopGallery = bindEventGallery(container, lang === "zh", calendar);
       stop = () => { stopEvents(); stopGallery(); };
       bindPhotos(container, calendar, lang, images);

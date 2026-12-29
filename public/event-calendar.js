@@ -1,4 +1,5 @@
 export const calendarDefaults = {
+  calendarTitle: ["UFCSA Calendar", "学联日历"],
   upcomingTitle: ["Upcoming Events", "近期活动"],
   galleryTitle: ["Gallery", "活动相册"],
   upcomingEmpty: ["Check back soon for new events.", "暂无近期活动，敬请期待。"],

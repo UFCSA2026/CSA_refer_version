@@ -1450,6 +1450,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       node("h4", "builder-calendar-subhead", "Upcoming events on the website"),
       upcomingList,
       texts(
+        bilingual(calendar, "calendarTitle", "Calendar heading (Events page)", false, calendarDefaults.calendarTitle),
         bilingual(calendar, "upcomingTitle", "Upcoming heading", false, calendarDefaults.upcomingTitle),
         bilingual(calendar, "upcomingEmpty", "No upcoming events message", false, calendarDefaults.upcomingEmpty),
       ),
