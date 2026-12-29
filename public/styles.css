@@ -2832,7 +2832,7 @@ dialog.partner-form-dialog > button.partner-close {
 .about [data-tilt] { transition: transform .35s ease-out; transform: perspective(700px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)); }
 
 /* Board pictures on a blossoming branch in front of painted mountains (board-wall.js). */
-.board-wall { --print: clamp(148px, 15vw, 226px); --branch: clamp(560px, 62vw, 840px); position: relative; isolation: isolate; overflow: clip; height: calc(var(--print) * 1.36 + var(--branch) * .105); background: linear-gradient(#fff6e6, #fdeadb 55%, #f7ecd9); }
+.board-wall { --print: clamp(168px, 17vw, 256px); --branch: clamp(560px, 62vw, 840px); position: relative; isolation: isolate; overflow: clip; height: calc(var(--print) * 1.36 + var(--branch) * .105); background: linear-gradient(#fff6e6, #fdeadb 55%, #f7ecd9); }
 /* The painting fades into the page below it. */
 .board-painting::after { content: ""; position: absolute; inset: auto 0 0; height: calc(var(--print) * .32); background: linear-gradient(#fffefb00, #fffefb66 45%, #fffefbd9 72%, #fffefb 92%); }
 .board-painting { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
@@ -2853,9 +2853,8 @@ dialog.partner-form-dialog > button.partner-close {
 @keyframes crane-fly { to { translate: calc(100vw + 220px) -34px; } }
 @keyframes crane-flap { to { transform: rotate(16deg) scaleY(.62); } }
 @keyframes petal-fall { 0% { opacity: 0; } 8% { opacity: .9; } 50% { translate: 46px 220px; rotate: 210deg; } 85% { opacity: .8; } 100% { opacity: 0; translate: -10px 440px; rotate: 420deg; } }
-.wall-view { position: relative; height: 100%; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.wall-view { position: relative; height: 100%; user-select: none; -webkit-user-select: none; }
 .wall-view:focus-visible { outline: 3px solid #2670cd; outline-offset: -5px; }
-.wall-view.is-dragging { cursor: grabbing; }
 .wall-row { display: flex; align-items: flex-start; gap: calc(var(--print) * .17); width: max-content; will-change: transform; }
 .board-cord { --long: calc(var(--print) * var(--drop) / 205); display: flex; flex-direction: column; align-items: center; flex: none; padding-top: calc(var(--tie, 24px) + var(--long) + 13px); transform-origin: 50% var(--tie, 24px); animation: board-sway var(--beat) ease-in-out infinite alternate; animation-play-state: paused; }
 @keyframes board-sway { from { rotate: -.9deg; } to { rotate: .9deg; } }
@@ -2869,7 +2868,7 @@ dialog.partner-form-dialog > button.partner-close {
 .board-cord a svg { position: absolute; right: -11px; bottom: -11px; width: calc(var(--print) * .19); overflow: visible; filter: drop-shadow(0 2px 2px #4a2a1a40); }
 .board-cord a:nth-child(2) svg { right: auto; left: -11px; }
 .board-cord .is-loading img { opacity: 0; }
-@media (hover: hover) { .wall-view:not(.is-dragging) .board-cord a:hover { z-index: 1; rotate: 0deg; scale: 1.07; } }
+@media (hover: hover) { .board-cord a:hover { z-index: 1; rotate: 0deg; scale: 1.07; } }
 @media (prefers-reduced-motion: reduce) { .board-wall * { animation: none !important; transition: none !important; } .board-crane { left: 58%; } .board-crane + .board-crane { left: 68%; } .board-crane + .board-crane + .board-crane, .board-petal { display: none; } }
 
 .about-story { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 20px clamp(32px, 6vw, 90px); align-items: center; }

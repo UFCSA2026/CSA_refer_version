@@ -102,7 +102,7 @@ export function boardWallHtml(photos, lang, title) {
   const zh = lang === "zh";
   return `<section class="board-wall" data-builder-section="page">${painting}
     <div class="board-branch" aria-hidden="true">${`<svg viewBox="0 0 ${branchSpan} 90"><use href="#board-branch"/></svg>`.repeat(8)}</div>
-    <div class="wall-view" tabindex="0" role="group" aria-label="${zh ? "理事会照片，可拖动或用方向键移动" : "Board pictures. Drag them or use the arrow keys to move along."}">
+    <div class="wall-view" tabindex="0" role="group" aria-label="${zh ? "理事会照片，可用方向键移动" : "Board pictures. Use the arrow keys to move along."}">
       <div class="wall-row">${Array.from({ length: firstCords }, (_, i) => cordHtml(photos, i, zh)).join("")}</div></div>
     <h1 class="only-read">${title}</h1></section>`;
 }
@@ -115,7 +115,7 @@ export function bindBoardWall(root, photos, lang, open) {
   const strip = view.firstElementChild, branches = section.querySelector(".board-branch"), lands = section.querySelectorAll(".board-land");
   // `x` is the left edge of the first cord; `first` is its place in the endless row; `walked` moves the branch along.
   let x = -60, first = 0, walked = 0, speed = still.matches ? 0 : pace, settled = false;
-  let drag, moved = false, hover = false, seen = true, frame = 0, last = 0, width = 0, gap = 0, span = 1, landWidth = 1;
+  let hover = false, seen = true, frame = 0, last = 0, width = 0, gap = 0, span = 1, landWidth = 1;
   const row = [...strip.children].map((node) => ({ node, width: 0 })), cordOf = new Map(row.map((item) => [item.node, item]));
 
   // A print takes the shape of its picture when that loads. What is in view stays where it is.
@@ -191,8 +191,7 @@ export function bindBoardWall(root, photos, lang, open) {
     if (!section.isConnected) return sizes.disconnect();
     const time = Math.min(60, now - last) / 1000;
     last = now;
-    if (drag) return;
-    // Pictures that were thrown slow down to their own pace.
+    // After an arrow key, the pictures slow down to their own pace.
     const own = still.matches || hover ? 0 : pace;
     speed += (own - speed) * Math.min(1, time * 2.4);
     if (Math.abs(speed - own) < .3) speed = own;
@@ -208,26 +207,6 @@ export function bindBoardWall(root, photos, lang, open) {
 
   view.onpointerenter = (event) => { if (event.pointerType === "mouse") hover = true; };
   view.onpointerleave = () => { hover = false; wake(); };
-  view.onpointerdown = (event) => {
-    moved = false;
-    if (!event.button) drag = { id: event.pointerId, from: event.clientX, last: event.clientX, time: event.timeStamp };
-  };
-  view.onpointermove = (event) => {
-    if (drag?.id !== event.pointerId) return;
-    if (!moved && Math.abs(event.clientX - drag.from) < 6) return;
-    if (!moved) { moved = true; view.setPointerCapture(event.pointerId); view.classList.add("is-dragging"); }
-    const by = event.clientX - drag.last;
-    speed = Math.max(-2600, Math.min(2600, by / Math.max(1, event.timeStamp - drag.time) * 1000));
-    move(by);
-    Object.assign(drag, { last: event.clientX, time: event.timeStamp });
-  };
-  view.onpointerup = view.onpointercancel = (event) => {
-    if (drag?.id !== event.pointerId) return;
-    if (moved && (still.matches || event.timeStamp - drag.time > 90)) speed = 0;
-    drag = undefined;
-    view.classList.remove("is-dragging");
-    wake();
-  };
   view.ondragstart = (event) => event.preventDefault();
   view.onkeydown = (event) => {
     const by = { ArrowLeft: 1, ArrowRight: -1 }[event.key];
@@ -246,7 +225,7 @@ export function bindBoardWall(root, photos, lang, open) {
     const print = event.target.closest("a");
     if (!print || event.ctrlKey || event.metaKey || event.shiftKey) return;
     event.preventDefault();
-    if (!moved || !event.detail) open(Number(print.dataset.photo));
+    open(Number(print.dataset.photo));
   };
 
   const measure = () => {
