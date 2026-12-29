@@ -1,6 +1,6 @@
 import { eventTime, groupEvents, schedule, validTime } from "./event-calendar.js";
 import { eventText } from "./event-actions.js";
-import { styleFrame, styleIcon, styleOf } from "./event-styles.js";
+import { styleFrame, styleSeal, styleOf } from "./event-styles.js";
 
 // The Events page: a month calendar on the left and the upcoming events on the right.
 const esc = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;")
@@ -9,6 +9,33 @@ const formats = (options) => ["en-US", "zh-CN"].map((locale) => new Intl.DateTim
 const monthTitle = formats({ year: "numeric", month: "long" }), shortMonth = formats({ month: "short" });
 const fullDay = formats({ year: "numeric", month: "long", day: "numeric", weekday: "long" });
 const weekday = formats({ weekday: "short" }), longWeekday = formats({ weekday: "long" });
+// The Chinese calendar from 29 January 2025 to 2050, one number a year: the last four bits are the leap month (0: none),
+// bit 16 says it has 30 days, and bits 15 to 4 say which of months 1 to 12 have 30 days instead of 29.
+// Browsers' own Chinese calendars are a day off in places, such as the New Year of 2027.
+const lunarYears = [0xa6e6, 0xa4e0, 0xd260, 0xea65, 0xd530, 0x5aa0, 0x76a3, 0x96d0, 0x4afb, 0x4ad0, 0xa4d0, 0x1d0b6, 0xd250, 0xd520, 0xdd45, 0xb5a0, 0x56d0, 0x55b2, 0x49b0, 0xa577, 0xa4b0, 0xaa50, 0x1b255, 0x6d20, 0xada0, 0x14b63];
+const lunarStart = Date.UTC(2025, 0, 29);
+function lunarDate(time) {
+  let left = Math.round((time - lunarStart) / 864e5);
+  if (left < 0) return null;
+  for (const year of lunarYears) for (let month = 1; month <= 12; month++) for (const leap of (year & 15) === month ? [false, true] : [false]) {
+    const length = 29 + (leap ? year >> 16 & 1 : year >> 16 - month & 1);
+    if (left < length) return { month, day: left + 1, leap };
+    left -= length;
+  }
+  return null;
+}
+const festivals = { "1/1": ["Lunar New Year", "春节"], "1/15": ["Lantern Festival", "元宵节"], "5/5": ["Dragon Boat", "端午节"], "7/7": ["Qixi", "七夕"], "8/15": ["Mid-Autumn", "中秋节"], "9/9": ["Double Ninth", "重阳节"] };
+const digits = "一二三四五六七八九十", monthNames = ["正", ..."二三四五六七八九十", "冬", "腊"];
+export function lunarDay(time) {
+  const date = lunarDate(time), next = lunarDate(time + dayMs);
+  if (!date) return {};
+  const { month, day, leap } = date;
+  const festival = !leap && festivals[month + "/" + day] || next?.month === 1 && next.day === 1 && ["New Year's Eve", "除夕"];
+  if (festival) return { festival };
+  return { name: day === 1 ? (leap ? "闰" : "") + monthNames[month - 1] + "月"
+    : day === 10 ? "初十" : day === 20 ? "二十" : day === 30 ? "三十" : ["初", "十", "廿"][Math.floor(day / 10)] + digits[day % 10 - 1] };
+}
+const seasonOf = (month) => ["winter", "winter", "spring", "spring", "spring", "summer", "summer", "summer", "autumn", "autumn", "autumn", "winter"][month - 1];
 const dayMs = 864e5;
 const isoDay = (time) => new Date(time).toISOString().slice(0, 10);
 const chipsPerDay = 3;
@@ -41,7 +68,7 @@ function eventsByDay(calendar, now) {
 // Each kind of event has its own icon, colours and frame.
 const chip = (calendar, { item, past }, zh, alone) => {
   const time = shortTime(item, zh), key = styleOf(item);
-  return `<button type="button" class="planner-event ev${alone ? " is-alone" : ""}${past ? " is-past" : ""}" ${styleFrame(key)} aria-haspopup="dialog" data-event-index="${calendar.items.indexOf(item)}">${styleIcon(key)}<span>${time ? `<i>${time}</i> ` : ""}<b>${esc(eventText(item.title, zh))}</b></span></button>`;
+  return `<button type="button" class="planner-event ev ev-print${alone ? " is-alone" : ""}${past ? " is-past" : ""}" ${styleFrame(key)} aria-haspopup="dialog" data-event-index="${calendar.items.indexOf(item)}">${styleSeal(key)}<span>${time ? `<i>${time}</i> ` : ""}<b>${esc(eventText(item.title, zh))}</b></span></button>`;
 };
 
 export function monthHtml(calendar, lang, month, now) {
@@ -49,18 +76,22 @@ export function monthHtml(calendar, lang, month, now) {
   const first = Date.parse(month + "-01T00:00Z"), offset = new Date(first).getUTCDay();
   const [year, number] = month.split("-").map(Number), length = new Date(Date.UTC(year, number, 0)).getUTCDate();
   const weeks = Math.ceil((offset + length) / 7), start = first - offset * dayMs;
+  const lunar = (time) => {
+    const { festival, name } = lunarDay(time);
+    return festival ? `<small class="is-festival">${festival[+zh]}</small>` : zh && name ? `<small aria-hidden="true">${name}</small>` : "";
+  };
   const cell = (time) => {
     const day = isoDay(time), list = days.get(day) || [], date = Number(day.slice(8));
     const shown = list.length > chipsPerDay ? list.slice(0, chipsPerDay - 1) : list;
     const classes = [!day.startsWith(month) && "is-outside", day === today && "is-today", list.length && "has-events"].filter(Boolean).join(" ");
     return `<td${classes ? ` class="${classes}"` : ""} data-day="${day}"${day === today ? ' aria-current="date"' : ""}><div>
-      <span class="planner-date">${date === 1 ? `<i>${shortMonth[+zh].format(time)} </i>` : ""}<em>${date}</em></span>
+      <span class="planner-date">${date === 1 ? `<i>${shortMonth[+zh].format(time)} </i>` : ""}<em>${date}</em>${lunar(time)}</span>
       ${shown.map((entry) => chip(calendar, entry, zh, list.length === 1)).join("")}
       ${list.length > shown.length ? `<button type="button" class="planner-more" aria-haspopup="dialog">${zh ? `还有 ${list.length - shown.length} 场` : `+${list.length - shown.length} more`}</button>` : ""}
     </div></td>`;
   };
   const row = (count, make) => Array.from({ length: count }, (_, i) => make(i)).join("");
-  return `<div class="planner-bar">
+  return `<div class="planner-bar" data-season="${seasonOf(number)}">
       <button type="button" class="planner-today" data-month="today">${zh ? "今天" : "Today"}</button>
       <button type="button" data-month="-1" aria-label="${zh ? "上个月" : "Previous month"}">‹</button>
       <button type="button" data-month="1" aria-label="${zh ? "下个月" : "Next month"}">›</button>
@@ -83,9 +114,9 @@ export function plannerHtml(calendar, settings, lang, parts, upcoming, now) {
       ${upcoming.length ? `<ol class="planner-list" tabindex="0" aria-labelledby="next-events">${upcoming.map((item) => {
         const { title, facts, deadline, actions } = parts(item), time = Date.parse(item.day);
         const key = styleOf(item);
-        return `<li class="ev ev-card" ${styleFrame(key)}><span class="planner-badge" aria-hidden="true"><b>${shortMonth[+zh].format(time)}</b><strong>${Number(item.day.slice(8))}</strong></span>
+        return `<li class="ev ev-print ev-card" ${styleFrame(key)}><span class="planner-badge" aria-hidden="true"><b>${shortMonth[+zh].format(time)}</b><strong>${Number(item.day.slice(8))}</strong></span>
           <div><h3><button type="button" aria-haspopup="dialog" data-event-index="${calendar.items.indexOf(item)}">${title}</button></h3>
-          ${facts}${deadline}${actions}</div>${styleIcon(key)}</li>`;
+          ${facts}${deadline}${actions}</div>${styleSeal(key)}</li>`;
       }).join("")}</ol>` : `<p class="planner-empty">${tr(settings.upcomingEmpty)}</p>`}
     </div></section>`;
 }
@@ -116,7 +147,7 @@ export function bindPlanner(root, calendar, lang, { month, parts, ready }) {
   }
   function showEvent(index) {
     const item = calendar.items[index], { title, poster, body, facts, deadline, actions } = parts(item);
-    const dialog = popUp(eventText(item.title, zh), `<h2 class="ev ev-card planner-banner" ${styleFrame(styleOf(item))}>${styleIcon(styleOf(item))}<span>${title}</span></h2><div class="planner-details">${poster}<div>${body}${facts}${deadline}${actions}</div></div>`);
+    const dialog = popUp(eventText(item.title, zh), `<h2 class="ev ev-print ev-card planner-banner" ${styleFrame(styleOf(item))}>${styleSeal(styleOf(item))}<span>${title}</span></h2><div class="planner-details">${poster}<div>${body}${facts}${deadline}${actions}</div></div>`);
     ready(dialog);
   }
   function showDay(day) {
@@ -124,7 +155,7 @@ export function bindPlanner(root, calendar, lang, { month, parts, ready }) {
     if (list.length === 1) return showEvent(calendar.items.indexOf(list[0].item));
     if (!list.length) return;
     const name = fullDay[+zh].format(Date.parse(day));
-    const dialog = popUp(name, `<h2>${name}</h2><div class="planner-day-list">${list.map(({ item, past }) => `<button type="button" class="ev${past ? " is-past" : ""}" ${styleFrame(styleOf(item))} data-event-index="${calendar.items.indexOf(item)}">${styleIcon(styleOf(item))}<b>${esc(eventText(item.title, zh))}</b><span>${eventTime(item, zh)}</span></button>`).join("")}</div>`);
+    const dialog = popUp(name, `<h2>${name}</h2><div class="planner-day-list">${list.map(({ item, past }) => `<button type="button" class="ev ev-print${past ? " is-past" : ""}" ${styleFrame(styleOf(item))} data-event-index="${calendar.items.indexOf(item)}">${styleSeal(styleOf(item))}<b>${esc(eventText(item.title, zh))}</b><span>${eventTime(item, zh)}</span></button>`).join("")}</div>`);
     dialog.addEventListener("click", (event) => {
       const button = event.target.closest("[data-event-index]");
       if (!button) return;

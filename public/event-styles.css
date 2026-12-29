@@ -74,7 +74,7 @@
 /* On bigger surfaces the ornaments grow with them. */
 .ev-card { --s: 1.7; }
 
-/* The Events page shares Home's cream background. Balloons rise over the city at its foot. */
+/* The Events page shares Home's cream background. The city stands at its foot. */
 main:has(> .event-calendar[data-scene]) {
   --far: #c9714a; --ground: #246b43; --lit: #fff2c4; --rope: #7a4a1e;
   --on-sky: var(--blue); --date: #a13a08; --halo: #fcfaf5; --pick: #a13a08;
@@ -88,7 +88,6 @@ main:has(> .event-calendar[data-scene]) {
 .event-calendar[data-scene] .event-planner { padding-top: clamp(20px, 2.4vw, 34px); }
 .event-calendar[data-scene] h2 { color: inherit; }
 .event-planner :is(.planner-month, .planner-list, .planner-empty) { color: var(--blue); }
-.planner-bar button:not(.planner-today) { color: inherit; }
 
 /* The scene behind the page. */
 .town-far { fill: var(--far); }
@@ -98,17 +97,26 @@ main:has(> .event-calendar[data-scene]) {
 
 /* Calendar boxes in the design of their kind of event. */
 .planner-event { display: flex; align-items: center; gap: 3px; width: 100%; min-height: 21px; padding: 3px 5px; font-size: 11.5px; line-height: 1.2; text-align: left; }
-.planner-event .ev-icon { width: 15px; height: 15px; flex: none; }
+/* On the calendar and in the list the designs are printed quietly: tinted paper, one ink, a fine frame and a carved seal. */
+.ev.ev-print[data-frame] { background: url("/art/paper.svg"), color-mix(in srgb, var(--paper) 62%, #fffdf7); border: 1px solid color-mix(in srgb, var(--edge) 62%, #fffdf7); }
+.ev.ev-print[data-frame]:is([data-style="moon"], [data-style="movie"], [data-style="halloween"]) { background: url("/art/paper.svg"), var(--paper); }
+.ev.ev-print[data-frame]::after { inset: 2.5px; background: none; border: .75px solid color-mix(in srgb, var(--edge), #0000 68%); border-radius: 2px; }
+.ev.ev-print[data-frame] { border-radius: 4px; box-shadow: none; }
+.ev.ev-print[data-frame="ticket"] { --n: 5px; }
+.ev-seal { display: block; flex: none; width: 34px; height: 34px; }
+.planner-event .ev-seal { width: 16px; height: 16px; }
 .planner-event span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; overflow-wrap: break-word; min-width: 0; }
 /* The start time is for screen readers; the list and the event's window show it. */
 .planner-event i { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .planner-event.is-alone { gap: 4px; min-height: 40px; padding: 4px 5px; }
-.planner-event.is-alone .ev-icon { width: 22px; height: 22px; }
+.planner-event.is-alone .ev-seal { width: 23px; height: 23px; }
 .planner-event.is-alone span { -webkit-line-clamp: 2; }
 .planner-event:is(:hover, :focus-visible) { z-index: 1; filter: brightness(1.05); box-shadow: 0 5px 14px #0b284f40; }
 .ev.is-past { filter: saturate(.55); }
-.planner-list li { --s: 1.1; box-shadow: 0 3px 8px #7a1a0c24; display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 11px; padding: 8px 13px 8px; }
-.planner-list li > .ev-icon { position: absolute; top: 8px; right: 12px; width: 30px; height: 30px; }
+.planner-list li { --s: 1.1;  display: grid; grid-template-columns: 50px minmax(0, 1fr); gap: 11px; padding: 11px 14px 10px 10px; }
+.planner-list li { grid-template-rows: auto 1fr; row-gap: 7px; }
+.planner-list li > div { grid-row: span 2; border-left: 1.5px dashed color-mix(in srgb, var(--edge), #0000 45%); padding-left: 13px; }
+.planner-list li > .ev-seal { grid-area: 2 / 1; justify-self: center; rotate: -3deg; }
 .planner-list h3 { padding-right: 36px; }
 /* Without room, the time has its own line. */
 @container (max-width: 359px) { .planner-list dd:nth-of-type(1) { display: block; } .planner-list dd:nth-of-type(1)::after { display: none; } }
@@ -119,17 +127,17 @@ main:has(> .event-calendar[data-scene]) {
   .planner-list .registration-deadline { justify-self: start; }
   .planner-list .event-actions { grid-column: 2; grid-row: 2 / span 2; }
 }
-.planner-list .planner-badge { background: #fff; color: #09285a; border-color: var(--edge); }
-.planner-list .planner-badge b { background: var(--edge); color: var(--paper); }
 /* Text and buttons on a design take its colours. */
 .ev-card :is(dt, .event-map, .calendar-link), .event-calendar .planner-list h3 button:hover { color: inherit; }
 .ev-card .calendar-link { text-decoration: underline; text-underline-offset: 3px; }
 .ev-card .event-save { background: var(--ink); color: var(--paper); }
 .ev-card .event-save:hover { background: var(--edge); color: var(--paper); }
+.planner-list .event-save { background: #0000; color: inherit; border: 1px solid color-mix(in srgb, var(--edge), #0000 35%); border-radius: 3px; }
+.planner-list .event-save:hover { background: var(--ink); }
 .planner-dialog .planner-banner { display: flex; align-items: center; gap: 14px; margin: 0 44px 20px 0; padding: 18px 20px 16px; }
 .planner-dialog h2.ev { font-size: clamp(20px, 2.8vw, 28px); }
 .planner-day-list button { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; text-align: left; padding: 13px 16px; --s: 1.4; }
-.planner-day-list .ev-icon { width: 40px; height: 40px; grid-row: span 2; align-self: center; }
+.planner-day-list .ev-seal { width: 40px; height: 40px; grid-row: span 2; align-self: center; }
 .planner-day-list span { font-size: 14px; }
 
 /* Dream Events: ideas that members vote up or down. */
@@ -229,7 +237,7 @@ main:has(> [data-scene]) > .event-calendar:not(:has(.dream-events)) + section[da
 @media (max-width: 640px) {
   .planner-event, .planner-event.is-alone { width: 20px; height: 20px; min-height: 0; padding: 2px; pointer-events: none; }
   .planner-event.is-alone { width: 28px; height: 28px; padding: 4px; }
-  .planner-event .ev-icon, .planner-event.is-alone .ev-icon { width: 100%; height: 100%; }
+  .planner-event .ev-seal, .planner-event.is-alone .ev-seal { width: 100%; height: 100%; }
   .planner-event span { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
   .planner-event::after { display: none; }
 }

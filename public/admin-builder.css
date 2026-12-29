@@ -1769,5 +1769,5 @@
 .builder .builder-event-styles button:hover { background: #edf3fb; }
 .builder .builder-event-styles [aria-pressed="true"] { border-color: #174887; background: #edf3fb; }
 .builder-event-styles .ev { display: grid; place-items: center; width: 62px; height: 52px; }
-.builder-event-styles .ev-icon { width: 32px; height: 32px; }
+.builder-event-styles .ev-seal { width: 32px; height: 32px; }
 .builder-event-styles small { font-size: 11.5px; line-height: 1.25; letter-spacing: 0; text-transform: none; font-weight: normal; text-align: center; color: #33415a; }

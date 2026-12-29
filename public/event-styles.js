@@ -65,6 +65,9 @@ export function styleFor(title) {
 }
 export const styleOf = (item) => validEventStyle(item.style) ? item.style : styleFor(item.title);
 export const styleIcon = (key) => `<svg class="ev-icon" viewBox="0 0 48 48" aria-hidden="true">${eventStyles[key].icon}</svg>`;
+// The calendar marks each kind of event with a carved seal of one character.
+const seals = { lunar: "春", lantern: "灯", moon: "月", dragonboat: "舟", halloween: "夜", winter: "冬", graduation: "毕", gameday: "鳄", boardgame: "弈", hotpot: "锅", tea: "茶", dumpling: "食", movie: "影", music: "歌", stage: "演", market: "市", sports: "赛", outdoor: "游", welcome: "迎", recruit: "聚", study: "学", career: "业", volunteer: "善", culture: "文", party: "乐", classic: "联" };
+export const styleSeal = (key) => `<svg class="ev-seal" viewBox="0 0 40 40" aria-hidden="true"><path d="M3 5.500Q3.500 2.500 7 3L19 2.300 33 3.200Q37.500 2.800 37 7L37.800 19 37 33.500Q37.400 37.600 33 37L20 37.800 7 37Q2.300 37.500 3 33L2.200 20Z" fill="#a8231c"/><path d="M6 6.500 20 5.600 34 6.400 34.500 20 33.700 33.800 20 34.500 6.300 33.700 5.500 20Z" fill="none" stroke="#fbeee0" stroke-width="1"/><path d="M2 13.500l2.500.6M38.300 25l-2.600.5M14 2l.4 2M27.500 38.300l-.5-2.200" stroke="#fffaf0" stroke-width="1.300"/><text x="20" y="28.300" text-anchor="middle" font-size="24" font-weight="bold" fill="#fdf3e6" lang="zh-Hans">${seals[key]}</text></svg>`;
 export function styleFrame(key) {
   const { frame, paper, ink, edge, accent, on } = eventStyles[key];
   return `data-frame="${frame}" data-style="${key}" style="--paper:${paper};--ink:${ink};--edge:${edge};--accent:${accent};--on:${on}"`;

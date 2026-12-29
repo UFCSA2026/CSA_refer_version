@@ -11,7 +11,7 @@ import { resourceGroup, resourceGroups } from "./resource-groups.js";
 import { cardDefaults, cardLists, cardsOf, linkActions, siteOnlyActions, siteTexts, textOf, validLink } from "./site-content.js";
 import { cardIcon } from "./student-resources.js";
 import { stalls } from "./hub-places.js";
-import { eventStyles, styleFor, styleIcon } from "./event-styles.js";
+import { eventStyles, styleFor, styleSeal } from "./event-styles.js";
 import { calendarDefaults, dreamLimit, eventPictures, eventRef, eventTerm, fillCrop, galleryCropStyle, pictureCrop, wholeCrop, galleryEvents, galleryLimit, eventTime, groupEvents, namedEvent, validDay, validTime, validInterval, schedule } from "./event-calendar.js";
 
 const node = (tag, className = "", content) => {
@@ -1440,8 +1440,8 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
           grid.children[key ? Object.keys(eventStyles).indexOf(key) + 1 : 0].focus();
           changed();
         });
-        const sample = node("span", "ev");
-        sample.innerHTML = styleIcon(look);
+        const sample = node("span", "ev ev-print");
+        sample.innerHTML = styleSeal(look);
         const { frame, paper, ink, edge, accent } = eventStyles[look];
         sample.dataset.frame = frame;
         for (const [name, value] of Object.entries({ paper, ink, edge, accent })) sample.style.setProperty("--" + name, value);

@@ -3010,35 +3010,44 @@ dialog.about-dialog { width: min(92%, 520px); max-height: min(86dvh, 760px); ove
 .planner-side { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
 /* The list is as tall as the calendar and scrolls inside. */
 .planner-agenda { height: 0; min-height: 100%; }
-/* Both are framed like a theatre marquee, with bulbs all round. */
+/* Both are framed like a printed invitation: ivory paper, two fine gold lines and cut-in corners. */
 .planner-month, .planner-list, .planner-empty {
-  --edge: 16px;
-  --marquee: linear-gradient(#fffdf8 0 0) padding-box, radial-gradient(circle, #fff6d6 0 1.8px, #ffd166 2.4px 3.2px, #ffd16645 3.8px 5.4px, #ffd16600 6px) 0 0 / var(--edge) var(--edge) round border-box, linear-gradient(#cf2f20, #b32014) border-box;
-  background: var(--marquee);
+  --edge: 18px;
   border: var(--edge) solid #0000;
-  border-radius: 14px;
-  box-shadow: 0 12px 28px #7a1a0c30;
+  border-image: url("/art/invite-frame.svg") 40 fill / calc(var(--edge) * 2.2) stretch;
+  filter: drop-shadow(0 10px 20px #5a3a1218);
 }
 .planner-month { overflow: hidden; }
-.planner-bar { display: flex; align-items: center; gap: 4px; padding: 10px 12px; background: url("/party-flags.svg") 100% 0 / 150px 34px no-repeat, linear-gradient(#ffe7c9, #fff3e0); }
-.planner-bar strong { font: bold 25px/1.1 "Huiwen ZhengKai", Georgia, "Songti SC", serif; margin-left: 10px; color: #b32014; }
-.planner-bar button { width: 34px; height: 34px; border-radius: 50%; font-size: 25px; line-height: 1; padding: 0 0 4px; }
-.planner-bar .planner-today { width: auto; padding: 0 17px; background: #c23f0a; color: #fff; border-radius: 20px; font-size: 14px; font-weight: bold; margin-right: 6px; }
-.planner-bar button:hover { background: #fff; }
-.planner-bar .planner-today:hover { background: #9d2f05; }
+/* The month stands between its arrows, over a fine rule. */
+.planner-bar { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto minmax(0, 1fr); align-items: center; gap: 0 8px; padding: 8px 10px 19px; background: url("/art/rule.svg") 50% calc(100% - 4px) / 280px 12px no-repeat; }
+/* A spray of the season reaches in from the corner. */
+.planner-bar::after { content: ""; position: absolute; z-index: -1; right: -6px; top: -10px; width: 196px; height: 83px; background: var(--spray) 100% 0 / contain no-repeat; mask: linear-gradient(90deg, #0000, #000 22%); }
+[data-season="winter"] { --spray: url("/art/spray-winter.webp"); }
+[data-season="spring"] { --spray: url("/art/spray-spring.webp"); }
+[data-season="summer"] { --spray: url("/art/spray-summer.webp"); }
+[data-season="autumn"] { --spray: url("/art/spray-autumn.webp"); }
+/* The Chinese date beside each day, and the festivals. */
+.planner-date small { margin-left: 4px; font: 11px/1 "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif; letter-spacing: 0; text-transform: none; color: #7d6b4e; }
+.planner-date small.is-festival { color: #a8231c; font-weight: bold; }
+.planner-date small.is-festival:lang(en) { display: block; margin: -4px 0 1px; line-height: 13px; }
+.planner-bar strong { grid-area: 1 / 3; min-width: 7.2em; text-align: center; font: bold 27px/1.15 "Huiwen ZhengKai", Georgia, "Songti SC", serif; color: #8c1d18; }
+.planner-bar button { grid-row: 1; width: 34px; height: 34px; border-radius: 50%; font-size: 25px; line-height: 1; padding: 0 0 4px; color: #a5792c; }
+.planner-bar [data-month="1"] { grid-column: 4; }
+.planner-bar .planner-today { justify-self: start; width: auto; height: 32px; padding: 0 17px; border: 1px solid #bf9650; border-radius: 17px; font-size: 13.5px; font-weight: bold; color: #7a5314; }
+.planner-bar button:hover { background: #f7ecd6; }
 .planner-month table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-.planner-month th { padding: 4px 0; font-size: 12.5px; color: #8f2c10; background: #fff8ec; border-top: 1px solid #b3201429; }
-.planner-month td { height: 68px; padding: 0; vertical-align: top; border-top: 1px solid #b3201429; }
-.planner-month :is(td, th) + :is(td, th) { border-left: 1px solid #b3201429; }
+.planner-month th { padding: 6px 0; font-size: 12.5px; letter-spacing: .06em; color: #7a5314; border-top: 1px solid #bf965045; }
+.planner-month td { height: 68px; padding: 0; vertical-align: top; border-top: 1px solid #bf965045; }
+.planner-month :is(td, th) + :is(td, th) { border-left: 1px solid #bf965045; }
 .planner-month td > div { padding: 2px 4px 4px; display: grid; gap: 3px; }
-.planner-month .is-outside { background: #fbf4e8; }
+.planner-month .is-outside { background: #faf5ea80; }
 .planner-month .is-outside .planner-date { color: #64748b; }
 .planner-month .has-events { cursor: pointer; }
 .planner-date { font-size: 12.5px; text-align: center; line-height: 22px; white-space: nowrap; }
 .planner-date :is(i, em) { font-style: normal; }
 .planner-date em { display: inline-block; min-width: 24px; }
 .planner-date i + em { min-width: 0; }
-.is-today .planner-date em { min-width: 30px; line-height: 26px; margin-block: -2px; background: #cf2f20; color: white; font-weight: bold; clip-path: polygon(50% 0, 60% 9%, 73% 4%, 79% 17%, 93% 19%, 91% 33%, 100% 43%, 92% 54%, 97% 68%, 84% 74%, 81% 88%, 67% 87%, 57% 98%, 46% 90%, 32% 96%, 25% 84%, 11% 81%, 12% 67%, 1% 58%, 8% 46%, 3% 32%, 16% 26%, 19% 12%, 33% 13%, 43% 2%); }
+.is-today .planner-date em { min-width: 24px; line-height: 24px; margin-block: -1px; background: #a8231c; color: white; border-radius: 50%; font-weight: bold; box-shadow: 0 0 0 2px #fffdf8, 0 0 0 3px #bf9650; }
 .planner-more {
   display: block;
   width: 100%;
@@ -3054,12 +3063,13 @@ dialog.about-dialog { width: min(92%, 520px); max-height: min(86dvh, 760px); ove
 .planner-more { color: #175b9b; font-weight: bold; }
 .planner-more:hover { background: #e9f0fb; }
 .planner-list { list-style: none; margin: 0; padding: 10px; flex: 1; min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 8px; container-type: inline-size; }
-/* Party things where the list has room. */
-@media (min-width: 961px) { .planner-list:not(:has(li:nth-child(3))) { background: url("/party-decor.svg") 0 100% / auto 330px repeat-x padding-box, var(--marquee); } }
-.planner-badge { display: grid; justify-items: center; align-self: start; border-radius: 10px; overflow: hidden; border: 1px solid #09285a26; line-height: 1.2; }
-.planner-badge b { width: 100%; text-align: center; font-size: 11px; padding: 1px 0; background: #c23f0a; color: white; }
-.planner-badge strong { font-size: 19px; padding: 2px 0 3px; }
-.planner-list h3 { margin: 0; font-size: 16px; line-height: 1.25; }
+/* A line drawing where the list has room. */
+@media (min-width: 961px) { .planner-list:not(:has(li:nth-child(3)))::after { content: ""; place-self: end center; width: min(100%, 340px); aspect-ratio: 2; background: url("/art/moonlit-gate.svg") 50% 100% / contain no-repeat; } }
+/* The day in print, on the stub of the ticket. */
+.planner-badge { display: grid; justify-items: center; align-content: start; line-height: 1; padding-top: 3px; }
+.planner-badge strong { order: -1; font: bold 30px/1 Georgia, "Songti SC", serif; letter-spacing: -.03em; }
+.planner-badge b { margin-top: 4px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; }
+.planner-list h3 { margin: 0; font: bold 18px/1.25 "Huiwen ZhengKai", Georgia, "Songti SC", serif; letter-spacing: 0; }
 .planner-list h3 button { text-align: left; font: inherit; color: inherit; padding: 0; overflow-wrap: anywhere; }
 .planner-list h3 button:hover { color: #175b9b; text-decoration: underline; text-underline-offset: 3px; }
 /* In the list, one line has the date and time and the next the place. The labels stay for screen readers. */
@@ -3095,9 +3105,13 @@ dialog.about-dialog { width: min(92%, 520px); max-height: min(86dvh, 760px); ove
 }
 @media (max-width: 640px) {
   /* Days show a mark for each event; tapping the day opens them. */
-  .planner-month, .planner-list, .planner-empty { --edge: 12px; }
-  .planner-bar { padding: 10px; background-image: linear-gradient(#ffe7c9, #fff3e0); background-size: auto; background-position: 0 0; }
-  .planner-bar strong { font-size: 20px; margin-left: 4px; }
+  .planner-month, .planner-list, .planner-empty { --edge: 13px; }
+  .planner-bar { grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 0 4px; padding: 6px 4px 18px; background-size: 240px 12px; }
+  .planner-bar::after { display: none; }
+  .planner-date small { display: none; }
+  .planner-month td:not(.is-today) .planner-date:has(.is-festival) em { color: #a8231c; font-weight: bold; }
+  .planner-bar [data-month="-1"] { justify-self: end; }
+  .planner-bar strong { min-width: 0; font-size: 20px; }
   .planner-month td { height: 48px; }
   .planner-month td > div { padding: 1px 1px 3px; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 1px; }
   .planner-date { width: 100%; }
@@ -3115,36 +3129,24 @@ dialog.about-dialog { width: min(92%, 520px); max-height: min(86dvh, 760px); ove
   --k: 1;
   position: relative;
   isolation: isolate;
-  overflow: clip;
+  /* Shadows fade out below instead of ending at an edge. */
+  overflow: clip visible;
   color: var(--on-sky);
 }
 .lantern-sky, .lantern-town { position: absolute; }
 .lantern-sky { inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
 .lantern-town { left: 0; bottom: -1px; width: 100%; height: var(--town); }
-/* Balloons. */
-.lantern-balloon { position: absolute; width: calc(32px * var(--size)); height: calc(40px * var(--size)); border-radius: 50% 50% 50% 50% / 56% 56% 44% 44%; background: radial-gradient(circle at 32% 26%, #fff9 0 9%, #fff0 26%), var(--paint, #e23b2e); opacity: 0; animation: balloon-rise 26s linear infinite; }
-.lantern-balloon:nth-of-type(3n + 1) { --paint: #f6b42c; }
-.lantern-balloon:nth-of-type(3n + 2) { --paint: #e2628a; }
-.lantern-balloon::before { content: ""; position: absolute; left: 50%; top: calc(100% - 2px); width: 8px; height: 6px; margin-left: -4px; background: inherit; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
-.lantern-balloon::after { content: ""; position: absolute; left: 50%; top: calc(100% + 3px); height: calc(38px * var(--size)); border-left: 1.5px solid #b98d5a; rotate: 5deg; }
-@keyframes balloon-rise {
-  0% { opacity: 0; translate: 0 0; }
-  12% { opacity: .85; }
-  50% { translate: 26px -270px; }
-  85% { opacity: .5; }
-  100% { opacity: 0; translate: -8px -560px; }
-}
 .lantern-walk a:focus-visible, .lantern-line:focus-visible .lantern-print { outline: 3px solid var(--pick); outline-offset: 3px; }
 .lantern-line:focus-visible { outline: none; }
 /* The rope is tied to the header: its high points lie 12px down in the drawing. */
-.lantern-line { overflow: clip; margin-top: -12px; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.lantern-line { overflow: clip visible; margin-top: -12px; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .lantern-line.is-dragging, .lantern-line.is-dragging a { cursor: grabbing; }
 /* A circle for each event. Its name shows above it. */
 .lantern-dots { position: relative; z-index: 2; display: flex; flex-wrap: wrap; justify-content: center; width: max-content; max-width: 100%; margin: 0 auto; }
 .lantern-dots button { position: relative; width: 32px; height: 36px; padding: 0; display: grid; place-items: center; }
-.lantern-dots button::before { content: ""; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--on-sky); opacity: .7; transition: scale .25s, opacity .25s; }
-.lantern-dots button:hover::before { opacity: 1; scale: 1.25; }
-.lantern-dots [aria-current]::before { background: #e8481c; border-color: #ffd98a; opacity: 1; scale: 1.45; box-shadow: 0 0 9px #ff8a3c90; }
+.lantern-dots button::before { content: ""; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid #bf9650; background: #fffdf7; transition: scale .25s, background .25s; }
+.lantern-dots button:hover::before { scale: 1.3; }
+.lantern-dots [aria-current]::before { background: #a8231c; border-color: #a8231c; scale: 1.2; box-shadow: 0 0 0 2.5px #fcfaf5, 0 0 0 3.5px #bf9650; }
 .lantern-dots span { position: absolute; bottom: 34px; left: 50%; translate: -50% 0; width: max-content; max-width: 220px; padding: 5px 12px; border-radius: 10px; background: #fffdf6; color: #0b284f; box-shadow: 0 5px 16px #03102a60; font-size: 13px; font-weight: bold; line-height: 1.3; opacity: 0; pointer-events: none; transition: opacity .2s; }
 .lantern-dots button:focus-visible span { opacity: 1; }
 @media (hover: hover) { .lantern-dots button:hover span { opacity: 1; } }
@@ -3159,10 +3161,10 @@ dialog.about-dialog { width: min(92%, 520px); max-height: min(86dvh, 760px); ove
   padding-bottom: 26px;
   padding-left: max(4vw, calc((100vw - 1180px) / 2));
 }
-/* The rope with its flags and bulbs, and the party things standing behind the pictures. The curve matches ropeAt() in event-lanterns.js. */
+/* The silk cord, and the ink drawing behind the pictures (tools/event-art.py). The curve matches ropeAt() in event-lanterns.js. */
 .lantern-track::before, .lantern-track::after { content: ""; position: absolute; inset: 0; pointer-events: none; }
-.lantern-track::before { background: url("/party-rope.svg") 0 0 / var(--span, 640px) 110px repeat-x; }
-.lantern-track::after { z-index: -1; top: auto; height: calc(440px * var(--k)); background: url("/party-decor.svg") 0 100% / var(--decor, 1400px) 100% repeat-x; }
+.lantern-track::before { background: url("/art/cord.svg") 0 0 / var(--span, 640px) 110px repeat-x; }
+.lantern-track::after { z-index: -1; top: auto; height: calc(440px * var(--k)); background: url("/art/festival.webp") 0 100% / var(--decor, 1600px) 100% repeat-x; mask: linear-gradient(#0000, #000 22%, #000 90%, #0000); }
 .lantern-stop { display: flex; align-items: flex-start; gap: calc(26px * var(--k)); }
 .lantern-stop + .lantern-stop { margin-left: calc(64px * var(--k)); }
 .lantern-string {
@@ -3190,25 +3192,27 @@ dialog.about-dialog { width: min(92%, 520px); max-height: min(86dvh, 760px); ove
   position: relative;
   z-index: 1;
   display: grid;
-  padding: 9px 9px 0;
-  background: #fffdf6;
-  color: #33415a;
-  border-radius: 3px;
-  box-shadow: 0 12px 26px #03102a80;
+  padding: 10px 10px 0;
+  background: url("/art/paper.svg"), #fffdf7;
+  color: #5b4a35;
+  border-radius: 2px;
+  box-shadow: 0 0 0 .5px #7d53264d, 0 1px 2px #3a240e40, 0 10px 22px -6px #3a240e59;
   rotate: var(--tilt);
   transform-origin: 50% 0;
   transition: scale .3s, box-shadow .3s;
 }
 .lantern-print + .lantern-print { margin-top: 20px; rotate: calc(var(--tilt) * -1.2); }
 .lantern-print + .lantern-print::before { position: absolute; z-index: -1; left: 50%; top: -24px; height: 26px; }
-/* The clip. */
-.lantern-print::after { content: ""; position: absolute; left: 50%; top: -9px; width: 11px; height: 23px; margin-left: -6px; border-radius: 3px; background: linear-gradient(90deg, #f7a94f, #d9660f); box-shadow: 0 2px 3px #0004; }
-.lantern-print:is(:hover, :focus-visible) { z-index: 3; scale: 1.05; box-shadow: 0 18px 40px #03102ab0; }
-.lantern-print img { display: block; height: min(calc(var(--h) * var(--k) * 1px), calc(min(70vw, 460px) / var(--ratio, 1.334))); width: auto; aspect-ratio: auto 4 / 3; background: #e8ecf3; pointer-events: none; }
-.lantern-print span { width: 0; min-width: 100%; padding: 5px 2px 8px; font-size: 13px; line-height: 1.35; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The wooden peg. */
+.lantern-print::after { content: ""; position: absolute; left: 50%; top: -19px; width: 14px; height: 35px; margin-left: -7px; background: url("/art/peg.svg") 0 0 / 100% 100%; filter: drop-shadow(0 2px 1.5px #3a240e59); }
+.lantern-print:is(:hover, :focus-visible) { z-index: 3; scale: 1.05; box-shadow: 0 0 0 .5px #7d53264d, 0 2px 3px #3a240e40, 0 20px 34px -10px #3a240e80; }
+.lantern-print img { display: block; height: min(calc(var(--h) * var(--k) * 1px), calc(min(70vw, 460px) / var(--ratio, 1.334))); width: auto; aspect-ratio: auto 4 / 3; background: #e8ecf3; outline: 1px solid #bf965066; outline-offset: 2px; pointer-events: none; }
+.lantern-print span { width: 0; min-width: 100%; padding: 7px 2px 9px; font: italic 14px/1.35 Georgia, "Huiwen ZhengKai", "Songti SC", serif; letter-spacing: .03em; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lantern-more { position: absolute; inset: 9px 9px 32px; display: grid; place-items: center; background: #0b284fb8; color: #fff6dd; font-size: 30px; }
 .lantern-sign { width: calc(196px * max(var(--k), .84)); text-align: center; }
 .lantern-light { width: calc(150px * var(--k)); height: auto; overflow: visible; }
+/* The paper is bare behind the words, so the drawing never crosses them. */
+.lantern-sign::after { content: ""; position: absolute; z-index: -1; inset: 55% -12px -26px; background: radial-gradient(closest-side, #fcfaf5 62%, #fcfaf500); }
 .lantern-sign h3 { margin: 6px 0 0; font: bold 22px/1.2 "Huiwen ZhengKai", Georgia, "Songti SC", serif; color: inherit; text-shadow: 0 0 10px var(--halo), 0 0 3px var(--halo); overflow-wrap: anywhere; }
 .lantern-sign p { margin: 6px 0 0; font-size: 14px; color: var(--date); text-shadow: 0 0 8px var(--halo), 0 0 3px var(--halo); }
 @media (max-width: 960px) { .lantern-walk { --k: .86; } }
@@ -3220,7 +3224,4 @@ dialog.about-dialog { width: min(92%, 520px); max-height: min(86dvh, 760px); ove
   :is(.lantern-walk, .lantern-sky) *, .lantern-track::after { animation: none !important; transition: none !important; }
   /* Nothing moves by itself, so the pictures scroll. */
   .lantern-line { overflow: auto hidden; cursor: auto; touch-action: auto; }
-  .lantern-balloon { opacity: .7; }
-  .lantern-balloon:nth-of-type(odd) { translate: 0 -220px; }
-  .lantern-balloon:nth-of-type(even) { translate: 0 -340px; }
 }

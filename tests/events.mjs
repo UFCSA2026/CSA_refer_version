@@ -3,7 +3,7 @@ import { siteMarkup } from "../public/site-view.js";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { calendarHtml } from "../public/calendar-view.js";
-import { monthHtml } from "../public/event-planner.js";
+import { lunarDay, monthHtml } from "../public/event-planner.js";
 import { defaultCalendar, groupEvents, namedEvent, orientationPoster, validDay } from "../public/event-calendar.js";
 import { linkUrl } from "../public/post-policy.js";
 import { contactLink, gatorConnect, layoutFor, mapLink, mediaReferences, newItem, newPartner, newSponsors, partnerBackground, partnerList, upgradeSponsors, withoutGatorConnect } from "../public/layout.js";
@@ -543,4 +543,11 @@ data.sponsors.partners[0].image = "";
   assert.doesNotMatch(wheel, /foreignObject|<img/);
   assert.match(wheel, /<image [^>]*data-src="\/1\.jpg" data-crop="\{&quot;zoom&quot;:1\.4,&quot;x&quot;:-0\.2,&quot;y&quot;:0\.1\}"/);
   console.log("Wheel drawing passed.");
+}
+
+// The Chinese dates on the calendar, a leap month and a New Year that browsers place a day late included.
+{
+  const day = (date) => { const { festival, name } = lunarDay(Date.parse(date)); return festival?.[1] || name; };
+  assert.deepEqual(["2027-02-05", "2027-02-06", "2027-02-20", "2026-06-19", "2026-09-25", "2025-07-25", "2024-01-01"].map(day), ["除夕", "春节", "元宵节", "端午节", "中秋节", "闰六月", undefined]);
+  console.log("Chinese dates passed.");
 }
