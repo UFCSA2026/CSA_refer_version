@@ -41,40 +41,40 @@
 /* A hint of the screen as the pointer reaches the panels. */
 @media (hover: hover) { .chalk-board:not(.is-open):has(.board-opener:hover) .is-two { transform: translateX(-9px); } .chalk-board:not(.is-open):has(.board-opener:hover) .is-three { transform: translateX(9px); } }
 .is-open .board-opener { opacity: 0; pointer-events: none; }
-/* The screen: a black bezel around a display in UF blue. Rows of sea waves carry on from the chalk picture. */
-.chalk-board, .board-window { --blue: #0b3a86; --deep: #072a66; --glow: #ff8a4c; --line: #ffffff38;
-  --waves: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='36' fill='none' stroke='%23fff' stroke-width='1.300'%3E%3Cg id='a'%3E%3Ccircle cx='36' cy='36' r='35'/%3E%3Ccircle cx='36' cy='36' r='25'/%3E%3Ccircle cx='36' cy='36' r='15'/%3E%3C/g%3E%3C/svg%3E"); }
+/* The screen: a black bezel around a white display. Rows of sea waves carry on from the chalk picture. */
+.chalk-board, .board-window { --deep: #0b2a63; --glow: #e8622a; --line: #0b2a6345;
+  --waves: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='36' fill='none' stroke='%231c56ad' stroke-width='1.300'%3E%3Cg id='a'%3E%3Ccircle cx='36' cy='36' r='35'/%3E%3Ccircle cx='36' cy='36' r='25'/%3E%3Ccircle cx='36' cy='36' r='15'/%3E%3C/g%3E%3C/svg%3E"); }
 .board-screen { position: absolute; inset: var(--rail) calc(var(--outer) * 1%); box-sizing: border-box; padding: 11px 13px 19px; background: linear-gradient(#24272c, #0e1013); }
 .board-screen::after { content: ""; position: absolute; bottom: 7px; left: 50%; width: 5px; height: 5px; border-radius: 50%; background: #51e08a; }
-.board-display { position: relative; isolation: isolate; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; padding: clamp(12px, 1.2vw, 20px) clamp(14px, 1.7vw, 32px); border-radius: 4px; overflow: auto; background: linear-gradient(#104a9f, var(--blue) 45%, var(--deep)); color: #fff; filter: brightness(.12); transition: filter .7s; }
-.board-display::before { content: ""; position: absolute; z-index: -1; inset: auto 0 0; height: 108px; background: var(--waves) 50% 100% / 72px 36px; opacity: .17; mask: linear-gradient(#0000, #000); -webkit-mask: linear-gradient(#0000, #000); }
+.board-display { position: relative; isolation: isolate; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; padding: clamp(12px, 1.2vw, 20px) clamp(14px, 1.7vw, 32px); border-radius: 4px; overflow: auto; background: #fff; color: var(--deep); filter: brightness(.12); transition: filter .7s; }
+.board-display::before { content: ""; position: absolute; z-index: -1; inset: auto 0 0; height: 108px; background: var(--waves) 50% 100% / 72px 36px; opacity: .3; mask: linear-gradient(#0000, #000); -webkit-mask: linear-gradient(#0000, #000); }
 .is-open .board-display { filter: none; transition-delay: .35s; }
 .board-bar { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .board-bar p { margin: 0; font: italic 700 clamp(23px, 2vw, 34px)/1.2 var(--script); }
 .board-bar p:lang(zh) { font-style: normal; }
-.board-close { flex: none; display: flex; align-items: center; gap: 9px; min-height: 42px; margin-right: -10px; padding: 6px 10px; border: 0; border-radius: 6px; background: none; color: #dbe8ff; font-family: inherit; font-size: 15px; font-weight: 700; line-height: 1.2; cursor: pointer; }
+.board-close { flex: none; display: flex; align-items: center; gap: 9px; min-height: 42px; margin-right: -10px; padding: 6px 10px; border: 0; border-radius: 6px; background: none; color: var(--deep); font-family: inherit; font-size: 15px; font-weight: 700; line-height: 1.2; cursor: pointer; }
 .board-close svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.board-close:hover { background: #ffffff1f; color: #fff; }
+.board-close:hover { background: #e9f0fa; }
 /* The logo's disc in the middle, with the topics curving around it. Descriptions show below the disc. */
 .board-plan { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) var(--disc) minmax(0, 1fr); align-items: center; gap: clamp(8px, 1vw, 20px); --disc: clamp(180px, 17vw, 320px); --reach: clamp(12px, 1.7vw, 34px); margin-top: -14px; }
-.board-emblem { position: relative; display: grid; place-items: center; width: var(--disc); aspect-ratio: 1; border-radius: 50%; background: #fff; box-shadow: 0 0 0 11px #ffffff1f, 0 0 0 12px #ffffff8c, 0 18px 40px #03183f80; box-sizing: border-box; scale: .86; }
+.board-emblem { position: relative; display: grid; place-items: center; width: var(--disc); aspect-ratio: 1; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px var(--deep), 0 0 0 11px #fff, 0 0 0 12px #0b2a6359, 0 16px 34px 8px #0b2a6324; box-sizing: border-box; scale: .86; }
 .board-emblem img { width: 62%; }
 .board-side { display: grid; gap: clamp(4px, .5vw, 10px); }
-.board-button { display: flex; align-items: center; gap: clamp(9px, .9vw, 16px); box-sizing: border-box; min-height: clamp(52px, calc((var(--hero-height) - 245px) / max(var(--rows), 4)), 100px); padding: 6px 9px; border: 0; border-radius: 60px; background: linear-gradient(#fff, #fff) var(--side) 0 / 0 100% no-repeat, linear-gradient(var(--out), var(--line) 40%, #0000) 50% 100% / calc(100% - 50px) 1px no-repeat; color: #fff; font: 700 clamp(16px, 1.36vw, 25px)/1.2 var(--slab); text-decoration: none; cursor: pointer; transition: background-size .28s cubic-bezier(.3, .7, .3, 1), color .18s; }
+.board-button { display: flex; align-items: center; gap: clamp(9px, .9vw, 16px); box-sizing: border-box; min-height: clamp(52px, calc((var(--hero-height) - 245px) / max(var(--rows), 4)), 100px); padding: 6px 9px; border: 0; border-radius: 60px; background: linear-gradient(var(--deep), var(--deep)) var(--side) 0 / 0 100% no-repeat, linear-gradient(var(--out), var(--line) 40%, #0000) 50% 100% / calc(100% - 50px) 1px no-repeat; color: var(--deep); font: 700 clamp(16px, 1.36vw, 25px)/1.2 var(--slab); text-decoration: none; cursor: pointer; transition: background-size .28s cubic-bezier(.3, .7, .3, 1), color .18s; }
 .board-button:lang(zh) { font-size: clamp(20px, 1.75vw, 32px); }
 .board-side:is(.is-left, .is-right) .board-button { width: auto; }
 .is-left .board-button { flex-direction: row-reverse; text-align: right; margin-right: calc((1 - var(--bow)) * var(--reach)); --side: 100%; --out: 270deg; }
 .is-right .board-button { text-align: left; margin-left: calc((1 - var(--bow)) * var(--reach)); --side: 0%; --out: 90deg; }
-.board-button i { flex: none; display: grid; place-items: center; width: clamp(38px, 3vw, 54px); aspect-ratio: 1; border-radius: 50%; border: 1.5px solid #ffffff8c; box-sizing: border-box; color: #fff; transition: background .18s, border-color .18s; }
+.board-button i { flex: none; display: grid; place-items: center; width: clamp(38px, 3vw, 54px); aspect-ratio: 1; border-radius: 50%; border: 1.5px solid #0b2a6380; box-sizing: border-box; background: #fff; color: var(--deep); transition: background .18s, border-color .18s; }
 .board-button svg { width: 54%; height: 54%; }
 .board-button span { flex: 1; min-width: 0; overflow-wrap: break-word; }
-.board-button small { position: absolute; top: calc(50% + var(--disc) * .5 + 2px); left: 50%; translate: -50% 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; width: calc(var(--disc) * 1.06); color: #fff; font-family: Inter, "Huiwen ZhengKai", Arial, sans-serif; font-size: clamp(13px, 1vw, 17px); font-weight: 400; line-height: 1.35; letter-spacing: 0; text-transform: none; text-align: center; opacity: 0; pointer-events: none; transition: opacity .2s; }
-.board-button:focus-visible { background-size: 100% 100%, 0 0; color: var(--deep); }
-.board-button:focus-visible i { background: #e2551b; border-color: #e2551b; }
+.board-button small { position: absolute; top: calc(50% + var(--disc) * .5 + 2px); left: 50%; translate: -50% 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; width: calc(var(--disc) * 1.06); color: var(--deep); font-family: Inter, "Huiwen ZhengKai", Arial, sans-serif; font-size: clamp(13px, 1vw, 17px); font-weight: 400; line-height: 1.35; letter-spacing: 0; text-transform: none; text-align: center; opacity: 0; pointer-events: none; transition: opacity .2s; }
+.board-button:focus-visible { background-size: 100% 100%, 0 0; color: #fff; }
+.board-button:focus-visible i { background: #d94c12; border-color: #d94c12; color: #fff; }
 .board-button:focus-visible small { opacity: 1; }
 @media (hover: hover) {
-  .board-button:hover { background-size: 100% 100%, 0 0; color: var(--deep); }
-  .board-button:hover i { background: #e2551b; border-color: #e2551b; }
+  .board-button:hover { background-size: 100% 100%, 0 0; color: #fff; }
+  .board-button:hover i { background: #d94c12; border-color: #d94c12; color: #fff; }
   .board-button:hover small { opacity: 1; }
 }
 /* Only one description at a time. */
@@ -96,22 +96,22 @@
 .board-window { box-sizing: border-box; width: min(500px, 92vw); max-height: 88svh; padding: 0; overflow: auto; border: 8px solid #17191d; border-radius: 10px; background: #fff; color: var(--deep); box-shadow: 0 22px 60px #0008; animation: board-lift .25s ease-out; }
 .board-window::backdrop { background: #061a3eb8; }
 @keyframes board-lift { from { opacity: 0; translate: 0 20px; } }
-.board-window header { position: relative; isolation: isolate; display: flex; align-items: center; gap: 14px; padding: 20px 62px 20px 24px; background: linear-gradient(#104a9f, var(--blue)); color: #fff; }
-.board-window header::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--waves) 50% 100% / 72px 36px; opacity: .15; mask: linear-gradient(90deg, #0000 30%, #000); -webkit-mask: linear-gradient(90deg, #0000 30%, #000); }
-.board-window header i { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: #fff; color: #e2551b; }
+.board-window header { position: relative; isolation: isolate; display: flex; align-items: center; gap: 14px; padding: 20px 62px 20px 24px; border-bottom: 2px solid var(--deep); }
+.board-window header::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--waves) 50% 100% / 72px 36px; opacity: .3; mask: linear-gradient(90deg, #0000 30%, #000); -webkit-mask: linear-gradient(90deg, #0000 30%, #000); }
+.board-window header i { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: #d94c12; color: #fff; }
 .board-window header svg { width: 25px; height: 25px; }
 .board-window h2 { margin: 0; font: 700 25px/1.2 "Board Slab", "Huiwen ZhengKai", Georgia, serif; letter-spacing: 0; color: inherit; }
 .board-window h2:lang(zh) { font-size: 29px; }
 .board-window > div { padding: 22px 24px 24px; }
 .board-window p { margin: 0; font-size: 18px; line-height: 1.6; white-space: pre-line; }
 .board-window img { display: block; width: auto; max-width: 100%; max-height: 44svh; margin: 16px auto 0; }
-.board-links { margin-top: 14px; border-top: 1px solid #072a6630; }
-.board-links > * { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; box-sizing: border-box; padding: 9px 10px; border: 0; border-bottom: 1px solid #072a6630; background: none; color: var(--deep); font-family: inherit; font-size: 17px; font-weight: 700; line-height: 1.25; text-align: left; text-decoration: none; cursor: pointer; }
+.board-links { margin-top: 14px; border-top: 1px solid #0b2a6330; }
+.board-links > * { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; box-sizing: border-box; padding: 9px 10px; border: 0; border-bottom: 1px solid #0b2a6330; background: none; color: var(--deep); font-family: inherit; font-size: 17px; font-weight: 700; line-height: 1.25; text-align: left; text-decoration: none; cursor: pointer; }
 .board-links > * span:last-child { color: #c9430f; transition: translate .2s; }
 .board-links > :is(a, button):hover { background: #edf3fc; }
 .board-links > :is(a, button):hover span:last-child { translate: 5px 0; }
 .board-window-close { position: absolute; top: 50%; right: 12px; translate: 0 -50%; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; font: 30px/1 Arial, sans-serif; cursor: pointer; }
-.board-window-close:hover { background: #ffffff26; }
+.board-window-close:hover { background: #e9f0fa; }
 @media (max-width: 1150px) { .chalk-board { --outer: 9; --inner: 41; } }
 /* Phones have the two sliding panels only. */
 @media (max-width: 720px) {
@@ -124,18 +124,20 @@
   .board-opener span { left: 34%; bottom: 25%; }
   .board-screen { inset-inline: 12px; padding: 8px 8px 17px; }
   .board-display { padding: 8px 14px 10px; }
+  .board-display::before { height: 72px; opacity: .17; }
   .board-close { font-size: 14px; }
   .board-bar p:lang(zh) { font-size: clamp(15px, 4.5vw, 19px); }
   /* One list under the logo. */
   .board-plan { --disc: 92px; grid-template-columns: minmax(0, 1fr); align-content: space-evenly; gap: 0; margin-top: 0; }
-  .board-emblem { order: -1; margin: 4px auto; scale: 1; box-shadow: 0 0 0 5px #ffffff2b, 0 0 0 6px #ffffff70; }
+  .board-emblem { order: -1; margin: 4px auto; scale: 1; box-shadow: 0 0 0 1.5px var(--deep), 0 0 0 5px #fff, 0 0 0 6px #0b2a6359; }
   .board-side { gap: 0; }
   .board-side:is(.is-left, .is-right) .board-button { flex-direction: row; min-height: 49px; margin: 0; padding: 4px 6px; gap: 13px; text-align: left; font-size: 17px; --from: 0; --side: 0%; --out: 90deg; }
   .board-side .board-button:lang(zh) { font-size: 20px; }
   .is-right .board-button:last-child { background-size: 0 100%, 0 0; }
   .board-button i { width: 34px; }
   .board-button small { display: none; }
-  .board-button::after { content: "→"; font: 700 18px/1 Arial, sans-serif; color: #ffb48f; }
+  .board-button::after { content: "→"; font: 700 18px/1 Arial, sans-serif; color: #d94c12; }
+  .board-button:is(:hover, :focus-visible)::after { color: inherit; }
 }
 /* The editor redraws the board with every change. */
 .chalk-board.is-still * { animation: none !important; transition: none !important; }
