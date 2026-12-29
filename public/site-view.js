@@ -5,7 +5,7 @@ import { hubHtml } from "./hub-page.js";
 import { openPartnerForm } from "./partner-form.js";
 import { cardIcon, studentIcon } from "./student-resources.js";
 import { cardsOf, resolveLink, textOf } from "./site-content.js";
-import { signatureHtml } from "./signature-events.js";
+import { shuffleSignature, signatureHtml } from "./signature-events.js";
 import { searchSettings, siteName } from "./search-settings.js";
 import { namedEvent } from "./event-calendar.js";
 import { bindCalendar, calendarHtml, openViewer } from "./calendar-view.js";
@@ -268,7 +268,10 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
       button.onclick = () => detail(eventLists.get(button.dataset.collection)[Number(button.dataset.event)]);
     });
     // The calendar redraws around this section, so its clicks are heard from the page.
+    const showPicture = shuffleSignature(main);
     main.onclick = (event) => {
+      const dot = event.target.closest("[data-sig-dot]");
+      if (dot) return showPicture(dot);
       const button = event.target.closest("[data-signature]");
       if (!button) return;
       const chosen = cards("signature")[button.dataset.signature], name = chosen.title[+zh];

@@ -16,7 +16,7 @@ export const signatureEvents = () => [
       part("Live performances", "社团演出", "Then take a seat for an hour with the A Cappella Group, the Chinese Ensemble, the Chinese Christian Student Association, EFGH Band and Meteor.s Dance Crew.",
         "随后入场就座，欣赏一小时精彩演出：阿卡贝拉合唱团、民乐团、华人基督徒学生会、EFGH 乐队和 Meteor.s 舞团轮番登台。"),
     ],
-    photos: [], prize: ["Raffle draws between performances. Top prize: a big-screen TV", "演出间隙惊喜抽奖，最大奖：大屏电视"],
+    photos: [{ image: "/art/card-campus.webp", alt: ["Painting of Century Tower and the campus", "世纪塔与校园画卷"] }, { image: "/art/card-fair.webp", alt: ["Painting of stalls on campus", "校园摊位画卷"] }],
   },
   {
     title: ["Mid-Autumn Festival", "中秋晚会"], action: ["Under the full moon", "月圆之夜"],
@@ -28,7 +28,7 @@ export const signatureEvents = () => [
       part("Performances", "节目演出", "Sit back and enjoy a festive show by fellow students.", "看同学们登台献艺，一起感受节日气氛。"),
       part("Festival games", "趣味游戏", "Play a few rounds and leave with new friends.", "玩上几轮游戏，认识几位新朋友。"),
     ],
-    photos: [],
+    photos: [{ image: "/3.jpg", alt: ["Friends making dumplings together", "朋友们一起包饺子"] }, { image: "/art/card-reunion.webp", alt: ["Painting of a full moon over a bridge", "桥上圆月画卷"] }],
   },
   {
     title: ["Esports Competition", "电竞大赛"], action: ["Two stages, one champion", "两个阶段，一个冠军"],
@@ -40,7 +40,7 @@ export const signatureEvents = () => [
         "所有报名队伍进入双败赛程。输一场，还有机会从败者组杀回来；输两场，才会被淘汰。"),
       part("Grand final", "总决赛", "The last two teams standing play each other for the title.", "最后两支队伍正面交锋，争夺冠军。"),
     ],
-    photos: [], prize: ["Medals and grand prizes for the winners", "冠军赢取奖牌与丰厚大奖"],
+    photos: [{ image: "/art/card-swamp.webp", alt: ["Painting of the stadium lit up at night", "夜色中的体育场画卷"] }],
   },
   {
     title: ["Spring Festival Gala", "春节联欢晚会"], action: ["Our biggest night · 500+ guests every year", "年度最大盛典 · 每年 500+ 人到场"],
@@ -53,7 +53,7 @@ export const signatureEvents = () => [
       part("The gala show", "晚会演出", "Then the lights go down for about an hour and a half of solos, choirs, folk and modern dance, live bands and stand-up comedy by our clubs and student performers.",
         "随后灯光暗下，约一个半小时的晚会正式开场：独唱、合唱、民族舞、现代舞、乐队、脱口秀，由社团和同学们倾情呈现。"),
     ],
-    photos: [], prize: ["Raffle draws all through the show: a big-screen TV, AirPods and monitors", "演出间隙多轮抽奖：大屏电视、AirPods、显示器"],
+    photos: [{ image: "/3.jpg", alt: ["Friends making dumplings together", "朋友们一起包饺子"] }, { image: "/art/card-night-fair.webp", alt: ["Painting of a lantern-lit night fair", "灯火通明的夜市画卷"] }],
   },
   {
     title: ["Top Ten Singers", "十佳歌手"], action: ["The stage is yours, and so is the vote", "舞台属于你，投票权也属于你"],
@@ -66,17 +66,18 @@ export const signatureEvents = () => [
       part("Final, first song", "决赛第一轮", "All ten finalists sing, and the top five move on.", "十强选手依次献唱，前五名进入下一轮。"),
       part("Final, second song", "决赛第二轮", "The last five sing once more for the final ranking.", "五强选手演唱第二首歌，决出最终名次。"),
     ],
-    photos: [], prize: ["In the final, everyone in the audience votes, and more professors from UF's music department join the judges",
+    photos: [{ image: "/art/card-pavilion.webp", alt: ["Painting of a pavilion under the moon", "月下亭台画卷"] }], prize: ["In the final, everyone in the audience votes, and more professors from UF's music department join the judges",
       "决赛现场，全体观众均可投票，更有多位佛大音乐系教授加入评委席"],
   },
 ];
 
 export const signatureHtml = (events, { tr, esc, photo, item, pictures, t }) => `<div class="sig-list">${events.map((event, i) => {
   const name = tr(event.title), shown = pictures(event);
-  const picture = (at, label) => `<button type="button" data-signature="${i}" data-picture="${at}" aria-haspopup="dialog" aria-label="${label}">${photo(shown[at])}</button>`;
+  // The front card is the button that opens the picture; the ones behind it wait their turn (see shuffleSignature).
+  const card = (at) => `<button type="button" class="sig-card" data-signature="${i}" data-picture="${at}" style="--p:${at}" aria-haspopup="dialog" aria-label="${t("View photo", "查看图片")}${shown.length > 1 ? ` ${at + 1}` : ""} · ${name}"${at ? ' tabindex="-1" aria-hidden="true"' : ""}>${photo(shown[at])}</button>`;
   return `<article class="sig" ${item("signature", i)}>
-    ${shown.length ? `<div class="sig-pictures"><div class="sig-main">${picture(0, t("View photo", "查看图片") + " · " + name)}</div>
-      ${shown.length > 1 ? `<div class="sig-more">${shown.slice(1).map((_, at) => picture(at + 1, `${t("View photo", "查看图片")} ${at + 2} · ${name}`)).join("")}</div>` : ""}</div>` : ""}
+    ${shown.length ? `<div class="sig-pictures"><div class="sig-deck">${shown.map((_, at) => card(at)).join("")}</div>
+      ${shown.length > 1 ? `<div class="sig-dots">${shown.map((_, at) => `<button type="button" data-sig-dot="${at}" aria-label="${t("Show photo", "显示图片")} ${at + 1} · ${name}" aria-pressed="${!at}"></button>`).join("")}</div>` : ""}</div>` : ""}
     <div class="sig-words">${styleSeal(styleFor(event.title))}
       ${event.action && tr(event.action) ? `<small>${tr(event.action)}</small>` : ""}
       <h3>${name}</h3>
@@ -85,3 +86,39 @@ export const signatureHtml = (events, { tr, esc, photo, item, pictures, t }) => 
       ${event.prize && tr(event.prize) ? `<div class="sig-ticket"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8Z"/></svg><span>${tr(event.prize)}</span></div>` : ""}
     </div></article>`;
 }).join("")}</div>`;
+
+// Brings one picture to the front, the next one unless told which. The old front card slides out and goes to the back of the deck.
+function turn(deck, to) {
+  const cards = [...deck.children], count = cards.length, front = cards.findIndex((card) => !card.hasAttribute("aria-hidden"));
+  const next = to ?? (front + 1) % count;
+  if (count < 2 || next === front) return;
+  cards.forEach((card, i) => {
+    card.style.setProperty("--p", (i - next + count) % count);
+    card.classList.toggle("is-leaving", i === front);
+    card.tabIndex = i === next ? 0 : -1;
+    if (i === next) card.removeAttribute("aria-hidden"); else card.setAttribute("aria-hidden", "true");
+  });
+  deck.nextElementSibling.childNodes.forEach((dot, i) => dot.setAttribute("aria-pressed", i === next));
+}
+const rest = 5000;
+let timer;
+// Every deck turns 5 seconds after its last change, unless someone is on it, it is out of sight, or motion is turned off.
+export function shuffleSignature(main) {
+  const due = new WeakMap(), still = matchMedia("(prefers-reduced-motion: reduce)");
+  // The page can be drawn again into the same place, so only the latest timer runs.
+  clearInterval(timer);
+  if (main.querySelector(".sig-dots")) timer = setInterval(() => {
+    if (!main.isConnected) return clearInterval(timer);
+    const now = performance.now(), away = document.hidden || still.matches || document.querySelector("dialog[open]");
+    for (const deck of main.querySelectorAll(".sig-deck")) {
+      const { top, bottom } = deck.getBoundingClientRect();
+      if (away || !due.has(deck) || bottom < 60 || top > innerHeight - 60 || deck.parentNode.matches(":hover, :has(:focus-visible)")) due.set(deck, now + rest);
+      else if (now >= due.get(deck)) { turn(deck); due.set(deck, now + rest); }
+    }
+  }, 200);
+  return (dot) => {
+    const deck = dot.closest(".sig-pictures").firstElementChild;
+    turn(deck, Number(dot.dataset.sigDot));
+    due.set(deck, performance.now() + rest);
+  };
+}

@@ -1,6 +1,6 @@
 """Draws the ink and watercolour pictures of the Events page as SVG files: python3 tools/event-art.py <folder>.
 The site uses them as WebP, rendered from a browser at twice their size (public/art/*.webp)."""
-import json, math, os, random, sys
+import json, math, os, random, sys, re
 R = random.Random(7)
 out = sys.argv[1]
 INK = "#7d5326"
@@ -106,7 +106,12 @@ def flower(x, y, r, c, rot=0, heart="#a33a1c"):
     for i in range(5): p += f'<path transform="rotate({72*i})" d="M0 0C{-r*.75:.1f} {-r*.35:.1f} {-r*.55:.1f} {-r*1.1:.1f} 0 {-r}C{r*.55:.1f} {-r*1.1:.1f} {r*.75:.1f} {-r*.35:.1f} 0 0Z" fill="{c}" fill-opacity=".6" stroke-width="1"/>'
     for i in range(9): t = 2 * math.pi * i / 9; p += path(f"M0 0L{r*.42*math.cos(t):.1f} {r*.42*math.sin(t):.1f}", stroke=heart, stroke_width=.8) + f'<circle cx="{r*.48*math.cos(t):.1f}" cy="{r*.48*math.sin(t):.1f}" r="1" fill="{heart}" stroke="none"/>'
     return p + "</g>"
+def over(name, w, h, ink):
+    """The same spray without its washes and in solid colours, to lie over a photo."""
+    mix = lambda m: 'fill="#' + "".join(f"{round(int(m[1][i:i+2], 16) * float(m[2]) + p * (1 - float(m[2]))):02x}" for i, p in zip((0, 2, 4), (255, 249, 236))) + '"'
+    save(name + "-over", w, h, "", re.sub(r'fill="#(\w{6})" fill-opacity="([.\d]+)"', mix, ink))
 def sprigs():
+    def save(name, w, h, wash, ink): globals()["save"](name, w, h, wash, ink); over(name, w, h, ink)
     W, H = 260, 110
     branch = path("M262 14C232 20 220 34 190 34S150 58 118 56 84 72 52 70", stroke_width=3.4) + path("M190 34C176 22 168 20 150 20M150 50C140 66 132 74 116 82M222 28C214 44 210 52 200 66M92 62C84 52 74 48 60 48", stroke_width=1.9) + path("M214 33l4 5M172 40l5 4M130 58l3 5", stroke_width=1.2)
     buds = lambda c: "".join(f'<circle cx="{x}" cy="{y}" r="4.500" fill="{c}" fill-opacity=".75"/>' for x, y in [(48, 70), (56, 46), (112, 85), (146, 19), (197, 70)])

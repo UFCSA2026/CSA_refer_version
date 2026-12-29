@@ -60,7 +60,7 @@ export const cardLists = {
   },
   signature: {
     section: ["events"], name: ["Signature Events", "特色活动"], item: ["event", "活动"], max: 12,
-    note: ["Each event shows large on the Events page, in this order. The first picture is the main one, and visitors can click any of them to enlarge it.", "每个活动按此顺序在活动页大幅展示。第一张为主图，访客可点击任意图片放大查看。"],
+    note: ["Each event shows large on the Events page, in this order. Its pictures are a deck of cards that shuffles every 5 seconds: the main picture first, then “More pictures” in their order. Visitors can click a picture to enlarge it.", "每个活动按此顺序在活动页大幅展示。图片以一叠卡片的形式展示，每 5 秒自动换一张：先是主图，再按顺序展示“更多图片”。访客可点击图片放大查看。"],
     fields: { title: ["Name", "名称"], action: ["Small text above the name", "名称上方小字"], body: ["Introduction", "简介"], image: ["Main picture", "主图"],
       photos: 8, points: 6, prize: ["Highlighted line, such as prizes", "重点提示，如奖品"] },
     items: signatureEvents,

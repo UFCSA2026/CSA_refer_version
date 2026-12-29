@@ -343,7 +343,14 @@ assert(!calendarOnly.includes(seed.events[0].title[0]));
   const page = siteMarkup(site, { lang: "en", page: layoutFor(site).pages.find((entry) => entry.slug === "events") }).main;
   assert.equal(page.match(/class="sig"/g).length, 1);
   assert.match(page, /data-picture="1"[^>]*><img src="\/3\.jpg" alt="&lt;b>Dumplings"/);
-  first.photos[0].image = "javascript:alert(1)";
+  // The pictures are one deck with a dot for each. Only the front card can be reached; a single picture has no dots.
+  assert.equal(page.match(/class="sig-card"/g).length, 2);
+  assert.equal(page.match(/data-sig-dot=/g).length, 2);
+  assert.match(page, /data-picture="0"(?![^>]*aria-hidden)[^>]*>/);
+  assert.match(page, /data-picture="1"[^>]*tabindex="-1" aria-hidden="true">/);
+  first.photos = [];
+  assert(!siteMarkup(site, { lang: "en", page: layoutFor(site).pages.find((entry) => entry.slug === "events") }).main.includes("data-sig-dot"));
+  first.photos = [{ image: "javascript:alert(1)", alt: ["", ""] }];
   assert(!valid(site));
   first.photos = []; first.points[0].title = ["Only English", ""];
   assert(!valid(site));

@@ -104,30 +104,39 @@ main:has(> [data-scene]) > .event-calendar:not(:has(.dream-events)) + section[da
 /* Signature Events, below the calendar. */
 .event-calendar[data-scene] > section[data-builder-section] { padding-block: clamp(44px, 5vw, 76px) 0; }
 .sig-list { display: grid; gap: clamp(52px, 6.5vw, 100px); }
-.sig { --a: #a8481f; --spray: url("/art/spray-spring.webp"); display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: clamp(26px, 4.6vw, 70px); align-items: center; padding: 0; }
-.sig:nth-child(5n + 2) { --a: #865a17; --spray: url("/art/spray-autumn.webp"); }
-.sig:nth-child(5n + 3) { --a: #34655d; --spray: url("/art/spray-summer.webp"); }
-.sig:nth-child(5n + 4) { --a: #a8231c; --spray: url("/art/spray-winter.webp"); }
+.sig { --a: #a8481f; --spray: url("/art/spray-spring-over.webp"); display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: clamp(26px, 4.6vw, 70px); align-items: center; padding: 0; }
+.sig:nth-child(5n + 2) { --a: #865a17; --spray: url("/art/spray-autumn-over.webp"); }
+.sig:nth-child(5n + 3) { --a: #34655d; --spray: url("/art/spray-summer-over.webp"); }
+.sig:nth-child(5n + 4) { --a: #a8231c; --spray: url("/art/spray-winter-over.webp"); }
 .sig:nth-child(5n) { --a: #8a3550; }
 .sig:nth-child(even) .sig-pictures { order: 1; }
 .sig:not(:has(.sig-pictures)) { grid-template-columns: minmax(0, 1fr); }
-/* A big picture on a sheet of paper, with a spray of flowers behind its corner. */
+/* The pictures are a deck of paper cards that shuffles, under a spray of flowers. --p is a card's place in the deck, 0 at the front. */
 .sig-pictures { min-width: 0; }
-.sig-main { position: relative; isolation: isolate; }
-.sig-main::before { content: ""; position: absolute; z-index: -1; top: -52px; right: -26px; width: min(290px, 60%); aspect-ratio: 260 / 110; background: var(--spray) 0 0 / 100% 100%; rotate: 8deg; }
-.sig:nth-child(even) .sig-main::before { right: auto; left: -26px; transform: scaleX(-1); rotate: -8deg; }
-.sig-pictures button { display: block; width: 100%; padding: 14px; cursor: zoom-in; border-radius: 2px; background: url("/art/paper.svg"), #fffdf7; box-shadow: 0 0 0 .5px #7d53264d, 0 1px 2px #3a240e40, 0 14px 30px -10px #3a240e59; }
-.sig-main button { rotate: -.9deg; }
-.sig:nth-child(even) .sig-main button { rotate: .9deg; }
-.sig-pictures img { outline: 1px solid #bf965080; outline-offset: 4px; }
-.sig-pictures button:focus-visible { outline: 3px solid var(--a); outline-offset: 4px; }
-.sig-main img { aspect-ratio: 4 / 3.15; }
-.sig-main img[src="/campus.jpg"] { object-position: 78% 50%; }
-.sig-pictures button { transition: translate .3s, box-shadow .3s; }
-@media (hover: hover) { .sig-pictures button:hover { translate: 0 -4px; box-shadow: 0 0 0 .5px #7d53264d, 0 2px 3px #3a240e40, 0 24px 38px -12px #3a240e80; } }
-.sig-more { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 24px; }
-.sig-more button { padding: 6px; }
-.sig-more img { aspect-ratio: 1; outline-offset: 2px; }
+.sig-deck { --out: -1; position: relative; isolation: isolate; display: grid; margin: 10px 26px 0 0; }
+.sig:nth-child(even) .sig-deck { --out: 1; margin: 10px 0 0 26px; }
+.sig-deck::before, .sig-deck::after { content: ""; position: absolute; z-index: 30; top: -34px; right: -44px; width: min(400px, 74%); aspect-ratio: 260 / 110; background: var(--spray) 0 0 / 100% 100%; rotate: 7deg; filter: drop-shadow(0 3px 3px #2a160866); pointer-events: none; }
+.sig-deck::after { top: auto; right: auto; left: -26px; bottom: -22px; width: min(230px, 44%); rotate: 186deg; }
+.sig:nth-child(even) .sig-deck::before { right: auto; left: -44px; scale: -1 1; rotate: -7deg; }
+.sig:nth-child(even) .sig-deck::after { left: auto; right: -26px; scale: -1 1; rotate: 174deg; }
+.sig-card { --s: min(var(--p), 3); grid-area: 1 / 1; display: block; width: 100%; padding: 14px; cursor: zoom-in; border-radius: 3px; background: url("/art/paper.svg"), #fffdf7; box-shadow: 0 0 0 .5px #7d53264d, 0 1px 2px #3a240e40, 0 14px 30px -10px #3a240e59; z-index: calc(20 - var(--p)); transform: translate(calc(var(--s) * var(--out) * -9px), calc(var(--s) * 7px)) rotate(calc((var(--s) * 2.3deg - .9deg) * var(--out) * -1)); transition: transform .9s cubic-bezier(.3, .7, .2, 1), box-shadow .3s; }
+.sig-card img { display: block; width: 100%; aspect-ratio: 4 / 3.15; object-fit: cover; outline: 1px solid #bf965080; outline-offset: 4px; }
+.sig-card img[src="/campus.jpg"] { object-position: 78% 50%; }
+.sig-card:focus-visible { outline: 3px solid var(--a); outline-offset: 4px; }
+/* The front card is drawn out to the side, then slipped in at the back. */
+.sig-card.is-leaving { animation: sig-shuffle 1.15s cubic-bezier(.45, .05, .3, 1); }
+@keyframes sig-shuffle {
+  0% { z-index: 25; transform: rotate(calc(.9deg * var(--out))); }
+  48% { z-index: 25; transform: translate(calc(var(--out) * 62%), -5%) rotate(calc(var(--out) * 13deg)); }
+  49% { z-index: 0; }
+  100% { z-index: 0; }
+}
+@media (hover: hover) { .sig-card:hover { box-shadow: 0 0 0 .5px #7d53264d, 0 2px 3px #3a240e40, 0 24px 38px -12px #3a240e80; } }
+.sig-dots { position: relative; z-index: 1; display: flex; justify-content: center; gap: 2px; margin-top: 34px; }
+.sig-dots button { width: 28px; height: 28px; padding: 9px; background: none; }
+.sig-dots button::before { content: ""; display: block; width: 10px; height: 10px; border: 1.5px solid var(--a); border-radius: 50%; transition: background .3s, scale .3s; }
+.sig-dots button[aria-pressed="true"]::before { background: var(--a); scale: 1.2; }
+@media (prefers-reduced-motion: reduce) { .sig-card { transition: none; } .sig-card.is-leaving { animation: none; } }
 .sig-words { position: relative; isolation: isolate; min-width: 0; }
 .sig-words > .ev-seal { float: right; width: 58px; height: 58px; margin: 2px 4px 6px 18px; rotate: 4deg; }
 .sig small { display: block; color: var(--a); letter-spacing: 1.4px; }
@@ -155,7 +164,9 @@ dialog.planner-dialog .event-map { color: #a8231c; }
 @media (max-width: 860px) {
   .sig { grid-template-columns: minmax(0, 1fr); gap: 34px; }
   .sig:nth-child(even) .sig-pictures { order: 0; }
-  .sig-main { margin-inline: 6px; }
+  .sig .sig-deck, .sig:nth-child(even) .sig-deck { margin: 0 14px; }
+  .sig-card { padding: 10px; }
+  .sig-deck::before { right: -22px; } .sig:nth-child(even) .sig-deck::before { left: -22px; }
   .sig p { font-size: 16px; }
 }
 .event-calendar[data-scene] > section + .dream-events { padding-top: clamp(34px, 4vw, 56px); }
