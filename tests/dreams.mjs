@@ -37,7 +37,7 @@ assert.equal(styleOf({ title: ["Movie", "电影"], style: "toString" }), "movie"
 const event = { day: "2027-06-05", title: ["Movie night", "电影之夜"], start: "18:00", end: "", details: ["", ""], body: ["", ""], link: "", photos: [], style: "tea" };
 const dream = { key: "tea-day", title: ["Tea <day>", "茶会"], body: ["Sit down", "坐下来"], image: "/1.jpg", alt: ["", ""], style: "tea" };
 const page = (extra, home = false) => calendarHtml({ hidden: false, items: [event], ...extra }, "en", {}, new Date("2027-06-05T14:00Z"), home);
-assert.match(page({}), /data-phase="morning".*planner-event ev[^>]*data-style="tea".*data-dream="springs-float"/s);
+assert.match(page({}), /data-phase="morning".*class="lantern-walk".*planner-event ev[^>]*data-style="tea".*data-dream="springs-float"/s);
 assert.match(page({ dreams: [dream] }), /data-dream="tea-day".*<img[^>]*src="\/1\.jpg".*Tea &lt;day&gt;/s);
 assert.doesNotMatch(page({ dreams: [] }) + page({ showDreams: false }) + page({}, true), /dream-events/);
 assert.doesNotMatch(page({}, true), /data-phase/);

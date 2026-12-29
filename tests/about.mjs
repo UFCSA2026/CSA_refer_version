@@ -21,7 +21,8 @@ for (const [lang, index, unnamed] of [["en", 0, "To be announced"], ["zh", 1, "å
   assert.equal(html.match(/<h1>/g).length, 1);
   assert(html.includes(`<h1>${pages.about.title[index]}</h1>`));
   assert(html.includes(`<h2>${about.title[index]}</h2>`));
-  assert.match(html, /about-hero"[^>]*><img src="\/campus.jpg"/, "the banner has a photo before one is chosen");
+  assert.equal((html.match(/data-photo="/g) || []).length, 12);
+  assert.match(html, /class="board-ring"><a href="\/campus.jpg"/, "the lantern has pictures before the Board folder does");
   assert(!html.includes("page-heading"));
   // Order: story, board, departments, clubs, annual events.
   const order = ["story", "board", "departments", "clubs", "events"].map((id) => html.indexOf(`about-${id}"`));
@@ -34,6 +35,11 @@ for (const [lang, index, unnamed] of [["en", 0, "To be announced"], ["zh", 1, "å
 }
 // Every photo starts empty: the layout shows placeholders until photos are uploaded.
 assert(![about, ...about.board, ...about.departments, ...about.clubs, ...about.major, ...about.other].some((item) => item.image));
+
+// The Board folder's pictures replace the site's own, in order, on both sides of the first one.
+data.boardPhotos = ["/media/aa", "/media/team/bb", "/media/cc", "javascript:alert(1)"];
+assert.deepEqual([...render("en").matchAll(/data-photo="\d+"[^>]*><img src="([^"]*)"/g)].map(([, src]) => src).filter((_, i) => i < 4 || i === 11), ["/media/aa", "/media/team/bb", "/media/cc", "/media/aa", "/media/cc"]);
+delete data.boardPhotos;
 
 data.aboutPage = aboutPageFor(data);
 assert(valid(data), JSON.stringify(problemAt(data)));

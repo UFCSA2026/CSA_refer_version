@@ -253,12 +253,12 @@ for (const id of ["wechat", "wechat-official", "rednote"]) assert(home.includes(
 }
 assert.match(await markup("/en/contact"), /id="join".*Email us/s);
 {
-  // Each page can have a photo behind its title; without one it looks as before.
+  // Each page with a title band can have a photo behind it; without one it looks as before.
   const image = "/media/0123456789abcdef0123456789abcdef";
   const site = structuredClone(data);
   site.layout = layoutFor(site);
   const main = (slug) => siteMarkup(site, { lang: "zh", page: layoutFor(site).pages.find((page) => page.slug === slug) }).main;
-  for (const slug of ["events", "resources", "contact", "forum"]) {
+  for (const slug of ["resources", "contact", "forum"]) {
     const page = site.layout.pages.find((item) => item.slug === slug);
     const plain = main(slug);
     assert(!plain.includes("has-photo"), slug);
@@ -270,6 +270,11 @@ assert.match(await markup("/en/contact"), /id="join".*Email us/s);
     assert(valid(site));
     assert.equal(main(slug), plain, slug);
   }
+  // The Events page has no band: the pictures come first, then the calendar.
+  const events = main("events");
+  assert(!events.includes("page-heading"));
+  assert.equal(events.match(/<h1/g).length, 1);
+  assert(events.indexOf("lantern-walk") < events.indexOf("event-planner"));
   site.layout.pages.find((item) => item.slug === "events").banner = { image: "javascript:1" };
   assert.match(describeProblem(site, problemAt(site)), /Events.*top background: picture/);
 }

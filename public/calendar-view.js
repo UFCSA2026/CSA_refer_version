@@ -170,10 +170,10 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false, aft
   const phase = phaseAt(now);
   const idea = (dream) => photosFor([dream].filter(({ image }) => image), images).map(({ src, alt }) => `<img loading="lazy" decoding="async" src="${esc(src)}" alt="${esc(eventText(alt, zh))}">`)[0];
   return `<div class="event-calendar" ${marker}${settings.compact ? " data-compact" : ""}${home ? "" : ` data-phase="${phase}"`}>
-    ${home ? "" : phasePicker(lang, phase)}
+    ${home ? "" : phasePicker(lang, phase) + (settings.showGallery ? gallery() : "")}
     ${settings.showUpcoming ? events() : ""}
     ${afterUpcoming}
-    ${settings.showGallery ? gallery() : ""}
+    ${home && settings.showGallery ? gallery() : ""}
     ${showDreams ? dreamsHtml(settings.dreams, lang, tr(settings.dreamTitle), tr(settings.dreamIntro), idea) : ""}
   </div>`;
 }
@@ -600,7 +600,7 @@ export function bindCalendar(root, calendar, lang, images) {
   };
 }
 // A pop-up that steps through pictures: [{ src, alt, caption }]. Without captions the line is left out.
-function openViewer(root, photos, start, name, lang) {
+export function openViewer(root, photos, start, name, lang) {
   const zh = lang === "zh";
   const dialog = document.createElement("dialog");
   dialog.className = "calendar-viewer";

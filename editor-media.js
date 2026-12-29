@@ -529,16 +529,21 @@ export async function ensureEventFolders(tx, data, draft = false, restore = fals
   return true;
 }
 
+// How many pictures of the Board folder the About page shows.
+const boardPhotoLimit = 80;
+
+// The published site with the pictures that come straight from library folders.
 export async function withEventMedia(db, site) {
   const data = structuredClone(site.data);
   const events = new Map(eventItems(data).filter(event => event.mediaFolder).map(event => [event.mediaFolder, event]));
-  if (!events.size) return site;
+  // The pictures in the Board folder turn on the About page's lantern.
+  const boardFolders = new Set((await folders(db)).filter(({ id, category }) => id === "board" || category === "board").map(({ id }) => id));
   const photos = new Map();
   let startAfter;
   for (;;) {
     const records = await db.list({ prefix: "media:", limit: 100, ...(startAfter && { startAfter }) });
     for (const [key, info] of records) {
-      if (!events.has(info.folder) || !info.published || !info.type.startsWith("image/")) continue;
+      if (!(events.has(info.folder) || boardFolders.has(info.folder)) || !info.published || !info.type.startsWith("image/")) continue;
       if (!photos.has(info.folder)) photos.set(info.folder, []);
       photos.get(info.folder).push({ id: key.slice(6), info });
     }
@@ -558,5 +563,9 @@ export async function withEventMedia(db, site) {
     event.photos = gallery.sort((a, b) => sort({ id: a.id, created: a.info.created }, { id: b.id, created: b.info.created }))
       .map(({ id, info }) => ({ image: "/media/" + (info.slug || id), alt: ["", ""], caption: ["", ""] }));
   }
+  data.boardPhotos = [...boardFolders].flatMap((folder) => {
+    const sort = mediaSorter(orders.get(folder));
+    return (photos.get(folder) || []).sort((a, b) => sort({ id: a.id, created: a.info.created }, { id: b.id, created: b.info.created }));
+  }).slice(0, boardPhotoLimit).map(({ id, info }) => "/media/" + (info.slug || id));
   return { ...site, data };
 }

@@ -45,6 +45,7 @@ const isPreview =
   window.parent !== window &&
   new URLSearchParams(location.search).has("builder-preview");
 
+let boardPhotos;
 if (isPreview) {
   document.body.classList.add("site-preview");
   window.addEventListener("message", async (event) => {
@@ -56,6 +57,9 @@ if (isPreview) {
       message.type !== "render"
     )
       return;
+    // Drafts don't hold the Board folder's pictures.
+    boardPhotos ??= fetch("/api/site?event-media=1").then((response) => response.json()).then(({ data }) => data.boardPhotos).catch(() => []);
+    message.data.boardPhotos = await boardPhotos;
     const page = layoutFor(message.data).pages.find(
       (item) => item.id === message.pageId,
     );

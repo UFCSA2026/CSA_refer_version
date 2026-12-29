@@ -33,7 +33,7 @@ for (const page of pages) {
     assert.equal(searchSettings(data, page, lang).browserTitle, "UFCSA | " + page.title[i]);
     assert(html.includes(`<title>UFCSA | ${page.title[i]}</title>`));
     const heading = page.slug === "sponsor" ? data.partners.title[i] : page.title[i];
-    assert(html.includes(`<h1>${heading}</h1>`));
+    assert.match(html, new RegExp(`<h1[^>]*>${heading}</h1>`));
     assert(html.includes(`rel="canonical" href="${origin + path}"`));
     assert(html.includes('hreflang="x-default"'));
     assert(!html.includes('id="site-schema"'));
@@ -82,7 +82,7 @@ assert(mediaReferences(data).has(id));
 assert.equal(searchSettings(data, events, "zh").browserTitle, "UFCSA Test | 日历");
 const edited = await (await response("/en/events")).text();
 assert(edited.includes("<title>Meet &amp; greet</title>"));
-assert(edited.includes("<h1>Calendar</h1>"));
+assert.match(edited, /<h1[^>]*>Calendar<\/h1>/);
 assert(!edited.includes("<script>alert(1)</script>"));
 assert(edited.includes(`property="og:image" content="${origin}/media/${id}"`));
 assert(edited.includes("noindex,follow"));

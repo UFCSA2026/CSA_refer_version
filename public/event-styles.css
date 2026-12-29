@@ -112,9 +112,12 @@ main:has(> .event-calendar[data-phase="afternoon"]) {
   --far: #b5573a; --ground: #5a2a1e; --lit: #ffe9a8; --rope: #7a3c12;
   --on-sky: #4a1d08; --soft: #63290d; --date: #6e1f0a; --halo: #ffe2b0; --line: #4a1d0850; --pane: #fff6e2c4; --pick: #8a2f0c; --on-pick: #fff; --bar: #ffe3b4; --on-bar: #4a1d08;
 }
-main > .page-heading:not(.has-photo):has(~ [data-phase]) { background: var(--sky-1); color: var(--on-sky); padding-bottom: clamp(10px, 1.5vw, 20px); }
 .event-calendar[data-phase] { background: linear-gradient(var(--sky-1) 0 0); color: var(--on-sky); }
-.event-calendar[data-phase]:not(:has(.lantern-walk)) { padding-bottom: 50px; }
+/* The pictures come first, so the calendar stands on the ground below them. */
+.event-calendar[data-phase]:has(.lantern-walk) { background: linear-gradient(var(--sky-1) 0 0) 0 0 / 100% 200px no-repeat; }
+.event-calendar .lantern-walk ~ .event-planner { color: #fff6dd; padding-top: clamp(34px, 4vw, 60px); }
+.event-calendar .lantern-walk { padding-top: clamp(20px, 2.4vw, 34px); }
+.event-calendar[data-phase]:not(:has(.dream-events)) { padding-bottom: 50px; }
 .event-calendar[data-phase] .event-planner { padding-top: 22px; }
 .event-calendar[data-phase] h2 { color: inherit; }
 .event-planner :is(.planner-month, .planner-list, .planner-empty) { color: var(--blue); }

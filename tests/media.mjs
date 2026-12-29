@@ -150,6 +150,23 @@ try {
     if (orders[event.mediaFolder]) await saveOrder(orders[event.mediaFolder]);
     for (const { id } of files) await request("/api/library", owner, { action: "delete", id });
   }
+  // The About page's lantern turns through the Board folder's public pictures, in its order.
+  {
+    const upload = (publish, folder = "board") => request(`/api/media?library=1&publish=${publish}&folder=${folder}`, owner, photo, 201);
+    const boardPhotos = async () => (await request("/api/site?event-media=1")).data.boardPhotos;
+    const [first, second, unpublished, elsewhere] = [await upload(1), await upload(1), await upload(0), await upload(1, "")];
+    const shown = async () => (await boardPhotos()).filter((url) => [first, second, unpublished, elsewhere].some((file) => file.url === url));
+    const order = (await request("/api/library", owner)).orders.board;
+    const saveOrder = (ids) => request("/api/library", owner, { action: "order", folder: "board", ids });
+    await saveOrder([second.id, first.id]);
+    assert.deepEqual(await shown(), [second.url, first.url]);
+    await saveOrder([first.id, second.id]);
+    assert.deepEqual(await shown(), [first.url, second.url]);
+    assert.equal((await request("/api/site")).data.boardPhotos, undefined, "never part of the saved site");
+    for (const { id } of [first, second, unpublished, elsewhere]) await request("/api/library", owner, { action: "delete", id });
+    assert.deepEqual(await shown(), []);
+    if (order) await saveOrder(order);
+  }
   // Categories made in the library: two names, an address, files and folders inside. Deleting one keeps both.
   {
     const library = (body, status) => request("/api/library", owner, body, status);

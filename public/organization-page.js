@@ -1,4 +1,6 @@
 import { textOf } from "./site-content.js";
+import { bindBoardLantern, boardLanternHtml } from "./board-lantern.js";
+import { openViewer } from "./calendar-view.js";
 // The About page. Sites use these defaults until someone edits the page in the website editor.
 const item = (en, zh, enBody = "", zhBody = "", image = "") => ({ title: [en, zh], body: [enBody, zhBody], image, alt: ["", ""] });
 const event = (en, zh, enBody, zhBody, enDetails = "", zhDetails = "") => ({ ...item(en, zh, enBody, zhBody), when: ["", ""], details: [enDetails, zhDetails], link: "" });
@@ -177,7 +179,15 @@ const logoFaces = {
     [dark, "M451 273 429 261Q414 251 430 240Q450 227 473 241Q488 253 472 262Z"]]),
 };
 
-export function aboutHtml(data, { lang, marker, heading, tr, esc, photo, contact }) {
+// The Board folder's pictures. Until it has some, the photos already on the About page, or the site's own.
+function lanternPhotos(data, about, images) {
+  const library = (data.boardPhotos || []).filter((src) => /^\/media\/[a-z0-9/-]+$/.test(src));
+  if (library.length) return library.map((src) => ({ src }));
+  const chosen = [about.image || data.about.image, ...about.board.map(({ image }) => image)].filter(Boolean);
+  return [...new Set([...chosen, ...(chosen.length > 2 ? [] : ["/campus.jpg", "/1.jpg", "/2.jpg", "/3.jpg"])])].map((image) => ({ src: images[image] || image }));
+}
+
+export function aboutHtml(data, { lang, marker, heading, tr, esc, photo, contact, images = {} }) {
   const zh = lang === "zh";
   const t = (en, cn) => zh ? cn : en;
   const about = aboutPageFor(data);
@@ -186,10 +196,9 @@ export function aboutHtml(data, { lang, marker, heading, tr, esc, photo, contact
   const picture = (entry) => photo(entry) || `<span class="about-no-photo"><img src="/csa.svg" alt=""></span>`;
   const year = (entry) => entry ? `<strong>${esc(entry.year)}</strong><span>${tr(entry.body)}</span>` : "<strong>UFCSA</strong>";
   const middle = (about.major.length - 1) / 2;
-  const banner = photo(about.image ? about : { image: data.about.image || "/campus.jpg" }, true);
 
   return `<div id="about" class="about" ${marker}>
-    <section class="about-hero" data-builder-section="page">${banner}<div class="wrap"><h1>${heading}</h1></div></section>
+    ${boardLanternHtml(lanternPhotos(data, about, images), lang, heading)}
     <section class="about-wrap about-story" data-builder-section="about:story">
       <div class="about-story-text">
         <h2>${tr(about.title)}</h2>
@@ -240,10 +249,12 @@ export function aboutHtml(data, { lang, marker, heading, tr, esc, photo, contact
   </div>`;
 }
 
-export function bindAbout(root, data, { lang, tr, esc, photo }) {
+export function bindAbout(root, data, { lang, tr, esc, photo, images = {} }) {
   const zh = lang === "zh";
   const t = (en, cn) => zh ? cn : en;
   const about = aboutPageFor(data);
+  const board = lanternPhotos(data, about, images).map(({ src }) => ({ src, alt: t("UFCSA board photo", "学联理事会照片") }));
+  bindBoardLantern(root, board, (start) => openViewer(root, board, start, t("Board photos", "理事会照片"), lang));
   for (const button of root.querySelectorAll("[data-about-event]")) button.onclick = () => {
     const [list, index] = button.dataset.aboutEvent.split("-");
     const entry = about[list][index];

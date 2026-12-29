@@ -216,7 +216,9 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   const banner = page?.banner ? photo(page.banner, true) : "";
   if (page) heading = `<div class="page-heading${banner && " has-photo"}" data-builder-page>${banner}<div class="wrap"><h1>${tr(page.title)}</h1></div></div>`;
   if (["sponsor", "about"].includes(page?.slug) && builtIn && !builtIn.hidden) heading = "";
-  if (page?.calendar) heading += calendarHtml(page.calendar, lang, images);
+  const events = page?.calendar ? calendarHtml(page.calendar, lang, images) : "";
+  // The Events page opens with its pictures. Its name stays for screen readers and search engines.
+  if (events) heading = `<h1 class="only-read">${tr(page.title)}</h1>${events}`;
   if (page?.slug === "resources") {
     const guide = cards("resourceBanner")[0];
     // Phones show the short name, so what screen readers say includes it.
@@ -256,7 +258,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     mountPostFeed(main, lang);
     animateStats(main);
     const about = main.querySelector(".about");
-    if (about) bindAbout(about, data, { lang, tr, esc, photo });
+    if (about) bindAbout(about, data, { lang, tr, esc, photo, images });
     const showcase = main.querySelector(".sponsor-page, .partner-showcase");
     if (showcase) bindPartners(showcase);
     main.querySelectorAll("button[data-event]").forEach((button) => {
@@ -295,7 +297,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
       const feed = postFeedHtml(lang, posts, textOf(data, "postsTitle")[+zh]);
       return calendarHtml(calendar, lang, images, undefined, true, feed) || feed;
     }
-    if (id === "about") return aboutHtml(data, { lang, marker, heading: tr(page?.title), tr, esc, photo,
+    if (id === "about") return aboutHtml(data, { lang, marker, heading: tr(page?.title), tr, esc, photo, images,
       contact: visible.has("join") ? pageUrl(lang, { slug: "contact" }) : "mailto:" + esc(data.email) });
     if (id === "events") return `<section class="wrap block" id="events" ${marker}>
       <div class="label" data-builder-item="events-texts">${words("signatureLabel")}</div>
