@@ -72,7 +72,7 @@ for (const [lang, title, month, clock] of [["en", "UFCSA Calendar", "June 2027",
   const view = planned(lang, timed, "2027-06-05T14:00:00Z");
   assert.doesNotMatch(view, /event-stage|event-controls|event-item/);
   assert(view.includes(title) && view.includes(month) && view.includes(clock));
-  const [grid, agenda] = view.split('planner-agenda'), list = agenda.split('class="lantern-walk"')[0].split("</ol>")[0];
+  const [grid, agenda] = view.split('planner-agenda'), list = agenda.split("</ol>")[0];
   assert.equal((grid.match(/<td/g) || []).length, 35);
   assert.equal((grid.match(/class="planner-event/g) || []).length, 3);
   assert.equal((grid.match(/class="planner-event ev[^"]* is-past/g) || []).length, 1);
@@ -270,11 +270,11 @@ assert.match(await markup("/en/contact"), /id="join".*Email us/s);
     assert(valid(site));
     assert.equal(main(slug), plain, slug);
   }
-  // The Events page has no band: the calendar comes first, then the pictures.
+  // The Events page has no band: the pictures come first, then the calendar.
   const events = main("events");
   assert(!events.includes("page-heading"));
   assert.equal(events.match(/<h1/g).length, 1);
-  assert(events.includes("event-planner") && events.indexOf("event-planner") < events.indexOf("lantern-walk"));
+  assert(events.includes("lantern-walk") && events.indexOf("lantern-walk") < events.indexOf("event-planner"));
   site.layout.pages.find((item) => item.slug === "events").banner = { image: "javascript:1" };
   assert.match(describeProblem(site, problemAt(site)), /Events.*top background: picture/);
 }

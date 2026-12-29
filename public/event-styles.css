@@ -104,7 +104,7 @@ main:has(> .event-calendar[data-phase="day"]) {
   --on-sky: #072a52; --soft: #143a63; --date: #7d2f08; --halo: #e4f4fd; --line: #072a5250; --pane: #ffffffc4; --pick: #0b4a94; --on-pick: #fff; --bar: #bfe3fa; --on-bar: #072a52;
 }
 .event-calendar[data-phase] { padding-top: 0; color: var(--on-sky); }
-.event-calendar[data-phase] .event-planner { padding-top: clamp(34px, 4vw, 60px); }
+.event-calendar[data-phase] .event-planner { padding-top: clamp(20px, 2.4vw, 34px); }
 .event-calendar[data-phase] h2 { color: inherit; }
 .event-planner :is(.planner-month, .planner-list, .planner-empty) { color: var(--blue); }
 .planner-bar { background: var(--bar); color: var(--on-bar); }
@@ -123,7 +123,7 @@ main:has(> .event-calendar[data-phase="day"]) {
 [data-phase="day"] .lantern-cloud { display: block; }
 /* The bulbs are off by day. */
 [data-phase="day"] .lantern-track::after { animation: none; opacity: .5; }
-[data-phase="day"] .lantern-moon { top: 24px; width: 96px; height: 96px; background: radial-gradient(#fff, #fff1a8 60%, #ffd84d); box-shadow: 0 0 0 16px #fff6c260, 0 0 0 36px #fff6c235, 0 0 90px 50px #fffbe070; }
+[data-phase="day"] .lantern-moon { top: 30px; width: 96px; height: 96px; background: radial-gradient(#fff, #fff1a8 60%, #ffd84d); box-shadow: 0 0 0 16px #fff6c260, 0 0 0 36px #fff6c235, 0 0 90px 50px #fffbe070; }
 /* By day kites go up instead of wishing lanterns. */
 [data-phase="day"] .lantern-wish { width: calc(30px * var(--size)); height: calc(42px * var(--size)); border-radius: 0; box-shadow: none; clip-path: polygon(50% 0, 100% 36%, 50% 100%, 0 36%); background: conic-gradient(at 50% 36%, #f0b64c 25%, #d3301c 0 50%, #f0b64c 0 75%, #d3301c 0); }
 [data-phase="day"] .lantern-wish:nth-of-type(even) { background: conic-gradient(at 50% 36%, #fff 25%, #0b55a5 0 50%, #fff 0 75%, #0b55a5 0); }

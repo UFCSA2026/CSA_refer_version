@@ -3109,15 +3109,14 @@ dialog.about-dialog { width: min(92%, 520px); max-height: min(86dvh, 760px); ove
   position: relative;
   isolation: isolate;
   overflow: clip;
-  padding: clamp(24px, 3vw, 44px) 0 0;
+  padding: 14px 0 0;
   color: var(--on-sky);
 }
 .lantern-sky, .lantern-stars, .lantern-town { position: absolute; }
 .lantern-sky { inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
 .lantern-stars { inset: 0; }
 .lantern-town { left: 0; bottom: -1px; width: 100%; height: var(--town); }
-/* It rises behind the calendar, clear of both headings. */
-.lantern-moon { position: absolute; right: 47%; top: 16px; width: 84px; height: 84px; border-radius: 50%; background: radial-gradient(circle at 38% 36%, #fffbe9, #ffe6ab 70%); box-shadow: 0 0 60px 16px #ffe6ab45; }
+.lantern-moon { position: absolute; right: 27%; top: 38px; width: 84px; height: 84px; border-radius: 50%; background: radial-gradient(circle at 38% 36%, #fffbe9, #ffe6ab 70%); box-shadow: 0 0 60px 16px #ffe6ab45; }
 .lantern-wish { position: absolute; width: calc(20px * var(--size)); height: calc(27px * var(--size)); border-radius: 45% 45% 28% 28%; background: linear-gradient(#ffd27d, #ff8a3c 80%, #d9480f); box-shadow: 0 0 22px 6px #ffa64a70; opacity: 0; animation: lantern-rise 26s linear infinite; }
 @keyframes lantern-rise {
   0% { opacity: 0; translate: 0 0; }
@@ -3126,33 +3125,18 @@ dialog.about-dialog { width: min(92%, 520px); max-height: min(86dvh, 760px); ove
   85% { opacity: .5; }
   100% { opacity: 0; translate: -8px -560px; }
 }
-.lantern-head { display: flex; justify-content: space-between; align-items: end; gap: 24px; }
-.event-calendar .lantern-head h2 { color: inherit; }
-.lantern-head p { margin: 8px 0 0; color: var(--soft); }
-.lantern-steps { display: flex; gap: 10px; }
-.lantern-steps[hidden] { display: none; }
-.lantern-steps button { width: 46px; height: 46px; border-radius: 50%; border: 1.5px solid var(--line); color: inherit; background: var(--pane); font-size: 20px; }
-.lantern-steps button:hover:not(:disabled) { background: var(--pick); color: var(--on-pick); }
-.lantern-steps button:disabled { opacity: .35; cursor: default; }
-.lantern-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
-.lantern-chips button { min-height: 38px; padding: 6px 16px; border-radius: 20px; border: 1px solid var(--line); background: var(--pane); color: inherit; font-size: 14px; text-align: left; }
-.lantern-chips button:hover { border-color: var(--pick); }
-.lantern-chips [aria-current] { background: var(--pick); border-color: var(--pick); color: var(--on-pick); font-weight: bold; }
-.lantern-walk :is(button, a):focus-visible, .lantern-line:focus-visible { outline: 3px solid var(--pick); outline-offset: 3px; }
-.lantern-line:focus-visible { outline-offset: -5px; }
-.lantern-line { overflow: auto hidden; scrollbar-width: none; margin-top: 18px; cursor: grab; scroll-padding-inline: 60px; }
-.lantern-line::-webkit-scrollbar { display: none; }
-.lantern-line.is-dragging { cursor: grabbing; user-select: none; }
+.lantern-walk a:focus-visible, .lantern-line:focus-visible .lantern-print { outline: 3px solid var(--pick); outline-offset: 3px; }
+.lantern-line:focus-visible { outline: none; }
+.lantern-line { overflow: clip; }
 .lantern-track {
   position: relative;
   display: flex;
-  justify-content: center;
   width: max-content;
   min-width: 100%;
   min-height: calc(400px * var(--k));
   /* Room for the prints to swing. */
   padding-bottom: 40px;
-  padding-inline: max(4vw, calc((100vw - 1180px) / 2));
+  padding-left: max(4vw, calc((100vw - 1180px) / 2));
 }
 /* The rope and its bulbs. The curve matches ropeAt() in event-lanterns.js. */
 .lantern-track::before, .lantern-track::after {
@@ -3161,12 +3145,12 @@ dialog.about-dialog { width: min(92%, 520px); max-height: min(86dvh, 760px); ove
   inset: 0 0 auto;
   height: 90px;
   background: var(--rope);
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='90'%3E%3Cpath d='M0 12Q320 100 640 12' fill='none' stroke='%23d9b06a' stroke-width='2.5'/%3E%3C/svg%3E") 0 0 / 640px 90px repeat-x;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='90' viewBox='0 0 640 90' preserveAspectRatio='none'%3E%3Cpath d='M0 12Q320 100 640 12' fill='none' stroke='%23d9b06a' stroke-width='2.5'/%3E%3C/svg%3E") 0 0 / var(--span, 640px) 90px repeat-x;
 }
 .lantern-track::after {
   mask: none;
-  background: 0 0 / 640px 90px repeat-x;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='90'%3E%3Cdefs%3E%3CradialGradient id='g'%3E%3Cstop stop-color='%23ffdf94' stop-opacity='.85'/%3E%3Cstop offset='1' stop-color='%23ffc35a' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cg fill='url(%23g)'%3E%3Ccircle cx='40' cy='28' r='15'/%3E%3Ccircle cx='120' cy='46' r='15'/%3E%3Ccircle cx='200' cy='58' r='15'/%3E%3Ccircle cx='280' cy='63' r='15'/%3E%3Ccircle cx='360' cy='63' r='15'/%3E%3Ccircle cx='440' cy='58' r='15'/%3E%3Ccircle cx='520' cy='46' r='15'/%3E%3Ccircle cx='600' cy='28' r='15'/%3E%3C/g%3E%3Cg fill='%23fff1c4'%3E%3Ccircle cx='40' cy='28' r='4.5'/%3E%3Ccircle cx='120' cy='46' r='4.5'/%3E%3Ccircle cx='200' cy='58' r='4.5'/%3E%3Ccircle cx='280' cy='63' r='4.5'/%3E%3Ccircle cx='360' cy='63' r='4.5'/%3E%3Ccircle cx='440' cy='58' r='4.5'/%3E%3Ccircle cx='520' cy='46' r='4.5'/%3E%3Ccircle cx='600' cy='28' r='4.5'/%3E%3C/g%3E%3C/svg%3E");
+  background: 0 0 / var(--span, 640px) 90px repeat-x;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='90' viewBox='0 0 640 90' preserveAspectRatio='none'%3E%3Cdefs%3E%3CradialGradient id='g'%3E%3Cstop stop-color='%23ffdf94' stop-opacity='.85'/%3E%3Cstop offset='1' stop-color='%23ffc35a' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cg fill='url(%23g)'%3E%3Ccircle cx='40' cy='28' r='15'/%3E%3Ccircle cx='120' cy='46' r='15'/%3E%3Ccircle cx='200' cy='58' r='15'/%3E%3Ccircle cx='280' cy='63' r='15'/%3E%3Ccircle cx='360' cy='63' r='15'/%3E%3Ccircle cx='440' cy='58' r='15'/%3E%3Ccircle cx='520' cy='46' r='15'/%3E%3Ccircle cx='600' cy='28' r='15'/%3E%3C/g%3E%3Cg fill='%23fff1c4'%3E%3Ccircle cx='40' cy='28' r='4.5'/%3E%3Ccircle cx='120' cy='46' r='4.5'/%3E%3Ccircle cx='200' cy='58' r='4.5'/%3E%3Ccircle cx='280' cy='63' r='4.5'/%3E%3Ccircle cx='360' cy='63' r='4.5'/%3E%3Ccircle cx='440' cy='58' r='4.5'/%3E%3Ccircle cx='520' cy='46' r='4.5'/%3E%3Ccircle cx='600' cy='28' r='4.5'/%3E%3C/g%3E%3C/svg%3E");
   animation: lantern-twinkle 3.6s ease-in-out infinite;
 }
 @keyframes lantern-twinkle { 50% { opacity: .62; } }
@@ -3219,19 +3203,16 @@ dialog.about-dialog { width: min(92%, 520px); max-height: min(86dvh, 760px); ove
 .is-lit .lantern-glow { animation: lantern-twinkle 4.4s ease-in-out infinite; }
 .lantern-sign h3 { margin: 6px 0 0; font: bold 22px/1.2 "Huiwen ZhengKai", Georgia, "Songti SC", serif; color: inherit; text-shadow: 0 0 10px var(--halo), 0 0 3px var(--halo); overflow-wrap: anywhere; }
 .lantern-sign p { margin: 6px 0 0; font-size: 14px; color: var(--date); text-shadow: 0 0 8px var(--halo), 0 0 3px var(--halo); }
-.lantern-empty { min-height: 300px; margin-block: 40px 0; color: var(--soft); }
 @media (max-width: 960px) { .lantern-walk { --k: .86; } }
 @media (max-width: 640px) {
   .lantern-walk { --k: .74; }
   .lantern-moon { width: 44px; height: 44px; right: 9%; top: 14px; }
-  .lantern-steps { display: none; }
-  .lantern-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .lantern-chips::-webkit-scrollbar { display: none; }
-  .lantern-chips button { flex: none; max-width: 74vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lantern-sign h3 { font-size: 19px; }
 }
 @media (prefers-reduced-motion: reduce) {
   :is(.lantern-walk, .lantern-sky) *, .lantern-track::after { animation: none !important; transition: none !important; }
+  /* Nothing moves by itself, so the pictures scroll. */
+  .lantern-line { overflow: auto hidden; }
   .lantern-wish { opacity: .7; }
   .lantern-wish:nth-of-type(odd) { translate: 0 -220px; }
   .lantern-wish:nth-of-type(even) { translate: 0 -340px; }

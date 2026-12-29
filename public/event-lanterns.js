@@ -2,7 +2,7 @@ import { eventText } from "./event-actions.js";
 
 // The Events page's scene, from the day or night sky (day-phase.js) down to the city at the foot of the page,
 // and its pictures: a walk under a rope of lights. A lantern marks each event
-// and its pictures hang beside it as prints that swing as the visitor moves along.
+// and its pictures hang beside it as prints, drifting by like the About page's board pictures.
 const esc = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;")
   .replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 const longDate = ["en-US", "zh-CN"].map((locale) => new Intl.DateTimeFormat(locale, { timeZone: "UTC", year: "numeric", month: "long", day: "numeric" }));
@@ -11,6 +11,8 @@ const longDate = ["en-US", "zh-CN"].map((locale) => new Intl.DateTimeFormat(loca
 const span = 640, ropeTop = 12, ropeSag = 44;
 const ropeAt = (x) => { const t = (x % span) / span; return ropeTop + 4 * ropeSag * t * (1 - t); };
 const printsPerEvent = 14;
+// Pixels a second, to the left.
+const pace = -26;
 
 // How the prints hang: the heights of one or two prints on a string, the string's length and the tilt.
 const strings = [
@@ -74,7 +76,8 @@ export const sceneHtml = `<div class="lantern-sky" aria-hidden="true">
   ${skyline}</div>`;
 
 // `events` is [{ item, pictures: [{ src, alt, caption }] }], newest or first chosen first.
-export function lanternsHtml(events, lang, title, empty) {
+export function lanternsHtml(events, lang, title) {
+  if (!events.length) return "";
   const zh = lang === "zh";
   const stops = events.map(({ item, pictures }, i) => {
     const name = eventText(item.title, zh), [, month, day] = item.day.split("-").map(Number);
@@ -89,155 +92,153 @@ export function lanternsHtml(events, lang, title, empty) {
     return `<section class="lantern-stop" aria-label="${esc(name)}"><div class="lantern-sign lantern-string" style="--drop:0;--tilt:0deg;--loose:.6;--beat:${6 + i % 3}s">${lantern(`${month}.${day}`, i)}
         <h3>${esc(name)}</h3><p>${longDate[+zh].format(Date.parse(item.day))}</p></div>${hang(prints)}</section>`;
   }).join("");
-  return `<section class="lantern-walk" aria-labelledby="lantern-title">
-    <div class="wrap lantern-head"><div><h2 id="lantern-title">${title}</h2>
-      ${events.length ? `<p>${zh ? "拖动或滑动，沿着灯火走一走。点击照片可放大。" : "Drag or swipe to stroll along. Click a picture to see it larger."}</p>` : ""}</div>
-      ${events.length ? `<div class="lantern-steps" hidden><button type="button" data-walk="-1" aria-label="${zh ? "向左" : "Back"}">←</button><button type="button" data-walk="1" aria-label="${zh ? "向右" : "Forward"}">→</button></div>` : ""}</div>
-    ${events.length > 1 ? `<div class="wrap lantern-chips" role="group" aria-label="${zh ? "选择活动" : "Choose an event"}">${events.map(({ item }, i) => `<button type="button" data-go="${i}"${i ? "" : ' aria-current="true"'}>${esc(eventText(item.title, zh))}</button>`).join("")}</div>` : ""}
-    ${events.length ? `<div class="lantern-line" tabindex="0" role="group" aria-labelledby="lantern-title"><div class="lantern-track">${stops}</div></div>` : `<p class="wrap lantern-empty">${empty}</p>`}
+  return `<section class="lantern-walk" aria-labelledby="lantern-title"><h2 class="only-read" id="lantern-title">${title}</h2>
+    <div class="lantern-line" tabindex="0" role="group" aria-label="${zh ? "活动照片，可用方向键移动" : "Event pictures. Use the arrow keys to move along."}"><div class="lantern-track">${stops}</div></div>
   </section>`;
 }
 
+// The pictures drift by without an end, at the pace of the About page's board pictures, and wait under the mouse.
 // `open` shows one event's pictures, starting with the one that was clicked.
 export function bindLanterns(root, open) {
   const walk = root.querySelector(".lantern-walk"), line = walk?.querySelector(".lantern-line");
   if (!line) return () => {};
-  const track = line.firstElementChild, steps = walk.querySelector(".lantern-steps");
-  const strings = [...track.querySelectorAll(".lantern-string")];
-  const stops = [...track.children], chips = [...walk.querySelectorAll("[data-go]")], still = matchMedia("(prefers-reduced-motion: reduce)");
+  const track = line.firstElementChild, stops = [...track.children], still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const listeners = new AbortController(), options = { signal: listeners.signal };
-  let last = line.scrollLeft, angle = 0, speed = 0, push = 0, glide = 0, frame = 0, drag, moved = false, current = 0, aim = null, held;
+  // `at` is how far the visitor has walked and `round` the length of one round past every event.
+  let strings = [], images = [], at = 0, round = 0, speed = still ? 0 : pace, angle = 0, turn = 0, tilt = 0;
+  let frame = 0, last = 0, hover = false, seen = false, held, checked = -1e4;
 
-  const behavior = () => still.matches ? "auto" : "smooth";
-  // Every string starts on the rope, wherever the pictures' widths put it.
+  // A print takes the shape of its whole picture, in the copies too.
+  function fit(image) {
+    if (!image.naturalHeight) return;
+    const ratio = (image.naturalWidth / image.naturalHeight).toFixed(3), number = images.indexOf(image) % originals;
+    for (let i = number; i < images.length; i += originals) images[i].style.setProperty("--ratio", ratio);
+  }
+  const originals = track.querySelectorAll("img").length;
+  function collect() {
+    strings = [...track.querySelectorAll(".lantern-string")];
+    images = [...track.querySelectorAll("img")];
+  }
+  // After the last event come copies of the first ones, enough to fill the screen until the walk starts over.
+  function repeat() {
+    if (still) return;
+    const first = stops[0].offsetLeft, before = track.children.length;
+    for (let i = before; ; i++) {
+      const next = track.children[stops.length], end = track.lastElementChild;
+      if (next && end.offsetLeft + end.offsetWidth - next.offsetLeft > line.clientWidth + 400 || i > 200) break;
+      const copy = stops[i % stops.length].cloneNode(true);
+      copy.setAttribute("aria-hidden", "true");
+      for (const print of copy.querySelectorAll("a")) print.tabIndex = -1;
+      track.append(copy);
+    }
+    round = track.children[stops.length].offsetLeft - first;
+    if (track.children.length === before) return;
+    collect();
+    for (const image of images.slice(before === stops.length ? originals : 0)) {
+      if (image.complete) fit(image); else image.addEventListener("load", () => fit(image), options);
+    }
+  }
+  // Every string starts on the rope, wherever the pictures' widths put it. A whole number of sags fits in one round.
   function tie() {
+    repeat();
+    const sag = round ? round / Math.max(1, Math.round(round / span)) : span;
+    track.style.setProperty("--span", sag.toFixed(2) + "px");
     const places = strings.map((string) => {
       let x = string.offsetWidth / 2;
       for (let node = string; node !== track; node = node.offsetParent) x += node.offsetLeft;
-      return [string, ropeAt(x), Math.min(1, 210 / string.offsetWidth)];
+      return [string, ropeAt(x * span / sag), Math.min(1, 210 / string.offsetWidth)];
     });
     for (const [string, y, heavy] of places) {
       string.style.setProperty("--rope", y.toFixed(1));
       string.style.setProperty("--heavy", heavy.toFixed(2));
     }
-    // Pictures that load late widen their prints. Stay with the lantern that was asked for, or with what is in view.
-    if (aim) goTo(aim);
-    else if (held && !drag) {
-      const shift = held.string.offsetLeft - held.left;
-      if (shift && line.scrollLeft > 0) { last += shift; line.scrollLeft += shift; }
-    }
-    look();
+    // Pictures that load late widen their prints. What is in view stays where it is.
+    if (held && at > 0 && !still) at += held.string.offsetLeft - held.left;
+    place();
+    hold();
   }
-  function goTo(sign) {
-    line.scrollTo({ left: sign.offsetLeft - Math.max(16, (line.clientWidth - 1180) / 2), behavior: behavior() });
-  }
-  function look() {
-    const string = strings.find((string) => string.offsetLeft + string.offsetWidth > line.scrollLeft);
+  function hold() {
+    const string = strings.find((string) => string.offsetLeft + string.offsetWidth > at);
     held = string && { string, left: string.offsetLeft };
-    const room = line.scrollWidth - line.clientWidth, at = line.scrollLeft;
-    steps.hidden = room < 8;
-    steps.children[0].disabled = at < 4;
-    steps.children[1].disabled = at > room - 4;
-    // The event nearest the left third of the screen; the last one at the end of the rope.
-    let next = at > room - 4 && room > 8 ? stops.length - 1 : stops.findLastIndex((stop) => stop.offsetLeft - at < line.clientWidth * .35);
-    next = Math.max(0, next);
-    if (next === current) return;
-    chips[current]?.removeAttribute("aria-current");
-    chips[next]?.setAttribute("aria-current", "true");
-    current = next;
-    const chip = chips[next], bar = chip?.parentElement;
-    if (bar && bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: chip.offsetLeft - bar.offsetLeft - 20, behavior: still.matches ? "auto" : "smooth" });
   }
-  // The prints lag behind the walk and settle like pendulums.
-  function swing() {
+  function place() {
+    if (still || !round) return;
+    const start = stops[0].offsetLeft;
+    if (at < 0) at += round;
+    if (at >= round + start) at -= round;
+    track.style.transform = `translate3d(${(-at).toFixed(2)}px, 0, 0)`;
+    if (Math.abs(at - checked) < 150) return;
+    checked = at;
+    hold();
+    // Pictures load a little before they come into view.
+    for (const image of images) if (image.loading === "lazy") {
+      const x = image.closest(".lantern-string").offsetLeft - at;
+      if (x > -1200 && x < line.clientWidth + 1200) image.loading = "eager";
+    }
+  }
+  function run(now) {
     frame = 0;
-    if (glide && !drag) {
-      line.scrollLeft -= glide;
-      glide = Math.abs(glide) < .4 ? 0 : glide * .94;
-    }
-    speed = (speed + push * .05 - angle * .022) * .94;
-    push = 0;
-    angle = Math.max(-9, Math.min(9, angle + speed));
-    if (Math.abs(angle) + Math.abs(speed) < .03 && !glide) angle = speed = 0;
-    track.style.setProperty("--swing", angle.toFixed(2) + "deg");
-    if (angle || speed || glide) wake();
+    // The first frame's time can lie before the start.
+    const time = Math.max(0, Math.min(60, now - last)) / 1000;
+    last = now;
+    const own = hover || track.querySelector("a:focus-visible") ? 0 : pace, was = speed;
+    speed += (own - speed) * Math.min(1, time * 2.4);
+    if (Math.abs(speed - own) < .3) speed = own;
+    at -= speed * time;
+    place();
+    // The prints lag behind when the pace changes and settle like pendulums.
+    turn = (turn + (was - speed) * .006 - angle * .022) * .94;
+    angle = Math.max(-9, Math.min(9, angle + turn));
+    if (Math.abs(angle) + Math.abs(turn) < .03) angle = turn = 0;
+    if (angle !== tilt) track.style.setProperty("--swing", (tilt = angle).toFixed(2) + "deg");
+    if (speed || angle || own) wake();
   }
-  function wake() { if (!frame && !still.matches) frame = requestAnimationFrame(swing); }
-  line.addEventListener("scroll", () => {
-    push += Math.max(-40, Math.min(40, line.scrollLeft - last));
-    last = line.scrollLeft;
-    look();
-    wake();
-  }, { ...options, passive: true });
-
-  // Touch screens scroll by themselves; a mouse drags the rope.
-  line.addEventListener("pointerdown", (event) => {
-    glide = 0;
-    moved = false;
-    if (event.pointerType !== "mouse" || event.button !== 0) return;
-    drag = { id: event.pointerId, x: event.clientX, from: line.scrollLeft, last: event.clientX, time: event.timeStamp, pace: 0 };
-  }, options);
-  line.addEventListener("pointermove", (event) => {
-    if (drag?.id !== event.pointerId) return;
-    if (!moved && Math.abs(event.clientX - drag.x) < 6) return;
-    if (!moved) {
-      moved = true;
-      line.setPointerCapture(event.pointerId);
-      line.classList.add("is-dragging");
-    }
-    drag.pace = (event.clientX - drag.last) / Math.max(1, event.timeStamp - drag.time) * 16;
-    drag.last = event.clientX;
-    drag.time = event.timeStamp;
-    line.scrollLeft = drag.from - (event.clientX - drag.x);
-  }, options);
-  const release = (event) => {
-    if (drag?.id !== event.pointerId) return;
-    if (moved && event.timeStamp - drag.time < 80 && !still.matches) glide = Math.max(-45, Math.min(45, drag.pace));
-    drag = undefined;
-    line.classList.remove("is-dragging");
-    wake();
-  };
-  for (const type of ["pointerup", "pointercancel"]) line.addEventListener(type, release, options);
-  line.addEventListener("pointerleave", (event) => { if (!moved) release(event); }, options);
+  function wake() {
+    if (frame || still || !seen || document.hidden) return;
+    if (performance.now() - last > 100) last = performance.now();
+    frame = requestAnimationFrame(run);
+  }
+  line.addEventListener("pointerenter", (event) => { if (event.pointerType === "mouse") hover = true; }, options);
+  line.addEventListener("pointerleave", () => { hover = false; wake(); }, options);
   line.addEventListener("dragstart", (event) => event.preventDefault(), options);
-  // Any other move takes over from the chosen event.
-  for (const type of ["pointerdown", "wheel", "keydown"]) walk.addEventListener(type, () => { aim = null; }, { ...options, passive: true, capture: true });
+  line.addEventListener("keydown", (event) => {
+    const by = { ArrowLeft: 1, ArrowRight: -1 }[event.key];
+    if (!by || still) return;
+    event.preventDefault();
+    speed = by * 900;
+    wake();
+  }, options);
+  // A print that is reached with the Tab key comes into view and the walk waits.
+  line.addEventListener("focusin", ({ target }) => {
+    if (still || !target.matches(".lantern-print:focus-visible")) return;
+    const string = target.closest(".lantern-string"), x = string.offsetLeft - at;
+    if (x < 20 || x + string.offsetWidth > line.clientWidth - 20) { at = Math.max(0, string.offsetLeft - line.clientWidth * .2); speed = 0; place(); }
+  }, options);
+  line.addEventListener("focusout", wake, options);
   walk.addEventListener("click", (event) => {
-    const button = event.target.closest("[data-walk], [data-go]"), print = event.target.closest(".lantern-print");
-    if (button) {
-      glide = 0;
-      aim = null;
-      if (button.dataset.walk) line.scrollBy({ left: button.dataset.walk * line.clientWidth * .75, behavior: behavior() });
-      else {
-        aim = stops[button.dataset.go].firstElementChild;
-        goTo(aim);
-      }
-      return;
-    }
-    if (!print) return;
-    if (moved && event.detail) return event.preventDefault();
-    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const print = event.target.closest(".lantern-print");
+    if (!print || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     open(Number(print.dataset.stop), Number(print.dataset.picture));
   }, options);
-  // A print takes the shape of its whole picture.
-  for (const image of track.querySelectorAll("img")) {
-    const fit = () => { if (image.naturalHeight) image.style.setProperty("--ratio", (image.naturalWidth / image.naturalHeight).toFixed(3)); };
-    if (image.complete) fit();
-    image.addEventListener("load", fit, options);
+  collect();
+  for (const image of images) {
+    if (image.complete) fit(image);
+    image.addEventListener("load", () => fit(image), options);
   }
   const size = new ResizeObserver(tie);
   size.observe(track);
   size.observe(line);
   // Lanterns only move while they are on the screen.
-  const seen = new IntersectionObserver(([entry]) => walk.classList.toggle("is-lit", entry.isIntersecting));
-  seen.observe(walk);
+  const sight = new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; walk.classList.toggle("is-lit", seen); wake(); });
+  sight.observe(walk);
+  document.addEventListener("visibilitychange", wake, options);
   tie();
   return () => {
     cancelAnimationFrame(frame);
     frame = -1;
     size.disconnect();
-    seen.disconnect();
+    sight.disconnect();
     listeners.abort();
   };
 }

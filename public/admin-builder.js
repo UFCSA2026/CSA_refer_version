@@ -577,7 +577,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
           : t("The photo behind the title, for both languages. Without one, the title has a plain light blue background.", "标题背后的照片，中英文页面共用。未选择时，标题背景为浅蓝色。")),
       slug === "about" ? "" : node("p", "search-help", t("Wide photos of at least 1600 px work best. The top and bottom are cropped.", "建议使用宽度至少 1600 像素的横向照片，上下边缘会被裁切。")),
       photoField(cover));
-      // The Events page has no title band: it opens with the calendar.
+      // The Events page has no title band: it opens with the event pictures.
       if (slug !== "events") settings.append(background);
       settings.append(node("small", "search-label", "Browser tab"), tab);
       const search = node("section", "builder-search");
@@ -1506,7 +1506,6 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       poolList,
       texts(
         bilingual(calendar, "galleryTitle", "Gallery heading (Home)", false, calendarDefaults.galleryTitle),
-        bilingual(calendar, "lanternTitle", "Pictures heading (Events page)", false, calendarDefaults.lanternTitle),
         bilingual(calendar, "galleryEmpty", "Empty gallery message", false, calendarDefaults.galleryEmpty),
       ),
     );

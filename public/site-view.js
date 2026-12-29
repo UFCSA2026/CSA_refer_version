@@ -217,7 +217,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   if (page) heading = `<div class="page-heading${banner && " has-photo"}" data-builder-page>${banner}<div class="wrap"><h1>${tr(page.title)}</h1></div></div>`;
   if (["sponsor", "about"].includes(page?.slug) && builtIn && !builtIn.hidden) heading = "";
   const events = page?.calendar ? calendarHtml(page.calendar, lang, images) : "";
-  // The Events page opens with its calendar. Its name stays for screen readers and search engines.
+  // The Events page opens with its pictures. Its name stays for screen readers and search engines.
   if (events) heading = `<h1 class="only-read">${tr(page.title)}</h1>${events}`;
   if (page?.slug === "resources") {
     const guide = cards("resourceBanner")[0];

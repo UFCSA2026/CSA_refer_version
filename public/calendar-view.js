@@ -157,7 +157,7 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false, aft
     }).join("") || `<p class="event-album-empty">${zh ? "此活动暂未发布照片。" : "No photos have been published for this event yet."}</p>`}</div><div class="event-album-caption"><h3>${album.title}</h3></div>
   </div>`).join("");
   // Home has the wheel; the Events page hangs its pictures under lanterns.
-  const gallery = !home ? () => lanternsHtml(lanternEvents(calendar, images, now), lang, tr(settings.lanternTitle), tr(settings.galleryEmpty))
+  const gallery = !home ? () => lanternsHtml(lanternEvents(calendar, images, now), lang, tr(settings.lanternTitle))
     : () => `<section class="event-gallery"><h2>${tr(settings.galleryTitle)}</h2>
     ${albums.length ? `<div class="event-gallery-layout">
       <div class="event-gallery-cover">${albums.map((album, i) =>
@@ -170,10 +170,10 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false, aft
   const phase = phaseAt(now);
   const idea = (dream) => photosFor([dream].filter(({ image }) => image), images).map(({ src, alt }) => `<img loading="lazy" decoding="async" src="${esc(src)}" alt="${esc(eventText(alt, zh))}">`)[0];
   return `<div class="event-calendar" ${marker}${settings.compact ? " data-compact" : ""}${home ? "" : ` data-phase="${phase}"`}>
-    ${home ? "" : sceneHtml}
+    ${home ? "" : sceneHtml + (settings.showGallery ? gallery() : "")}
     ${settings.showUpcoming ? events() : ""}
     ${afterUpcoming}
-    ${settings.showGallery ? gallery() : ""}
+    ${home && settings.showGallery ? gallery() : ""}
     ${showDreams ? dreamsHtml(settings.dreams, lang, tr(settings.dreamTitle), tr(settings.dreamIntro), idea) : ""}
   </div>`;
 }
