@@ -161,5 +161,6 @@ body:has(.hub-spot.is-3d) .ask-launcher .ask-name { display: block; box-shadow: 
 .ask-ufcsa :focus-visible { outline: 3px solid var(--ask-orange); outline-offset: 2px; }
 /* The mascot stays in the bottom right corner on every page and screen, smaller on small screens. */
 @media (max-width: 1050px) { .ask-ufcsa { --gator: 150px; } }
-@media (max-width: 720px) { .ask-ufcsa { --gator: 118px; } .ask-bubble { max-width: 180px; font-size: 14px; } }
+@media (max-width: 720px) { .ask-ufcsa { --gator: 140px; } .ask-bubble { max-width: 180px; font-size: 14px; } }
+@media (max-width: 350px) { .ask-ufcsa { --gator: 118px; } }
 @media (max-height: 540px) { .ask-ufcsa { --gator: 96px; } }
