@@ -276,6 +276,10 @@ assert.match(await markup("/en/contact"), /id="join".*Email us/s);
   assert(!events.includes("page-heading"));
   assert.equal(events.match(/<h1/g).length, 1);
   assert(events.includes("lantern-walk") && events.indexOf("lantern-walk") < events.indexOf("event-planner"));
+  // Signature Events stand once, below the calendar and above Dream Events.
+  assert.equal(events.match(/id="events"/g).length, 1);
+  assert(events.indexOf("event-planner") < events.indexOf('id="events"'));
+  if (events.includes("dream-events")) assert(events.indexOf('id="events"') < events.indexOf("dream-events"));
   site.layout.pages.find((item) => item.slug === "events").banner = { image: "javascript:1" };
   assert.match(describeProblem(site, problemAt(site)), /Events.*top background: picture/);
 }

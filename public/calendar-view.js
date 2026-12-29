@@ -2,7 +2,6 @@ import { calendarDefaults, eventPictures, galleryCropStyle, galleryEvents, galle
 import { bundledPhotos, mediaId } from "./layout.js";
 import { calendarExport, calendarRange, eventLink, eventMap, eventText } from "./event-actions.js";
 import { bindPlanner, plannerHtml } from "./event-planner.js";
-import { phaseAt } from "./day-phase.js";
 import { bindDreams, dreamsHtml } from "./dream-events.js";
 import { bindLanterns, lanternsHtml, sceneHtml } from "./event-lanterns.js";
 
@@ -99,6 +98,7 @@ function eventParts(calendar, item, lang, images) {
   };
 }
 
+// `afterUpcoming` goes below the upcoming events: Posts on Home and Signature Events on the Events page.
 export function calendarHtml(calendar, lang, images = {}, now, home = false, afterUpcoming = "") {
   if (!calendar || calendar.hidden) return "";
   const zh = lang === "zh";
@@ -167,9 +167,8 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false, aft
       <div class="event-gallery-panels">${panels}</div>
     </div>` : `<p>${tr(settings.galleryEmpty)}</p>`}
   </section>`;
-  const phase = phaseAt(now);
   const idea = (dream) => photosFor([dream].filter(({ image }) => image), images).map(({ src, alt }) => `<img loading="lazy" decoding="async" src="${esc(src)}" alt="${esc(eventText(alt, zh))}">`)[0];
-  return `<div class="event-calendar" ${marker}${settings.compact ? " data-compact" : ""}${home ? "" : ` data-phase="${phase}"`}>
+  return `<div class="event-calendar" ${marker}${settings.compact ? " data-compact" : ""}${home ? "" : " data-scene"}>
     ${home ? "" : sceneHtml + (settings.showGallery ? gallery() : "")}
     ${settings.showUpcoming ? events() : ""}
     ${afterUpcoming}
@@ -559,11 +558,11 @@ export function bindCalendar(root, calendar, lang, images) {
     if (key !== current) {
       stop?.();
       if (key !== undefined || container.querySelectorAll(".event-stage article, .planner-list li").length !== (calendar.showUpcoming === false ? 0 : upcoming.length)) {
-        // Keep Posts, which sit between the two lists on Home.
-        const middle = [...container.children].filter((child) => child.matches(".post-feed"));
+        // Keep what sits below the upcoming events: Posts on Home and Signature Events on the Events page.
+        const middle = [...container.children].filter((child) => child.matches(home ? ".post-feed" : "[data-builder-section='events']"));
         container.outerHTML = calendarHtml(calendar, lang, images, now, home);
         container = root.querySelector(".event-calendar");
-        const upcomingList = container.querySelector(".calendar-upcoming");
+        const upcomingList = (home ? [".calendar-upcoming"] : [".event-planner", ".lantern-walk", ".lantern-sky"]).map((name) => container.querySelector(name)).find(Boolean);
         if (upcomingList) upcomingList.after(...middle);
         else container.prepend(...middle);
       }
@@ -585,7 +584,6 @@ export function bindCalendar(root, calendar, lang, images) {
       const stopDreams = bindDreams(container, lang);
       bindPhotos(container, calendar, lang, images);
     }
-    if (!home) container.dataset.phase = phaseAt(now);
     timer = setTimeout(sync, 60000 - Date.now() % 60000 + 20);
   }
   sync();

@@ -1,6 +1,6 @@
 import { eventText } from "./event-actions.js";
 
-// The Events page's scene, from the day or night sky (day-phase.js) down to the city at the foot of the page,
+// The Events page's scene, from the sky down to the city at the foot of the page,
 // and its pictures: a walk under a rope of lights. A lantern marks each event
 // and its pictures hang beside it as prints, drifting by like the About page's board pictures.
 const esc = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;")
@@ -37,7 +37,6 @@ function hang(prints) {
 }
 
 const lantern = (day, i) => `<svg class="lantern-light" viewBox="0 0 120 168" aria-hidden="true">
-  <circle class="lantern-glow" cx="60" cy="68" r="58" fill="url(#lantern-glow)"/>
   <path d="M60 0V24M60 114V128" stroke="#f6c86a" stroke-width="2.5"/><rect x="42" y="22" width="36" height="9" rx="3" fill="#f6c86a"/>
   <ellipse cx="60" cy="68" rx="47" ry="39" fill="url(#lantern-${i % 2 ? "orange" : "red"})"/>
   <path d="M60 29V107M60 29C26 40 26 96 60 107M60 29C94 40 94 96 60 107" fill="none" stroke="#ffd98a" stroke-width="1.5" opacity=".6"/>
@@ -66,15 +65,13 @@ const skyline = `<svg class="lantern-town" viewBox="0 0 2000 300" preserveAspect
 
 // Fills the whole page behind its sections.
 export const sceneHtml = `<div class="lantern-sky" aria-hidden="true">
-  <svg class="lantern-stars" width="100%" height="100%"><defs>
-    <radialGradient id="lantern-glow"><stop stop-color="#ffb347" stop-opacity=".75"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient>
+  <svg width="0" height="0"><defs>
     <radialGradient id="lantern-red" cy=".6"><stop stop-color="#ff7a3d"/><stop offset="1" stop-color="#c22312"/></radialGradient>
-    <radialGradient id="lantern-orange" cy=".6"><stop stop-color="#ffb54a"/><stop offset="1" stop-color="#ea5414"/></radialGradient>
-    <pattern id="lantern-stars" width="1600" height="640" patternUnits="userSpaceOnUse"><g fill="#fff">${Array.from({ length: 120 }, (_, i) => `<circle cx="${(i * 397) % 1600}" cy="${(i * 173) % 637}" r="${.8 + i % 3 * .6}" opacity="${(.3 + i % 4 * .18).toFixed(2)}"/>`).join("")}</g></pattern></defs><rect width="100%" height="100%" fill="url(#lantern-stars)"/></svg>
-  <i class="lantern-moon"></i>${[[44, "60px", 1, 60], [74, "190px", .75, 80], [12, "300px", 1.2, 100], [82, "34%", 1, 90], [3, "47%", .9, 70], [66, "61%", 1.15, 110], [20, "74%", .8, 80], [78, "calc(100% - 520px)", 1, 95]]
+    <radialGradient id="lantern-orange" cy=".6"><stop stop-color="#ffb54a"/><stop offset="1" stop-color="#ea5414"/></radialGradient></defs></svg>
+  <i class="lantern-sun"></i>${[[44, "60px", 1, 60], [74, "190px", .75, 80], [12, "300px", 1.2, 100], [82, "34%", 1, 90], [3, "47%", .9, 70], [66, "61%", 1.15, 110], [20, "74%", .8, 80], [78, "calc(100% - 520px)", 1, 95]]
     .map(([x, y, size, time]) => `<i class="lantern-cloud" style="left:${x}%;top:${y};scale:${size};animation-duration:${time}s"></i>`).join("")}
   ${[[8, 0, 1, 0], [21, 11, .7, 0], [37, 5, .55, 0], [52, 17, .85, 0], [66, 8, .6, 0], [79, 21, 1, 0], [91, 13, .7, 0], [3, 7, .9, 32], [94, 19, .8, 45], [48, 2, .6, 58], [2, 15, .7, 66], [92, 4, .9, 76], [34, 22, .6, 82]]
-    .map(([x, delay, size, up]) => `<i class="lantern-wish" style="left:${x}%;bottom:calc(${up}% + 70px);--size:${size};animation-delay:-${delay}s"></i>`).join("")}
+    .map(([x, delay, size, up]) => `<i class="lantern-kite" style="left:${x}%;bottom:calc(${up}% + 70px);--size:${size};animation-delay:-${delay}s"></i>`).join("")}
   ${skyline}</div>`;
 
 // `events` is [{ item, pictures: [{ src, alt, caption }] }], newest or first chosen first.

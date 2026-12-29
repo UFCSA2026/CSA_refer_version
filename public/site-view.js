@@ -216,7 +216,9 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   const banner = page?.banner ? photo(page.banner, true) : "";
   if (page) heading = `<div class="page-heading${banner && " has-photo"}" data-builder-page>${banner}<div class="wrap"><h1>${tr(page.title)}</h1></div></div>`;
   if (["sponsor", "about"].includes(page?.slug) && builtIn && !builtIn.hidden) heading = "";
-  const events = page?.calendar ? calendarHtml(page.calendar, lang, images) : "";
+  // On the Events page, Signature Events stand below the calendar, above Dream Events.
+  const inCalendar = page?.calendar && builtIn && !builtIn.hidden ? builtinBlock(builtIn) : "";
+  const events = page?.calendar ? calendarHtml(page.calendar, lang, images, undefined, false, inCalendar) : "";
   // The Events page opens with its pictures. Its name stays for screen readers and search engines.
   if (events) heading = `<h1 class="only-read">${tr(page.title)}</h1>${events}`;
   if (page?.slug === "resources") {
@@ -246,7 +248,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   // Older saved layouts use the directory slot on Home and Resources.
   // Keep the two sections' visibility and data independent.
   const main = heading + blocks.filter(block => {
-    if (!block) return false;
+    if (!block || events && inCalendar && block === builtIn) return false;
     if (!page && block.id === "directory") return !sponsors.hidden;
     return !block.hidden || (!page && block.id === "events");
   }).map((block) => block.type === "builtin" ? builtinBlock(block) : contentBlock(block)).join("");
