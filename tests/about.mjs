@@ -18,8 +18,8 @@ for (const list of ["board", "departments", "clubs", "major", "other"]) assert(r
 
 for (const [lang, index, unnamed] of [["en", 0, "To be announced"], ["zh", 1, "即将公布"]]) {
   const html = render(lang);
-  assert.equal(html.match(/<h1>/g).length, 1);
-  assert(html.includes(`<h1>${pages.about.title[index]}</h1>`));
+  assert.equal(html.match(/<h1/g).length, 1);
+  assert(html.includes(`<h1 class="only-read">${pages.about.title[index]}</h1>`));
   assert(html.includes(`<h2>${about.title[index]}</h2>`));
   assert.equal((html.match(/class="board-cord"/g) || []).length, 9);
   assert.match(html, /class="board-cord"[^>]*><a href="\/campus.jpg"/, "pictures hang there before the Board folder has any");

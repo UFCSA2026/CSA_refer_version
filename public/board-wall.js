@@ -41,7 +41,7 @@ const land = `<symbol id="board-land" viewBox="0 0 ${landSpan} 300">
   ${stand(430, `<path d="M-15 4V-84H15V4Z" fill="#c9714a"/><path d="M-19-84h38v-7h-38ZM-15-91l3-15 3 15ZM9-91l3-15 3 15ZM-8-91 0-122 8-91Z" fill="#a9532f"/><path d="M-7-74h5v28h-5ZM2-74h5v28H2ZM-7-34h5v16h-5ZM2-34h5v16H2Z" fill="#fbe6b8"/>`)}${stand(478, palmTree)}${stand(388, palmTree)}
   ${stand(1130, `<path d="M-30 4V-32h5V4ZM-10 4V-32h5V4ZM6 4V-32h5V4ZM25 4V-32h5V4Z" fill="#b3211a"/><path d="M-46-30q14-3 18-12h56q4 9 18 12v5h-92Z" fill="#1d5a8c"/><path d="M-30-46q10-3 13-11h34q3 8 13 11v4h-60Z" fill="#1d5a8c"/><path d="M-3-57 0-68 3-57Z" fill="#e0a83a"/><path d="M-46-25h92v3h-92Z" fill="#e0a83a"/>`)}${stand(1196, palmTree)}
   <path d="M0 266Q150 260 300 266T600 266 900 266 1200 266 1500 266 1800 266V300H0Z" fill="#cfe6e6"/><path d="M60 278h120M260 288h90M560 280h140M930 288h110M1290 280h130M1580 288h120" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".9"/>
-  ${[720, 1480].map((x, i) => `<g transform="translate(${x} 280)${i ? " scale(-1 1)" : ""}"><path d="M-46-10Q0 4 46-10 36 8 0 9T-46-10Z" fill="#8a4a2a"/><path d="M-26-7V-30q0-4 5-4h20q12 0 12 9H30q5 1 4 6l-1 3H12v9Z" fill="#4f9a4c"/><circle cx="-1" cy="-35" r="5" fill="#4f9a4c"/><circle cx="0" cy="-36" r="1.9" fill="#173a20"/><path d="M-26-18h36v11h-36Z" fill="#f2762e"/><path d="M-36 6-50-34" stroke="#6b4433" stroke-width="2.5"/></g>`).join("")}</symbol>`;
+  ${[720, 1480].map((x, i) => `<g transform="translate(${x} 274)${i ? " scale(-1 1)" : ""}"><path d="M-46-10Q0 4 46-10 36 8 0 9T-46-10Z" fill="#8a4a2a"/><path d="M-26-7V-30q0-4 5-4h20q12 0 12 9H30q5 1 4 6l-1 3H12v9Z" fill="#4f9a4c"/><circle cx="-1" cy="-35" r="5" fill="#4f9a4c"/><circle cx="0" cy="-36" r="1.9" fill="#173a20"/><path d="M-26-18h36v11h-36Z" fill="#f2762e"/><path d="M-36 6-50-34" stroke="#6b4433" stroke-width="2.5"/></g>`).join("")}</symbol>`;
 const crane = `<svg viewBox="0 0 90 60"><path d="M4 30Q22 22 40 32L88 20Q66 40 46 40 32 42 26 36 14 32 4 30Z" fill="#fff"/><path class="crane-wing" d="M36 33Q40 8 66 2 60 22 50 36Z" fill="#fff" stroke="#c8d6dc"/><path d="M66 2q-5 2-9 5 2 6-1 12 7-8 10-17ZM88 20l-16 4 2 6Z" fill="#21395f"/><path d="M4 30Q10 25 16 27l2 4Z" fill="#21395f"/><circle cx="12" cy="28" r="2.6" fill="#d3301c"/></svg>`;
 const painting = `<div class="board-painting" aria-hidden="true"><svg width="0" height="0"><defs>
     <linearGradient id="board-far" x2="0" y2="1"><stop stop-color="#a9cfd8"/><stop offset=".8" stop-color="#f7ecd9"/></linearGradient>
@@ -77,7 +77,7 @@ export function boardWallHtml(photos, lang, title) {
     <div class="board-branch" aria-hidden="true">${`<svg viewBox="0 0 ${branchSpan} 90"><use href="#board-branch"/></svg>`.repeat(8)}</div>
     <div class="wall-view" tabindex="0" role="group" aria-label="${zh ? "理事会照片，可拖动或用方向键移动" : "Board pictures. Drag them or use the arrow keys to move along."}">
       <div class="wall-row">${Array.from({ length: firstCords }, (_, i) => cordHtml(photos, i, zh)).join("")}</div></div>
-    <h1>${title}</h1></section>`;
+    <h1 class="only-read">${title}</h1></section>`;
 }
 
 // `open` shows the pictures large, starting with the given one.

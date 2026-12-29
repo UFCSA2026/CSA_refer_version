@@ -2833,12 +2833,13 @@ dialog.partner-form-dialog > button.partner-close {
 
 /* Board pictures on a blossoming branch in front of painted mountains (board-wall.js). */
 .board-wall { --print: clamp(148px, 15vw, 226px); --branch: clamp(560px, 62vw, 840px); position: relative; isolation: isolate; overflow: clip; height: calc(var(--print) * 1.36 + var(--branch) * .105); background: linear-gradient(#fff6e6, #fdeadb 55%, #f7ecd9); }
-.board-wall::after { content: ""; position: absolute; inset: auto 0 0; height: 5px; background: linear-gradient(90deg, #d3301c 0 34%, #e0a83a 0 66%, #0b55a5 0); }
+/* The painting fades into the page below it. */
+.board-painting::after { content: ""; position: absolute; inset: auto 0 0; height: calc(var(--print) * .42); background: linear-gradient(#fffefb00, #fffefb66 45%, #fffefbd9 66%, #fffefb 80%); }
 .board-painting { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
 .board-painting > svg { position: absolute; }
 .board-sun { position: absolute; right: 16%; top: 12%; width: calc(var(--print) * .62); aspect-ratio: 1; border-radius: 50%; background: linear-gradient(#f58a6a, #fbc39a 80%, #fbd9b8); opacity: .8; }
 .board-land, .board-branch { position: absolute; left: 0; display: flex; width: max-content; will-change: transform; }
-.board-land { bottom: 0; }
+.board-land { bottom: calc(var(--print) * .08); }
 .board-land svg { display: block; flex: none; width: calc(var(--print) * 7.2); height: calc(var(--print) * 1.2); margin-right: -.5px; }
 .board-branch { top: 0; pointer-events: none; }
 .board-branch svg { display: block; flex: none; width: var(--branch); height: calc(var(--branch) * 90 / 840); overflow: visible; }
@@ -2867,7 +2868,6 @@ dialog.partner-form-dialog > button.partner-close {
 .board-cord a:nth-child(2) svg { right: auto; left: -11px; }
 .board-cord .is-loading img { opacity: 0; }
 @media (hover: hover) { .wall-view:not(.is-dragging) .board-cord a:hover { z-index: 1; rotate: 0deg; scale: 1.07; } }
-.about .board-wall h1 { position: absolute; z-index: 2; left: 50%; bottom: 16px; translate: -50% 0; max-width: 86%; margin: 0; padding: .28em 1.1em .34em; border: 3px solid #e0a83a; border-radius: 8px; background: #b3211a; color: #fff3d3; font: bold clamp(18px, 1.9vw, 27px)/1.2 "Huiwen ZhengKai", Georgia, "Songti SC", serif; text-align: center; box-shadow: 0 8px 20px -6px #4a2a1a90; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .board-wall * { animation: none !important; transition: none !important; } .board-crane { left: 58%; } .board-crane + .board-crane { left: 68%; } .board-crane + .board-crane + .board-crane, .board-petal { display: none; } }
 
 .about-story { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 20px clamp(32px, 6vw, 90px); align-items: center; }
