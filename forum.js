@@ -1,3 +1,4 @@
+import { Buffer } from "node:buffer";
 import { forumSections } from "./public/forum-sections.js";
 import { forumFiles, forumFilesDaily, forumImageLimit, forumImages, forumVideos, videoFits, videoInfo } from "./public/forum-fields.js";
 import { checkSession, forumAlias, forumMember, initializeBylines, reply, sessionCredentials } from "./editor-auth.js";
@@ -90,6 +91,16 @@ export async function forumFile(request, env, id) {
   return object ? new Response(object.body, { status, headers }) : reply(null, 404);
 }
 
+// The profile photo of a member who chose to show it on the forum.
+export async function forumPhoto(request, storage, id) {
+  if (request.method !== "GET" && request.method !== "HEAD") return reply(null, 405);
+  const image = fileId(id) && await storage.get("forum-photo:" + id);
+  if (!image) return reply(null, 404);
+  return new Response(request.method === "HEAD" ? null : Buffer.from(image.slice(image.indexOf(",") + 1), "base64"), { headers: {
+    "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex",
+  } });
+}
+
 async function upload(request, env, member) {
   const { DB: db, PRIVATE_STORAGE: bucket } = env;
   const params = new URL(request.url).searchParams;
@@ -143,7 +154,7 @@ async function present(rows, { db, storage, me, zh }) {
   const liked = new Map(hearts.results.map((row) => [row.post, row]));
   return rows.map(({ id, parent, branch, section, created, title, body, replies = 0, author, answered }) => ({
     id, parent, branch, section, created, title, body, replies,
-    author: names.get(author)?.author || forumAlias(author), classLabel: names.get(author)?.classLabel || "", mine: me === author,
+    author: names.get(author)?.author || forumAlias(author), classLabel: names.get(author)?.classLabel || "", photo: names.get(author)?.photo, mine: me === author,
     ...(answered && { answers: names.get(answered)?.author || forumAlias(answered) }),
     hearts: liked.get(id)?.total || 0, hearted: Boolean(liked.get(id)?.mine),
     files: files.results.filter((file) => file.post === id).map(({ post, ...file }) => file),

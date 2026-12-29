@@ -1,4 +1,4 @@
-import { api, auth } from "./members.js";
+import { api, auth, forumFace } from "./members.js";
 import { forumFiles, forumImageLimit, forumImages, forumVideoLimit, forumVideos, videoFits, videoInfo } from "./forum-fields.js";
 import { forumByline } from "./member-fields.js";
 import { forumSections } from "./forum-sections.js";
@@ -261,6 +261,16 @@ export function mountForum(root, lang, me, login) {
       ${item.mine ? `<button type="button" class="forum-delete">${t("Delete", "删除")}</button>` : ""}</div>`;
     node.querySelector("b").textContent = item.author + (item.mine ? t(" (you)", "（我）") : "");
     node.querySelector(".class-tag").textContent = item.classLabel || "";
+    const face = forumFace(item.author, item.photo && "/api/forum-avatar/" + item.photo);
+    if (item.mine) {
+      const change = document.createElement("a");
+      change.href = "/account#forum-settings";
+      change.className = "forum-face-link";
+      change.title = t("Change your picture", "更换头像");
+      change.setAttribute("aria-label", change.title);
+      change.append(face);
+      node.querySelector(".forum-author").prepend(change);
+    } else node.querySelector(".forum-author").prepend(face);
     const time = node.querySelector("time");
     time.textContent = date.format(item.created);
     time.dateTime = new Date(item.created).toISOString();
@@ -445,6 +455,7 @@ export function mountForum(root, lang, me, login) {
     if (to) form.querySelector(".forum-answers").textContent = t("Replying to ", "回复 ") + to.author;
     form.querySelector(".forum-author b").textContent = line.author;
     form.querySelector(".class-tag").textContent = line.classLabel;
+    form.querySelector(".forum-author b").before(forumFace(line.author, me.forumSettings?.photo && me.avatar));
     form.querySelector("input,textarea").focus();
     const close = () => {
       for (const item of picked) URL.revokeObjectURL(item.shown);

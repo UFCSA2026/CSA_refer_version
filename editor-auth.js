@@ -146,7 +146,18 @@ async function saveByline(tx, record) {
   const settings = record.forumSettings;
   const shown = settings?.mode === "real" || nameAllowed(settings?.webName) ? settings : { mode: "web", webName: "" };
   const lines = forumByline(record.profile, shown, forumAlias(record.forumId));
-  await tx.put("byline:" + record.forumId, lines);
+  await tx.put("byline:" + record.forumId, record.forumPhoto ? lines.map((line) => ({ ...line, photo: record.forumPhoto })) : lines);
+}
+
+// The forum gets its own copy of a profile photo, at a random address, and only while its owner shows it.
+// Call this before saving the record. A muted member's photo is hidden too.
+async function saveForumPhoto(tx, user, record) {
+  if (record.forumPhoto) await tx.delete("forum-photo:" + record.forumPhoto);
+  delete record.forumPhoto;
+  const image = record.forumSettings?.photo && !record.muted && await tx.get("avatar:" + user);
+  if (!image) return;
+  record.forumPhoto = crypto.randomUUID().replaceAll("-", "");
+  await tx.put("forum-photo:" + record.forumPhoto, image);
 }
 
 export async function initializeBylines(storage) {
@@ -662,6 +673,7 @@ export async function accountRequest(request, db, credentials, path) {
       const { forumSettings, forumId } = account.record;
       me.forumSettings = {
         mode: forumSettings?.mode || "web",
+        photo: Boolean(forumSettings?.photo),
         webName: nameAllowed(forumSettings?.webName) ? forumSettings?.webName || "" : "",
         alias: forumId ? forumAlias(forumId) : "",
       };
@@ -784,7 +796,10 @@ export async function accountRequest(request, db, credentials, path) {
         if (!account || isAdmin(account) || typeof body.muted !== "boolean") return fail("denied", 403);
         await logActivity(tx, user, body.muted ? "Muted" : "Unmuted", target);
         await queueSync(tx, "profile", target);
-        await tx.put(account.key, { ...account.record, muted: body.muted });
+        const record = { ...account.record, muted: body.muted };
+        await saveForumPhoto(tx, target, record);
+        await saveByline(tx, record);
+        await tx.put(account.key, record);
         return reply(true);
       }
       if (body.action === "change-password") {
@@ -818,6 +833,7 @@ export async function accountRequest(request, db, credentials, path) {
           if (seatChanged(account.record, null) && !live.publish) return fail("publish", 403);
           await syncSeat(tx, user, target, account.record, null);
           if (account.record.forumId) await tx.delete("byline:" + account.record.forumId);
+          if (account.record.forumPhoto) await tx.delete("forum-photo:" + account.record.forumPhoto);
           await tx.delete([account.key, "draft:" + target, "avatar:" + target, "banner:" + target]);
         } else if (body.action === "enroll") {
           if (admin) return fail("duplicate", 409);
@@ -874,8 +890,10 @@ export async function accountRequest(request, db, credentials, path) {
       if (!account) return fail("denied", 403);
       if (body.action === "forum-settings") {
         if (credentials.portal !== "student") return fail("denied", 403);
-        const { mode, webName } = body;
-        if (!["real", "web"].includes(mode) || typeof webName !== "string" || webName.length > 40 ||
+        const { mode, webName } = body, earlier = account.record.forumSettings;
+        // Changing to a web name hides the photo unless the member asks to keep it.
+        const { photo = Boolean(earlier?.photo) && !(earlier.mode === "real" && mode === "web") } = body;
+        if (!["real", "web"].includes(mode) || typeof photo !== "boolean" || typeof webName !== "string" || webName.length > 40 ||
             (webName.trim() && !publicName(webName))) return fail("forumName");
         const allowed = nameAllowed(webName);
         if (mode === "web" && !allowed) return fail("webName");
@@ -885,7 +903,8 @@ export async function accountRequest(request, db, credentials, path) {
         // A muted member can always turn off their real name.
         if (muted && (mode !== "web" || webName.trim())) return fail("muted", 403);
         const record = { ...account.record, forumId: account.record.forumId || crypto.randomUUID(),
-          forumSettings: { mode, webName: allowed ? webName.trim() : "" } };
+          forumSettings: { mode, webName: allowed ? webName.trim() : "", photo: photo && !muted } };
+        await saveForumPhoto(tx, user, record);
         await saveByline(tx, record);
         await tx.put(account.key, record);
         await queueSync(tx, "profile", user);
@@ -914,6 +933,7 @@ export async function accountRequest(request, db, credentials, path) {
       }
       await queueSync(tx, "profile", user);
       const record = { ...account.record, profile };
+      if ("avatar" in body) await saveForumPhoto(tx, user, record);
       await saveByline(tx, record);
       await tx.put(account.key, record);
     }
