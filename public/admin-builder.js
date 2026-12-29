@@ -11,7 +11,8 @@ import { resourceGroup, resourceGroups } from "./resource-groups.js";
 import { cardDefaults, cardLists, cardsOf, linkActions, siteOnlyActions, siteTexts, textOf, validLink } from "./site-content.js";
 import { cardIcon } from "./student-resources.js";
 import { stalls } from "./hub-places.js";
-import { calendarDefaults, eventPictures, eventRef, eventTerm, fillCrop, galleryCropStyle, pictureCrop, wholeCrop, galleryEvents, galleryLimit, eventTime, groupEvents, namedEvent, validDay, validTime, validInterval, schedule } from "./event-calendar.js";
+import { eventStyles, styleFor, styleIcon } from "./event-styles.js";
+import { calendarDefaults, dreamLimit, eventPictures, eventRef, eventTerm, fillCrop, galleryCropStyle, pictureCrop, wholeCrop, galleryEvents, galleryLimit, eventTime, groupEvents, namedEvent, validDay, validTime, validInterval, schedule } from "./event-calendar.js";
 
 const node = (tag, className = "", content) => {
   const element = document.createElement(tag);
@@ -31,7 +32,7 @@ function move(items, from, to) {
   items.splice(to, 0, items.splice(from, 1)[0]);
 }
 
-const itemNames = { sponsor: "partner", events: "event", calendar: "event", gallery: "photo", resources: "resource", directory: "entry" };
+const itemNames = { sponsor: "partner", events: "event", calendar: "event", dream: "dream event", gallery: "photo", resources: "resource", directory: "entry" };
 const icons = { story: "¶", events: "◇", gallery: "▧", resources: "↗", builtin: "▤" };
 
 export async function mountBuilder(root, { site, token, lang, signOut, access, eventsOnly = false, partnersOnly = false }) {
@@ -1410,6 +1411,38 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     return field;
   }
 
+  // The look of an event: every design as it appears, or one picked from the title.
+  function stylePicker(entry) {
+    const t = (en, zh) => lang === "zh" ? zh : en;
+    const group = node("fieldset", "builder-event-styles");
+    const grid = node("div");
+    const draw = () => {
+      grid.replaceChildren();
+      for (const key of ["", ...Object.keys(eventStyles)]) {
+        const look = key || styleFor(entry.title);
+        const choice = button("", () => {
+          if (key) entry.style = key;
+          else delete entry.style;
+          draw();
+          grid.children[key ? Object.keys(eventStyles).indexOf(key) + 1 : 0].focus();
+          changed();
+        });
+        const sample = node("span", "ev");
+        sample.innerHTML = styleIcon(look);
+        const { frame, paper, ink, edge, accent } = eventStyles[look];
+        sample.dataset.frame = frame;
+        for (const [name, value] of Object.entries({ paper, ink, edge, accent })) sample.style.setProperty("--" + name, value);
+        choice.append(sample, node("small", "", key ? t(...eventStyles[key].name) : t("Automatic", "自动")));
+        choice.setAttribute("aria-pressed", String((entry.style || "") === key));
+        grid.append(choice);
+      }
+    };
+    draw();
+    group.append(node("legend", "", t("Event design", "活动样式")),
+      node("p", "search-help", t("The icon, colours and frame on the calendar. Automatic chooses from the title.", "日历上的图标、颜色和边框。“自动”会根据标题选择。")), grid);
+    return group;
+  }
+
   function calendarEditor(container) {
     const calendar = eventCalendar();
     if (eventsOnly) {
@@ -1475,6 +1508,18 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       ),
     );
     if (!pageId) siteFields(galleryFields, "posts");
+
+    const [dreamBox, dreamFields] = section("Dream Events (Events page)");
+    calendar.dreams ??= structuredClone(calendarDefaults.dreams);
+    dreamFields.append(
+      option("showDreams", "Show Dream Events"),
+      node("p", "search-help", "Signed-in members vote each idea up or down, and the most wanted shows first. Votes stay with an idea when you edit it."),
+      texts(
+        bilingual(calendar, "dreamTitle", "Dream Events heading", false, calendarDefaults.dreamTitle),
+        bilingual(calendar, "dreamIntro", "Dream Events introduction", true, calendarDefaults.dreamIntro),
+      ),
+      collection(calendar.dreams, "dream", dreamLimit),
+    );
 
     const eventLabel = (item) => {
       const info = schedule(item);
@@ -1691,6 +1736,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       }),
       upcomingBox,
       galleryBox,
+      dreamBox,
       display,
       node("p", "search-help", "Publish once to update Home and Events. Posters appear on event cards. Edit dates, posters and photos under Dated events."),
       collection(calendar.items, "calendar", 60),
@@ -1711,7 +1757,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       list.querySelector("details[open] input")?.focus();
       changed();
     }, "builder-add");
-    if (!grouped) group.append(node("h3", "", label || { events: "Event cards", calendar: "Dated events", gallery: "Photos", resources: "Resource links", directory: "Directory entries" }[type]));
+    if (!grouped) group.append(node("h3", "", label || { events: "Event cards", calendar: "Dated events", dream: "Ideas to vote on", gallery: "Photos", resources: "Resource links", directory: "Directory entries" }[type]));
     if (!grouped && (type === "calendar" || type === "events"))
       group.append(node("p", "search-help", "Rename New event / 新活动 to show it on the website."));
     if (grouped) {
@@ -1801,6 +1847,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
                 entry.poster = poster || newItem("gallery");
                 entry.photos = photos;
               }
+              details.append(stylePicker(entry));
               const poster = node("fieldset", "builder-event-poster");
               const { crop, show } = wheelCrop(entry);
               const posterField = photoField(entry.poster, grouped, source => {
@@ -1840,7 +1887,9 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
               contents.append(label);
             }
             if (type === "events") contents.append(bilingual(entry, "date", "When & where"));
+            if (type === "dream") contents.append(stylePicker(entry), node("p", "search-help", "A picture is optional. It replaces the drawing on the card."));
             if (type !== "resources" && type !== "calendar") contents.append(photoField(entry));
+            if (type === "dream") return contents;
             const registration = grouped ? node("details", "builder-item builder-event-optional") : contents;
             const links = grouped ? node("div", "builder-event-registration") : registration;
             links.append(["directory", "resources"].includes(type) ? linkField(entry) : urlField(entry));

@@ -1,5 +1,6 @@
 import { bundledPhotos, homeSections, mediaId, partnerLimit, partnerTypes, sectionTemplates } from "./layout.js";
-import { galleryLimit, validCoverCrop, validDay, validTime, validInterval } from "./event-calendar.js";
+import { validEventStyle } from "./event-styles.js";
+import { dreamLimit, galleryLimit, validCoverCrop, validDay, validTime, validInterval } from "./event-calendar.js";
 import { aboutLimits, boardPositions } from "./organization-page.js";
 import { resourceGroups } from "./resource-groups.js";
 import { cardDefaults, cardLists, siteTexts, validLink } from "./site-content.js";
@@ -116,12 +117,15 @@ const uuid = value => typeof value === "string" && /^[a-f0-9]{8}(?:-[a-f0-9]{4})
 const calendarEvent = (value) => fields(value, {
   day: validDay, title: pair, details: optionalPair, body: optionalPair, link: optionalLink,
   photos: (photos) => arrayOf(photos, 40, galleryPhoto),
-}, { coverCrop: validCoverCrop, poster: value => fields(value, { image: source => image(source, true), alt: optionalPair, caption: optionalPair }), wheelPhoto: value => fields(value, { image: source => image(source, true), alt: optionalPair, caption: optionalPair }), eventKey: uuid, mediaFolder: uuid, folderOnly: bool, hidden: bool, linkLabel: optionalPair, deadline: optionalPair, start: validTime, end: value => value === "" || validTime(value) });
+}, { style: validEventStyle, coverCrop: validCoverCrop, poster: value => fields(value, { image: source => image(source, true), alt: optionalPair, caption: optionalPair }), wheelPhoto: value => fields(value, { image: source => image(source, true), alt: optionalPair, caption: optionalPair }), eventKey: uuid, mediaFolder: uuid, folderOnly: bool, hidden: bool, linkLabel: optionalPair, deadline: optionalPair, start: validTime, end: value => value === "" || validTime(value) });
+const dreamKey = (value) => typeof value === "string" && /^[a-z0-9-]{3,40}$/.test(value);
 const calendar = (value) => fields(value, {
   hidden: bool, items: (items) => arrayOf(items, 60, calendarEvent),
 }, {
-  calendarTitle: pair, upcomingTitle: pair, galleryTitle: pair, lanternTitle: pair, upcomingEmpty: pair, galleryEmpty: pair,
-  showUpcoming: bool, showGallery: bool, autoplay: bool, compact: bool, seconds: validInterval,
+  calendarTitle: pair, upcomingTitle: pair, galleryTitle: pair, lanternTitle: pair, dreamTitle: pair, dreamIntro: optionalPair, upcomingEmpty: pair, galleryEmpty: pair,
+  showUpcoming: bool, showGallery: bool, showDreams: bool, autoplay: bool, compact: bool, seconds: validInterval,
+  dreams: (items) => arrayOf(items, dreamLimit, (value) => fields(value, { key: dreamKey, title: pair, body: optionalPair }, { ...photo, style: validEventStyle })) &&
+    (new Set(items.map(({ key }) => key)).size === items.length || note({ reason: "duplicate" })),
   gallery: (list) => Array.isArray(list) && list.length <= galleryLimit && list.every(uuid) && new Set(list).size === list.length,
 });
 

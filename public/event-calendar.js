@@ -4,8 +4,21 @@ export const calendarDefaults = {
   galleryTitle: ["Gallery", "活动相册"],
   lanternTitle: ["Under the Lanterns", "灯下时光"],
   upcomingEmpty: ["Check back soon for new events.", "暂无近期活动，敬请期待。"],
+  dreamTitle: ["Dream Events", "梦想活动"],
+  dreamIntro: ["What should UFCSA host next? Vote the ideas up or down.", "学联下一场办什么？给你想要的活动投票吧。"],
+  // Ideas to vote on until the board saves its own list.
+  dreams: [
+    { key: "springs-float", title: ["Springs float day", "泉水漂流日"], body: ["Tubes, snacks and a slow ride down the river.", "带上泳圈和零食，一起去泉水里漂流。"], style: "outdoor" },
+    { key: "hotpot-night", title: ["All-you-can-eat hotpot night", "火锅畅吃夜"], body: ["Spicy, mushroom or tomato broth, one long table.", "麻辣、菌菇、番茄锅底，一张长桌坐到底。"], style: "hotpot" },
+    { key: "campus-ktv", title: ["Campus KTV showdown", "校园 K 歌大赛"], body: ["Bring your go-to song. The crowd picks the winner.", "带上你的必点曲目，由全场观众选出冠军。"], style: "music" },
+    { key: "night-market", title: ["Gator night market", "鳄鱼夜市"], body: ["Skewers, boba, ring toss and student stalls.", "烤串、奶茶、套圈，还有同学们自己的摊位。"], style: "market" },
+    { key: "murder-mystery", title: ["Murder mystery night", "剧本杀之夜"], body: ["Dress up, take a role and find out who did it.", "换装入戏，找出真凶。"], style: "boardgame" },
+    { key: "lawn-movie", title: ["Movie on the lawn", "草坪电影夜"], body: ["Blankets, popcorn and a Chinese classic.", "毯子、爆米花，再放一部华语经典。"], style: "movie" },
+    { key: "hanfu-day", title: ["Hanfu photo day", "汉服拍照日"], body: ["Borrow an outfit and take portraits around campus.", "现场借汉服，在校园里拍一组写真。"], style: "culture" },
+    { key: "hoops-cup", title: ["UFCSA basketball cup", "学联篮球赛"], body: ["Three-on-three, any level, one very small trophy.", "三对三，水平不限，奖杯很小。"], style: "sports" },
+  ],
   galleryEmpty: ["Event photos will appear here.", "暂无活动照片。"],
-  showUpcoming: true, showGallery: true, autoplay: true, compact: true, seconds: 5,
+  showUpcoming: true, showGallery: true, showDreams: true, autoplay: true, compact: true, seconds: 5,
 };
 
 export const validInterval = value => Number.isInteger(value) && value >= 2 && value <= 60;
@@ -114,6 +127,7 @@ export function ufLocalMinute(instant) {
 
 // The gallery holds up to this many events; the wheel always has this many segments.
 export const galleryLimit = 10;
+export const dreamLimit = 24;
 // A stable id for an event, used by the gallery list.
 export const eventRef = (item) => item.eventKey || item.mediaFolder || "";
 

@@ -2,6 +2,8 @@ import { calendarDefaults, eventPictures, galleryCropStyle, galleryEvents, galle
 import { bundledPhotos, mediaId } from "./layout.js";
 import { calendarExport, calendarRange, eventLink, eventMap, eventText } from "./event-actions.js";
 import { bindPlanner, plannerHtml } from "./event-planner.js";
+import { phaseAt, phasePicker, showPhase } from "./day-phase.js";
+import { bindDreams, dreamsHtml } from "./dream-events.js";
 import { bindLanterns, lanternsHtml } from "./event-lanterns.js";
 
 const esc = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;")
@@ -103,8 +105,9 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false, aft
   const tr = pair => esc(pair[+zh]);
   const { upcoming, past } = groupEvents(calendar.items, now);
   const settings = { ...calendarDefaults, ...calendar };
-  if (!settings.showUpcoming && !settings.showGallery) return "";
-  if (!home && !upcoming.length && !past.length && !calendar.upcomingEmpty && !calendar.galleryEmpty) return "";
+  const showDreams = !home && settings.showDreams && settings.dreams.length > 0;
+  if (!settings.showUpcoming && !settings.showGallery && !showDreams) return "";
+  if (!home && !upcoming.length && !past.length && !calendar.upcomingEmpty && !calendar.galleryEmpty && !calendar.dreams?.length) return "";
 
   const parts = item => eventParts(calendar, item, lang, images);
   function card(item, index) {
@@ -164,10 +167,14 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false, aft
       <div class="event-gallery-panels">${panels}</div>
     </div>` : `<p>${tr(settings.galleryEmpty)}</p>`}
   </section>`;
-  return `<div class="event-calendar" ${marker}${settings.compact ? " data-compact" : ""}>
+  const phase = phaseAt(now);
+  const idea = (dream) => photosFor([dream].filter(({ image }) => image), images).map(({ src, alt }) => `<img loading="lazy" decoding="async" src="${esc(src)}" alt="${esc(eventText(alt, zh))}">`)[0];
+  return `<div class="event-calendar" ${marker}${settings.compact ? " data-compact" : ""}${home ? "" : ` data-phase="${phase}"`}>
+    ${home ? "" : phasePicker(lang, phase)}
     ${settings.showUpcoming ? events() : ""}
     ${afterUpcoming}
     ${settings.showGallery ? gallery() : ""}
+    ${showDreams ? dreamsHtml(settings.dreams, lang, tr(settings.dreamTitle), tr(settings.dreamIntro), idea) : ""}
   </div>`;
 }
 
@@ -574,9 +581,11 @@ export function bindCalendar(root, calendar, lang, images) {
         const { item, pictures } = walk[event], pick = pair => eventText(pair, lang === "zh"), name = pick(item.title);
         openViewer(container, pictures.map(({ src, alt, caption }) => ({ src, alt: pick(alt) || pick(caption) || name, caption: [name, pick(caption)].filter(Boolean).join(" · ") })), picture, name, lang);
       });
-      stop = () => { stopEvents(); stopGallery(); stopLanterns(); };
+      stop = () => { stopEvents(); stopGallery(); stopLanterns(); stopDreams(); };
+      const stopDreams = bindDreams(container, lang);
       bindPhotos(container, calendar, lang, images);
     }
+    if (!home) showPhase(container, now);
     timer = setTimeout(sync, 60000 - Date.now() % 60000 + 20);
   }
   sync();

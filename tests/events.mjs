@@ -72,12 +72,12 @@ for (const [lang, title, month, clock] of [["en", "UFCSA Calendar", "June 2027",
   const view = planned(lang, timed, "2027-06-05T14:00:00Z");
   assert.doesNotMatch(view, /event-stage|event-controls|event-item/);
   assert(view.includes(title) && view.includes(month) && view.includes(clock));
-  const [grid, list] = view.split('planner-agenda');
+  const [grid, agenda] = view.split('planner-agenda'), list = agenda.split('class="lantern-walk"')[0].split("</ol>")[0];
   assert.equal((grid.match(/<td/g) || []).length, 35);
   assert.equal((grid.match(/class="planner-event/g) || []).length, 3);
-  assert.equal((grid.match(/planner-event is-past/g) || []).length, 1);
+  assert.equal((grid.match(/class="planner-event ev[^"]* is-past/g) || []).length, 1);
   assert.match(grid, /class="is-today has-events" data-day="2027-06-05" aria-current="date"/);
-  assert.equal((list.match(/<li>/g) || []).length, 2);
+  assert.equal((list.match(/<li class="ev/g) || []).length, 2);
   for (const label of lang === "en" ? ["Date", "Time", "Location"] : ["日期", "时间", "地点"]) assert(list.includes(`<dt>${label}</dt>`));
 }
 const crowded = planned("en", [...timed, ...timed], "2027-06-05T13:00:00Z");

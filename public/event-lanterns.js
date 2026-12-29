@@ -1,6 +1,6 @@
 import { eventText } from "./event-actions.js";
 
-// The Events page's pictures: an evening walk under a rope of lights. A lantern marks each event
+// The Events page's pictures: a walk under a rope of lights, with the sky of the hour (day-phase.js). A lantern marks each event
 // and its pictures hang beside it as prints that swing as the visitor moves along.
 const esc = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;")
   .replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -45,18 +45,18 @@ const hall = (x, y, w, h) => `<path d="M${x} ${y}V${y - h}l${w * .12}-26 ${w * .
 const windows = (x, y, columns, rows, dx = 20, dy = 24) => Array.from({ length: columns * rows }, (_, i) => (i * 7 + columns) % 5 > 1
   ? `<rect x="${x + i % columns * dx}" y="${y + Math.floor(i / columns) * dy}" width="7" height="11" rx="3"/>` : "").join("");
 
-// Gainesville at night: Century Tower, brick halls, palms, live oaks, a Chinese gate and a gator with a lantern.
+// Gainesville: Century Tower, brick halls, palms, live oaks, a Chinese gate and a gator with a lantern.
 const skyline = `<svg class="lantern-town" viewBox="0 0 2000 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-  <g fill="#123a72">${hall(60, 300, 240, 92)}${hall(720, 300, 280, 104)}${hall(1500, 300, 260, 88)}
+  <g class="town-far">${hall(60, 300, 240, 92)}${hall(720, 300, 280, 104)}${hall(1500, 300, 260, 88)}
     <path d="M1130 300q8-96 150-100t170 100Z"/><path d="M470 300V96h6V72h8v24h44V72h8v24h6V300Z"/><path d="M476 72l4-20 4 20ZM528 72l4-20 4 20ZM490 90l16-46 16 46Z"/></g>
-  <g fill="#ffcf7d" opacity=".85">${windows(92, 226, 9, 2)}${windows(756, 214, 11, 2)}${windows(1534, 230, 10, 2)}<path d="M490 116h9v46h-9ZM513 116h9v46h-9ZM490 184h9v26h-9ZM513 184h9v26h-9Z"/>
+  <g class="town-lit" opacity=".85">${windows(92, 226, 9, 2)}${windows(756, 214, 11, 2)}${windows(1534, 230, 10, 2)}<path d="M490 116h9v46h-9ZM513 116h9v46h-9ZM490 184h9v26h-9ZM513 184h9v26h-9Z"/>
     ${Array.from({ length: 13 }, (_, i) => `<circle cx="${1156 + i * 22}" cy="${238 - Math.sin(i / 12 * Math.PI) * 24}" r="3"/>`).join("")}</g>
-  <g fill="#07203f">${oak(20, 300, 1.15)}${oak(360, 300, .95)}${palm(430, 300, 1)}${palm(600, 300, 1.15)}${palm(640, 300, .8)}${oak(1040, 300, 1.1)}${palm(1120, 300, .95)}${oak(1470, 300, 1)}${palm(1790, 300, 1.1)}${palm(1836, 300, .85)}${oak(1950, 300, 1.2)}
+  <g class="town-near">${oak(20, 300, 1.15)}${oak(360, 300, .95)}${palm(430, 300, 1)}${palm(600, 300, 1.15)}${palm(640, 300, .8)}${oak(1040, 300, 1.1)}${palm(1120, 300, .95)}${oak(1470, 300, 1)}${palm(1790, 300, 1.1)}${palm(1836, 300, .85)}${oak(1950, 300, 1.2)}
     <path d="M826 300V196h12V300ZM900 300V178h12V300ZM976 300V178h12V300ZM1050 300V196h12V300Z" transform="translate(-14)"/>
     <path d="M784 196q20-4 28-18h84v-12q-14 0-24 5 20-12 28-29h58q8 17 28 29-10-5-24-5v12h84q8 14 28 18v10H784Z" transform="translate(4)"/>
     <path d="M0 292Q500 280 1000 290T2000 286V300H0Z"/>
     <path d="M1246 292q22-6 44-20 12-10 34-10h34q8-10 14-2 26 0 44 9 4 5-4 8l-46 3q-6 5-14 5l2 7h-9l-4-6h-30l2 6h-9l-5-8q-26 8-53 8Z"/></g>
-  <path d="M1408 270q12-22 20-36" stroke="#07203f" stroke-width="4" fill="none"/><path d="M1428 234v8" stroke="#f6c86a" stroke-width="2"/><ellipse cx="1428" cy="251" rx="11" ry="9" fill="#ff8a3c"/><circle cx="1428" cy="251" r="26" fill="#ffb347" opacity=".22"/><circle cx="1362" cy="258" r="2" fill="#ffcf7d"/>
+  <path d="M1408 270q12-22 20-36" class="town-pole" stroke-width="4" fill="none"/><path d="M1428 234v8" stroke="#f6c86a" stroke-width="2"/><ellipse cx="1428" cy="251" rx="11" ry="9" fill="#ff8a3c"/><circle cx="1428" cy="251" r="26" fill="#ffb347" opacity=".22"/><circle cx="1362" cy="258" r="2" fill="#ffcf7d"/>
 </svg>`;
 
 const sky = `<div class="lantern-sky" aria-hidden="true">
@@ -65,7 +65,7 @@ const sky = `<div class="lantern-sky" aria-hidden="true">
     <radialGradient id="lantern-red" cy=".6"><stop stop-color="#ff7a3d"/><stop offset="1" stop-color="#c22312"/></radialGradient>
     <radialGradient id="lantern-orange" cy=".6"><stop stop-color="#ffb54a"/><stop offset="1" stop-color="#ea5414"/></radialGradient></defs>
     <g fill="#fff">${Array.from({ length: 80 }, (_, i) => `<circle cx="${(i * 397) % 1600}" cy="${(i * 173) % 410}" r="${.8 + i % 3 * .6}" opacity="${(.3 + i % 4 * .18).toFixed(2)}"/>`).join("")}</g></svg>
-  <i class="lantern-moon"></i>
+  <i class="lantern-moon"></i><i class="lantern-cloud"></i><i class="lantern-cloud"></i><i class="lantern-cloud"></i>
   ${[[8, 0, 1], [21, 11, .7], [37, 5, .55], [52, 17, .85], [66, 8, .6], [79, 21, 1], [91, 13, .7]].map(([x, delay, size]) => `<i class="lantern-wish" style="left:${x}%;--size:${size};animation-delay:-${delay}s"></i>`).join("")}
   ${skyline}</div>`;
 

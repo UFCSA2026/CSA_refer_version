@@ -1,0 +1,249 @@
+/* The frames of the event designs in event-styles.js, on calendar boxes, cards, pop-ups and the choices in the editor.
+   --s sets how big the ornaments are. */
+.ev { --s: 1; position: relative; background-color: var(--paper); color: var(--ink); background-repeat: no-repeat; }
+.ev-icon { display: block; width: 48px; height: 48px; flex: none; }
+.ev::after { content: ""; position: absolute; inset: calc(3px * var(--s)); pointer-events: none; border-radius: inherit; }
+.ev[data-frame="gold"] { border: calc(1px * var(--s) + .5px) solid var(--edge); }
+.ev[data-frame="gold"]::after {
+  /* A hairline with a bracket in each corner. */
+  --b: calc(9px * var(--s)); --t: calc(1px * var(--s) + .5px);
+  border-radius: 0;
+  background:
+    linear-gradient(var(--accent) 0 0) 0 0 / var(--b) var(--t), linear-gradient(var(--accent) 0 0) 0 0 / var(--t) var(--b),
+    linear-gradient(var(--accent) 0 0) 100% 0 / var(--b) var(--t), linear-gradient(var(--accent) 0 0) 100% 0 / var(--t) var(--b),
+    linear-gradient(var(--accent) 0 0) 0 100% / var(--b) var(--t), linear-gradient(var(--accent) 0 0) 0 100% / var(--t) var(--b),
+    linear-gradient(var(--accent) 0 0) 100% 100% / var(--b) var(--t), linear-gradient(var(--accent) 0 0) 100% 100% / var(--t) var(--b);
+  background-repeat: no-repeat;
+}
+.ev[data-frame="ticket"] {
+  --n: calc(5px * var(--s));
+  border-radius: calc(5px * var(--s));
+  background-image: linear-gradient(90deg, var(--edge) calc(4px * var(--s)), transparent 0), linear-gradient(270deg, var(--edge) calc(4px * var(--s)), transparent 0);
+  mask: radial-gradient(circle var(--n) at 0 50%, transparent 97%, #000) 0 0 / 51% 100% no-repeat, radial-gradient(circle var(--n) at 100% 50%, transparent 97%, #000) 100% 0 / 51% 100% no-repeat;
+}
+.ev[data-frame="ticket"]::after { inset-block: calc(2px * var(--s)); inset-inline: calc(9px * var(--s)); border: 0 dashed var(--accent); border-width: calc(1px * var(--s)) 0; border-radius: 0; }
+.ev[data-frame="film"] {
+  border-radius: calc(4px * var(--s));
+  background-image: repeating-linear-gradient(90deg, transparent 0 calc(3px * var(--s)), #fffc calc(3px * var(--s)) calc(7px * var(--s)), transparent calc(7px * var(--s)) calc(10px * var(--s))), repeating-linear-gradient(90deg, transparent 0 calc(3px * var(--s)), #fffc calc(3px * var(--s)) calc(7px * var(--s)), transparent calc(7px * var(--s)) calc(10px * var(--s)));
+  background-size: 100% calc(3px * var(--s));
+  background-position: 0 calc(2px * var(--s)), 0 calc(100% - 2px * var(--s));
+}
+.ev[data-frame="scallop"] {
+  border: 1px solid var(--edge);
+  border-radius: calc(5px * var(--s));
+  background-image: radial-gradient(circle at 50% 0, var(--accent) 60%, transparent 64%);
+  background-size: calc(11px * var(--s)) calc(6px * var(--s));
+  background-repeat: repeat-x;
+  background-position: 50% 0;
+}
+.ev[data-frame="wave"] {
+  border: 1px solid var(--edge);
+  border-radius: calc(7px * var(--s));
+  background-image: radial-gradient(circle at 50% 130%, var(--accent) 62%, transparent 66%);
+  background-size: calc(13px * var(--s)) calc(7px * var(--s));
+  background-repeat: repeat-x;
+  background-position: 50% 100%;
+}
+.ev[data-frame="tile"] { border: 1px solid var(--edge); border-bottom-width: calc(4px * var(--s)); border-radius: calc(7px * var(--s)); }
+.ev[data-frame="stitch"] { border-radius: calc(9px * var(--s)); box-shadow: inset 0 0 0 1px var(--edge); }
+.ev[data-frame="stitch"]::after { border: calc(1px * var(--s)) dashed var(--edge); border-radius: calc(6px * var(--s)); }
+.ev[data-frame="bunting"] {
+  border: 1px solid var(--edge);
+  border-radius: calc(5px * var(--s));
+  background-image: conic-gradient(from -35deg at 50% 100%, var(--accent) 70deg, transparent 0), conic-gradient(from -35deg at 50% 100%, var(--edge) 70deg, transparent 0);
+  background-size: calc(18px * var(--s)) calc(6px * var(--s));
+  background-repeat: repeat-x;
+  background-position: 0 0, calc(9px * var(--s)) 0;
+}
+.ev[data-frame="curtain"] {
+  --w: calc(3px * var(--s));
+  border-radius: calc(4px * var(--s));
+  border-top: calc(3px * var(--s)) solid var(--accent);
+  background-image: linear-gradient(90deg, var(--edge) 33%, #e0607f 33% 66%, var(--edge) 66%), linear-gradient(90deg, var(--edge) 33%, #e0607f 33% 66%, var(--edge) 66%);
+  background-size: calc(var(--w) * 2) 100%;
+  background-position: 0 0, 100% 0;
+}
+.ev[data-frame="scroll"] {
+  border: 0 solid var(--edge);
+  border-width: 1px 0;
+  background-image: linear-gradient(90deg, #6d3a1c, #b5713a, #6d3a1c), linear-gradient(90deg, #6d3a1c, #b5713a, #6d3a1c);
+  background-size: calc(5px * var(--s)) 100%;
+  background-position: 0 0, 100% 0;
+}
+.ev[data-frame="scroll"]::after { inset-inline: calc(8px * var(--s)); border: 0 solid var(--accent); border-width: 1px 0; border-radius: 0; }
+/* On bigger surfaces the ornaments grow with them. */
+.ev-card { --s: 1.7; }
+
+/* The Events page is one scene from the sky down to the ground, in the colours of the time of day in Gainesville
+   (day-phase.js). The colours are registered so that changing the time fades between them. */
+@property --sky-1 { syntax: "<color>"; inherits: true; initial-value: #061633; }
+@property --sky-2 { syntax: "<color>"; inherits: true; initial-value: #0c2a5c; }
+@property --sky-3 { syntax: "<color>"; inherits: true; initial-value: #3b3f78; }
+@property --sky-4 { syntax: "<color>"; inherits: true; initial-value: #b8543f; }
+@property --sky-5 { syntax: "<color>"; inherits: true; initial-value: #ef8a45; }
+@property --far { syntax: "<color>"; inherits: true; initial-value: #123a72; }
+@property --ground { syntax: "<color>"; inherits: true; initial-value: #07203f; }
+main:has(> .event-calendar[data-phase]) {
+  --sky-1: #061633; --sky-2: #0c2a5c; --sky-3: #3b3f78; --sky-4: #b8543f; --sky-5: #ef8a45;
+  --far: #123a72; --ground: #07203f; --lit: #ffcf7d; --rope: #d9b06a;
+  --on-sky: #fff6dd; --soft: #d3def2; --date: #ffd98a; --halo: #061633; --line: #ffffff55; --pane: #0a214ab0; --pick: #ffd98a; --on-pick: #0b284f;
+  --bar: #0f2f63; --on-bar: #fff6dd;
+  display: flow-root;
+  background: var(--ground);
+  transition: --sky-1 .9s, --sky-2 .9s, --sky-3 .9s, --sky-4 .9s, --sky-5 .9s, --far .9s, --ground .9s;
+}
+main:has(> .event-calendar[data-phase="dawn"]) {
+  --sky-1: #0a0d2b; --sky-2: #1a1f52; --sky-3: #3d3a7a; --sky-4: #7a5c96; --sky-5: #d995a3;
+  --far: #2a2b62; --ground: #101238; --lit: #ffe2a6; --rope: #a99bd0;
+  --on-sky: #eef0ff; --soft: #c9cdf0; --date: #ffd7c4; --halo: #14173f; --pane: #1b1f52b0; --pick: #cfc6ff; --on-pick: #1a1c4a; --bar: #262a66; --on-bar: #eef0ff;
+}
+main:has(> .event-calendar[data-phase="morning"]) {
+  --sky-1: #bfe1f7; --sky-2: #dceefa; --sky-3: #fdeedd; --sky-4: #ffd9b8; --sky-5: #ffbf9b;
+  --far: #7fa9b8; --ground: #2f6657; --lit: #fff3cf; --rope: #8a5b2b;
+  --on-sky: #0f3358; --soft: #2f4f70; --date: #8a3a10; --halo: #f4f8fb; --line: #0f335845; --pane: #ffffffb8; --pick: #0f4a7a; --on-pick: #fff; --bar: #d9ecf8; --on-bar: #0f3358;
+}
+main:has(> .event-calendar[data-phase="noon"]) {
+  --sky-1: #83c8f5; --sky-2: #a9daf8; --sky-3: #cdeafb; --sky-4: #e6f6fd; --sky-5: #f6fcff;
+  --far: #c9714a; --ground: #246b43; --lit: #fff2c4; --rope: #7a4a1e;
+  --on-sky: #072a52; --soft: #143a63; --date: #7d2f08; --halo: #e4f4fd; --line: #072a5250; --pane: #ffffffc4; --pick: #0b4a94; --on-pick: #fff; --bar: #bfe3fa; --on-bar: #072a52;
+}
+main:has(> .event-calendar[data-phase="afternoon"]) {
+  --sky-1: #ffdf9e; --sky-2: #ffcf85; --sky-3: #ffb968; --sky-4: #ff9d5c; --sky-5: #f9805a;
+  --far: #b5573a; --ground: #5a2a1e; --lit: #ffe9a8; --rope: #7a3c12;
+  --on-sky: #4a1d08; --soft: #63290d; --date: #6e1f0a; --halo: #ffe2b0; --line: #4a1d0850; --pane: #fff6e2c4; --pick: #8a2f0c; --on-pick: #fff; --bar: #ffe3b4; --on-bar: #4a1d08;
+}
+main > .page-heading:not(.has-photo):has(~ [data-phase]) { background: var(--sky-1); color: var(--on-sky); padding-bottom: clamp(10px, 1.5vw, 20px); }
+.event-calendar[data-phase] { background: linear-gradient(var(--sky-1) 0 0); color: var(--on-sky); }
+.event-calendar[data-phase]:not(:has(.lantern-walk)) { padding-bottom: 50px; }
+.event-calendar[data-phase] .event-planner { padding-top: 22px; }
+.event-calendar[data-phase] h2 { color: inherit; }
+.event-planner :is(.planner-month, .planner-list, .planner-empty) { color: var(--blue); }
+.planner-bar { background: var(--bar); color: var(--on-bar); }
+.planner-bar button { color: inherit; }
+.event-calendar .planner-bar button:hover { background: var(--pane); }
+.event-calendar .planner-today { border-color: currentColor; }
+
+.day-picker { display: flex; justify-content: flex-end; gap: 6px; }
+.day-picker button { position: relative; display: flex; align-items: center; gap: 7px; min-height: 40px; padding: 6px 14px; border-radius: 20px; border: 1px solid var(--line); background: var(--pane); font-size: 14px; }
+.day-picker button:hover { border-color: var(--pick); }
+.day-picker [aria-pressed="true"] { background: var(--pick); color: var(--on-pick); font-weight: bold; }
+.day-picker svg { width: 20px; height: 20px; fill: currentColor; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+.day-picker svg [fill="none"] { fill: none; }
+/* A dot marks the time it really is. */
+.day-picker [data-now]::after { content: ""; position: absolute; top: -2px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: #e8481c; border: 1.5px solid #fff; }
+.day-picker button:focus-visible { outline: 3px solid var(--pick); outline-offset: 3px; }
+
+/* The scene in the picture section. */
+.town-far { fill: var(--far); }
+.town-near { fill: var(--ground); }
+.town-lit { fill: var(--lit); }
+.town-pole { stroke: var(--ground); }
+.lantern-cloud { display: none; position: absolute; width: 190px; height: 52px; background: radial-gradient(circle at 26% 66%, #fff 23px, #fff0 24px), radial-gradient(circle at 48% 42%, #fff 21px, #fff0 22px), radial-gradient(circle at 70% 62%, #fff 24px, #fff0 25px), linear-gradient(#fff 0 0) 50% 100% / 52% 50% no-repeat; opacity: .85; animation: cloud-drift 60s linear infinite alternate; animation-play-state: paused; }
+.is-lit .lantern-cloud { animation-play-state: running; }
+.lantern-cloud:nth-of-type(2) { left: 44%; top: 60px; }
+.lantern-cloud:nth-of-type(3) { left: 74%; top: 190px; scale: .75; animation-duration: 80s; }
+.lantern-cloud:nth-of-type(4) { left: 12%; top: 300px; scale: 1.2; animation-duration: 100s; }
+@keyframes cloud-drift { to { translate: 130px 0; } }
+:is([data-phase="morning"], [data-phase="noon"], [data-phase="afternoon"]) :is(.lantern-stars > g, .lantern-glow) { display: none; }
+:is([data-phase="morning"], [data-phase="noon"], [data-phase="afternoon"]) .lantern-cloud { display: block; }
+/* The bulbs are off by day. */
+:is([data-phase="morning"], [data-phase="noon"], [data-phase="afternoon"]) .lantern-track::after { animation: none; opacity: .5; }
+[data-phase="afternoon"] .lantern-cloud { opacity: .45; }
+[data-phase="dawn"] .lantern-moon { background: #fff6dc; box-shadow: none; mask: radial-gradient(circle at 78% 36%, #0000 47%, #000 49%); rotate: 12deg; }
+[data-phase="morning"] .lantern-moon { top: 150px; right: 20%; width: 120px; height: 120px; background: radial-gradient(#fffdf0, #ffe08a 75%); box-shadow: 0 0 90px 40px #ffe9a890; }
+[data-phase="noon"] .lantern-moon { top: 30px; right: 24%; width: 96px; height: 96px; background: radial-gradient(#fff, #fff1a8 60%, #ffd84d); box-shadow: 0 0 0 16px #fff6c260, 0 0 0 36px #fff6c235, 0 0 90px 50px #fffbe070; }
+[data-phase="afternoon"] .lantern-moon { top: 120px; right: 17%; width: 150px; height: 150px; background: radial-gradient(#ffe9a0, #ff9a3c 80%); box-shadow: 0 0 100px 40px #ffcf7a90; }
+/* By day kites go up instead of wishing lanterns. */
+:is([data-phase="morning"], [data-phase="noon"], [data-phase="afternoon"]) .lantern-wish { width: calc(30px * var(--size)); height: calc(42px * var(--size)); border-radius: 0; box-shadow: none; clip-path: polygon(50% 0, 100% 36%, 50% 100%, 0 36%); background: conic-gradient(at 50% 36%, #f0b64c 25%, #d3301c 0 50%, #f0b64c 0 75%, #d3301c 0); }
+:is([data-phase="morning"], [data-phase="noon"], [data-phase="afternoon"]) .lantern-wish:nth-of-type(even) { background: conic-gradient(at 50% 36%, #fff 25%, #0b55a5 0 50%, #fff 0 75%, #0b55a5 0); }
+
+/* Calendar boxes in the design of their kind of event. */
+.planner-event { display: flex; align-items: center; gap: 3px; width: 100%; min-height: 27px; padding: 5px 6px; font-size: 11.5px; line-height: 1.22; text-align: left; }
+.planner-event .ev-icon { width: 17px; height: 17px; }
+.planner-event span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.planner-event i { font-style: normal; }
+.planner-event:not(.is-alone) i { display: none; }
+.planner-event.is-alone { flex-direction: column; justify-content: center; min-height: 82px; padding: 9px 9px 8px; text-align: center; }
+.planner-event.is-alone .ev-icon { width: 29px; height: 29px; }
+.planner-event.is-alone span { -webkit-line-clamp: 3; }
+.planner-event.is-alone i { display: block; }
+.planner-event:is(:hover, :focus-visible) { z-index: 1; filter: brightness(1.05); box-shadow: 0 5px 14px #0b284f40; }
+.ev.is-past { filter: saturate(.55); }
+.planner-list li { display: grid; gap: 13px; padding: 20px 18px 17px; }
+.planner-list li { grid-template-columns: 54px minmax(0, 1fr); }
+.planner-list li > .ev-icon { position: absolute; top: 18px; right: 16px; width: 44px; height: 44px; }
+.planner-list h3 { padding-right: 52px; min-height: 40px; }
+.planner-list .planner-badge { background: #fff; color: #09285a; border-color: var(--edge); }
+.planner-list .planner-badge b { background: var(--edge); color: var(--paper); }
+/* Text and buttons on a design take its colours. */
+.ev-card :is(dt, .event-map, .calendar-link), .event-calendar .planner-list h3 button:hover { color: inherit; }
+.ev-card .calendar-link { text-decoration: underline; text-underline-offset: 3px; }
+.ev-card .event-save { background: var(--ink); color: var(--paper); }
+.ev-card .event-save:hover { background: var(--edge); color: var(--paper); }
+.planner-dialog .planner-banner { display: flex; align-items: center; gap: 14px; margin: 0 44px 20px 0; padding: 18px 20px 16px; }
+.planner-dialog h2.ev { font-size: clamp(20px, 2.8vw, 28px); }
+.planner-day-list button { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; text-align: left; padding: 13px 16px; --s: 1.4; }
+.planner-day-list .ev-icon { width: 40px; height: 40px; grid-row: span 2; align-self: center; }
+.planner-day-list span { font-size: 14px; }
+
+/* Dream Events: ideas that members vote up or down. */
+.dream-events { background: var(--ground); color: #fff6dd; padding: clamp(40px, 5vw, 72px) 0; }
+.dream-head { max-width: 720px; margin-bottom: 26px; }
+.dream-head p { margin: 8px 0 0; font-size: 17px; }
+.dream-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 26px 20px; }
+.dream-list li { display: flex; flex-direction: column; padding: 28px 22px 22px; text-align: center; min-width: 0; }
+.dream-art { display: grid; place-items: center; height: 138px; margin-bottom: 12px; }
+.dream-art .ev-icon { width: 122px; height: 122px; filter: drop-shadow(0 8px 8px #0000002e); transition: transform .35s cubic-bezier(.3, 1.6, .5, 1); }
+.dream-list li:hover .ev-icon { transform: translateY(-5px) rotate(-5deg) scale(1.06); }
+.dream-art img { width: 138px; height: 138px; border-radius: 50%; object-fit: cover; border: 4px solid var(--edge); }
+.dream-list h3 { margin: 0; font: bold 21px/1.2 "Huiwen ZhengKai", Georgia, "Songti SC", serif; overflow-wrap: anywhere; }
+.dream-list p { margin: 7px 0 0; font-size: 14.5px; line-height: 1.45; }
+.dream-rank { position: absolute; z-index: 1; top: 18px; left: 18px; min-width: 34px; height: 34px; padding: 0 7px; border-radius: 17px; background: var(--ink); color: var(--paper); font-size: 16px; line-height: 34px; }
+[data-top] .dream-rank { width: auto; background: #f0b64c; color: #3a2000; }
+[data-top] .dream-rank::before { content: "★ "; }
+.dream-heat { height: 9px; margin-top: auto; border-radius: 5px; background: color-mix(in srgb, var(--ink) 17%, transparent); overflow: hidden; }
+.dream-heat i { display: block; width: 0; height: 100%; border-radius: 5px; background: var(--edge); transition: width .5s; }
+.dream-list :is(p, h3) + .dream-heat { margin-top: auto; }
+.dream-list h3 + p { padding-bottom: 15px; }
+.dream-share { color: inherit; margin-top: 7px; font-size: 13px; font-weight: normal; letter-spacing: 0; text-transform: none; }
+.dream-votes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 11px; }
+.dream-votes button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; border-radius: 12px; border: 1.5px solid var(--ink); color: var(--ink); background: transparent; font-weight: bold; font-variant-numeric: tabular-nums; transition: transform .15s; }
+.dream-votes button:hover { background: color-mix(in srgb, var(--ink) 11%, transparent); }
+.dream-votes button:active { transform: scale(.94); }
+.dream-votes [aria-pressed="true"], .dream-votes [aria-pressed="true"]:hover { background: var(--ink); color: var(--paper); }
+.dream-votes svg { width: 19px; height: 19px; fill: currentColor; }
+.dream-votes [data-vote="-1"] svg { rotate: 180deg; }
+.dream-votes button:focus-visible { outline: 3px solid var(--edge); outline-offset: 2px; }
+.dream-status { min-height: 1.5em; margin: 16px 0 0; }
+.dream-status:empty { min-height: 0; margin: 0; }
+
+/* The page's other sections are sheets of paper on the ground. */
+main:has(> [data-phase]) > section[data-builder-section] { background: #fffdf6; border-radius: 24px; padding: clamp(28px, 4vw, 52px) clamp(18px, 4vw, 56px); }
+main:has(> [data-phase]) > section[data-builder-section].wrap { margin-block: 0 clamp(36px, 5vw, 64px); }
+main:has(> [data-phase]) > .event-calendar:not(:has(.dream-events)) + section[data-builder-section].wrap { margin-top: 40px; }
+
+@media (max-width: 1080px) { .dream-list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .day-picker { justify-content: space-between; gap: 4px; }
+  .day-picker button { flex: 1; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; padding: 7px 2px 6px; border-radius: 14px; font-size: 12px; line-height: 1.2; text-align: center; }
+  .lantern-cloud { zoom: .6; }
+  .dream-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; }
+  .dream-list li { --s: 1.3; padding: 22px 13px 15px; }
+  .dream-art { height: 92px; margin-bottom: 8px; }
+  .dream-art .ev-icon { width: 80px; height: 80px; }
+  .dream-art img { width: 92px; height: 92px; }
+  .dream-rank { top: 12px; left: 12px; min-width: 28px; height: 28px; line-height: 28px; font-size: 14px; }
+  .dream-list h3 { font-size: 17px; }
+  .dream-list p { font-size: 13px; }
+}
+@media (max-width: 640px) {
+  .planner-event, .planner-event.is-alone { width: 21px; height: 21px; min-height: 0; padding: 2px; margin: auto; pointer-events: none; }
+  .planner-event.is-alone { width: 38px; height: 38px; padding: 6px; }
+  .planner-event .ev-icon, .planner-event.is-alone .ev-icon { width: 100%; height: 100%; }
+  .planner-event span { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+  .planner-event::after { display: none; }
+  .event-calendar .lantern-moon { width: 50px; height: 50px; right: 7%; top: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  main:has(> .event-calendar[data-phase]), .dream-list *, .day-picker * { transition: none; }
+}
