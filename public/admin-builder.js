@@ -570,7 +570,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       const background = node("section", "builder-search");
       background.append(node("h3", "", t("Top background", "页首背景")), node("p", "search-help",
         !pageId ? t("The photo at the top of the home page, for both languages.", "首页顶部的照片，中英文页面共用。")
-          : slug === "resources" ? t("A photo under the green board, for both languages. Without one, the board is plain with a chalk drawing of campus.", "绿色黑板下的照片，中英文页面共用。未选择时，黑板上显示粉笔画校园。")
+          : slug === "resources" ? t("A photo on the closed board, for both languages. Without one, the board has a chalk drawing.", "黑板关闭时板面上的照片，中英文页面共用。未选择时显示粉笔画。")
           : slug === "forum" ? t("Replaces the sky and distant hills behind the campus, for both languages. Without one, the painted sky follows the time of day.", "替换校园画面后方的天空与远山，中英文页面共用。未选择时，天空随时间变化。")
           : slug === "about" ? t("The branch at the top shows the public pictures in the media library’s Board folder, in the folder’s order. This photo shows only while that folder is empty.", "页首的花枝会按顺序循环展示媒体库“理事会”文件夹中的公开照片。仅当该文件夹为空时，才显示这里的照片。")
           : slug === "sponsor" ? t("The photo behind the title, for both languages. Without one, the original photo shows.", "标题背后的照片，中英文页面共用。未选择时显示原有照片。")

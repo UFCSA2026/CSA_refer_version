@@ -23,9 +23,9 @@ for (const [i, lang] of ["en", "zh"].entries()) {
   const main = resources.split("<main>")[1]?.split("</main>")[0];
   assert.ok(main?.includes(`href="${path}"`), "Missing resource page link for " + lang);
   // The board: seven buttons, and the small boards the older links open.
-  assert.equal(main.match(/class="chalk-button"/g)?.length, 7);
+  assert.equal(main.match(/class="board-button"/g)?.length, 7);
   assert.match(main, /id="mentor"[^>]*data-old="mentor-mentee"/);
-  assert.match(main, /class="chalk-logo"/);
+  assert.match(main, /class="board-screen" inert/);
   const campus = cardDefaults(seed, "resourceBoard").find(({ id }) => id === "campus").links;
   for (const link of Object.values(campusLinks)) {
     assert.match(link[2], /^https:\/\/[a-z]+\.ufl\.edu\//);

@@ -267,7 +267,7 @@ assert.match(await markup("/en/contact"), /id="join".*Email us/s);
     page.banner = { image, alt: ["Friends", "朋友"] };
     assert(valid(site));
     assert(mediaReferences(site).has(image.slice(7)), "the photo is published with the site");
-    assert.match(main(slug), new RegExp(`has-photo"[^>]*>\\s*(<div class="hub-photo">)?<img src="${image}" alt="朋友"`), slug);
+    assert.match(main(slug), new RegExp((slug === "resources" ? `has-photo[^>]*>[^]*<div class="board-picture"[^>]*>` : `has-photo"[^>]*>\\s*(<div class="hub-photo">)?`) + `<img src="${image}" alt="朋友"`), slug);
     page.banner = { image: "" };
     assert(valid(site));
     assert.equal(main(slug), plain, slug);

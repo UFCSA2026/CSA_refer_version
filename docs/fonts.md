@@ -1,7 +1,7 @@
 # Chinese font · 中文字体
 
 Chinese text on the site uses **汇文正楷 (Huiwen ZhengKai)**. English text keeps its existing fonts.
-The chalk writing on the Resources page uses **Schoolbell** for English (`public/fonts/schoolbell`, Apache License 2.0).
+The Resources page's blackboard uses **Arvo** and **Lobster Two** for English (`public/fonts/board`, SIL Open Font License).
 
 - `public/fonts/huiwen-zhengkai/huiwen-zhengkai.css` defines the font as `"Huiwen ZhengKai"` with a
   `unicode-range` limited to Chinese characters and punctuation. That's why it can be listed first in every

@@ -114,9 +114,9 @@ export const cardLists = {
     ].map(([en, zh, icon, saved, words, wordsZh]) => card(en, zh, words, wordsZh, { icon, ...(data?.sponsors?.[saved] && { body: [...data.sponsors[saved]] }) })),
   },
   resourceBoard: {
-    section: ["campus"], name: ["Buttons on the board", "黑板上的按钮"], item: ["button", "按钮"], max: 10, ids: true,
-    note: ["The first half stands left of the logo and the rest right. A button with a link goes there. With “No link”, it opens a small board with the text, picture and links you set here. The page name and background photo are under Page settings.", "前一半显示在会徽左侧，其余在右侧。设置了链接的按钮会直接跳转；选择“无链接”时，点击后弹出小黑板，显示这里填写的文字、图片和链接。页面名称和背景照片在“页面设置”中修改。"],
-    fields: { title: ["Button text", "按钮文字"], icon: iconNames, link: ["Where the button goes", "按钮跳转到"], body: ["Text on the small board", "小黑板文字"], image: ["Picture, such as a QR code", "图片，如二维码"], links: 8 },
+    section: ["campus"], name: ["Buttons on the screen", "屏幕上的按钮"], item: ["button", "按钮"], max: 10, ids: true,
+    note: ["The first half stands left of the logo and the rest right. A button with a link goes there. With “No link”, it opens a window with the text, picture and links you set here. The page name and background photo are under Page settings.", "前一半显示在会徽左侧，其余在右侧。设置了链接的按钮会直接跳转；选择“无链接”时，点击后弹出窗口，显示这里填写的文字、图片和链接。页面名称和背景照片在“页面设置”中修改。"],
+    fields: { title: ["Button text", "按钮文字"], icon: iconNames, link: ["Where the button goes", "按钮跳转到"], body: ["Text in the window", "弹窗文字"], image: ["Picture, such as a QR code", "图片，如二维码"], links: 8 },
     items: (data) => {
       const pop = (id, icon, en, zh, words, wordsZh, links, more) => card(en, zh, words, wordsZh, { id, icon, link: "", image: "", links, ...more });
       const to = (en, zh, link) => ({ title: [en, zh], link });
@@ -199,7 +199,9 @@ export const siteTexts = {
   annualEmpty: ["partnerRows", ["Message without annual partners", "暂无年度合作伙伴时的提示"], "Become an annual partner of UFCSA’s student programs.", "成为年度合作伙伴，支持佛大学生会的学生活动。"],
   moreEmpty: ["partnerRows", ["Message without more partners", "暂无更多合作伙伴时的提示"], "We welcome partnerships with local businesses and campus organizations.", "欢迎本地商家和校园组织与我们合作。"],
   contactEmail: ["join", ["Email button on the Contact page", "联系页面的邮件按钮"], "Email us", "发送邮件"],
-  boardHint: ["campus", ["Text under the logo", "会徽下方文字"], "Pick a topic to get started.", "点一点，找到你需要的资源。", { blank: true }],
+  boardTap: ["campus", ["Writing on the closed board", "黑板关闭时的文字"], "Tap to open", "点击打开"],
+  boardHint: ["campus", ["Text at the top of the screen", "屏幕上方文字"], "Pick a topic", "点一点，找到需要的资源"],
+  boardClose: ["campus", ["Button that closes the board", "关闭黑板的按钮"], "Close board", "合上黑板"],
   // From before the board; not shown in the editor.
   directorySearch: ["", ["Search box", "搜索框提示"], "Search programs and resources", "搜索项目和资源"],
   directoryEmpty: ["", ["Message without results", "无结果时的提示"], "No matching entries", "暂无匹配结果"],

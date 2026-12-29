@@ -1,116 +1,107 @@
-/* The Resources page: a green classroom board in a wooden frame (chalk-board.js). */
-@font-face { font-family: Schoolbell; src: url("/fonts/schoolbell/schoolbell.woff2") format("woff2"); font-display: swap; }
-.chalk-board, .chalk-card {
-  --chalk: Schoolbell, "Huiwen ZhengKai", "Kaiti SC", KaiTi, cursive;
-  /* Eraser marks, chalk dust and the slate. */
+/* The Resources page: a sliding classroom blackboard with a screen behind it (chalk-board.js). */
+@font-face { font-family: "Board Slab"; src: url("/fonts/board/arvo-bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Board Script"; src: url("/fonts/board/lobster-two-bold-italic.woff2") format("woff2"); font-weight: 700; font-style: italic; font-display: swap; }
+.chalk-board {
   --slate: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='s' x='0' y='0' width='1' height='1'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 .95 0 4 0 0 -2.2'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23s)' opacity='.2'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1400' height='900'%3E%3Cfilter id='w' x='0' y='0' width='1' height='1'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0034 .0105' numOctaves='4' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 .95 1.9 0 0 0 -.86'/%3E%3C/filter%3E%3Crect width='1400' height='900' filter='url(%23w)' opacity='.2'/%3E%3C/svg%3E"),
     radial-gradient(46% 30% at 20% 66%, #ffffff17, #fff0), radial-gradient(38% 24% at 70% 24%, #ffffff14, #fff0), radial-gradient(50% 60% at 50% 48%, #ffffff12, #fff0), linear-gradient(#2a5846 0 0);
-  --wood: repeating-linear-gradient(91deg, #0000 0 38px, #5a2c0e1c 39px 41px, #0000 43px 71px, #fff2 72px 73px), linear-gradient(#c98a4e, #a9682f);
-  color: #fdfcf4;
+  --slab: "Board Slab", "Huiwen ZhengKai", Rockwell, Georgia, serif;
+  --script: "Board Script", "Huiwen ZhengKai", cursive;
+  --metal: linear-gradient(#e9d9a6, #b6965a 30%, #8d6f3c 62%, #c9ad70);
+  /* The widths of the outer and the sliding panels. */
+  --outer: 21; --inner: 29; --rail: 10px;
+  position: relative; isolation: isolate; box-sizing: border-box; display: flex; flex-direction: column; height: var(--hero-height); /* as tall as the home page's */ min-height: 520px; overflow: clip;
 }
-.chalk-board { --logo: min(calc(var(--hero-height) - 236px), 368px); --who: min(calc(var(--hero-height) * .39), 250px); position: relative; isolation: isolate; display: flex; flex-direction: column; box-sizing: border-box; min-height: var(--hero-height); /* as tall as the home page's */ border-top: 14px solid #0000; background: var(--slate), var(--wood); background-origin: padding-box, padding-box, padding-box, padding-box, padding-box, padding-box, border-box, border-box; background-clip: padding-box, padding-box, padding-box, padding-box, padding-box, padding-box, border-box, border-box; overflow: clip; }
-.chalk-board::after { content: ""; position: absolute; z-index: -1; inset: 0 0 26px; box-shadow: inset 0 9px 14px -5px #0009, inset 0 -8px 14px -7px #0008; pointer-events: none; }
-/* Campus in spring, in coloured chalk. */
-.chalk-board::before { content: ""; position: absolute; z-index: -1; inset: 0 0 26px; background: url("/art/board-scene.webp") 50% 100% / cover; }
-.chalk-board > img { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.chalk-board.has-photo { background: linear-gradient(#2b5b48 0 0), var(--wood); background-clip: padding-box, border-box, border-box; }
-.chalk-board.has-photo > img { z-index: -1; opacity: .28; }
-.chalk-board.has-photo::before { content: none; }
-.chalk-plan { position: relative; flex: 1; display: grid; grid-template: "left middle right" 1fr / minmax(0, 1fr) minmax(240px, 1.05fr) minmax(0, 1fr); align-items: center; padding-block: 20px 30px; }
-.chalk-middle { grid-area: middle; text-align: center; }
-.chalk-filters { position: absolute; }
-.chalk-middle h1 { filter: url("#chalk-thin"); }
-.chalk-middle p, .chalk-button > *, .chalk-card h2, .chalk-links > * > span { filter: url("#chalk-words"); }
-.chalk-middle h1 { max-width: none; margin: 0; font: 400 clamp(44px, 5vw, 76px)/1.05 var(--chalk); letter-spacing: 0; color: #fffdf2; text-shadow: 3px 4px 0 #ff7d45, 0 0 22px #1d4334; }
-.chalk-middle h1:lang(zh) { letter-spacing: .12em; text-indent: .12em; }
-.chalk-middle p { margin: 6px 0 0; font: 400 clamp(20px, 1.7vw, 25px)/1.3 var(--chalk); color: #fff3b8; text-shadow: 0 0 5px #1d4334, 0 0 5px #1d4334, 0 0 12px #1d4334; -webkit-text-stroke: .4px; }
-.chalk-logo { display: block; width: auto; height: var(--logo); margin: 2px auto 0; animation: chalk-pop .8s 1s cubic-bezier(.3, 1.5, .5, 1) backwards; }
-@keyframes chalk-pop { from { opacity: 0; transform: scale(.7) rotate(-8deg); } }
-/* Two students beside the logo. */
-.chalk-girl, .chalk-boy { position: absolute; bottom: 2px; left: calc(50% - var(--logo) * .456 - var(--who) * .646 - 4px); width: auto; height: var(--who); transform-origin: 50% 100%; pointer-events: none; animation: chalk-appear .6s 1.5s backwards, chalk-breathe 3.6s ease-in-out infinite; }
-.chalk-boy { left: auto; right: calc(50% - var(--logo) * .456 - var(--who) * .646 - 4px); animation-delay: 1.7s, -1.4s; }
-@keyframes chalk-breathe { 0%, 100% { transform: rotate(-1deg); } 50% { transform: rotate(1.2deg) scaleY(1.018); } }
-@keyframes chalk-appear { from { opacity: 0; } }
-.chalk-side { position: relative; align-self: stretch; display: grid; grid-auto-rows: 1fr; align-items: center; justify-items: start; }
-.chalk-side[data-side="left"] { grid-area: left; } .chalk-side[data-side="right"] { grid-area: right; justify-items: end; padding-bottom: 130px; }
-/* Chalk outlines, each a little uneven. The slate behind hides the dashed line. */
-.chalk-button {
-  position: relative; isolation: isolate; display: flex; align-items: center; gap: 13px; box-sizing: border-box; width: min(100%, 290px); min-height: 66px; padding: 9px 15px;
-  border: 0; border-radius: 26px 18px 30px 16px / 18px 28px 16px 26px; background: color-mix(in srgb, var(--c0) 13%, #214a3aeb); color: #fffef8;
-  font: 400 clamp(20px, 1.75vw, 24px)/1.15 var(--chalk); text-align: left; text-decoration: none; cursor: pointer; --c0: #fdfcf4;
-  transition: translate .2s, rotate .2s; animation: chalk-appear .5s calc(var(--c) * .12s + .5s) backwards;
-}
-/* The outline is drawn twice by hand. */
-.chalk-button::before, .chalk-button::after { content: ""; position: absolute; inset: 1px; border: 4px solid var(--c0); border-radius: 26px 18px 30px 16px / 18px 28px 16px 26px; filter: url("#chalk-thin"); pointer-events: none; }
-.chalk-button::after { inset: 4px -4px -5px 5px; border-width: 2px; rotate: .5deg; opacity: .55; }
-.chalk-button:nth-of-type(even)::before { border-radius: 16px 30px 18px 26px / 28px 16px 26px 18px; rotate: -.6deg; }
-.chalk-button[style*="1"] { --c0: #ffe58a; } .chalk-button[style*="2"] { --c0: #ffb9c8; } .chalk-button[style*="3"] { --c0: #a9d3ff; } .chalk-button[style*="4"] { --c0: #ffcf9c; }
-.chalk-button svg { stroke-width: 2.2; fill: color-mix(in srgb, var(--c0) 38%, #0000); flex: none; width: 34px; height: 34px; color: var(--c0); }
-.chalk-button span { overflow-wrap: anywhere; -webkit-text-stroke: .6px; }
-/* Coloured in with the side of the chalk. */
-.chalk-button::before { z-index: -1; background: repeating-linear-gradient(-38deg, color-mix(in srgb, var(--c0) 26%, #0000) 0 6px, #0000 8px 11px) 0 0 / 0 100% no-repeat; }
-:is(a, button).chalk-button:hover { translate: 0 -4px; rotate: -1deg; }
-:is(a, button).chalk-button:is(:hover, :focus-visible)::before { background-size: 100% 100%; transition: background-size .45s steps(7); }
-:is(a, button).chalk-button:is(:hover, :focus-visible) svg { animation: chalk-wiggle .55s steps(4) infinite; }
-.chalk-board :focus-visible, .chalk-card :focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+.board-filter { position: absolute; }
+.board-heading { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+.board-frame { position: relative; flex: 1; min-height: 0; padding-block: var(--rail); background: var(--metal); box-shadow: inset 0 0 0 1px #6d5429; }
+.board-panels { position: absolute; z-index: 2; inset: var(--rail) 0; overflow: clip; pointer-events: none; }
+.board-panel { --w: var(--inner); position: absolute; top: 0; bottom: 0; left: calc(var(--at) * 1%); width: calc(var(--w) * 1%); overflow: clip; background: #2a5846; }
+/* Closed, the panels meet in a hairline, so the picture reads as one. Their brass edge shows as they slide. */
+.board-panel::after { content: ""; position: absolute; inset: 0; border-left: 1px solid #143527a6; }
+.board-panel.is-one::after { border: 0; }
+:is(.is-two, .is-three)::after { transition: box-shadow .3s .75s; }
+.is-open .is-two::after { box-shadow: inset -5px 0 #b6965a, inset -6px 0 #6d5429; transition-delay: 0s; } .is-open .is-three::after { box-shadow: inset 5px 0 #b6965a, inset 6px 0 #6d5429; transition-delay: 0s; }
+.is-one { --at: 0; --w: var(--outer); } .is-two { --at: var(--outer); } .is-three { --at: 50; } .is-four { --at: calc(100 - var(--outer)); --w: var(--outer); }
+:is(.is-two, .is-three) { z-index: 1; transition: transform 1.15s cubic-bezier(.62, .02, .22, 1), box-shadow .3s .85s; }
+.is-open :is(.is-two, .is-three) { box-shadow: 0 0 14px #000a; transition-delay: 0s; }
+.is-open .is-two { transform: translateX(calc(-100% + var(--edge, 0px))); } .is-open .is-three { transform: translateX(calc(100% - var(--edge, 0px))); }
+.board-picture { position: absolute; top: 0; bottom: 0; left: calc(var(--at) / var(--w) * -100%); width: calc(100% * 100 / var(--w)); display: flex; flex-direction: column; align-items: center; background: var(--slate); color: #fbfdf6; }
+.board-art { position: absolute; inset: 0; background: url("/art/board-picture.webp") 50% 100% / cover; }
+.board-picture > img:not(.board-logo) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .4; }
+.has-photo .board-art { display: none; }
+/* Hollow chalk letters. */
+.board-title { position: relative; margin: clamp(16px, 2.2vw, 34px) 0 0; font: 700 clamp(56px, 7.1vw, 118px)/1 var(--slab); letter-spacing: .035em; text-transform: uppercase; white-space: nowrap; color: #0000; -webkit-text-stroke: clamp(2.2px, .24vw, 3.6px) #fbfdf6; filter: url("#chalk-letters"); }
+.board-title:lang(zh) { color: #fbfdf6; -webkit-text-stroke: 0; filter: url("#chalk-outline-thick"); font-size: clamp(80px, 8.8vw, 150px); letter-spacing: .26em; text-indent: .26em; }
+.board-logo { position: relative; width: auto; height: min(calc(var(--hero-height) - 365px), 21vw, 262px); margin-top: clamp(6px, 1vw, 16px); }
+.board-opener { position: absolute; z-index: 3; inset: 0; padding: 0; border: 0; background: none; color: #fbfdf6; cursor: pointer; transition: opacity .25s; }
+.board-opener span { position: absolute; left: 50%; bottom: 14%; translate: -50% 0; padding: .5em 1.15em 1.15em 1.05em; background: url("/art/board-bubble.webp") 50% / 100% 100% no-repeat; font: italic 700 clamp(28px, 2.6vw, 42px)/1.1 var(--script); white-space: nowrap; color: #fbfdf6; animation: board-nudge 2.6s ease-in-out infinite; }
+.board-opener span:lang(zh) { font-style: normal; }
+@keyframes board-nudge { 0%, 70%, 100% { transform: none; } 80% { transform: translateY(-7px); } 90% { transform: translateY(2px); } }
+.board-opener:focus-visible { outline: 4px solid #ffe27a; outline-offset: -14px; }
+/* A hint of the screen as the pointer reaches the panels. */
+@media (hover: hover) { .chalk-board:not(.is-open):has(.board-opener:hover) .is-two { transform: translateX(-9px); } .chalk-board:not(.is-open):has(.board-opener:hover) .is-three { transform: translateX(9px); } }
+.is-open .board-opener { opacity: 0; pointer-events: none; }
+/* The screen: a black bezel around a bright display. */
+.board-screen { position: absolute; inset: var(--rail) calc(var(--outer) * 1%); box-sizing: border-box; padding: 12px 14px 20px; background: linear-gradient(#24272c, #0e1013); }
+.board-screen::after { content: ""; position: absolute; bottom: 7px; left: 50%; width: 6px; height: 6px; border-radius: 50%; background: #51e08a; box-shadow: 0 0 7px #51e08a; }
+.board-display { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; padding: 12px clamp(12px, 1.6vw, 26px) clamp(12px, 1.6vw, 24px); border-radius: 5px; overflow: auto; background: radial-gradient(70% 60% at 50% 52%, #fff, #fff0), linear-gradient(150deg, #dcebfa, #f4f8fd 45%, #fdeadd); color: #14305c; filter: brightness(.12); transition: filter .7s; }
+.is-open .board-display { filter: none; transition-delay: .35s; }
+.board-bar { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 40px; }
+.board-bar p { margin: 0; font: italic 700 clamp(20px, 1.8vw, 27px)/1.2 var(--script); color: #1c4684; }
+.board-bar p:lang(zh) { font-style: normal; }
+.board-close { flex: none; min-height: 40px; padding: 6px 16px; border: 1.5px solid #1c468455; border-radius: 20px; background: #fffc; color: #1c4684; font: 700 15px/1.2 inherit; font-family: inherit; cursor: pointer; }
+.board-close:hover { background: #1c4684; color: #fff; }
+.board-plan { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .62fr) minmax(0, 1fr); align-items: center; gap: clamp(12px, 1.6vw, 28px); }
+.board-emblem { display: block; width: 100%; max-width: 230px; max-height: 60%; margin: auto; }
+.board-side { display: grid; gap: clamp(10px, 1vw, 16px); }
+.board-button { --tint: #2f6fc4; display: flex; align-items: center; gap: 13px; box-sizing: border-box; width: 100%; min-height: clamp(66px, 5.4vw, 88px); padding: 9px 14px; border: 0; border-radius: 16px; background: #fff; box-shadow: 0 1px 0 #fff inset, 0 5px 16px #1c46842b; color: #14305c; font: 700 clamp(16px, 1.32vw, 25px)/1.22 var(--slab); text-align: left; text-decoration: none; cursor: pointer; transition: translate .2s, box-shadow .2s; }
+.board-button:lang(zh) { font-size: clamp(18px, 1.6vw, 30px); }
+.board-button[style*="1"] { --tint: #d8682a; } .board-button[style*="2"] { --tint: #2b9a63; } .board-button[style*="3"] { --tint: #c93f4c; } .board-button[style*="4"] { --tint: #6a55b8; } .board-button[style*="5"] { --tint: #b98a12; } .board-button[style*="6"] { --tint: #178b98; }
+.board-button i { flex: none; display: grid; place-items: center; width: clamp(44px, 3.4vw, 60px); aspect-ratio: 1; border-radius: 13px; background: var(--tint); color: #fff; }
+.board-button svg { width: 58%; height: 58%; }
+.board-button span { min-width: 0; overflow-wrap: break-word; }
+:is(a, button).board-button:hover { translate: 0 -3px; box-shadow: 0 0 0 2px var(--tint), 0 10px 22px #1c46843d; }
+.board-display :focus-visible, .board-window :focus-visible { outline: 3px solid #e8622a; outline-offset: 3px; }
 /* The tray, with chalk and an eraser. */
-.chalk-tray { position: relative; height: 26px; background: linear-gradient(#e2ab70, #c98a4e 5px, #a9682f 74%, #77441a 75%); box-shadow: 0 9px 16px -7px #3a1c0880; }
-.chalk-tray :is(i, b) { position: absolute; }
-.chalk-tray i { top: -8px; left: max(5vw, calc((100vw - 1180px) / 2)); width: 50px; height: 10px; border-radius: 4px; background: linear-gradient(#fff, #dcd8c9); box-shadow: 0 2px 2px #0005; }
-.chalk-tray i:nth-child(2) { margin-left: 64px; background: linear-gradient(#ffcad6, #e899a9); } .chalk-tray i:nth-child(3) { margin-left: 124px; width: 32px; rotate: -4deg; background: linear-gradient(#fff0b0, #e6c95f); }
-.chalk-tray b { right: max(5vw, calc((100vw - 1180px) / 2)); top: -20px; width: 92px; height: 23px; border-radius: 5px 5px 3px 3px; background: linear-gradient(#e8481c 0 56%, #3b3f46 56% 66%, #d9d5c8 66%); box-shadow: 0 3px 4px #0006; }
-/* A small board with one button's text, picture and links. */
-.chalk-card { box-sizing: border-box; width: min(520px, 92vw); max-height: 88svh; padding: 0; overflow: auto; border: 13px solid #0000; border-radius: 10px; background: var(--slate), var(--wood); background-origin: padding-box, padding-box, padding-box, padding-box, padding-box, padding-box, border-box, border-box; background-clip: padding-box, padding-box, padding-box, padding-box, padding-box, padding-box, border-box, border-box; box-shadow: 0 22px 60px #0008; animation: chalk-lift .3s ease-out; }
-.chalk-card::backdrop { background: #10241cb8; }
-@keyframes chalk-lift { from { opacity: 0; translate: 0 22px; } }
-.chalk-card > div { padding: 26px 28px 30px; }
-.chalk-card h2 { display: flex; align-items: center; gap: 12px; margin: 0 44px 12px 0; font: 400 34px/1.15 var(--chalk); letter-spacing: 0; color: #ffe58a; }
-.chalk-card h2 svg { flex: none; width: 34px; height: 34px; }
-.chalk-card p { margin: 0 0 18px; font-size: 18px; line-height: 1.6; white-space: pre-line; }
-.chalk-card img { display: block; width: auto; max-width: 100%; max-height: 46svh; margin: 0 auto 18px; border: 8px solid #fff; border-radius: 4px; box-shadow: 0 7px 14px #0007; }
-.chalk-links { display: grid; gap: 10px; }
-.chalk-links > * { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; box-sizing: border-box; padding: 8px 16px; position: relative; border: 0; background: none; color: inherit; font: 400 21px/1.2 var(--chalk); text-align: left; text-decoration: none; cursor: pointer; }
-.chalk-links > *::before { content: ""; position: absolute; inset: 0; border: 3px solid #fdfcf4; border-radius: 18px 14px 20px 12px; filter: url("#chalk-thin"); pointer-events: none; }
-.chalk-links > :is(a, button):hover::before { background: repeating-linear-gradient(-38deg, #ffffff57 0 6px, #0000 8px 11px); }
-.chalk-card .chalk-close { position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; font: 30px/1 Arial, sans-serif; cursor: pointer; }
-.chalk-card .chalk-close:hover { background: #ffffff26; }
-/* The board draws itself: the title is written, then the logo, the lines and each button. */
-@property --drawn { syntax: "<angle>"; inherits: false; initial-value: 360deg; }
-.chalk-middle > div { position: relative; width: fit-content; margin-inline: auto; }
-.chalk-middle h1 { animation: chalk-write 1.1s .1s steps(24) backwards; }
-.chalk-middle > div::after { content: ""; position: absolute; left: 0; top: 34%; width: 13px; height: 46px; border-radius: 4px; background: linear-gradient(90deg, #fff, #d8d4c6); box-shadow: 2px 3px 4px #0006; rotate: 32deg; opacity: 0; pointer-events: none; animation: chalk-stick 1.3s .1s linear; }
-@keyframes chalk-write { from { clip-path: inset(-10% 105% -10% -5%); } to { clip-path: inset(-10% -5% -10% -5%); } }
-@keyframes chalk-stick { 0%, 84% { opacity: 1; } 0% { left: 0; } 12% { translate: 0 -16px; } 24% { translate: 0 12px; } 36% { translate: 0 -12px; } 48% { translate: 0 14px; } 60% { translate: 0 -14px; } 72% { translate: 0 10px; } 84% { left: 100%; translate: 0 -8px; } 100% { left: 104%; opacity: 0; translate: 10px 26px; } }
-.chalk-button::before, .chalk-button::after { mask: conic-gradient(from -75deg, #000 var(--drawn), #0000 0); }
-.chalk-button::before { animation: chalk-around .8s calc(var(--c) * .14s + 1.7s) ease-in-out backwards; }
-.chalk-button::after { animation: chalk-around .7s calc(var(--c) * .14s + 2.2s) ease-in-out backwards; }
-@keyframes chalk-around { from { --drawn: 0deg; } to { --drawn: 360deg; } }
-@keyframes chalk-wiggle { 0%, 100% { transform: rotate(-9deg) scale(1.1); } 50% { transform: rotate(9deg) scale(1.16); } }
-.chalk-petals { position: absolute; z-index: -1; inset: 0 0 26px; overflow: clip; pointer-events: none; }
-.chalk-petals i { position: absolute; top: -20px; width: 13px; height: 11px; border-radius: 80% 10% 80% 20%; background: #ffc2d1; animation: chalk-fall 14s linear infinite; }
-.chalk-petals i:nth-child(1) { left: 6%; } .chalk-petals i:nth-child(2) { left: 19%; animation-delay: -5s; } .chalk-petals i:nth-child(3) { left: 33%; animation-delay: -9s; animation-duration: 17s; } .chalk-petals i:nth-child(4) { left: 58%; animation-delay: -3s; animation-duration: 18s; }
-.chalk-petals i:nth-child(5) { left: 74%; animation-delay: -11s; } .chalk-petals i:nth-child(6) { left: 87%; animation-delay: -7s; animation-duration: 16s; } .chalk-petals i:nth-child(7) { left: 96%; animation-delay: -1s; }
-@keyframes chalk-fall { 25% { transform: translate(44px, 180px) rotate(130deg); } 50% { transform: translate(8px, 360px) rotate(240deg); } 75% { transform: translate(62px, 540px) rotate(400deg); } 100% { transform: translate(24px, 740px) rotate(520deg); } }
-/* No room beside the logo: the students stand under the shorter side. */
-@media (max-width: 1240px) { .chalk-board { --who: 138px; --logo: min(calc(var(--hero-height) - 236px), 25vw); } .chalk-girl { left: auto; right: calc(5% + 128px); } .chalk-boy { right: calc(5% + 30px); } }
-@media (max-width: 1100px) { .chalk-button { padding-inline: 12px; gap: 9px; font-size: 20px; } .chalk-button svg { width: 28px; height: 28px; } }
+.board-tray { position: relative; z-index: 3; height: 24px; background: linear-gradient(#efe0b2, #b6965a 5px, #92733f 74%, #5e4720 75%); }
+.board-tray :is(i, b) { position: absolute; }
+.board-tray i { top: -8px; left: max(5vw, calc((100vw - 1180px) / 2)); width: 50px; height: 10px; border-radius: 4px; background: linear-gradient(#fff, #dcd8c9); box-shadow: 0 2px 2px #0005; }
+.board-tray i:nth-child(2) { margin-left: 64px; background: linear-gradient(#ffcad6, #e899a9); } .board-tray i:nth-child(3) { margin-left: 124px; width: 32px; rotate: -4deg; background: linear-gradient(#fff0b0, #e6c95f); }
+.board-tray b { right: max(5vw, calc((100vw - 1180px) / 2)); top: -18px; width: 88px; height: 21px; border-radius: 5px 5px 3px 3px; background: linear-gradient(#35538a 0 56%, #3b3f46 56% 66%, #d9d5c8 66%); box-shadow: 0 3px 4px #0006; }
+/* A window on the screen with one button's text, picture and links. */
+.board-window { box-sizing: border-box; width: min(500px, 92vw); max-height: 88svh; padding: 0; overflow: auto; border: 9px solid #17191d; border-radius: 14px; background: #fff; color: #14305c; box-shadow: 0 22px 60px #0008; animation: board-lift .25s ease-out; }
+.board-window::backdrop { background: #0c1a30a8; }
+@keyframes board-lift { from { opacity: 0; translate: 0 20px; } }
+.board-window > div { padding: 24px 26px 28px; }
+.board-window h2 { display: flex; align-items: center; gap: 12px; margin: 0 44px 12px 0; font: 700 27px/1.2 "Board Slab", "Huiwen ZhengKai", Georgia, serif; letter-spacing: 0; }
+.board-window h2 svg { flex: none; width: 30px; height: 30px; color: #e0601f; }
+.board-window p { margin: 0 0 18px; font-size: 18px; line-height: 1.6; white-space: pre-line; }
+.board-window img { display: block; width: auto; max-width: 100%; max-height: 46svh; margin: 0 auto 18px; border-radius: 8px; }
+.board-links { display: grid; gap: 9px; }
+.board-links > * { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; box-sizing: border-box; padding: 9px 16px; border: 0; border-radius: 12px; background: #e9f1fb; color: #14305c; font: 700 17px/1.25 inherit; font-family: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.board-links > :is(a, button):hover { background: #1c4684; color: #fff; }
+.board-window-close { position: absolute; top: 12px; right: 12px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; font: 30px/1 Arial, sans-serif; cursor: pointer; }
+.board-window-close:hover { background: #e9f1fb; }
+@media (max-width: 1150px) { .chalk-board { --outer: 9; --inner: 41; } }
+/* Phones have the two sliding panels only. */
 @media (max-width: 720px) {
-  .chalk-board { border-top-width: 10px; }
-  .chalk-plan { grid-template: none / 1fr 1fr; gap: 10px 12px; align-items: stretch; align-content: space-between; padding-block: 12px 22px; }
-  .chalk-middle { grid-area: auto / 1 / auto / -1; }
-  .chalk-side { display: contents; }
-  .chalk-button { width: 100%; height: 100%; min-height: 54px; gap: 9px; padding: 5px 12px; font-size: clamp(17px, 4.8vw, 21px); }
-  .is-odd [data-side="right"] .chalk-button:last-child { grid-column: 1 / -1; justify-content: center; }
-  .chalk-button svg { width: 26px; height: 26px; }
-  .chalk-button:lang(zh) { padding-inline: 10px; gap: 7px; font-size: 17px; }
-  .chalk-middle h1 { font-size: 42px; }
-  .chalk-middle p { margin-top: 2px; font-size: 19px; }
-  .chalk-board { --logo: 156px; --who: 148px; }
-  .chalk-board::before { background-position: 17% 100%; }
-  .chalk-girl, .chalk-boy { top: 66px; bottom: auto; }
-  .chalk-girl { left: 0; right: auto; } .chalk-boy { right: 0; }
-  .chalk-tray b { width: 70px; }
+  .chalk-board { --outer: 0; --inner: 50; --edge: 12px; --rail: 8px; }
+  .board-panel:is(.is-one, .is-four) { display: none; }
+  .board-art { background-position: 67% 100%; }
+  .board-title { margin-top: 30px; font-size: 13.2vw; }
+  .board-title:lang(zh) { font-size: 27vw; }
+  .board-logo { height: 186px; margin-top: 14px; }
+  .board-opener span { left: 34%; bottom: 25%; }
+  .board-screen { inset-inline: 12px; padding: 8px 8px 17px; }
+  .board-display { padding: 8px 10px 12px; }
+  .board-plan { grid-template-columns: 1fr 1fr; grid-auto-rows: auto; gap: 9px; align-content: space-evenly; align-items: stretch; }
+  .board-emblem { order: -1; grid-column: 1 / -1; width: auto; height: 104px; max-height: none; }
+  .board-side { display: contents; }
+  .board-button, .board-button:lang(zh) { min-height: 66px; padding: 7px 9px; gap: 9px; border-radius: 13px; font-size: clamp(14px, 3.95vw, 17px); }
+  .board-button:lang(zh) { font-size: 16px; }
+  .board-button i { width: 34px; border-radius: 10px; }
+  .is-odd .is-right .board-button:last-child { grid-column: 1 / -1; justify-content: center; }
 }
 /* The editor redraws the board with every change. */
-.chalk-board.is-still :is(*, ::before, ::after) { animation: none !important; }
-@media (prefers-reduced-motion: reduce) { :is(.chalk-board, .chalk-card) :is(*, ::before, ::after), .chalk-card { animation: none !important; transition: none !important; } }
+.chalk-board.is-still * { animation: none; transition: none; }
+@media (prefers-reduced-motion: reduce) { .chalk-board :is(*, ::before, ::after), .board-window { animation: none !important; transition: none !important; } }
