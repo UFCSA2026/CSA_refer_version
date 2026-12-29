@@ -1,6 +1,7 @@
 import { askUfcsa } from "./ask-ufcsa.js";
 import { localizedPost } from "./public/post-language.js";
-import { forum, prepareForum } from "./forum.js";
+import { forum, forumFile, prepareForum } from "./forum.js";
+import { forumImageLimit, forumVideoLimit } from "./public/forum-fields.js";
 import { hub, prepareHub } from "./hub.js";
 import { posts, preparePosts } from "./posts.js";
 import { postRequestLimit } from "./public/post-policy.js";
@@ -98,8 +99,8 @@ export class SiteEditor extends DurableObject {
       const id = await resolveMedia(db, path.slice(7));
       return id ? serveMedia(db, this.env, request, id) : reply(null, 404);
     }
-    if (path === "/api/forum") {
-      return forum(request, db, this.env.DB, () => {
+    if (path === "/api/forum" || path === "/api/forum-media") {
+      return forum(request, db, this.env, () => {
         this.forumReady ??= prepareForum(this.env.DB, db).catch((error) => {
           this.forumReady = null;
           throw error;
@@ -357,6 +358,8 @@ export default {
       const limit =
         pathname === "/api/forum" || pathname === "/api/partner-message" ? 20000 : pathname === "/api/posts" ? postRequestLimit : pathname === "/api/hub" ? 120000 : pathname === "/api/me"
           ? 230000
+          : pathname === "/api/forum-media"
+            ? request.headers.get("content-type")?.startsWith("video/") ? forumVideoLimit : forumImageLimit
           : pathname === "/api/media"
             ? request.headers.get("content-type")?.startsWith("video/")
               ? videoSizeLimit
@@ -365,6 +368,13 @@ export default {
               ? siteSizeLimit
               : 4096;
       if (!Number.isSafeInteger(size) || size < 0 || size > limit) return reply(null, 413);
+    }
+    if (pathname.startsWith("/api/forum-media/")) return forumFile(request, env, pathname.slice(17));
+    // Hearts and pictures come in quick succession, and a dorm can share one address, so each account counts by itself.
+    const account = () => (request.headers.get("authorization") || "").split(".").slice(0, -1).join(".").slice(0, 280) + ":";
+    if (request.method === "POST" && pathname === "/api/forum-media") {
+      const { success } = await env.AUTH_LIMIT.limit({ key: "forum-media:" + account() + (request.headers.get("CF-Connecting-IP") || "local") });
+      if (!success) return reply({ error: "limit" }, 429);
     }
     if (
       request.method === "POST" &&
@@ -375,7 +385,7 @@ export default {
       const ip = request.headers.get("CF-Connecting-IP") || "local";
       const { success } = await env.AUTH_LIMIT.limit({
         // A whole event may vote from one campus address, so the hub counts each account there by itself.
-        key: (pathname === "/api/hub" ? "hub:" + (request.headers.get("authorization") || "").split(".").slice(0, -1).join(".").slice(0, 280) + ":" : pathname === "/api/forum" ? "forum:" : pathname === "/api/partner-message" ? "partner:" : isAuthRoute(pathname) ? "ip:" : "management:") + ip,
+        key: (pathname === "/api/hub" ? "hub:" + account() : pathname === "/api/forum" ? "forum:" + account() : pathname === "/api/partner-message" ? "partner:" : isAuthRoute(pathname) ? "ip:" : "management:") + ip,
       });
       if (!success) return reply({ error: "limit" }, 429);
     }

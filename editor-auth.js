@@ -3,6 +3,7 @@ import { seatChanged, syncSeat } from "./editor-board.js";
 import { queueSync } from "./editor-sync.js";
 import { logActivity } from "./editor-activity.js";
 import { profileData, forumByline, publicName, lockedFields, profileComplete, strongPassword } from "./public/member-fields.js";
+import { nameAllowed } from "./forum-words.js";
 import { Buffer } from "node:buffer";
 import { scrypt, timingSafeEqual } from "node:crypto";
 import managers from "./managers.json";
@@ -141,12 +142,15 @@ export const forumAlias = (id) => "Gator " + id.slice(0, 8).toUpperCase();
 // in the public projection. An opt-out and its byline change commit together.
 async function saveByline(tx, record) {
   if (!record.forumId) return;
-  const lines = forumByline(record.profile, record.forumSettings, forumAlias(record.forumId));
+  // A web name chosen before names were checked is replaced by the nickname until the member picks another.
+  const settings = record.forumSettings;
+  const shown = settings?.mode === "real" || nameAllowed(settings?.webName) ? settings : { mode: "web", webName: "" };
+  const lines = forumByline(record.profile, shown, forumAlias(record.forumId));
   await tx.put("byline:" + record.forumId, lines);
 }
 
 export async function initializeBylines(storage) {
-  if (await storage.get("bylines-v1")) return;
+  if (await storage.get("bylines-v2")) return;
   for (const prefix of ["account:", "member:"]) {
     let after;
     do {
@@ -157,7 +161,7 @@ export async function initializeBylines(storage) {
       });
     } while (after);
   }
-  await storage.put("bylines-v1", true);
+  await storage.put("bylines-v2", true);
 }
 
 // A random forum identity follows the account across password and profile changes.
@@ -658,7 +662,7 @@ export async function accountRequest(request, db, credentials, path) {
       const { forumSettings, forumId } = account.record;
       me.forumSettings = {
         mode: forumSettings?.mode || "web",
-        webName: forumSettings?.webName || "",
+        webName: nameAllowed(forumSettings?.webName) ? forumSettings?.webName || "" : "",
         alias: forumId ? forumAlias(forumId) : "",
       };
     }
@@ -873,13 +877,15 @@ export async function accountRequest(request, db, credentials, path) {
         const { mode, webName } = body;
         if (!["real", "web"].includes(mode) || typeof webName !== "string" || webName.length > 40 ||
             (webName.trim() && !publicName(webName))) return fail("forumName");
+        const allowed = nameAllowed(webName);
+        if (mode === "web" && !allowed) return fail("webName");
         const { profile = {}, muted } = account.record;
         if (mode === "real" && (!publicName(profile.english) || (profile.chinese && !publicName(profile.chinese))))
           return fail("realName");
         // A muted member can always turn off their real name.
         if (muted && (mode !== "web" || webName.trim())) return fail("muted", 403);
         const record = { ...account.record, forumId: account.record.forumId || crypto.randomUUID(),
-          forumSettings: { mode, webName: webName.trim() } };
+          forumSettings: { mode, webName: allowed ? webName.trim() : "" } };
         await saveByline(tx, record);
         await tx.put(account.key, record);
         await queueSync(tx, "profile", user);

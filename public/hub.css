@@ -453,6 +453,9 @@ dialog.hub-screen[open] { display: flex; }
 .hub-desk-item { display: grid; gap: 10px; padding: 15px 18px; border: 1px solid var(--line); border-radius: 13px; background: #fff; }
 .hub-desk-item .hub-quiet, .hub-desk-item .hub-more { padding: 7px 13px; font-size: 15px; }
 .hub-desk details { margin: 0; padding: 0; background: none; }
+.hub-desk-files { display: flex; flex-wrap: wrap; gap: 8px; }
+.hub-desk-files :is(img, video) { display: block; width: 132px; height: 132px; object-fit: cover; border-radius: 9px; background: #101a2c; }
+.hub-desk-files video { width: 220px; object-fit: contain; }
 .hub-desk-item .hub-rows > .hub-quiet { justify-self: start; }
 .hub-desk .hub-form :is(input, select, textarea) { border-color: #b9c5d8; }
 .hub-desk .hub-quiet { border-color: #c9d3e2; color: var(--blue); background: #fff; }

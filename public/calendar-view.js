@@ -1,4 +1,4 @@
-import { calendarDefaults, eventPictures, galleryCropStyle, galleryEvents, galleryLimit, groupEvents, schedule, eventTime, validInterval } from "./event-calendar.js";
+import { calendarDefaults, eventPictures, galleryCropStyle, galleryEvents, galleryLimit, groupEvents, pictureCrop, schedule, eventTime, validInterval } from "./event-calendar.js";
 import { bundledPhotos, mediaId } from "./layout.js";
 import { calendarExport, calendarRange, eventLink, eventMap, eventText } from "./event-actions.js";
 
@@ -39,12 +39,14 @@ function albumWheel(albums) {
       role="button" aria-label="${album.title}" aria-pressed="${index === 0}" tabindex="${visible ? 0 : -1}" ${visible ? "" : 'aria-hidden="true"'}>
       <path d="${path}"/>
       <circle cx="${x}" cy="${y}" r="${thumb + 2}"/>
-      <g class="event-album-thumbnail"><circle class="event-album-backdrop" cx="${x}" cy="${y}" r="${thumb}"/><foreignObject x="${x - thumb}" y="${y - thumb}" width="${thumb * 2}" height="${thumb * 2}">
-        <img src="${album.cover}" alt="" loading="lazy" decoding="async" style="${album.crop}">
-      </foreignObject></g>
+      <g transform="translate(${x} ${y})"><g class="event-album-thumbnail"><circle class="event-album-backdrop" r="${thumb}"/>
+        <g clip-path="url(#event-album-circle)"><image x="${-thumb}" y="${-thumb}" width="${thumb * 2}" height="${thumb * 2}" data-src="${album.cover}" data-crop="${esc(JSON.stringify(album.coverCrop ?? null))}"/></g>
+      </g></g>
     </g>`;
   }).join("");
+  // The pictures are SVG images: Safari draws HTML inside a turning SVG in the wrong place.
   return `<svg class="event-album-wheel" viewBox="0 0 400 400" role="group">
+    <clipPath id="event-album-circle"><circle r="${thumb}"/></clipPath>
     <g class="event-album-ring">${segments}</g>
   </svg>`;
 }
@@ -113,7 +115,7 @@ export function calendarHtml(calendar, lang, images = {}, now, home = false, aft
     const pictures = photosFor(photos.filter(photo => photo.image !== poster?.image), images);
     // The wheel picture: the event's own wheel picture, else its poster, else its first photo.
     const cover = photosFor([item.wheelPhoto, poster].filter((photo) => photo?.image), images)[0] || pictures[0];
-    return cover ? [{ title: tr(item.title), cover: esc(cover.src), crop: galleryCropStyle(item.coverCrop), pictures }] : [];
+    return cover ? [{ title: tr(item.title), cover: esc(cover.src), crop: galleryCropStyle(item.coverCrop), coverCrop: item.coverCrop, pictures }] : [];
   });
   // Without a saved gallery list, the newest past event that has photos shows first.
   const firstWithPhotos = Array.isArray(calendar.gallery) ? 0 : albums.findIndex(album => album.pictures.length);
@@ -373,6 +375,22 @@ function bindEventGallery(root, zh, calendar) {
   }
 
   const wheel = ring.ownerSVGElement;
+  // SVG images can't load lazily by themselves, so the wheel's pictures start when it comes near the screen.
+  // A saved crop is measured from the whole picture, which needs its width and height.
+  const near = new IntersectionObserver((entries) => {
+    if (!entries.some((entry) => entry.isIntersecting)) return;
+    near.disconnect();
+    for (const picture of wheel.querySelectorAll("image[data-src]")) {
+      const { src, crop } = picture.dataset, file = new Image();
+      file.onload = () => {
+        const { zoom, x, y } = pictureCrop(JSON.parse(crop), file.naturalWidth / file.naturalHeight || 1), side = picture.width.baseVal.value;
+        picture.setAttribute("transform", `translate(${x * side} ${y * side}) scale(${zoom})`);
+        picture.setAttribute("href", src);
+      };
+      file.src = src;
+    }
+  }, { rootMargin: "800px" });
+  near.observe(wheel);
   let drag;
   let ignorePointerClick = false;
   const sectorAngle = 360 / segments.length;
@@ -446,6 +464,7 @@ function bindEventGallery(root, zh, calendar) {
   return () => {
     clearTimeout(timer);
     heroSize?.disconnect();
+    near.disconnect();
     listeners.abort();
   };
 }
