@@ -1,6 +1,6 @@
 import { askUfcsa } from "./ask-ufcsa.js";
 import { localizedPost } from "./public/post-language.js";
-import { forum, forumFile, prepareForum } from "./forum.js";
+import { forum, forumFile, forumPhoto, prepareForum } from "./forum.js";
 import { forumImageLimit, forumVideoLimit } from "./public/forum-fields.js";
 import { hub, prepareHub } from "./hub.js";
 import { posts, preparePosts } from "./posts.js";
@@ -99,6 +99,7 @@ export class SiteEditor extends DurableObject {
       const id = await resolveMedia(db, path.slice(7));
       return id ? serveMedia(db, this.env, request, id) : reply(null, 404);
     }
+    if (path.startsWith("/api/forum-avatar/")) return forumPhoto(request, db, path.slice(18));
     if (path === "/api/forum" || path === "/api/forum-media") {
       return forum(request, db, this.env, () => {
         this.forumReady ??= prepareForum(this.env.DB, db).catch((error) => {

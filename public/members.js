@@ -92,6 +92,24 @@ export const avatar = (me) =>
   me?.avatar
     ? `<img class="portrait" alt="" src="${esc(me.avatar)}">`
     : `<span class="portrait">${esc((me?.profile.english || me?.user || "U")[0].toUpperCase())}</span>`;
+// The round picture beside a forum name: the member's photo if they show it, otherwise one made from the name.
+const faceColours = ["#0c3980", "#a8430f", "#0b6b57", "#7a3b93", "#9c2f4a", "#2d6a9f", "#6b5a12", "#3f4f9e"];
+export function forumFace(name, photo) {
+  const face = document.createElement("span"), sum = [...name].reduce((total, letter) => (total * 31 + letter.codePointAt(0)) >>> 0, 7);
+  face.className = "forum-face";
+  face.setAttribute("aria-hidden", "true");
+  face.style.background = faceColours[sum % faceColours.length];
+  const picture = (src, fail) => Object.assign(document.createElement("img"), { alt: "", src, onerror: fail });
+  // A nickname the site gave gets our mascot. Any other name gets its first letter.
+  const made = () => {
+    const mascot = /^Gator ([0-9A-F]{8}|…)$/.test(name);
+    face.classList.toggle("is-gator", mascot);
+    face.replaceChildren(mascot ? picture("/ask-gator.webp", null) : [...name.trim()][0]?.toUpperCase() || "U");
+  };
+  if (photo) face.append(picture(photo, made));
+  else made();
+  return face;
+}
 const roles = {
   president: ["President", "会长"],
   manager: ["Web Manager", "网站主管"],
@@ -254,6 +272,9 @@ function forumSettings(form, me, t) {
       <small>${t("Leave blank to use your assigned Gator nickname.", "留空将使用系统分配的 Gator 昵称。")} ${t("Offensive words and famous people’s names aren’t allowed.", "请勿使用不当用语或知名人物的姓名。")}</small>
     </div>
     <p class="real-choice">${t("Your saved English name appears in English. The Chinese site uses your Chinese name if available.", "英文版显示已保存的英文名。中文版优先显示中文名，如未填写则显示英文名。")}</p>
+    <label class="photo-choice"><input type="checkbox" name="photo" ${me.muted || !me.avatar ? "disabled" : ""}>${t("Show my profile photo beside my name", "在名字旁显示我的头像照片")}</label>
+    <small>${me.avatar ? t("It appears on all past and future posts, including Confessions, so people may recognize you. Otherwise a picture made from your name is shown.", "照片会显示在所有新旧帖子和回复旁（包括告白墙），同学可能会认出你。不勾选则显示由名字生成的头像。")
+      : t("To use a photo, upload one under My profile above and save it first. Until then a picture made from your name is shown.", "如需使用照片，请先在上方“我的资料”中上传并保存。目前显示由名字生成的头像。")}</small>
     <div class="name-preview" aria-live="polite">
       <small>${t("Public preview", "公开预览")}</small>
       <div lang="en"><span>EN</span><b dir="auto"></b><span class="class-tag"></span></div>
@@ -261,8 +282,11 @@ function forumSettings(form, me, t) {
     </div>
     <small>${t("Class comes from your saved degree and class year above.", "年级来自上方已保存的学位和毕业年份。")}</small>
     <button class="btn">${t("Save forum settings", "保存论坛设置")}</button><output></output>`;
-  const { mode, webName } = form.elements;
+  const { mode, webName, photo } = form.elements;
   mode.value = settings.mode;
+  photo.checked = Boolean(settings.photo && me.avatar && !me.muted);
+  // Someone who changes to a web name may not want to be recognized.
+  for (const choice of mode) choice.addEventListener("change", () => { if (mode.value === "web") photo.checked = false; });
   const preview = () => {
     const real = mode.value === "real";
     form.querySelector(".web-choice").hidden = real;
@@ -273,6 +297,8 @@ function forumSettings(form, me, t) {
     form.querySelectorAll(".name-preview div").forEach((line, index) => {
       line.querySelector("b").textContent = lines[index].author;
       line.querySelector(".class-tag").textContent = lines[index].classLabel;
+      line.querySelector(".forum-face")?.remove();
+      line.querySelector("b").before(forumFace(lines[index].author, photo.checked && me.avatar));
     });
   };
   if (me.muted) {
@@ -284,7 +310,7 @@ function forumSettings(form, me, t) {
   form.oninput = preview;
   preview();
   bind(form, t, async (values) => {
-    const next = me.muted ? { mode: "web", webName: "" } : values;
+    const next = me.muted ? { mode: "web", webName: "" } : { ...values, photo: photo.checked };
     if (next.mode === "real") next.webName = settings.webName;
     await api("me", { action: "forum-settings", ...next });
     location.reload();
