@@ -269,7 +269,10 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     });
     // The calendar redraws around this section, so its clicks are heard from the page.
     const showPicture = shuffleSignature(main);
+    // Pop-up buttons such as the QR codes are heard there too (showSite).
+    const openPopup = preview ? null : main.onclick;
     main.onclick = (event) => {
+      openPopup?.(event);
       const dot = event.target.closest("[data-sig-dot]");
       if (dot) return showPicture(dot);
       const button = event.target.closest("[data-signature]");
