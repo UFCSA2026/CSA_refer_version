@@ -1,6 +1,6 @@
 import { eventText } from "./event-actions.js";
 
-// The Events page's scene, from the sky of the hour (day-phase.js) down to the city at the foot of the page,
+// The Events page's scene, from the day or night sky (day-phase.js) down to the city at the foot of the page,
 // and its pictures: a walk under a rope of lights. A lantern marks each event
 // and its pictures hang beside it as prints that swing as the visitor moves along.
 const esc = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;")

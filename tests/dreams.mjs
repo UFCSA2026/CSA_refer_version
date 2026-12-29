@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { globSync, readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { calendarHtml } from "../public/calendar-view.js";
-import { phaseAt, phases } from "../public/day-phase.js";
+import { phaseAt } from "../public/day-phase.js";
 import { calendarDefaults, dreamLimit } from "../public/event-calendar.js";
 import { eventStyles, styleFor, styleOf } from "../public/event-styles.js";
 import { layoutFor } from "../public/layout.js";
@@ -13,11 +13,12 @@ import { problemAt } from "../public/schema.js";
 import { describeProblem } from "../public/schema-message.js";
 
 /* The page follows the clock in Gainesville, in winter and in summer. */
-for (const [time, phase] of [["2026-12-29T05:00Z", "dawn"], ["2026-12-29T10:59Z", "dawn"], ["2026-12-29T11:00Z", "morning"], ["2026-12-29T16:00Z", "noon"],
-  ["2026-12-29T19:00Z", "afternoon"], ["2026-12-29T23:00Z", "evening"], ["2026-12-30T04:59Z", "evening"], ["2026-07-01T10:00Z", "morning"], ["2026-07-01T22:00Z", "evening"]])
+for (const [time, phase] of [["2026-12-29T05:00Z", "night"], ["2026-12-29T10:59Z", "night"], ["2026-12-29T11:00Z", "day"], ["2026-12-29T22:59Z", "day"],
+  ["2026-12-29T23:00Z", "night"], ["2026-07-01T09:59Z", "night"], ["2026-07-01T10:00Z", "day"], ["2026-07-01T22:00Z", "night"]])
   assert.equal(phaseAt(new Date(time)), phase, time);
 const css = readFileSync("public/event-styles.css", "utf8");
-for (const name of Object.keys(phases)) assert(name === "evening" || css.includes(`main:has(> .event-calendar[data-phase="${name}"]) {`), name);
+assert(css.includes('main:has(> .event-calendar[data-phase="day"]) {'));
+assert.doesNotMatch(css, /data-phase="(?!day")/);
 
 /* Every design is complete and its frame is drawn. Titles in either language choose one. */
 for (const [key, { name, frame, icon, ...colours }] of Object.entries(eventStyles)) {
@@ -37,7 +38,7 @@ assert.equal(styleOf({ title: ["Movie", "电影"], style: "toString" }), "movie"
 const event = { day: "2027-06-05", title: ["Movie night", "电影之夜"], start: "18:00", end: "", details: ["", ""], body: ["", ""], link: "", photos: [], style: "tea" };
 const dream = { key: "tea-day", title: ["Tea <day>", "茶会"], body: ["Sit down", "坐下来"], image: "/1.jpg", alt: ["", ""], style: "tea" };
 const page = (extra, home = false) => calendarHtml({ hidden: false, items: [event], ...extra }, "en", {}, new Date("2027-06-05T14:00Z"), home);
-assert.match(page({}), /data-phase="morning".*class="lantern-town".*planner-event ev[^>]*data-style="tea".*class="lantern-walk".*data-dream="springs-float"/s);
+assert.match(page({}), /data-phase="day".*class="lantern-town".*planner-event ev[^>]*data-style="tea".*class="lantern-walk".*data-dream="springs-float"/s);
 assert.match(page({ dreams: [dream] }), /data-dream="tea-day".*<img[^>]*src="\/1\.jpg".*Tea &lt;day&gt;/s);
 assert.doesNotMatch(page({ dreams: [] }) + page({ showDreams: false }) + page({}, true), /dream-events/);
 assert.doesNotMatch(page({}, true), /data-phase|lantern-town/);

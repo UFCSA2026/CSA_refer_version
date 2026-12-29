@@ -1,9 +1,8 @@
 import { ufLocalMinute } from "./event-calendar.js";
 
-// The Events page follows the time of day in Gainesville by itself: 凌晨, 早上, 中午, 下午, 晚上.
-// Each look starts at this hour. event-styles.css has the colours.
-export const phases = { dawn: 0, morning: 6, noon: 11, afternoon: 14, evening: 18 };
+// The Events page changes between day and night by itself, with the time in Gainesville.
+// Day runs from 6 am to 6 pm. event-styles.css has the colours.
 export function phaseAt(now = new Date()) {
   const hour = Number(ufLocalMinute(new Date(now)).slice(11, 13));
-  return Object.keys(phases).findLast((name) => phases[name] <= hour);
+  return hour >= 6 && hour < 18 ? "day" : "night";
 }
