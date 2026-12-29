@@ -2832,7 +2832,7 @@ dialog.partner-form-dialog > button.partner-close {
 .about [data-tilt] { transition: transform .35s ease-out; transform: perspective(700px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)); }
 
 /* Board pictures on a blossoming branch in front of painted mountains (board-wall.js). */
-.board-wall { --print: clamp(168px, 17vw, 256px); --branch: clamp(560px, 62vw, 840px); position: relative; isolation: isolate; overflow: clip; height: calc(var(--print) * 1.36 + var(--branch) * .105); background: linear-gradient(#fff6e6, #fdeadb 55%, #f7ecd9); }
+.board-wall { --print: clamp(168px, 17vw, 256px); --branch: clamp(560px, 62vw, 840px); --above: calc(var(--branch) * .026); position: relative; box-sizing: border-box; padding-top: var(--above); isolation: isolate; overflow: clip; height: calc(var(--print) * 1.36 + var(--branch) * .105 + var(--above)); background: linear-gradient(#fff6e6, #fdeadb 55%, #f7ecd9); }
 /* The painting fades into the page below it. */
 .board-painting::after { content: ""; position: absolute; inset: auto 0 0; height: calc(var(--print) * .32); background: linear-gradient(#fffefb00, #fffefb66 45%, #fffefbd9 72%, #fffefb 92%); }
 .board-painting { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
@@ -2843,7 +2843,8 @@ dialog.partner-form-dialog > button.partner-close {
 /* The boats row on top of the mist. */
 .board-boats { z-index: 1; bottom: calc(var(--print) * .02); }
 .board-land svg { display: block; flex: none; width: calc(var(--print) * 7.2); height: calc(var(--print) * 1.2); margin-right: -.5px; }
-.board-branch { top: 0; pointer-events: none; }
+/* Room for the highest blossoms under the header. */
+.board-branch { top: var(--above); pointer-events: none; }
 .board-branch svg { display: block; flex: none; width: var(--branch); height: calc(var(--branch) * 90 / 840); overflow: visible; }
 .board-crane { position: absolute; left: -110px; width: calc(88px * var(--size)); animation: crane-fly 38s linear infinite; animation-play-state: paused; }
 .board-crane svg { display: block; overflow: visible; scale: -1 1; }
