@@ -95,12 +95,12 @@ export function lanternsHtml(events, lang, title) {
         <h3>${esc(name)}</h3><p>${longDate[+zh].format(Date.parse(item.day))}</p></div>${hang(prints)}</section>`;
   }).join("");
   return `<section class="lantern-walk" aria-labelledby="lantern-title"><h2 class="only-read" id="lantern-title">${title}</h2>
-    <div class="lantern-line" tabindex="0" role="group" aria-label="${zh ? "活动照片，可用方向键移动" : "Event pictures. Use the arrow keys to move along."}"><div class="lantern-track">${stops}</div></div>
+    <div class="lantern-line" tabindex="0" role="group" aria-label="${zh ? "活动照片，可拖动或用方向键移动" : "Event pictures. Drag them or use the arrow keys to move along."}"><div class="lantern-track">${stops}</div></div>
     ${events.length > 1 ? `<div class="lantern-dots" role="group" aria-label="${zh ? "选择活动" : "Choose an event"}">${events.map(({ item }, i) => `<button type="button" data-go="${i}"${i ? "" : ' aria-current="true"'}><span>${esc(eventText(item.title, zh))}</span></button>`).join("")}</div>` : ""}
   </section>`;
 }
 
-// The pictures drift by without an end and wait under the mouse. A circle below for each event brings it into view.
+// The pictures drift by without an end, wait under the mouse and can be dragged. A circle below for each event brings it into view.
 // `open` shows one event's pictures, starting with the one that was clicked.
 export function bindLanterns(root, open) {
   const walk = root.querySelector(".lantern-walk"), line = walk?.querySelector(".lantern-line");
@@ -112,7 +112,7 @@ export function bindLanterns(root, open) {
   let frame = 0, last = 0, hover = false, seen = false, held, checked = -1e4;
   // The event that was chosen with its circle, until it is in view, and when the walk goes on after that.
   const dots = [...walk.querySelectorAll("[data-go]")];
-  let aim, until = 0, current = 0, tapped = false, key = "", tabbed = false;
+  let aim, until = 0, current = 0, tapped = false, key = "", tabbed = false, drag, dragged = false;
 
   // A print takes the shape of its whole picture, in the copies too.
   function fit(image) {
@@ -202,7 +202,10 @@ export function bindLanterns(root, open) {
     const time = Math.max(0, Math.min(60, now - last)) / 1000;
     last = now;
     const own = hover || tabbed || now < until ? 0 : pace, was = speed;
-    if (aim) {
+    if (drag) {
+      // The hand moves the pictures; how fast it went counts when it lets go.
+      if (now - drag.time > 80) speed = 0;
+    } else if (aim) {
       // The shorter way round.
       const way = ((placeOf(aim) - at) % round + round * 1.5) % round - round / 2, step = way * Math.min(1, time * 5);
       at += step;
@@ -219,7 +222,7 @@ export function bindLanterns(root, open) {
     angle = Math.max(-9, Math.min(9, angle + turn));
     if (Math.abs(angle) + Math.abs(turn) < .03) angle = turn = 0;
     if (angle !== tilt) track.style.setProperty("--swing", (tilt = angle).toFixed(2) + "deg");
-    if (speed || angle || own || aim || now < until) wake();
+    if (speed || angle || own || aim || drag || now < until) wake();
   }
   function wake() {
     if (frame || still || !seen || document.hidden) return;
@@ -230,6 +233,40 @@ export function bindLanterns(root, open) {
   walk.addEventListener("pointermove", (event) => { if (event.pointerType === "mouse") hover = true; }, options);
   walk.addEventListener("pointerleave", () => { hover = tabbed = false; wake(); }, options);
   document.addEventListener("keydown", (event) => { key = event.key; }, { ...options, capture: true });
+  // A mouse or a finger drags the pictures along. Phones still scroll the page up and down.
+  line.addEventListener("pointerdown", (event) => {
+    dragged = false;
+    if (event.button || !event.isPrimary || still) return;
+    drag = { id: event.pointerId, from: event.clientX, x: event.clientX, time: performance.now() };
+    aim = undefined;
+    until = 0;
+    wake();
+  }, options);
+  line.addEventListener("pointermove", (event) => {
+    if (drag?.id !== event.pointerId || !dragged && Math.abs(event.clientX - drag.from) < 6) return;
+    if (!dragged) {
+      dragged = true;
+      drag.x = event.clientX;
+      line.setPointerCapture(event.pointerId);
+      line.classList.add("is-dragging");
+    }
+    const now = performance.now(), by = event.clientX - drag.x;
+    speed = speed * .4 + Math.max(-2600, Math.min(2600, by / Math.max(4, now - drag.time) * 1000)) * .6;
+    drag.x = event.clientX;
+    drag.time = now;
+    at -= by;
+    place();
+  }, options);
+  const release = (event) => {
+    if (drag?.id !== event.pointerId) return;
+    if (performance.now() - drag.time > 80) speed = 0;
+    drag = undefined;
+    line.classList.remove("is-dragging");
+    wake();
+  };
+  for (const type of ["pointerup", "pointercancel"]) line.addEventListener(type, release, options);
+  // A mouse that leaves before it has dragged anything.
+  line.addEventListener("pointerleave", (event) => { if (!dragged) release(event); }, options);
   line.addEventListener("dragstart", (event) => event.preventDefault(), options);
   line.addEventListener("keydown", (event) => {
     const by = { ArrowLeft: 1, ArrowRight: -1 }[event.key];
@@ -259,6 +296,7 @@ export function bindLanterns(root, open) {
       checked = -1e4;
       return wake();
     }
+    if (print && dragged && event.detail) return event.preventDefault();
     if (!print || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     open(Number(print.dataset.stop), Number(print.dataset.picture));

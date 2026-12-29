@@ -3127,7 +3127,8 @@ dialog.about-dialog { width: min(92%, 520px); max-height: min(86dvh, 760px); ove
 .lantern-walk a:focus-visible, .lantern-line:focus-visible .lantern-print { outline: 3px solid var(--pick); outline-offset: 3px; }
 .lantern-line:focus-visible { outline: none; }
 /* The rope is tied to the header: its high points lie 12px down in the drawing. */
-.lantern-line { overflow: clip; margin-top: -12px; }
+.lantern-line { overflow: clip; margin-top: -12px; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.lantern-line.is-dragging, .lantern-line.is-dragging a { cursor: grabbing; }
 /* A circle for each event. Its name shows above it. */
 .lantern-dots { position: relative; z-index: 2; display: flex; flex-wrap: wrap; justify-content: center; width: max-content; max-width: 100%; margin: 0 auto; }
 .lantern-dots button { position: relative; width: 32px; height: 36px; padding: 0; display: grid; place-items: center; }
@@ -3222,7 +3223,7 @@ dialog.about-dialog { width: min(92%, 520px); max-height: min(86dvh, 760px); ove
 @media (prefers-reduced-motion: reduce) {
   :is(.lantern-walk, .lantern-sky) *, .lantern-track::after { animation: none !important; transition: none !important; }
   /* Nothing moves by itself, so the pictures scroll. */
-  .lantern-line { overflow: auto hidden; }
+  .lantern-line { overflow: auto hidden; cursor: auto; touch-action: auto; }
   .lantern-wish { opacity: .7; }
   .lantern-wish:nth-of-type(odd) { translate: 0 -220px; }
   .lantern-wish:nth-of-type(even) { translate: 0 -340px; }
