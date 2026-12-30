@@ -17,7 +17,7 @@ for (const [i, lang] of ["en", "zh"].entries()) {
   const path = "/first-week?lang=" + lang;
   const home = await read("/" + lang, /text\/html/);
   assert.ok(home.includes(`class="guide-shortcut" href="${path}"`), "Missing homepage link for " + lang);
-  assert.match(home, /data-open="check-in"/);
+  assert.doesNotMatch(home, /data-open="check-in"/);
   assert.ok(home.includes(`href="/${lang}/events"`) && home.includes(`href="/${lang}/about"`));
   const resources = await read("/" + lang + "/resources", /text\/html/);
   const main = resources.split("<main>")[1]?.split("</main>")[0];
