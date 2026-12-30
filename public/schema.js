@@ -3,7 +3,7 @@ import { validEventStyle } from "./event-styles.js";
 import { dreamLimit, galleryLimit, validCoverCrop, validDay, validTime, validInterval } from "./event-calendar.js";
 import { aboutLimits, boardPositions } from "./organization-page.js";
 import { resourceGroups } from "./resource-groups.js";
-import { cardDefaults, cardLists, siteTexts, validLink } from "./site-content.js";
+import { cardDefaults, cardLists, retiredTexts, siteTexts, validLink } from "./site-content.js";
 import { socialIconNames } from "./student-resources.js";
 import { searchDescriptionLimit, searchTitleLimit } from "./search-settings.js";
 
@@ -151,7 +151,7 @@ function cardList(key, { fields: has, max, fixed, ids, old = [] }) {
     (!fixed || items.length === count || note({ reason: "type" })) && (!ids || unique(items, "id"));
 }
 const cards = (value) => fields(value, {}, Object.fromEntries(Object.entries(cardLists).map(([key, list]) => [key, cardList(key, list)])));
-const texts = (value) => fields(value, {}, Object.fromEntries(Object.keys(siteTexts).map((key) => [key, optionalPair])));
+const texts = (value) => fields(value, {}, Object.fromEntries([...Object.keys(siteTexts), ...retiredTexts].map((key) => [key, optionalPair])));
 
 function section(value, home) {
   if (!isRecord(value)) return false;

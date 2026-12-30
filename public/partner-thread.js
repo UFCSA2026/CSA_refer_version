@@ -1,5 +1,7 @@
 // One red silk thread runs down the whole Partners page: from hand to hand, under the numbers,
 // past every partner, beside the ways to partner, and into a Chinese knot at the end.
+import { bindPartnerFields } from "./partner-form.js";
+
 const ink = "#0b2a63";
 const red = "#d02a35";
 const dark = "#94161f";
@@ -114,7 +116,7 @@ function route(page) {
   return d;
 }
 
-export function bindThread(page, lang) {
+export function bindThread(page, { lang, data, email, preview }) {
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const drawing = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   drawing.setAttribute("class", "page-thread");
@@ -126,6 +128,7 @@ export function bindThread(page, lang) {
   let total = 0;
   let drawn = "";
   let shown = 0;
+  let arrived = false;
   // The thread is drawn as far down as the reader has come.
   const reveal = () => {
     if (!total) return;
@@ -137,7 +140,7 @@ export function bindThread(page, lang) {
     for (const path of paths) path.style.strokeDashoffset = calm ? 0 : total - shown;
   };
   const draw = () => {
-    if (!page.isConnected) return;
+    if (!page.isConnected || !arrived) return;
     const d = route(page);
     if (d === drawn) return;
     drawn = d;
@@ -161,14 +164,16 @@ export function bindThread(page, lang) {
   addEventListener("scroll", onScroll, { passive: true });
   new ResizeObserver(draw).observe(page);
   document.fonts?.ready.then(draw);
-  draw();
+  // The thread is tied on once the hands have come in.
+  const hands = [...page.querySelectorAll(".thread-hand")].flatMap((hand) => hand.getAnimations());
+  Promise.allSettled(hands.map((move) => move.finished)).then(() => { arrived = true; draw(); });
 
-  // A chosen way is written into the email.
-  const link = page.querySelector(".sponsor-invite a.btn");
-  const plain = link?.getAttribute("href");
-  page.querySelector(".way-rows")?.addEventListener("change", () => {
-    const chosen = [...page.querySelectorAll(".way-pick:checked")].map((box) => "- " + box.getAttribute("aria-label"));
-    const intro = lang === "zh" ? "您好，我们对以下合作方式感兴趣：" : "Hello, we’re interested in:";
-    link?.setAttribute("href", chosen.length ? `${plain}&body=${encodeURIComponent([intro, ...chosen, "", ""].join("\r\n"))}` : plain);
-  });
+  // Chosen ways are written above the message.
+  const form = page.querySelector(".partner-fields");
+  form.onsubmit = (event) => event.preventDefault();
+  form.elements.message.maxLength -= 400; // Room for those lines.
+  if (!preview) bindPartnerFields(form, { lang, email, data, extra: () => {
+    const chosen = [...page.querySelectorAll(".way-pick:checked")].map((box) => box.getAttribute("aria-label"));
+    return chosen.length ? (lang === "zh" ? "感兴趣的合作方式：" : "Interested in: ") + chosen.join(lang === "zh" ? "、" : ", ") : "";
+  } });
 }

@@ -133,9 +133,12 @@ export const sponsorDefaults = {
   platinumTitle: ["Annual Partners", "年度合作伙伴"],
   moreTitle: ["More Partners", "更多合作伙伴"],
   action: ["Become a sponsor", "成为赞助商"],
-  contact: ["Tell us about your organization and how you’d like to support UFCSA. Email us to discuss partnership opportunities.",
-    "欢迎介绍您的机构和希望支持佛大学生会的方式。请发邮件与我们洽谈合作。"],
+  contact: ["Tell us about your organization and how you’d like to support UFCSA.",
+    "欢迎介绍您的机构和希望支持佛大学生会的方式。"],
 };
+// The page now has a message form, so the former default, which asked for an email, isn't shown.
+export const partnerContact = ({ contact }) => contact?.[0]?.includes("Email us to discuss partnership opportunities.")
+  && contact[1] === "欢迎介绍您的机构和希望支持佛大学生会的方式。请发邮件与我们洽谈合作。" ? sponsorDefaults.contact : contact;
 // Seed only sites with no saved sponsor settings. An intentionally empty list stays empty.
 export const newSponsors = () => ({
   partners: [

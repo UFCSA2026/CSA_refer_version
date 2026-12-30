@@ -242,6 +242,8 @@ const sponsorMarkup = await markup("/en/sponsor");
 assert.doesNotMatch(sponsorMarkup, /partner-cover/);
 assert.equal(sponsorMarkup.match(/class="thread-point"/g).length, 2);
 assert.match(sponsorMarkup, /class="end-knot"/);
+assert.doesNotMatch(sponsorMarkup, /sponsor-kicker|Email us/);
+for (const field of ["name", "organization", "email", "type", "message"]) assert.match(sponsorMarkup, new RegExp(`<(input|select|textarea) name="${field}"[^>]*required`));
 assert.match(sponsorMarkup, /class="way-pick" aria-label="Brand visibility"/);
 for (const id of ["wechat", "wechat-official", "rednote"]) assert(home.includes(`data-open="${id}"`));
 {
@@ -481,7 +483,7 @@ data.sponsors.hidden = true;
 data.sponsors.community = ["Welcome <students>", "欢迎新生"];
 assert(valid(data));
 assert.doesNotMatch(await markup("/en"), /data-partner=/);
-assert.match(await markup("/en/sponsor"), /Community &amp; friends.*data-tier="more".*Welcome &lt;students>.*mailto:partners@example.org/s);
+assert.match(await markup("/en/sponsor"), /Community &amp; friends.*data-tier="more".*Welcome &lt;students>.*class="partner-fields"/s);
 assert.match(await markup("/zh/sponsor"), /欢迎新生/);
 assert.doesNotMatch(await markup("/en/resources"), /partner-track/);
 data.sponsors.partners[0].link = "javascript:alert(1)";
