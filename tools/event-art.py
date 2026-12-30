@@ -123,7 +123,7 @@ def sprigs():
         p = f'<g transform="translate({x} {y}) scale({s})" fill="#f0a9b0" fill-opacity=".75">'
         for a in (-68, 68, -44, 44, -20, 20, 0): p += f'<path transform="rotate({a})" d="M0 0C-13-12-11-32 0-44 11-32 13-12 0 0ZM0-6V-34" stroke-width="1"/>'
         return p + "</g>"
-    save("spray-summer", W, H, blob(170, 74, 74, 22, "#8fb792", .45) + blob(200, 46, 34, 24, "#f0a9b0", .4), path("M196 56C194 76 198 92 192 110M120 70C122 86 118 98 122 110M74 46C80 70 76 90 82 110", stroke_width=1.7) + pad(222, 82, 44, 15) + pad(122, 74, 48, 15) + pad(48, 92, 30, 9) + lotus(196, 58, 1) + lotus(74, 48, .5) + water(20, 250, 102, 1))
+    save("spray-summer", W, H, blob(170, 74, 74, 22, "#8fb792", .45) + blob(200, 46, 34, 24, "#f0a9b0", .4), path("M196 56C194 76 198 92 192 110M120 70C122 86 118 98 122 110M74 46C80 70 76 90 82 110", stroke_width=1.7) + pad(211, 82, 44, 15) + pad(122, 74, 48, 15) + pad(48, 92, 30, 9) + lotus(196, 58, 1) + lotus(74, 48, .5) + water(20, 250, 102, 1))
     fan = lambda x, y, a, s, c="#dfa53c": f'<g transform="translate({x} {y}) rotate({a}) scale({s})"><path d="M0 0V14M0 14C-12 18-20 26-22 36-14 40-8 34-1 38L0 30 1 38C8 34 14 40 22 36 20 26 12 18 0 14Z" fill="{c}" fill-opacity=".65"/>' + "".join(path(f"M0 15L{k} {36-abs(k)*.08:.1f}", stroke_width=.6) for k in (-17, -12, -7, 7, 12, 17)) + "</g>"
     save("spray-autumn", W, H, blob(186, 48, 60, 28, "#e6b04a", .4) + blob(100, 74, 50, 22, "#d98a3c", .26), branch + "".join(fan(*p) for p in [(190, 34, 12, 1), (150, 24, 60, .7), (150, 48, -14, 1), (222, 28, -8, .9), (116, 58, 24, .95), (84, 66, -18, .85, "#d98a3c"), (60, 48, 120, .7), (52, 70, 34, .7, "#d98a3c")]))
 

@@ -110,7 +110,7 @@ main:has(> [data-scene]) > section[data-builder-section].wrap { margin-block: 0 
 main:has(> [data-scene]) > .event-calendar:not(:has(.dream-events)) + section[data-builder-section].wrap { margin-top: 40px; }
 /* Signature Events, below the calendar. */
 .event-calendar[data-scene] > section[data-builder-section] { padding-block: clamp(44px, 5vw, 76px) 0; }
-.sig-list { display: grid; gap: clamp(52px, 6.5vw, 100px); }
+.sig-list { display: grid; gap: clamp(84px, 8vw, 124px); padding-top: clamp(26px, 2.6vw, 40px); }
 .sig { --a: #a8481f; --spray: url("/art/spray-spring-over.webp"); display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: clamp(26px, 4.6vw, 70px); align-items: center; padding: 0; }
 .sig:nth-child(5n + 2) { --a: #865a17; --spray: url("/art/spray-autumn-over.webp"); }
 .sig:nth-child(5n + 3) { --a: #34655d; --spray: url("/art/spray-summer-over.webp"); }
@@ -126,6 +126,12 @@ main:has(> [data-scene]) > .event-calendar:not(:has(.dream-events)) + section[da
 .sig-deck::after { top: auto; right: auto; left: -26px; bottom: -22px; width: min(230px, 44%); rotate: 186deg; }
 .sig:nth-child(even) .sig-deck::before { right: auto; left: -44px; scale: -1 1; rotate: -7deg; }
 .sig:nth-child(even) .sig-deck::after { left: auto; right: -26px; scale: -1 1; rotate: 174deg; }
+/* The large spray sits on the frame's upper edge, clear of the faces below it. */
+.sig .sig-deck::before { translate: 0 -30%; }
+.sig:nth-child(5n + 3) .sig-deck::before { translate: 0 -42%; }
+/* A blossom branch can grow upward from the lower corner, but lotus stands and ginkgo leaves hang, so those keep their right way up. */
+.sig:is(:nth-child(5n + 2), :nth-child(5n + 3)) .sig-deck::after { scale: -1 1; rotate: 0deg; }
+.sig:nth-child(even):is(:nth-child(5n + 2), :nth-child(5n + 3)) .sig-deck::after { scale: 1; }
 .sig-card { --s: min(var(--p), 3); grid-area: 1 / 1; display: block; width: 100%; padding: 14px; cursor: zoom-in; border-radius: 3px; background: url("/art/paper.svg"), #fffdf7; box-shadow: 0 0 0 .5px #7d53264d, 0 1px 2px #3a240e40, 0 14px 30px -10px #3a240e59; z-index: calc(20 - var(--p)); transform: translate(calc(var(--s) * var(--out) * -9px), calc(var(--s) * 7px)) rotate(calc((var(--s) * 2.3deg - .9deg) * var(--out) * -1)); transition: transform .9s cubic-bezier(.3, .7, .2, 1), box-shadow .3s; }
 .sig-card img { display: block; width: 100%; aspect-ratio: 4 / 3.15; object-fit: cover; outline: 1px solid #bf965080; outline-offset: 4px; }
 .sig-card img[src="/campus.jpg"] { object-position: 78% 50%; }
