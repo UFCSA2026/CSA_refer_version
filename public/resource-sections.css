@@ -9,28 +9,24 @@
 .resource-button:hover { background: #1b3f31; color: #fff; }
 .resource-list :is(a, button, summary, select, .handbook-book):focus-visible { outline: 3px solid var(--pen); outline-offset: 3px; }
 
-/* New to UF: the name on the left, the guide's cover and contents on the right. The letter and the steps are in the guide itself (first-week.html). */
-.resource.is-new { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); align-items: start; gap: clamp(30px, 5vw, 76px); }
-.new-side { position: sticky; top: calc(var(--header-h, 80px) + 34px); }
-.new-side > p { margin: 18px 0 0; font-size: clamp(17px, 1.4vw, 20px); line-height: 1.6; }
 /* The guide's cover, also at the top of the guide: its name in the sky, under a string of flags, above the campus. */
 .new-guide { container-type: inline-size; }
 .campus-banner { position: relative; display: flex; flex-direction: column; align-items: center; overflow: hidden; border-radius: 6px 6px 0 0; background: #e8f4ff; color: var(--deep); text-align: center; }
 .campus-banner::before { content: ""; position: absolute; inset: 0 0 auto; height: 62px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='62'%3E%3Cpath d='M20 9l14 27 15-22z' fill='%23ee6c3b'/%3E%3Cpath d='M66 17l13 28 17-24z' fill='%231f5fa8'/%3E%3Cpath d='M113 23l14 29 16-28z' fill='%23f6c453'/%3E%3Cpath d='M159 24l17 28 12-29z' fill='%23ee6c3b'/%3E%3Cpath d='M205 21l17 24 13-28z' fill='%2362a67c'/%3E%3Cpath d='M252 14l15 22 14-27z' fill='%231f5fa8'/%3E%3Cpath d='M0 0Q150 49 300 0' fill='none' stroke='%230b2a63' stroke-width='2'/%3E%3C/svg%3E") 50% 0 / 300px 62px repeat-x; }
 .campus-banner > :not(.campus-scene) { position: relative; box-sizing: border-box; max-width: 100%; padding-inline: 20px; }
-.campus-banner .campus-kicker { margin: 82px 0 0; color: #2c547f; font: 700 16px/1.4 Arial, "Huiwen ZhengKai", sans-serif; }
-.campus-banner :is(h1, h3) { max-width: none; margin: 8px 0 10px; font: 700 clamp(32px, 7cqi, 58px)/1.1 "Board Slab", "Huiwen ZhengKai", Georgia, serif; letter-spacing: 0; text-wrap: balance; }
+.campus-banner .campus-kicker { margin: 58px 0 0; color: #2c547f; font: 700 16px/1.4 Arial, "Huiwen ZhengKai", sans-serif; }
+.campus-banner :is(h1, h3) { max-width: none; margin: 4px 0 6px; font: 700 clamp(31px, 4.2cqi, 50px)/1.1 "Board Slab", "Huiwen ZhengKai", Georgia, serif; letter-spacing: 0; text-wrap: balance; }
 .campus-banner p { max-width: 36em; margin: 0; color: #2b466b; font-size: clamp(16px, 2.4cqi, 19px); line-height: 1.55; text-wrap: balance; }
-.campus-scene { position: relative; width: 100%; margin-top: 12px; }
-.campus-scene img { display: block; width: 100%; height: clamp(245px, 47cqi, 420px); object-fit: cover; object-position: 50% 100%; }
-.campus-scene a { position: absolute; left: 50%; bottom: 22px; translate: -50% 0; display: inline-flex; align-items: center; gap: 12px; box-sizing: border-box; width: max-content; max-width: calc(100% - 32px); min-height: 54px; padding: 12px 24px; border-radius: 4px; background: #d9480f; color: #fff; font-family: inherit; font-size: 18px; font-weight: 700; line-height: 1.25; text-decoration: none; box-shadow: 0 0 0 4px #fff8e6, 0 10px 20px 2px #0b2a6373; }
+.campus-scene { position: relative; width: 100%; margin-top: 0; }
+.campus-scene img { display: block; width: 100%; height: clamp(200px, 22cqi, 270px); object-fit: cover; object-position: 50% 100%; }
+.campus-scene a { position: absolute; left: 50%; bottom: 14px; translate: -50% 0; display: inline-flex; align-items: center; gap: 12px; box-sizing: border-box; width: max-content; max-width: calc(100% - 32px); min-height: 48px; padding: 9px 22px; border-radius: 4px; background: #d9480f; color: #fff; font-family: inherit; font-size: 18px; font-weight: 700; line-height: 1.25; text-decoration: none; box-shadow: 0 0 0 4px #fff8e6, 0 10px 20px 2px #0b2a6373; }
 .campus-scene a:hover { background: #b93a08; }
 .campus-scene a svg { width: 24px; height: 24px; }
 .campus-scene a > span { transition: translate .2s; }
 .campus-scene a:hover > span { translate: 5px 0; }
 /* The parts of the guide are coloured index tabs. */
 .guide-tabs { display: grid; grid-auto-columns: minmax(min-content, 1fr); grid-auto-flow: column; gap: clamp(3px, .8cqi, 8px); margin: 0; padding: 0; list-style: none; }
-.guide-tabs a { --tab: #ffb27d; display: grid; place-items: center; box-sizing: border-box; height: 100%; min-height: clamp(62px, 11cqi, 84px); padding: 10px clamp(2px, 1.4cqi, 14px); overflow-wrap: normal; border-radius: 0 0 9px 9px; background: linear-gradient(#0b2a6326, #0000 9px), var(--tab); color: var(--deep); font-family: inherit; font-size: clamp(12px, 2.25cqi, 17px); font-weight: 700; line-height: 1.25; text-align: center; text-decoration: none; transition: padding .2s; }
+.guide-tabs a { --tab: #ffb27d; display: grid; place-items: center; box-sizing: border-box; height: 100%; min-height: 56px; padding: 10px clamp(2px, 1.4cqi, 14px); overflow-wrap: normal; border-radius: 0 0 9px 9px; background: linear-gradient(#0b2a6326, #0000 9px), var(--tab); color: var(--deep); font-family: inherit; font-size: clamp(12px, 2.25cqi, 17px); font-weight: 700; line-height: 1.25; text-align: center; text-decoration: none; transition: padding .2s; }
 .guide-tabs:lang(zh) a { font-size: clamp(15px, 2.7cqi, 20px); }
 .guide-tabs :nth-child(2) > a, .guide-tabs > a:nth-child(2) { --tab: #ffd977; }
 .guide-tabs :nth-child(3) > a, .guide-tabs > a:nth-child(3) { --tab: #b9dfa6; }
@@ -183,7 +179,6 @@
 .help-places .step-links { margin-top: 8px; }
 
 @media (max-width: 1080px) { .campus-groups ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 900px) { .resource.is-new { grid-template-columns: minmax(0, 1fr); } .new-side { position: static; } }
 @media (max-width: 720px) {
   .resource-head, .handbook-closed, .campus-groups section { grid-template-columns: minmax(0, 1fr); }
   .campus-groups section > div { padding: 13px 16px; border: 0; border-bottom: 1.5px solid var(--deep); }

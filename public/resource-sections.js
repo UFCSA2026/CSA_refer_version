@@ -30,10 +30,11 @@ export function resourceSections(data, { zh, tr, esc, item, linkTag, photo, pict
   const head = (card) => `<div class="resource-head">${heading(card)}<div>${tr(card.body) ? `<p>${tr(card.body)}</p>` : ""}${ownLinks(card)}</div></div>`;
   const paragraphs = (pair) => tr(pair).split(/\n+/).filter((line) => line.trim()).map((line) => `<p>${line}</p>`).join("");
   const layouts = {
-    // The first-week guide holds everything for new students; this is its cover and contents.
+    // The first-week guide holds everything for new students; this is its cover and contents. Links to the guide itself would only repeat its button.
     new: (card) => {
-      const guide = (part) => `href="/first-week?lang=${zh ? "zh" : "en"}${part}"`, more = { ...card, links: (card.links || []).filter((entry) => !entry.link.startsWith("/first-week")) };
-      return `<div class="new-side">${heading(card)}${tr(card.body) ? `<p>${tr(card.body)}</p>` : ""}${ownLinks(more)}</div>
+      const guide = (part) => `href="/first-week?lang=${zh ? "zh" : "en"}${part}"`, others = (link) => !link?.startsWith("/first-week");
+      const more = { ...card, link: others(card.link) ? card.link : "", links: (card.links || []).filter((entry) => others(entry.link)) };
+      return `${head(more)}
       <div class="new-guide">
         <div class="campus-banner"><span class="campus-kicker">${words("guideLabel")}</span><h3>${words("guideTitle")}</h3><p>${words("guideIntro")}</p>
           <div class="campus-scene"><img src="/first-week-campus.svg" alt="" width="1600" height="350"><a ${guide("")}>${cardIcon("book")}${words("guideOpen")}${arrow}</a></div></div>
