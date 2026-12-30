@@ -1,0 +1,177 @@
+/* The Resources page: a sliding classroom blackboard with a screen behind it (chalk-board.js). */
+@font-face { font-family: "Board Slab"; src: url("/fonts/board/arvo-bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Board Script"; src: url("/fonts/board/lobster-two-bold-italic.woff2") format("woff2"); font-weight: 700; font-style: italic; font-display: swap; }
+.chalk-board, .resource-list {
+  --slate: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='s' x='0' y='0' width='1' height='1'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 .95 0 4 0 0 -2.2'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23s)' opacity='.2'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1400' height='900'%3E%3Cfilter id='w' x='0' y='0' width='1' height='1'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0034 .0105' numOctaves='4' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 .95 1.9 0 0 0 -.86'/%3E%3C/filter%3E%3Crect width='1400' height='900' filter='url(%23w)' opacity='.2'/%3E%3C/svg%3E"),
+    radial-gradient(46% 30% at 20% 66%, #ffffff17, #fff0), radial-gradient(38% 24% at 70% 24%, #ffffff14, #fff0), radial-gradient(50% 60% at 50% 48%, #ffffff12, #fff0), linear-gradient(#2a5846 0 0);
+  --metal: linear-gradient(#e9d9a6, #b6965a 30%, #8d6f3c 62%, #c9ad70);
+}
+.chalk-board {
+  --slab: "Board Slab", "Huiwen ZhengKai", Rockwell, Georgia, serif;
+  --script: "Board Script", "Huiwen ZhengKai", cursive;
+  /* The widths of the outer and the sliding panels. */
+  --outer: 21; --inner: 29; --rail: 10px;
+  position: relative; isolation: isolate; box-sizing: border-box; display: flex; flex-direction: column; height: var(--hero-height); /* as tall as the home page's */ min-height: 520px; overflow: clip;
+}
+.board-filter { position: absolute; }
+.board-heading { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+.board-frame { position: relative; flex: 1; min-height: 0; padding-block: var(--rail); background: var(--metal); box-shadow: inset 0 0 0 1px #6d5429; }
+.board-panels { position: absolute; z-index: 2; inset: var(--rail) 0; overflow: clip; pointer-events: none; }
+.board-panel { --w: var(--inner); position: absolute; top: 0; bottom: 0; left: calc(var(--at) * 1%); width: calc(var(--w) * 1%); overflow: clip; background: #2a5846; }
+/* Closed, the panels meet in a hairline, so the picture reads as one. Their brass edge shows as they slide. */
+.board-panel::after { content: ""; position: absolute; inset: 0; border-left: 1px solid #143527a6; }
+.board-panel.is-one::after { border: 0; }
+:is(.is-two, .is-three)::after { transition: box-shadow .3s .75s; }
+.is-open .is-two::after { box-shadow: inset -6px 0 #b6965a, inset -7px 0 #6d5429; right: -1px; transition-delay: 0s; } .is-open .is-three::after { box-shadow: inset 6px 0 #b6965a, inset 7px 0 #6d5429; left: -1px; transition-delay: 0s; }
+.is-one { --at: 0; --w: var(--outer); } .is-two { --at: var(--outer); } .is-three { --at: 50; } .is-four { --at: calc(100 - var(--outer)); --w: var(--outer); }
+:is(.is-two, .is-three) { z-index: 1; transition: transform 1.15s cubic-bezier(.62, .02, .22, 1), translate .45s cubic-bezier(.2, .8, .3, 1), box-shadow .3s .85s; }
+.is-open :is(.is-two, .is-three) { box-shadow: 0 0 14px #000a; transition-delay: 0s; }
+.is-open .is-two { transform: translateX(calc(-100% + var(--edge, 0px))); } .is-open .is-three { transform: translateX(calc(100% - var(--edge, 0px))); }
+.board-picture { position: absolute; top: 0; bottom: 0; left: calc(var(--at) / var(--w) * -100%); width: calc(100% * 100 / var(--w)); display: flex; flex-direction: column; align-items: center; background: var(--slate); color: #fbfdf6; }
+.board-art { position: absolute; inset: 0; background: url("/art/board-picture.webp") 50% 100% / cover; }
+.board-picture > img:not(.board-logo) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .4; }
+.has-photo .board-art { display: none; }
+/* Hollow chalk letters. */
+.board-title { position: relative; margin: clamp(16px, 2.2vw, 34px) 0 0; font: 700 clamp(56px, 7.1vw, 118px)/1 var(--slab); letter-spacing: .035em; text-transform: uppercase; white-space: nowrap; color: #0000; -webkit-text-stroke: clamp(2.2px, .24vw, 3.6px) #fbfdf6; filter: url("#chalk-letters"); }
+.board-title:lang(zh) { color: #fbfdf6; -webkit-text-stroke: 0; filter: url("#chalk-outline-thick"); font-size: clamp(80px, 8.8vw, 150px); letter-spacing: .26em; text-indent: .26em; }
+.board-logo { position: relative; width: auto; height: min(calc(var(--hero-height) - 365px), 21vw, 262px); margin-top: clamp(6px, 1vw, 16px); }
+.board-opener { position: absolute; z-index: 3; inset: 0; padding: 0; border: 0; background: none; color: #fbfdf6; cursor: pointer; transition: opacity .25s; }
+.board-opener span { position: absolute; left: 50%; bottom: 14%; translate: -50% 0; padding: .5em 1.15em 1.15em 1.05em; background: url("/art/board-bubble.webp") 50% / 100% 100% no-repeat; font: italic 700 clamp(28px, 2.6vw, 42px)/1.1 var(--script); white-space: nowrap; color: #fbfdf6; animation: board-nudge 2.6s ease-in-out infinite; }
+.board-opener span:lang(zh) { font-style: normal; }
+@keyframes board-nudge { 0%, 70%, 100% { transform: none; } 80% { transform: translateY(-7px); } 90% { transform: translateY(2px); } }
+.board-opener:focus-visible { outline: 4px solid #ffe27a; outline-offset: -14px; }
+/* A hint of the screen as the pointer reaches the panels, which part a little; the speech bubble leans in. */
+.board-opener span { transition: scale .35s cubic-bezier(.3, 1.5, .5, 1), rotate .35s; }
+@media (hover: hover) {
+  .chalk-board:not(.is-open):has(.board-opener:hover) .is-two { translate: -14px 0; } .chalk-board:not(.is-open):has(.board-opener:hover) .is-three { translate: 14px 0; }
+  .board-opener:hover span { animation-play-state: paused; scale: 1.07; rotate: -2deg; }
+}
+.is-open .board-opener { opacity: 0; pointer-events: none; }
+/* Open, the panels at the sides close the board. */
+.board-shut { position: absolute; z-index: 3; top: 0; bottom: 0; width: max(calc(var(--outer) * 1%), var(--edge, 0px)); padding: 0; border: 0; background: none; cursor: pointer; visibility: hidden; }
+.board-shut.is-left { left: 0; } .board-shut.is-right { right: 0; }
+.is-open .board-shut { visibility: visible; }
+.board-shut:focus-visible { outline: 4px solid #ffe27a; outline-offset: -8px; }
+@media (hover: hover) { .is-open:has(.board-shut:hover) .is-two { translate: 12px 0; } .is-open:has(.board-shut:hover) .is-three { translate: -12px 0; } }
+/* The screen: a black bezel around a white display. Rows of sea waves carry on from the chalk picture. */
+.chalk-board, .resource-list { --deep: #0b2a63; --glow: #e8622a; --line: #0b2a6345;
+  --waves: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='36' fill='none' stroke='%231c56ad' stroke-width='1.300'%3E%3Cg id='a'%3E%3Ccircle cx='36' cy='36' r='35'/%3E%3Ccircle cx='36' cy='36' r='25'/%3E%3Ccircle cx='36' cy='36' r='15'/%3E%3C/g%3E%3C/svg%3E"); }
+.board-screen { position: absolute; inset: var(--rail) calc(var(--outer) * 1%); box-sizing: border-box; padding: 11px 13px 19px; background: linear-gradient(#24272c, #0e1013); }
+.board-screen::after { content: ""; position: absolute; bottom: 7px; left: 50%; width: 5px; height: 5px; border-radius: 50%; background: #51e08a; }
+.board-display { position: relative; isolation: isolate; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; padding: clamp(12px, 1.2vw, 20px) clamp(14px, 1.7vw, 32px); border-radius: 4px; overflow: auto; background: #fff; color: var(--deep); filter: brightness(.12); transition: filter .7s; }
+.board-display::before { content: ""; position: absolute; z-index: -1; inset: auto 0 0; height: 108px; background: var(--waves) 50% 100% / 72px 36px; opacity: .3; mask: linear-gradient(#0000, #000); -webkit-mask: linear-gradient(#0000, #000); }
+.is-open .board-display { filter: none; transition-delay: .35s; }
+.board-bar { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.board-bar p { margin: 0; font: italic 700 clamp(23px, 2vw, 34px)/1.2 var(--script); }
+.board-bar p:lang(zh) { font-style: normal; }
+/* The logo's disc in the middle, with the topics curving around it. Descriptions show below the disc. */
+.board-plan { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) var(--disc) minmax(0, 1fr); align-items: center; gap: clamp(8px, 1vw, 20px); --disc: clamp(180px, 17vw, 320px); --reach: clamp(12px, 1.7vw, 34px); margin-top: -14px; }
+.board-emblem { position: relative; display: grid; place-items: center; width: var(--disc); aspect-ratio: 1; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px var(--deep), 0 0 0 11px #fff, 0 0 0 12px #0b2a6359, 0 16px 34px 8px #0b2a6324; box-sizing: border-box; scale: .86; transition: scale .4s cubic-bezier(.2, .8, .3, 1), box-shadow .3s; }
+.board-emblem img { width: 62%; }
+.board-side { display: grid; gap: clamp(4px, .5vw, 10px); }
+.board-button { display: flex; align-items: center; gap: clamp(9px, .9vw, 16px); box-sizing: border-box; min-height: clamp(52px, calc((var(--hero-height) - 245px) / max(var(--rows), 4)), 100px); padding: 6px 9px; border: 0; border-radius: 60px; background: linear-gradient(var(--out), var(--glow), #0000) var(--side) 100% / 0 2.5px no-repeat, linear-gradient(var(--out), var(--line) 40%, #0000) 50% 100% / calc(100% - 50px) 1px no-repeat; color: var(--deep); font: 700 clamp(16px, 1.36vw, 25px)/1.2 var(--slab); text-decoration: none; cursor: pointer; transition: background-size .4s cubic-bezier(.2, .8, .3, 1), opacity .25s; }
+.board-button:lang(zh) { font-size: clamp(20px, 1.75vw, 32px); }
+.board-side:is(.is-left, .is-right) .board-button { width: auto; }
+.is-left .board-button { flex-direction: row-reverse; text-align: right; margin-right: calc((1 - var(--bow)) * var(--reach)); --side: 100%; --out: 270deg; --away: -5px; }
+.is-right .board-button { text-align: left; margin-left: calc((1 - var(--bow)) * var(--reach)); --side: 0%; --out: 90deg; --away: 5px; }
+.board-button i { flex: none; display: grid; place-items: center; width: clamp(38px, 3vw, 54px); aspect-ratio: 1; border-radius: 50%; border: 1.5px solid #0b2a6380; box-sizing: border-box; background: #fff; color: var(--deep); transition: background .22s, border-color .22s, color .22s, scale .35s cubic-bezier(.3, 1.6, .5, 1), box-shadow .3s; }
+.board-button svg { width: 54%; height: 54%; }
+.board-button span { flex: 1; min-width: 0; overflow-wrap: break-word; transition: translate .35s cubic-bezier(.2, .8, .3, 1); }
+.board-button small { position: absolute; top: calc(50% + var(--disc) * .5 + 2px); left: 50%; translate: -50% 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; width: calc(var(--disc) * 1.06); color: var(--deep); font-family: Inter, "Huiwen ZhengKai", Arial, sans-serif; font-size: clamp(13px, 1vw, 17px); font-weight: 400; line-height: 1.35; letter-spacing: 0; text-transform: none; text-align: center; opacity: 0; pointer-events: none; transition: opacity .25s, margin .35s cubic-bezier(.2, .8, .3, 1); margin-top: 8px; }
+/* The topic pointed at lights up: its icon fills, a line runs out from it and the name moves along. The others step back. */
+.board-button:focus-visible { background-size: 100% 2.5px, calc(100% - 50px) 1px; }
+.board-button:focus-visible i { background: #d94c12; border-color: #d94c12; color: #fff; scale: 1.12; box-shadow: 0 0 0 5px #e8622a2e; }
+.board-button:focus-visible span { translate: var(--away) 0; }
+.board-button:focus-visible small { margin-top: 0; opacity: 1; }
+@media (hover: hover) {
+  .board-button:hover { background-size: 100% 2.5px, calc(100% - 50px) 1px; }
+  .board-button:hover i { background: #d94c12; border-color: #d94c12; color: #fff; scale: 1.12; box-shadow: 0 0 0 5px #e8622a2e; }
+  .board-button:hover span { translate: var(--away) 0; }
+  .board-button:hover small { margin-top: 0; opacity: 1; }
+  .board-plan:has(.board-button:hover) .board-button:not(:hover) { opacity: .5; }
+  .board-plan:has(.board-button:hover) .board-emblem { scale: .89; box-shadow: 0 0 0 2px var(--deep), 0 0 0 11px #fff, 0 0 0 13px var(--glow), 0 16px 34px 8px #0b2a6324; }
+}
+/* Only one description at a time. */
+.board-plan:has(.board-button:hover) .board-button:not(:hover) small { opacity: 0; }
+.board-plan:focus { outline: 0; }
+.board-display :focus-visible, .resource-list :focus-visible { outline: 3px solid var(--glow); outline-offset: 2px; }
+/* As the board opens, the topics come out from behind the disc. */
+.is-open .board-button > :is(i, span) { animation: board-out .5s calc(.55s + var(--n) * .05s) cubic-bezier(.2, .8, .3, 1) backwards; }
+.is-open .board-emblem { animation: board-in .6s .4s cubic-bezier(.2, .8, .3, 1) backwards; }
+@keyframes board-out { from { opacity: 0; transform: translateX(var(--from, 40px)); } }
+.is-right .board-button { --from: -40px; }
+@keyframes board-in { from { opacity: 0; transform: scale(.8); } }
+/* The tray, with chalk and an eraser. */
+.board-tray { position: relative; z-index: 3; height: 24px; background: linear-gradient(#efe0b2, #b6965a 5px, #92733f 74%, #5e4720 75%); }
+.board-tray :is(i, b) { position: absolute; }
+.board-tray i { top: -8px; left: max(5vw, calc((100vw - 1180px) / 2)); width: 50px; height: 10px; border-radius: 4px; background: linear-gradient(#fff, #dcd8c9); box-shadow: 0 2px 2px #0005; }
+.board-tray i:nth-child(2) { margin-left: 64px; background: linear-gradient(#ffcad6, #e899a9); } .board-tray i:nth-child(3) { margin-left: 124px; width: 32px; rotate: -4deg; background: linear-gradient(#fff0b0, #e6c95f); }
+.board-tray b { right: max(5vw, calc((100vw - 1180px) / 2)); top: -18px; width: 88px; height: 21px; border-radius: 5px 5px 3px 3px; background: linear-gradient(#35538a 0 56%, #3b3f46 56% 66%, #d9d5c8 66%); box-shadow: 0 3px 4px #0006; }
+/* The sections below the board, on plain paper. Most have a school thing of their own (resource-sections.css). */
+.resource-list { --gap: clamp(70px, 7.5vw, 124px); box-sizing: border-box; display: grid; gap: var(--gap); padding: clamp(56px, 6vw, 96px) max(5vw, calc((100% - 1180px) / 2)) clamp(72px, 8vw, 130px); color: var(--deep); background: #fffefa; overflow-x: clip; }
+.resource { position: relative; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: center; gap: clamp(28px, 5vw, 76px); margin: 0; padding: 0; scroll-margin-top: clamp(28px, 4vw, 60px); }
+.resource > span { position: absolute; top: 0; scroll-margin-top: clamp(28px, 4vw, 60px); }
+/* A crayon drawing; a picture or an icon goes on a sheet from an exercise book, held by tape. */
+.resource-art img { display: block; width: 100%; height: auto; }
+.resource-art.is-sheet { position: relative; display: grid; place-items: center; box-sizing: border-box; min-height: 260px; margin: 14px 10px 0; padding: 40px 24px 28px; border: 1px solid #d9d2bd; background: linear-gradient(90deg, #0000 26px, #e58f88 26px 27.5px, #0000 27.5px), repeating-linear-gradient(#0000 0 31px, #5b9bd055 31px 32px), #fffdf6; box-shadow: 0 14px 22px -14px #0b2a6380; rotate: -1.4deg; }
+.resource-art.is-sheet::before { content: ""; position: absolute; top: -14px; left: calc(50% - 58px); width: 116px; height: 30px; background: #ffe9a8d9; rotate: -2deg; filter: drop-shadow(0 1px 1px #0003); }
+.resource-art.is-sheet img { width: auto; max-width: 100%; max-height: 420px; padding: 8px; box-sizing: border-box; background: #fff; }
+.resource-art i { width: min(38%, 170px); color: #1c5fae; }
+.resource-art i svg { display: block; width: 100%; height: auto; stroke-width: 1.3; }
+#mentor .resource-art:not(.is-sheet) img { mask: linear-gradient(#0000, #000 11%); -webkit-mask: linear-gradient(#0000, #000 11%); }
+/* The personnel file stands right of its text. */
+#career .resource-art:not(.is-sheet) { order: 1; }
+#career:has(> .resource-art:not(.is-sheet)) { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+/* English names have a crayon line under them, Chinese ones stand in practice squares. */
+.resource h2 { margin: 0; font: 700 clamp(34px, 3.7vw, 54px)/1.12 "Board Slab", "Huiwen ZhengKai", Georgia, serif; letter-spacing: -.01em; color: inherit; }
+.resource h2 span { position: relative; display: inline-block; padding-bottom: .3em; }
+.resource h2 span::after { content: ""; position: absolute; left: 0; bottom: 0; height: .36em; background: var(--glow); mask: url("/art/underline.webp") 0 50% / 100% 100% no-repeat; -webkit-mask: url("/art/underline.webp") 0 50% / 100% 100% no-repeat; }
+.resource h2 span::after { width: min(100%, 5.4em); }
+.resource h2:lang(zh) span::after { content: none; }
+.resource h2:lang(zh) span { padding: 0; }
+.resource h2:lang(zh) { padding: 0; background: none; font-size: clamp(42px, 4.3vw, 64px); line-height: 1.34; }
+.resource h2 b { display: inline-block; width: 1.26em; height: 1.26em; margin: 0 -1px 6px 0; box-sizing: border-box; border: 1.5px solid #c9463d; color: var(--deep); font-weight: inherit; line-height: 1.2em; text-align: center; background: repeating-linear-gradient(#e58f88 0 4px, #0000 4px 8px) 50% 0 / 1px 100% no-repeat, repeating-linear-gradient(90deg, #e58f88 0 4px, #0000 4px 8px) 0 50% / 100% 1px no-repeat, #fff; }
+.resource-text p { max-width: 34em; margin: 18px 0 0; font-size: clamp(17px, 1.4vw, 20px); line-height: 1.6; white-space: pre-line; }
+.resource-links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+.resource-links > * { display: inline-flex; align-items: center; justify-content: space-between; gap: 14px; box-sizing: border-box; min-height: 50px; padding: 11px 20px; border: 2px solid #2a5846; border-radius: 5px; background: linear-gradient(#2a5846, #2a5846) 0 0 / 0 100% no-repeat, #fff; color: #1f4a39; font-family: inherit; font-size: 17px; font-weight: 700; line-height: 1.25; text-align: left; text-decoration: none; cursor: pointer; }
+.resource-links:not(.is-many) > :first-child { background-color: #2a5846; color: #fff; }
+/* Longer lists are a ruled page in two columns, with an exercise book's red margin line. */
+.resource-links.is-many { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; padding: 6px 16px 14px 34px; border: 1px solid #5b9bd066; background: linear-gradient(90deg, #0000 20px, #e58f88 20px 21.5px, #0000 21.5px), #fff; }
+.is-many > * { padding: 11px 4px; border-width: 0 0 1px; border-color: #5b9bd080; border-radius: 0; background: none; color: var(--deep); }
+.is-many > * > span:last-child { color: #c9430f; }
+@media (max-width: 1150px) { .chalk-board { --outer: 9; --inner: 41; } }
+/* Phones have the two sliding panels only. */
+@media (max-width: 720px) {
+  .chalk-board { --outer: 0; --inner: 50; --edge: 26px; --rail: 8px; }
+  .board-panel:is(.is-one, .is-four) { display: none; }
+  .board-art { background-position: 67% 100%; }
+  .board-title { margin-top: 30px; font-size: 13.2vw; }
+  .board-title:lang(zh) { font-size: 27vw; }
+  .board-logo { height: 186px; margin-top: 14px; }
+  .board-opener span { left: 34%; bottom: 25%; }
+  .board-screen { inset-inline: 26px; padding: 8px 8px 17px; }
+  .board-display { padding: 8px 14px 10px; }
+  .board-display::before { height: 72px; opacity: .17; }
+  .board-bar p:lang(zh) { font-size: clamp(15px, 4.5vw, 19px); }
+  /* One list under the logo. */
+  .board-plan { --disc: 92px; grid-template-columns: minmax(0, 1fr); align-content: space-evenly; gap: 0; margin-top: 0; }
+  .board-emblem { order: -1; margin: 4px auto; scale: 1; box-shadow: 0 0 0 1.5px var(--deep), 0 0 0 5px #fff, 0 0 0 6px #0b2a6359; }
+  .board-side { gap: 0; }
+  .board-side:is(.is-left, .is-right) .board-button { flex-direction: row; min-height: 49px; margin: 0; padding: 4px 6px; gap: 13px; text-align: left; font-size: 17px; --from: 0; --side: 0%; --out: 90deg; --away: 5px; }
+  .board-side .board-button:lang(zh) { font-size: 20px; }
+  .board-shut { width: 34px; }
+  /* More than seven rows need the logo's room, so it moves beside the text at the top. */
+  .is-full .board-plan { --disc: 40px; align-content: center; }
+  .is-full .board-emblem { position: absolute; top: -42px; right: 6px; margin: 0; }
+  .is-full .board-bar { min-height: 44px; display: flex; align-items: center; }
+  .is-full .board-side:is(.is-left, .is-right) .board-button { min-height: 44px; }
+  .resource, #career:has(> .resource-art:not(.is-sheet)) { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  #career .resource-art:not(.is-sheet) { order: 0; }
+  .is-right .board-button:last-child { background-size: 0 100%, 0 0; }
+  .board-button i { width: 34px; }
+  .board-button small { display: none; }
+  .board-button::after { content: "→"; font: 700 18px/1 Arial, sans-serif; color: #d94c12; }
+}
+/* The editor redraws the board with every change. */
+.chalk-board.is-still * { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .chalk-board :is(*, ::before, ::after), .resource-list * { animation: none !important; transition: none !important; } }

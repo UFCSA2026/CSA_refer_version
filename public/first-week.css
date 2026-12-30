@@ -1,9 +1,15 @@
+@font-face { font-family: "Board Slab"; src: url("/fonts/board/arvo-bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
 .guide {
-  font-family: Arial, "Microsoft YaHei", sans-serif;
+  font-family: Arial, "Huiwen ZhengKai", "Microsoft YaHei", sans-serif;
   --guide-ink: #425974;
   --guide-line: #d3deeb;
+  --deep: #0b2a63;
+  --bar: 72px;
+  --tabs: 76px;
 }
-.guide-width { width: min(100% - 40px, 1020px); margin-inline: auto; }
+/* Everything follows the width of the screen, from phones to large desktops. */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.guide-width { width: min(100% - clamp(28px, 7vw, 150px), 1080px); margin-inline: auto; }
 .guide :is(a, button, input):focus-visible { outline: 3px solid #166bc0; outline-offset: 4px; }
 .guide-bar { display: flex; align-items: center; gap: 24px; min-height: 72px; }
 .guide-brand { display: flex; align-items: center; gap: 10px; margin-right: auto; font-size: 21px; letter-spacing: .04em; font-weight: 800; }
@@ -11,59 +17,177 @@
 .guide #language { border: 1px solid #aebfd3; border-radius: 22px; min-height: 40px; padding: 4px 17px; }
 .guide #language:hover { background: #edf4fc; }
 .guide #resources-link:hover { text-decoration: underline; text-underline-offset: 4px; }
-.guide .campus-banner { min-height: 200px; display: grid; align-content: center; }
-.guide #guide-label { font-size: .82rem; }
-.guide-progress { margin: 30px 0 21px; }
-.guide-progress div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.guide-progress h2 { font-size: 1.7rem; line-height: 1.2; letter-spacing: -.015em; }
-.guide-progress #count { font-size: .94rem; font-weight: 700; }
-.guide-progress progress { display: block; width: 100%; margin: 11px 0 8px; height: 8px; border: 0; border-radius: 5px; overflow: hidden; background: #dbe3ed; color: var(--orange); appearance: none; }
-.guide-progress progress::-webkit-progress-bar { background: #dbe3ed; }
-.guide-progress progress::-webkit-progress-value { background: var(--orange); }
+.guide h2 { font-family: "Board Slab", "Huiwen ZhengKai", Georgia, serif; letter-spacing: 0; }
+.guide main { display: block; padding: 0 0 clamp(56px, 7vw, 110px); }
+.guide main h2 { margin: 0 0 clamp(20px, 2.4vw, 34px); font-size: clamp(30px, 2.5vw, 38px); line-height: 1.16; color: var(--deep); }
+.guide main h2:lang(zh) { font-size: clamp(34px, 2.8vw, 42px); }
+/* English names have a crayon line under them, Chinese ones stand in practice squares, as on the Resources page. */
+.guide h2 > span { position: relative; display: inline-block; padding-bottom: .3em; }
+.guide h2:lang(en) > span::after { content: ""; position: absolute; left: 0; bottom: 0; width: min(100%, 5.4em); height: .36em; background: #ee7a48; mask: url("/art/underline.webp") 0 50% / 100% 100% no-repeat; -webkit-mask: url("/art/underline.webp") 0 50% / 100% 100% no-repeat; }
+.guide h2 span b { display: inline-block; width: 1.26em; height: 1.26em; margin: 0 -1px 6px 0; box-sizing: border-box; border: 1.5px solid #c9463d; font-weight: inherit; line-height: 1.2em; text-align: center; background: repeating-linear-gradient(#e58f88 0 4px, #0000 4px 8px) 50% 0 / 1px 100% no-repeat, repeating-linear-gradient(90deg, #e58f88 0 4px, #0000 4px 8px) 0 50% / 100% 1px no-repeat, #fff; }
+.guide main section { scroll-margin-top: calc(var(--tabs) + 22px); margin-top: clamp(56px, 4.8vw, 80px); }
+
+/* The cover: the whole campus from side to side. */
+.guide-cover { container-type: inline-size; }
+.guide .campus-banner { border-radius: 0; }
+.guide .campus-banner .campus-kicker { margin-top: clamp(80px, 7vw, 104px); }
+.guide .campus-banner h1 { font-size: clamp(40px, 6.4vw, 104px); }
+.guide .campus-banner h1:lang(zh) { font-size: clamp(42px, 6.8vw, 108px); }
+.guide .campus-banner p { font-size: clamp(16.5px, 1.6vw, 24px); }
+.guide .campus-scene { margin-top: 0; }
+.guide .campus-scene img { height: clamp(230px, 29vw, 660px); }
+
+/* The parts of the guide as index tabs; they stay in reach while reading. */
+.guide #contents { display: block; position: sticky; top: var(--bar); z-index: 5; container-type: inline-size; }
+.guide #contents a { font-size: clamp(12px, 1.35vw, 19px); min-height: clamp(54px, 4.6vw, 76px); box-shadow: 0 5px 10px -5px #0b2a6373; }
+.guide #contents:lang(zh) a { font-size: clamp(15px, 1.6vw, 23px); }
+.guide #contents a:is(:hover, [aria-current]) { padding-top: 18px; text-decoration: underline; text-decoration-thickness: 2.5px; text-underline-offset: 5px; }
+
+/* The welcome letter: airmail from side to side, with confetti in its corners. */
+.guide #letter { position: relative; margin-top: clamp(30px, 2.45vw, 37px); }
+.letter-sheet { --confetti: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='230'%3E%3Cg fill='%23ee6c3b'%3E%3Cpath d='M22 24l13 5-4 9-13-5zM118 58l10-7 5 8-10 7zM212 22l12 2-2 9-12-2zM40 132l12-5 3 9-11 5z'/%3E%3C/g%3E%3Cg fill='%231f5fa8'%3E%3Cpath d='M68 18l5-11 9 4-5 11zM26 82l12 1-1 9-12-1zM168 40l8-9 7 6-8 9zM280 30l11 6-5 8-10-6z'/%3E%3Cpath d='M92 96c8-9 12 3 19-5s12 2 18-4' fill='none' stroke='%231f5fa8' stroke-width='3'/%3E%3C/g%3E%3Cg fill='%23f6c453'%3E%3Ccircle cx='98' cy='34' r='5'/%3E%3Ccircle cx='62' cy='68' r='5'/%3E%3Ccircle cx='246' cy='52' r='5'/%3E%3Cpath d='M20 186l10-6 5 8-10 6z'/%3E%3C/g%3E%3Cg fill='%2362a67c'%3E%3Cpath d='M148 14l11 5-4 8-11-5zM80 122l5 10-9 4-5-10z'/%3E%3Cpath d='M16 52c7-7 10 3 16-4s9 2 14-3' fill='none' stroke='%2362a67c' stroke-width='3'/%3E%3C/g%3E%3C/svg%3E"); --small: clamp(96px, 11.56vw, 180px); position: relative; padding: clamp(10px, 0.75vw, 11px); border-radius: 5px; background: repeating-linear-gradient(-55deg, #d9480f 0 22px, #fffdf6 22px 36px, #1f5fa8 36px 58px, #fffdf6 58px 72px); box-shadow: 0 30px 50px -26px #0b2a6399; }
+.letter-sheet::before { content: ""; position: absolute; inset: clamp(10px, 0.75vw, 11px); background: var(--confetti) 0 0 / var(--small) auto no-repeat, #fffdf6; }
+.letter-sheet::after { content: ""; position: absolute; right: clamp(10px, 0.75vw, 11px); bottom: clamp(10px, 0.75vw, 11px); width: var(--small); aspect-ratio: 320 / 230; rotate: 180deg; background: var(--confetti) 0 0 / var(--small) auto no-repeat; pointer-events: none; }
+.letter-sheet > * { position: relative; z-index: 1; margin-inline: clamp(20px, 4.08vw, 69px); }
+.guide .letter-sheet h2 { margin: 0 clamp(20px, 4.08vw, 69px); padding: clamp(34px, 3.13vw, 47px) clamp(96px, 10.2vw, 143px) 0 0; color: #1c5fae; font-size: 20px; }
+.guide .letter-sheet h2:lang(zh) { font-size: 23px; }
+.letter-congrats { max-width: none; margin-block: clamp(2px, 0.41vw, 6px) clamp(18px, 1.36vw, 21px); padding-right: clamp(60px, 9.52vw, 143px); color: #d9480f; font: 700 clamp(34px, 2.3vw + 30px, 72px)/1.06 "Board Slab", "Huiwen ZhengKai", Georgia, serif; }
+.letter-congrats:lang(zh) { font-size: clamp(41px, 5vw, 78px); letter-spacing: .03em; }
+.letter-congrats > [aria-hidden] { display: inline-block; }
+.letter-congrats b { display: inline-block; font-weight: inherit; }
+.letter-congrats > :nth-child(odd) b { color: #1f5fa8; }
+.letter-congrats:lang(zh) b:nth-child(even) { color: #1f5fa8; }
+#letter:not(.is-read) .letter-congrats b { opacity: 0; }
+#letter.is-read .letter-congrats b { animation: letter-hop .7s cubic-bezier(.2, 1.5, .4, 1) backwards; }
+.letter-congrats b:nth-child(2) { --n: 2; } .letter-congrats b:nth-child(3) { --n: 3; } .letter-congrats b:nth-child(4) { --n: 4; } .letter-congrats b:nth-child(5) { --n: 5; } .letter-congrats b:nth-child(6) { --n: 6; } .letter-congrats b:nth-child(7) { --n: 7; } .letter-congrats b:nth-child(8) { --n: 8; } 
+#letter.is-read .letter-congrats b { animation-delay: calc(var(--n, 1) * 55ms); }
+#letter.is-read .letter-congrats > :nth-child(3) b { animation-delay: calc(var(--n, 1) * 55ms + 160ms); }
+#letter.is-read .letter-congrats > :nth-child(n + 4) b { animation-delay: calc(var(--n, 1) * 55ms + 320ms); }
+@keyframes letter-hop { from { opacity: 0; transform: translateY(70%) rotate(-14deg) scale(.6); } }
+/* A stamp with the campus on it, and its postmark. */
+.letter-sheet .letter-stamp { position: absolute; z-index: 2; top: clamp(24px, 2.18vw, 33px); right: clamp(18px, 2.31vw, 38px); width: clamp(74px, 7.48vw, 110px); margin: 0; padding: clamp(5px, 0.41vw, 6px); box-sizing: border-box; background: #fff; rotate: 5deg; filter: drop-shadow(0 4px 6px #0b2a6340); --hole: clamp(7px, 0.54vw, 8px); mask: radial-gradient(circle, #0000 30%, #000 34%) calc(var(--hole) / -2) calc(var(--hole) / -2) / var(--hole) var(--hole), linear-gradient(#000 0 0) 50% / calc(100% - var(--hole)) calc(100% - var(--hole)) no-repeat; -webkit-mask: radial-gradient(circle, #0000 30%, #000 34%) calc(var(--hole) / -2) calc(var(--hole) / -2) / var(--hole) var(--hole), linear-gradient(#000 0 0) 50% / calc(100% - var(--hole)) calc(100% - var(--hole)) no-repeat; }
+.letter-stamp i { display: block; aspect-ratio: 1 / 1.12; background: url("/first-week-campus.svg") 46.5% 100% / auto 100%; }
+.letter-stamp b { display: block; padding-top: .35em; color: var(--deep); font: 700 clamp(12px, 0.88vw, 13px)/1.1 "Board Slab", serif; letter-spacing: .06em; text-align: center; }
+.letter-text { max-width: none; padding-bottom: clamp(36px, 3.4vw, 52px); color: #1b355f; font-size: 17.5px; line-height: 1.62; }
+.letter-text:lang(zh) { font-size: clamp(20px, 1.39vw, 20px); }
+.letter-text p { max-width: none; margin: 0 0 1em; font-size: inherit; line-height: inherit; text-wrap: pretty; }
+.letter-text strong { color: var(--deep); }
+.letter-text .letter-end { margin: 1.3em 0 0; padding-left: calc(clamp(52px, 3.81vw, 57px) + .7em); min-height: clamp(52px, 3.81vw, 57px); display: flex; align-items: center; background: url("/csa.svg") 0 50% / clamp(52px, 3.81vw, 57px) auto no-repeat; font: 700 clamp(22px, 1.97vw, 29px)/1.2 "Board Slab", "Huiwen ZhengKai", Georgia, serif; }
+.letter-text .letter-end strong { color: #d9480f; font-weight: inherit; }
+/* The questions are sticky notes side by side. */
+.letter-notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr)); gap: clamp(12px, 1.22vw, 19px); margin: 1.4em 0 1.7em; padding: 0; list-style: none; }
+.letter-notes li { display: grid; align-content: center; min-height: 3.2em; padding: .85em 1em 1em; background: linear-gradient(#0b2a6314, #0000 16px), #fff0a8; color: var(--deep); font: 700 .98em/1.35 "Board Slab", "Huiwen ZhengKai", Georgia, serif; rotate: -1.2deg; box-shadow: 0 12px 14px -9px #0b2a6366; }
+.letter-notes li:nth-child(3n + 2) { background-color: #ffd3c2; rotate: .9deg; }
+.letter-notes li:nth-child(3n) { background-color: #cfe7fa; rotate: -.6deg; }
+
+/* The steps: stops along one route. */
+.guide #steps .new-steps { --dot: 42px; position: relative; border: 0; }
+.guide #steps .new-steps::before { content: ""; position: absolute; top: calc(var(--dot) * .8); bottom: calc(var(--dot) * .8); left: calc(var(--dot) / 2 - 2px); border-left: 4px dashed #ee9b6d; }
+.guide #steps details { position: relative; margin: 0 0 clamp(8px, 0.61vw, 9px); padding-left: calc(var(--dot) + clamp(12px, 1.09vw, 17px)); border: 0; }
+.guide #steps summary { min-height: calc(var(--dot) + 10px); padding: 8px clamp(12px, 1.22vw, 19px); border-bottom: 1.5px solid #0b2a6326; font-size: 19px; }
+.guide #steps summary:lang(zh) { font-size: 22px; }
+.guide #steps summary i { position: absolute; left: 0; top: 5px; display: grid; place-items: center; box-sizing: border-box; width: var(--dot); height: var(--dot); border: 3px solid var(--deep); border-radius: 50%; background: #ffb27d; color: var(--deep); font: 700 19px/1 "Board Slab", serif; transition: scale .2s; }
+.guide #steps details:nth-child(5n + 2) i { background: #ffd977; } .guide #steps details:nth-child(5n + 3) i { background: #b9dfa6; } .guide #steps details:nth-child(5n + 4) i { background: #a7d3f2; } .guide #steps details:nth-child(5n) i { background: #f7b3ae; }
+.guide #steps summary:hover i, .guide #steps details[open] i { scale: 1.1; }
+.guide #steps details[open] { margin-bottom: clamp(20px, 1.63vw, 24px); }
+.guide #steps details[open] summary { border: 0; background: #fff; box-shadow: 0 0 0 1.5px #0b2a6330; border-radius: 4px 4px 0 0; }
+.guide #steps details > div { padding: clamp(18px, 1.36vw, 20px) clamp(16px, 1.5vw, 22px) clamp(20px, 1.5vw, 22px); border-radius: 0 0 4px 4px; background: #fff; box-shadow: 0 0 0 1.5px #0b2a6330, 0 20px 30px -24px #0b2a6399; }
+.guide #steps ul { display: block; columns: 2 340px; column-gap: clamp(28px, 2.72vw, 42px); }
+.guide .new-steps li { break-inside: avoid; margin: 0 0 14px; font-size: 16.5px; line-height: 1.6; }
+.guide .new-steps p { margin: 0 0 10px; font-size: 16.5px; line-height: 1.6; }
+.guide .new-steps li:lang(zh), .guide .new-steps p:lang(zh) { font-size: 18px; }
+.guide .step-links { margin-top: 12px; }
+.guide .step-links > * { font-size: 16px; }
+
+/* The checklist: a sheet on a clipboard. */
+.guide #checklist { position: relative; padding: 46px clamp(10px, 1.16vw, 17px) clamp(12px, 1.16vw, 17px); border-radius: 14px; background: linear-gradient(100deg, #b98250, #a56d3d); box-shadow: inset 0 0 0 2px #7a4b2566, 0 28px 40px -24px #0b2a6399; }
+.guide #checklist::before { content: ""; position: absolute; z-index: 1; top: -16px; left: 50%; width: clamp(130px, 10.2vw, 143px); height: 48px; translate: -50% 0; border-radius: 12px 12px 5px 5px; background: radial-gradient(circle at 50% 34%, #a56d3d 8px, #0000 9px), linear-gradient(#f2f5f8, #9aa7b6 60%, #7b899a); box-shadow: 0 5px 8px #0005; }
+.guide-progress { padding: clamp(32px, 2.45vw, 35px) clamp(18px, 2.72vw, 43px) 16px; background: #fffef9; }
+.guide-progress div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 20px; }
+.guide .guide-progress h2 { margin: 0 0 14px; }
+.guide-progress #count { font: 700 18px/1.3 "Board Slab", "Huiwen ZhengKai", serif; color: #1c5fae; }
+.is-done #count { color: #146440; }
+.guide-progress progress { display: block; width: 100%; height: 14px; margin: 0 0 12px; border: 0; border-radius: 8px; overflow: hidden; background: #e3e8ef; color: var(--orange); appearance: none; }
+.guide-progress progress::-webkit-progress-bar { background: #e3e8ef; }
+.guide-progress progress::-webkit-progress-value { border-radius: 8px; background: var(--orange); transition: inline-size .4s; }
 .guide-progress progress::-moz-progress-bar { background: var(--orange); }
-.guide-progress p { margin: 0; color: var(--guide-ink); font-size: .9rem; }
-.guide #tasks {
-  list-style: none;
-  padding: 0 0 48px;
-  margin: 0;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-}
-.guide #tasks li {
-  background: white;
-  border: 1px solid var(--guide-line);
-  border-radius: 14px;
-  padding: 15px 23px 12px;
-  display: flex;
-  flex-direction: column;
-}
-.guide #tasks li:has(:checked) { background: #eff7f3; border-color: #9cbfb0; }
-.guide #tasks label { cursor: pointer; display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0; font-size: 1.2rem; }
-.guide #tasks label svg { color: #1a568d; flex: none; }
-.guide #tasks input { margin: 0 0 0 auto; padding: 0; width: 22px; height: 22px; accent-color: #146440; flex: none; cursor: pointer; }
-.guide #tasks p { margin: 3px 0 12px; color: var(--guide-ink); font-size: 1rem; line-height: 1.55; }
-.guide #tasks li div { display: flex; flex-wrap: wrap; gap: 0 20px; margin-top: auto; border-top: 1px solid var(--guide-line); padding-top: 4px; }
-.guide #tasks :is(a, button) { color: #144e90; display: inline-flex; align-items: center; min-height: 42px; gap: 5px; font-size: .94rem; text-align: start; }
+.is-done progress::-webkit-progress-value { background: #2e8b5f; }
+.guide-progress p { margin: 0; color: var(--guide-ink); font-size: 15.5px; }
+.guide #tasks { margin: 0; padding: 0 clamp(18px, 2.72vw, 43px) clamp(20px, 2.04vw, 29px); background: #fffef9; list-style: none; }
+.guide #tasks li { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr; align-items: start; gap: 0 clamp(20px, 2.04vw, 31px); padding: clamp(16px, 1.16vw, 17px) 0; border-bottom: 1.5px solid #5b9bd066; }
+.guide #tasks li:last-child { border: 0; }
+.guide #tasks label { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0; font: 700 19px/1.3 "Board Slab", "Huiwen ZhengKai", Georgia, serif; cursor: pointer; }
+.guide #tasks label:lang(zh) { font-size: 22px; }
+.guide #tasks label strong { font-weight: inherit; }
+.guide #tasks label svg { flex: none; order: 1; width: 28px; height: 28px; color: #1c5fae; }
+.guide #tasks input { flex: none; order: -1; display: grid; place-items: center; box-sizing: border-box; width: 32px; height: 32px; margin: 0 clamp(2px, 0.34vw, 5px) 0 0; padding: 0; border: 3px solid var(--deep); border-radius: 6px 9px 5px 8px; background: #fff; appearance: none; cursor: pointer; }
+.guide #tasks input::before { content: ""; width: 34%; height: 66%; margin-top: -16%; border: solid #d9480f; border-width: 0 5px 5px 0; rotate: 42deg; scale: 0; transition: scale .22s cubic-bezier(.3, 1.8, .5, 1); }
+.guide #tasks input:checked::before { scale: 1.25; }
+.guide #tasks li:has(:checked) strong { text-decoration: line-through; text-decoration-color: #d9480f; text-decoration-thickness: 3px; }
+.guide #tasks p { margin: 4px 0 0 calc(32px + clamp(12px, 1.02vw, 15px)); color: #37475f; font-size: 16.5px; line-height: 1.55; }
+.guide #tasks p:lang(zh) { font-size: 18px; }
+.guide #tasks li div { grid-area: 1 / 2 / 3 / 3; display: grid; justify-items: start; min-width: clamp(140px, 10.2vw, 143px); }
+.guide #tasks :is(a, button) { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; color: #1c5fae; font-size: 16px; font-weight: 700; text-align: start; }
 .guide #tasks :is(a, button):hover { text-decoration: underline; text-underline-offset: 4px; }
-.guide #tasks span { font: 1.12rem Arial, sans-serif; }
-@media (max-width: 760px) {
-  .guide-width { width: min(100% - 32px, 540px); }
+.guide #tasks li div span { font: 1.12rem Arial, sans-serif; }
+
+/* Questions: the answers, and a taped sheet to ask one. */
+.guide-questions { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: start; gap: 0 clamp(36px, 3.81vw, 62px); }
+.guide #faq summary { min-height: 62px; font-size: 18px; }
+.guide #faq summary:lang(zh) { font-size: 21px; }
+.guide #faq summary i { display: grid; place-items: center; width: 40px; height: 36px; border-radius: 9px 9px 9px 0; background: #1c5fae; color: #fff; font: 700 19px/1 "Board Slab", serif; }
+.guide #faq details:nth-child(even) summary i { background: #c9430f; }
+.guide #faq details > div { padding-left: 64px; }
+.guide #ask { position: sticky; top: calc(var(--bar) + var(--tabs) + 34px); box-sizing: border-box; padding: 34px clamp(20px, 1.63vw, 25px) 24px 38px; border: 1px solid #d9d2bd; background: linear-gradient(90deg, #0000 22px, #e58f88 22px 23.5px, #0000 23.5px), repeating-linear-gradient(#0000 0 31px, #5b9bd038 31px 32px), #fffdf6; box-shadow: 0 22px 32px -22px #0b2a6399; }
+.guide #ask::before { content: ""; position: absolute; top: -15px; left: calc(50% - 60px); width: 120px; height: 31px; background: #ffe9a8e6; rotate: -2deg; filter: drop-shadow(0 1px 1px #0003); }
+.guide #ask h2 { margin-bottom: 10px; font-size: 27px; }
+.guide #ask p { margin: 0 0 18px; font-size: 17px; line-height: 1.55; }
+.guide #ask label { display: block; margin: 0 0 16px; font-size: 1rem; font-weight: 700; }
+.guide #ask :is(input, textarea) { display: block; box-sizing: border-box; width: 100%; margin: 6px 0 0; padding: 11px 13px; border: 1.5px solid #8b9bb0; border-radius: 3px; background: #fff; color: var(--deep); font-family: inherit; font-size: 17px; font-weight: 400; line-height: 1.5; }
+.guide #ask input { min-height: 48px; }
+.guide #ask textarea { min-height: 132px; resize: vertical; }
+.guide #ask [aria-invalid] { border-color: #b3261e; }
+.guide #ask small { display: block; margin-bottom: 16px; color: var(--guide-ink); font-size: .9rem; font-weight: 400; letter-spacing: 0; text-transform: none; line-height: 1.5; }
+.guide #ask output:not(:empty) { display: block; margin-bottom: 16px; font-weight: 700; line-height: 1.45; }
+.guide #ask output.is-error { color: #b3261e; }
+.guide #ask output.is-sent { color: #146440; }
+.guide #ask button:disabled { opacity: .6; cursor: default; }
+.guide .guide-trap { position: absolute; left: -9999px; }
+/* Desktop: a lower cover, so the letter starts on the first screen. The picture needs 22vw to stay whole. */
+@media (min-width: 721px) {
+  .guide { --tabs: 58px; }
+  .guide .campus-banner .campus-kicker { margin-top: 60px; font-size: 15px; }
+  .guide .campus-banner h1 { margin: 2px 0 4px; font-size: clamp(38px, 4.2vw, 76px); }
+  .guide .campus-banner h1:lang(zh) { font-size: clamp(42px, 4.6vw, 82px); }
+  .guide .campus-banner p { font-size: clamp(16px, 1.25vw, 21px); }
+  .guide .campus-scene img { height: 22vw; }
+  .guide #contents a { min-height: 52px; padding-block: 7px; font-size: clamp(15px, 1.15vw, 18px); }
+  .guide #contents:lang(zh) a { font-size: clamp(17px, 1.4vw, 21px); }
+  .guide #contents a:is(:hover, [aria-current]) { padding-top: 12px; }
+  .letter-text { padding-bottom: 32px; font-size: 16.5px; line-height: 1.58; }
+  .letter-text:lang(zh) { font-size: 19px; }
+  .letter-text p { margin-bottom: .75em; }
+  .letter-notes { margin: 1.1em 0 1.3em; }
+  .letter-notes li { padding-block: .6em .7em; }
+  .letter-text .letter-end { margin-top: .9em; }
+}
+@media (max-width: 940px) {
+  .guide-questions { grid-template-columns: minmax(0, 1fr); }
+  .guide #ask { position: relative; top: auto; }
+}
+@media (max-width: 720px) {
+  .guide { --bar: 62px; }
   .guide-bar { min-height: 62px; gap: 14px; font-size: .94rem; }
   .guide-brand { font-size: 18px; gap: 6px; }
   .guide-brand img { width: 27px; }
   .guide #language { padding-inline: 12px; }
-  .guide-progress { margin: 21px 0 16px; }
-  .guide-progress h2 { font-size: 1.4rem; }
-  .guide #tasks { grid-template-columns: 1fr; gap: 12px; }
-  .guide #tasks li { padding: 10px 16px 6px; }
-  .guide #tasks li div { column-gap: 15px; }
+  .letter-congrats { padding-right: 0; }
+  .guide #tasks li { grid-template-columns: minmax(0, 1fr); }
+  .guide #tasks li div { grid-area: auto; display: flex; flex-wrap: wrap; gap: 0 20px; margin: 4px 0 0 calc(clamp(32px, 2.6vw, 42px) + clamp(12px, 1.5vw, 24px)); }
+  .guide #faq details > div { padding-left: 14px; }
 }
 @media (max-width: 360px) {
   .guide-bar { gap: 10px; font-size: .86rem; }
   .guide-brand { font-size: 16px; }
-  .guide-progress h2 { font-size: 1.23rem; }
-  .guide-progress #count { font-size: .85rem; }
-  .guide #tasks label { font-size: 1.06rem; }
-  .guide #tasks :is(a, button) { font-size: .88rem; }
 }
+@media (prefers-reduced-motion: reduce) { .guide * { animation: none !important; transition: none !important; } }

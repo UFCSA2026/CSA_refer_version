@@ -71,13 +71,17 @@ export const signatureEvents = () => [
   },
 ];
 
-export const signatureHtml = (events, { tr, esc, photo, item, pictures, t }) => `<div class="sig-list">${events.map((event, i) => {
-  const name = tr(event.title), shown = pictures(event);
-  // The front card is the button that opens the picture; the ones behind it wait their turn (see shuffleSignature).
-  const card = (at) => `<button type="button" class="sig-card" data-signature="${i}" data-picture="${at}" style="--p:${at}" aria-haspopup="dialog" aria-label="${t("View photo", "查看图片")}${shown.length > 1 ? ` ${at + 1}` : ""} · ${name}"${at ? ' tabindex="-1" aria-hidden="true"' : ""}>${photo(shown[at])}</button>`;
+// A deck of picture cards. The front card is the button that opens the picture; the ones behind it wait their turn (see shuffleSignature).
+export function pictureDeck(shown, { name, index, list = "signature", photo, t }) {
+  const card = (at) => `<button type="button" class="sig-card" data-signature="${index}" data-list="${list}" data-picture="${at}" style="--p:${at}" aria-haspopup="dialog" aria-label="${t("View photo", "查看图片")}${shown.length > 1 ? ` ${at + 1}` : ""} · ${name}"${at ? ' tabindex="-1" aria-hidden="true"' : ""}>${photo(shown[at])}</button>`;
+  return shown.length ? `<div class="sig-pictures"><div class="sig-deck">${shown.map((_, at) => card(at)).join("")}</div>
+      ${shown.length > 1 ? `<div class="sig-dots">${shown.map((_, at) => `<button type="button" data-sig-dot="${at}" aria-label="${t("Show photo", "显示图片")} ${at + 1} · ${name}" aria-pressed="${!at}"></button>`).join("")}</div>` : ""}</div>` : "";
+}
+
+export const signatureHtml = (events, { tr, photo, item, pictures, t }) => `<div class="sig-list">${events.map((event, i) => {
+  const name = tr(event.title);
   return `<article class="sig" ${item("signature", i)}>
-    ${shown.length ? `<div class="sig-pictures"><div class="sig-deck">${shown.map((_, at) => card(at)).join("")}</div>
-      ${shown.length > 1 ? `<div class="sig-dots">${shown.map((_, at) => `<button type="button" data-sig-dot="${at}" aria-label="${t("Show photo", "显示图片")} ${at + 1} · ${name}" aria-pressed="${!at}"></button>`).join("")}</div>` : ""}</div>` : ""}
+    ${pictureDeck(pictures(event), { name, index: i, photo, t })}
     <div class="sig-words">${styleSeal(styleFor(event.title))}
       ${event.action && tr(event.action) ? `<small>${tr(event.action)}</small>` : ""}
       <h3>${name}</h3>

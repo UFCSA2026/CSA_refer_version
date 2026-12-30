@@ -1,8 +1,10 @@
-import { annualTitle, contactLink, homeBlocks, homeSections, mapLink, partnerBackground, sponsorDefaults, partnerList, partnerStats, newSponsors, layoutFor, menuPages, pageUrl, sharedSection, rednoteUrl, socialName, withoutGatorConnect } from "./layout.js";
-import { aboutHtml, bindAbout } from "./organization-page.js";
-import { groupedResources } from "./resource-groups.js";
+import { annualTitle, contactLink, homeBlocks, homeSections, mapLink, partnerBackground, partnerContact, sponsorDefaults, partnerList, partnerStats, newSponsors, layoutFor, menuPages, pageUrl, sharedSection, rednoteUrl, socialName, withoutGatorConnect } from "./layout.js";
+import { aboutHtml, aboutPageFor, bindAbout } from "./organization-page.js";
+import { boardHtml, closeBoard, glide, slideBoard } from "./chalk-board.js";
+import { resourceSections } from "./resource-sections.js";
 import { hubHtml } from "./hub-page.js";
-import { openPartnerForm } from "./partner-form.js";
+import { openPartnerForm, partnerFields } from "./partner-form.js";
+import { bindThread, endKnot, posterFigure, wayBow } from "./partner-thread.js";
 import { cardIcon, studentIcon } from "./student-resources.js";
 import { cardsOf, resolveLink, textOf } from "./site-content.js";
 import { shuffleSignature, signatureHtml } from "./signature-events.js";
@@ -151,6 +153,7 @@ const openPartner = (button, data, lang) => openPartnerForm(button, { lang, titl
 
 export function siteMarkup(data, { lang, page, missing, admin, images = {}, selected, post, posts, preview }) {
   data = withoutGatorConnect(data);
+  if (page?.slug !== "resources") closeBoard();
   const zh = lang === "zh";
   const t = (en, cn) => zh ? cn : en;
   const tr = (pair) => esc(pair?.[+zh]);
@@ -223,22 +226,8 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   // The Events page opens with its pictures. Its name stays for screen readers and search engines.
   if (events) heading = `<h1 class="only-read">${tr(page.title)}</h1>${events}`;
   if (page?.slug === "resources") {
-    const guide = cards("resourceBanner")[0];
-    // Phones show the short name, so what screen readers say includes it.
-    const label = ({ title, action }) => {
-      const [name, short] = [tr(title), tr(action)];
-      return name.toLowerCase().includes(short.toLowerCase()) ? name : `${name} (${short})`;
-    };
-    heading = `<section class="wrap first-week-entry" data-builder-section="campus">
-    <div class="campus-banner${banner && " has-photo"}" ${item("resourceBanner", 0)}>${banner}
-      <div data-builder-page><h1>${tr(page.title)}</h1></div>
-      <h2>${tr(guide.title)}</h2>
-      ${tr(guide.body) ? `<p>${tr(guide.body)}</p>` : ""}
-      ${tr(guide.action) && guide.link ? linkTag(guide.link, guide.title, "", `${studentIcon("book")}${tr(guide.action)} <span aria-hidden="true">→</span>`) : ""}
-    </div>
-    ${cards("campusLinks").length ? `<div class="campus-links">${cards("campusLinks").map((place, i) => linkTag(place.link, place.title,
-      `${item("campusLinks", i)} aria-label="${label(place)}"`, `${cardIcon(place.icon)}<span>${tr(place.title)}</span><span>${tr(place.action) || tr(place.title)}</span>`)).join("")}</div>` : ""}
-  </section>`;
+    heading = boardHtml(cards("resourceBoard"), { title: tr(page.title), hint: words("boardHint"), tap: words("boardTap"), close: words("boardClose"), photo: banner, tr, esc, item, still: preview })
+      + resourceSections(data, { zh, tr, esc, item, linkTag, photo, pictures: signaturePictures, preview });
   }
   if (page?.slug === "contact") heading += `<section class="wrap contact-links" data-builder-section="footer">
     <a href="mailto:${esc(data.email)}">${esc(data.email)} ↗</a>
@@ -246,10 +235,9 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     <a href="${esc(rednoteUrl(data))}">${t("RedNote", "小红书")} ↗</a></section>`;
   if (page?.slug === "forum") heading = hubHtml(lang, tr(page.title), banner, data);
   const slides = [data.hero, ...(visible.has("events") ? signature.slice(0, 2) : [])];
-  // Older saved layouts use the directory slot on Home and Resources.
-  // Keep the two sections' visibility and data independent.
+  // Home keeps its sponsors in the slot that Resources once used for its directory.
   const main = heading + blocks.filter(block => {
-    if (!block || events && inCalendar && block === builtIn) return false;
+    if (!block || block === builtIn && (events && inCalendar || page.slug === "resources")) return false;
     if (!page && block.id === "directory") return !sponsors.hidden;
     return !block.hidden || (!page && block.id === "events");
   }).map((block) => block.type === "builtin" ? builtinBlock(block) : contentBlock(block)).join("");
@@ -264,25 +252,28 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     if (about) bindAbout(about, data, { lang, tr, esc, photo, images });
     const showcase = main.querySelector(".sponsor-page, .partner-showcase");
     if (showcase) bindPartners(showcase);
+    if (showcase?.matches(".sponsor-page")) bindThread(showcase, { lang, data, preview, email: sponsors.email || data.email });
     main.querySelectorAll("button[data-event]").forEach((button) => {
       button.onclick = () => detail(eventLists.get(button.dataset.collection)[Number(button.dataset.event)]);
     });
     // The calendar redraws around this section, so its clicks are heard from the page.
     const showPicture = shuffleSignature(main);
+    // Pop-up buttons such as the QR codes are heard there too (showSite).
+    const openPopup = preview ? null : main.onclick;
     main.onclick = (event) => {
+      openPopup?.(event);
       const dot = event.target.closest("[data-sig-dot]");
       if (dot) return showPicture(dot);
+      const slide = event.target.closest("[data-board]");
+      if (slide) return preview || slideBoard(main, slide.dataset.board === "open");
+      if (event.target.closest(".board-button")) return preview || glide();
       const button = event.target.closest("[data-signature]");
       if (!button) return;
-      const chosen = cards("signature")[button.dataset.signature], name = chosen.title[+zh];
+      const chosen = (button.dataset.list === "clubs" ? aboutPageFor(data).clubs : cards("signature"))[button.dataset.signature], name = chosen.title[+zh];
       openViewer(main, signaturePictures(chosen).map((picture) => ({ src: images[picture.image] || picture.image, alt: picture.alt?.[+zh] || name, caption: picture.alt?.[+zh] ? `${name} · ${picture.alt[+zh]}` : name })),
         Number(button.dataset.picture), name, lang);
     };
-    for (const link of main.querySelectorAll('.resource-action[href^="#"]')) {
-      link.onclick = () => { document.getElementById(link.hash.slice(1)).open = true; };
-    }
     for (const inquiry of main.querySelectorAll("[data-partner-form]")) inquiry.onclick = () => openPartner(inquiry, data, lang);
-    $("#search")?.addEventListener("input", filterDirectory);
     bindHero(0);
     if (selected) {
       const marked = [...main.querySelectorAll("[data-builder-section]")].find((node) => node.dataset.builderSection === selected);
@@ -320,8 +311,8 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     if (id === "events") return `<section class="wrap block" id="events" ${marker}>
       <div class="label" data-builder-item="events-texts">${words("signatureLabel")}</div>
       <div class="row"><h2>${block.title ? tr(block.title) : t("Signature Events", "特色活动")}</h2><a href="${page ? esc(data.instagram) : pageUrl(lang, { slug: "events" })}"${page ? ' target="_blank" rel="noopener noreferrer"' : ""} data-builder-item="events-texts">${words("signatureLink")} <span class="arrow" aria-hidden="true">→</span></a></div>${cards("signature").length
-        ? signatureHtml(cards("signature"), { tr, esc, photo, item, pictures: signaturePictures, t }) : `<p>${words("signatureEmpty")}</p>`}</section>`;
-    if (id === "directory") return page ? directory(block, marker) : sponsorSection(marker);
+        ? signatureHtml(cards("signature"), { tr, photo, item, pictures: signaturePictures, t }) : `<p>${words("signatureEmpty")}</p>`}</section>`;
+    if (id === "directory") return sponsorSection(marker);
     if (id === "involve") return involveSection(block, marker);
     if (!page && id === "join") return socialSection(data.join, marker);
     const content = data[id];
@@ -356,21 +347,23 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
 
   function sponsorPage(cover, marker, stats) {
     const contact = `<button type="button" class="btn partner-contact" aria-haspopup="dialog" data-partner-form>${tr(sponsors.action)} <span aria-hidden="true">↗</span></button>`;
+    const ways = cards("sponsorWays");
+    // The last word of the poster line stands large and red.
+    const poster = words("sponsorPoster").replace(/([A-Za-z’']+|[\u4e00-\u9fff])([!！.。]?)$/, "<em>$1$2</em>");
     return `<section id="partners" class="sponsor-page" ${marker}>
-      <div class="sponsor-hero${cover.image ? "" : " sponsor-portrait"}">
-        ${photo(cover.image ? cover : { image: "/partner-cover.jpg" }, true)}
-        <div class="wrap"><div class="sponsor-kicker">${words("sponsorLabel")} · ${tr(page.title)}</div>
-        <h1>${tr(cover.title)}</h1><p>${tr(cover.body)}</p>${contact}</div>
+      <div class="sponsor-hero">
+        <div class="wrap"><div class="sponsor-words"><p class="poster-line" data-builder-item="sponsor-texts">${poster}</p><h1>${tr(cover.title)}</h1><p>${tr(cover.body)}</p>${contact}</div>${posterFigure()}</div>
       </div>
       ${stats}
       ${sponsorSection("")}
       <div class="sponsor-ways"><div class="wrap">
         <h2 data-builder-item="sponsor-texts">${words("sponsorWaysTitle")}</h2>
-        <div class="sponsor-options">${cards("sponsorWays").map((way, i) => `<article ${item("sponsorWays", i)}>
-          ${cardIcon(way.icon)}
-          <h3>${tr(way.title)}</h3>${tr(way.body) ? `<p>${tr(way.body)}</p>` : ""}</article>`).join("")}</div>
-        <div class="sponsor-invite"><p>${tr(sponsors.contact)}</p>
-          <a class="btn" href="mailto:${esc(sponsors.email || data.email)}?subject=UFCSA%20Partnership">${words("sponsorEmail")} ↗</a>
+        <p class="ways-hint" data-builder-item="sponsor-texts">${words("sponsorTick")}</p>
+        <div class="way-rows">${ways.map((way, i) => `<article ${item("sponsorWays", i)}>
+          <input type="checkbox" class="way-pick" aria-label="${tr(way.title)}">${wayBow()}
+          <h3>${tr(way.title)}</h3>${tr(way.body) ? `<p>${tr(way.body)}</p>` : ""}${cardIcon(way.icon)}</article>`).join("")}</div>
+        <div class="sponsor-invite" id="message">${endKnot()}<div><p>${tr(partnerContact(sponsors))}</p>
+          ${partnerFields(data, lang)}</div>
         </div>
       </div></div>
     </section>`;
@@ -407,18 +400,18 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   // The More Partners row scrolls right to left by itself, and can be dragged with the
   // mouse, swiped on touch screens or scrolled sideways on a trackpad. Both runs of
   // logos are the same, so the position wraps without a jump.
-  function driveTrack(section, view, track, repeat, seconds) {
+  function driveTrack(view, track, repeat, seconds) {
     if (!view || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     track.classList.add("is-driven");
-    let offset = 0, last = 0, hover = false, holdUntil = 0, drag = null, moved = false;
+    let offset = 0, last = 0, drag = null, moved = false;
     const span = () => repeat.offsetLeft || track.scrollWidth / 2;
     const wrap = () => {
       const width = span();
       if (width > 0) offset = ((offset % width) - width) % width;
     };
     const paint = () => { track.style.transform = `translate3d(${offset}px, 0, 0)`; };
-    const stopped = () => hover || drag || performance.now() < holdUntil || view.matches(":focus-within") ||
-      section.querySelector("dialog[open]") || track.matches(":has(:focus-visible)");
+    // It never pauses for the mouse: only a drag moves it by hand, and the keyboard spreads it out.
+    const stopped = () => drag || track.matches(":has(:focus-visible)");
     function frame(time) {
       if (!view.isConnected) return;
       const step = last ? Math.min(time - last, 100) : 0;
@@ -431,8 +424,6 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
-    view.addEventListener("pointerenter", (event) => { if (event.pointerType === "mouse") hover = true; });
-    view.addEventListener("pointerleave", (event) => { if (event.pointerType === "mouse") hover = false; });
     view.addEventListener("pointerdown", (event) => {
       if (event.button !== 0) return;
       drag = { id: event.pointerId, x: event.clientX, from: offset };
@@ -455,8 +446,6 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
       if (!drag || event.pointerId !== drag.id) return;
       drag = null;
       view.classList.remove("is-dragging");
-      // On touch screens there is no hover, so wait a moment before moving again.
-      if (moved) holdUntil = performance.now() + (event.pointerType === "mouse" ? 0 : 2000);
     };
     view.addEventListener("pointerup", release);
     view.addEventListener("pointercancel", release);
@@ -476,7 +465,6 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
       offset -= sideways;
       wrap();
       paint();
-      holdUntil = performance.now() + 1200;
     }, { passive: false });
   }
 
@@ -498,7 +486,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
       repeat.append(...[...group.children].map(duplicate));
       track.append(repeat);
       track.style.animationDuration = group.children.length * 4 + "s";
-      driveTrack(section, section.querySelector(".partner-window"), track, repeat, group.children.length * 4);
+      driveTrack(section.querySelector(".partner-window"), track, repeat, group.children.length * 4);
     }
     section.addEventListener("click", event => {
       const button = event.target.closest("button[data-partner]");
@@ -541,29 +529,6 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
       section.append(dialog);
       dialog.showModal();
     });
-  }
-
-  function directory(block, marker) {
-    const order = Object.keys(data.directory);
-    // Entries without a link of their own send an email.
-    const entry = ([id, resource]) => `<details id="${esc(id)}" ${item("directory", order.indexOf(id))}><summary>${tr(resource.title)}</summary>${photo(resource)}<p>${tr(resource.body)}</p>
-      ${linkTag(resource.link || "email", resource.title, "", `${words(resource.link && resource.link !== "email" ? "directoryVisit" : "directoryAsk")} →`)}</details>`;
-    const entries = `<div class="resource-groups">${groupedResources(data.directory, cards("resourceGroups")).map((group) => {
-      const featured = group.entries.find(([id]) => id === group.featured);
-      const [target, first] = featured || group.entries[0];
-      const inner = `${featured ? tr(group.action) || tr(first.title) : tr(first.title)} <span aria-hidden="true">→</span>`;
-      return `<section class="resource-group" aria-labelledby="resource-group-${group.id}" ${item("resourceGroups", group.index)}>
-        <h3 id="resource-group-${group.id}">${tr(group.title)}</h3><p>${tr(group.description)}</p>
-        ${first.link ? linkTag(first.link, first.title, 'class="resource-action"', inner) : `<a class="resource-action" href="#${esc(target)}">${inner}</a>`}
-        <div class="entries">${group.entries.map(entry).join("")}</div>
-      </section>`;
-    }).join("")}</div>`;
-    const heading = t("Find what you need", "查找所需资源");
-    return `<section class="wrap directory" id="programs" ${marker}>
-      <div class="row"><h2>${block.title ? tr(block.title) : heading}</h2>
-      <input type="search" id="search" aria-label="${t("Search directory", "搜索目录")}" placeholder="${words("directorySearch")}"></div>
-      <p ${Object.keys(data.directory).length ? "hidden" : ""} id="empty">${words("directoryEmpty")}</p>
-      ${entries}</section>`;
   }
 
   function contentBlock(block) {
@@ -637,26 +602,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   }
 }
 
-function filterDirectory() {
-  const query = $("#search").value.trim().toLowerCase();
-  for (const item of document.querySelectorAll(".entries details")) {
-    const groupName = item.closest(".resource-group")?.querySelector("h3").textContent || "";
-    item.hidden = !`${groupName} ${item.textContent}`.toLowerCase().includes(query);
-  }
-  for (const group of document.querySelectorAll(".resource-group")) {
-    group.hidden = !group.querySelector(".entries details:not([hidden])");
-  }
-  $("#empty").hidden = !!$(".entries details:not([hidden])");
-}
-
 export function updateAnchor() {
-  const target = document.getElementById(location.hash.slice(1));
-  if (target?.matches(".entries details") && $("#search")) {
-    $("#search").value = "";
-    filterDirectory();
-    target.open = true;
-    target.scrollIntoView();
-  }
   if (location.hash === "#home") scrollTo(0, 0);
   if (location.hash === "#sponsors") $("#partners")?.scrollIntoView();
   document.querySelectorAll("nav a").forEach((link) => {

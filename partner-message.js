@@ -1,20 +1,31 @@
 import { partnerInquiries, partnerMessageLimits as limits } from "./public/layout.js";
 
-const sender = "accounts@ufcsa.org";
+export const sender = "accounts@ufcsa.org";
 const hour = 3600000;
 // Enough for real inquiries, too few to flood the inbox.
 const perVisitor = 5, perHour = 30;
 const reply = (data, status = 200) => Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 
 // Names go into the subject line, so keep them on one line.
-const line = (value) => typeof value === "string" ? value.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " ").trim() : "";
-const block = (value) => typeof value === "string"
+export const line = (value) => typeof value === "string" ? value.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " ").trim() : "";
+export const block = (value) => typeof value === "string"
   ? value.replace(/\r\n?/g, "\n").replace(/[^\P{Cc}\n\t]/gu, "").trim() : "";
 
-async function visitor(request) {
+async function visitor(request, kind) {
   const ip = request.headers.get("CF-Connecting-IP") || "local";
-  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("partner:" + ip));
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(kind + ":" + ip));
   return [...new Uint8Array(hash).slice(0, 8)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+// Counts one message of a kind from this visitor, unless they or the whole site sent too many this hour.
+export async function withinLimit(request, db, kind, now) {
+  const from = await visitor(request, kind), key = kind + "-message-times";
+  return db.transaction(async (tx) => {
+    const recent = ((await tx.get(key)) || []).filter((entry) => entry.at > now - hour);
+    if (recent.length >= perHour || recent.filter((entry) => entry.from === from).length >= perVisitor) return false;
+    await tx.put(key, [...recent, { from, at: now }]);
+    return true;
+  });
 }
 
 // Emails one "Partner with us" message to UFCSA. The address comes from the published
@@ -35,14 +46,7 @@ export async function partnerMessage(request, db, env, site, now = Date.now()) {
   if (field) return reply({ error: "fields", field }, 400);
   if (!env.ACCOUNT_EMAIL) return reply({ error: "unavailable" }, 503);
 
-  const from = await visitor(request);
-  const allowed = await db.transaction(async (tx) => {
-    const recent = ((await tx.get("partner-message-times")) || []).filter((entry) => entry.at > now - hour);
-    if (recent.length >= perHour || recent.filter((entry) => entry.from === from).length >= perVisitor) return false;
-    await tx.put("partner-message-times", [...recent, { from, at: now }]);
-    return true;
-  });
-  if (!allowed) return reply({ error: "limit" }, 429);
+  if (!await withinLimit(request, db, "partner", now)) return reply({ error: "limit" }, 429);
 
   try {
     await env.ACCOUNT_EMAIL.send({

@@ -237,6 +237,19 @@ assert.doesNotMatch(home, /Explore UFCSA|id="programs"/);
 // The home page has no sponsor button; the Partners page keeps its own.
 assert.doesNotMatch(home, /partner-contact|Become a sponsor/);
 assert.match(await markup("/en/sponsor"), /partner-contact[^>]*data-partner-form>Become a sponsor/);
+// The Partners page: no cover photo, even when one is saved, the poster figure holding the thread, a knot at its end, and a box for every way to partner.
+const sponsorMarkup = await markup("/en/sponsor");
+assert.doesNotMatch(sponsorMarkup, /partner-cover/);
+const partnersText = data.partners;
+data.partners = { ...partnersText, image: "/saved-cover.png" };
+assert.doesNotMatch(await markup("/en/sponsor"), /saved-cover/);
+data.partners = partnersText;
+assert.equal(sponsorMarkup.match(/class="thread-point"/g).length, 1);
+assert.match(sponsorMarkup, /We want <em>you<\/em><\/p><h1>Partner with us<\/h1>/);
+assert.match(sponsorMarkup, /class="end-knot"/);
+assert.doesNotMatch(sponsorMarkup, /sponsor-kicker|Email us/);
+for (const field of ["name", "organization", "email", "type", "message"]) assert.match(sponsorMarkup, new RegExp(`<(input|select|textarea) name="${field}"[^>]*required`));
+assert.match(sponsorMarkup, /class="way-pick" aria-label="Brand visibility"/);
 for (const id of ["wechat", "wechat-official", "rednote"]) assert(home.includes(`data-open="${id}"`));
 {
   // The menu: Student Hub in the middle, Contact only reachable from links.
@@ -267,7 +280,7 @@ assert.match(await markup("/en/contact"), /id="join".*Email us/s);
     page.banner = { image, alt: ["Friends", "朋友"] };
     assert(valid(site));
     assert(mediaReferences(site).has(image.slice(7)), "the photo is published with the site");
-    assert.match(main(slug), new RegExp(`has-photo"[^>]*>\\s*(<div class="hub-photo">)?<img src="${image}" alt="朋友"`), slug);
+    assert.match(main(slug), new RegExp((slug === "resources" ? `has-photo[^>]*>[^]*<div class="board-picture"[^>]*>` : `has-photo"[^>]*>\\s*(<div class="hub-photo">)?`) + `<img src="${image}" alt="朋友"`), slug);
     page.banner = { image: "" };
     assert(valid(site));
     assert.equal(main(slug), plain, slug);
@@ -305,6 +318,7 @@ assert.match(await markup("/en/contact"), /id="join".*Email us/s);
 }
 assert.doesNotMatch(home, /id="(about|conference|gator-games|stem-connect|interns|career-team|web-dev|sports)"/);
 assert.match(await markup("/en/resources"), /id="sports"/);
+assert.doesNotMatch(await markup("/en/resources"), /resource-groups|id="search"|Find what you need/);
 assert.match(await markup("/en/about"), /id="about"/);
 assert.match(await markup("/zh"), /近期活动.*活动相册.*年度合作伙伴.*更多合作伙伴.*服务学生/s);
 assert.deepEqual([...home.matchAll(/data-count="(\d+)"/g)].map(x => x[1]), ["1500", "15", "30"]);
@@ -474,7 +488,7 @@ data.sponsors.hidden = true;
 data.sponsors.community = ["Welcome <students>", "欢迎新生"];
 assert(valid(data));
 assert.doesNotMatch(await markup("/en"), /data-partner=/);
-assert.match(await markup("/en/sponsor"), /Community &amp; friends.*data-tier="more".*Welcome &lt;students>.*mailto:partners@example.org/s);
+assert.match(await markup("/en/sponsor"), /Community &amp; friends.*data-tier="more".*Welcome &lt;students>.*class="partner-fields"/s);
 assert.match(await markup("/zh/sponsor"), /欢迎新生/);
 assert.doesNotMatch(await markup("/en/resources"), /partner-track/);
 data.sponsors.partners[0].link = "javascript:alert(1)";

@@ -4,7 +4,8 @@ import { readFile } from "node:fs/promises";
 import { layoutFor, mediaReferences } from "../public/layout.js";
 import { problemAt, valid } from "../public/schema.js";
 import { describeProblem } from "../public/schema-message.js";
-import { cardDefaults, cardLists, resolveLink, siteTexts, textOf, validLink } from "../public/site-content.js";
+import { cardDefaults, cardLists, cardsOf, resolveLink, siteTexts, textOf, validLink } from "../public/site-content.js";
+import { newAboutPage } from "../public/organization-page.js";
 import { siteMarkup } from "../public/site-view.js";
 
 const seed = JSON.parse(await readFile(new URL("../public/content.json", import.meta.url), "utf8"));
@@ -24,6 +25,45 @@ for (const [key, [, label, en, zh, options]] of Object.entries(siteTexts)) asser
 const pairs = (value) => Array.isArray(value) && value.length === 2 && value.every((part) => typeof part === "string") ? [value]
   : value && typeof value === "object" ? Object.values(value).flatMap(pairs) : [];
 for (const key of Object.keys(cardLists)) for (const pair of pairs(cardDefaults(seed, key))) assert(pair.every(Boolean), key + JSON.stringify(pair));
+
+{
+  // Sections an editor made for clubs and help take the place of the ones added later, whether or not those were saved too.
+  const site = structuredClone(seed), card = (id, icon, en, zh, body = ["", ""]) => ({ id, icon, title: [en, zh], body, link: "", image: "", alt: ["", ""], links: [] });
+  const [first, , chat, orgs, mentor, , , campus, help] = cardDefaults(seed, "resourceBoard");
+  const mine = [first, chat, card("a1b2", "globe", "Student Organizations", "学生组织"), campus, mentor, card("c3d4", "phone", "Help & Support", "帮助与支持", ["Call us.", ""])];
+  for (const saved of [mine, [...mine.slice(0, 2), orgs, ...mine.slice(2), help]]) {
+    site.cards = { resourceBoard: saved };
+    const list = cardsOf(site, "resourceBoard");
+    assert.deepEqual(list.map(({ id }) => id), ["new", "groupchat", "orgs", "campus", "mentor", "help"]);
+    assert.deepEqual([list[2].title[0], list[2].body, list[5].body], ["Student Organizations", orgs.body, ["Call us.", help.body[1]]]);
+    assert(valid({ ...site, cards: { resourceBoard: list } }));
+    const { main } = draw(site, "resources");
+    assert(main.includes('class="org-list"') && main.includes('class="help-lines"'));
+    assert.equal(main.match(/class="board-button"/g).length, 6);
+  }
+}
+
+{
+  // Clubs with pictures and accounts of their own, and chats saved while each had its own text and code.
+  const site = structuredClone(seed);
+  site.aboutPage = newAboutPage();
+  const club = site.aboutPage.clubs[0], through = draw(site, "resources").main.split(textOf(site, "orgsThrough")[0]).length;
+  Object.assign(club, { image: "/campus.jpg", photos: [{ image: "/1.jpg", alt: ["Rehearsal", "排练"] }, { image: "", alt: ["", ""] }],
+    socials: [{ icon: "instagram", name: "@band<", link: "https://www.instagram.com/band/" }, { icon: "wechat", name: "BandUF", link: "" }] });
+  site.cards = { groupChats: [{ title: ["Pets chat", "宠物群"], body: ["Old text", "旧文字"], action: ["Email us", "发邮件"], image: "", alt: ["", ""] }] };
+  assert(valid(site), describeProblem(site, problemAt(site)));
+  const { main } = draw(site, "resources"), first = main.split('class="org"')[1];
+  assert.equal(first.match(/data-list="clubs"/g).length, 2);
+  assert(first.includes('href="https://www.instagram.com/band/"') && first.includes("@band&lt;") && first.includes("BandUF"));
+  assert.equal(main.split(textOf(site, "orgsThrough")[0]).length, through - 1, "a club with accounts no longer shows UFCSA's");
+  assert(main.includes("Pets chat") && !main.includes("Old text") && !main.includes("Email us"));
+  for (const bad of [{ socials: [{ icon: "nope", name: "", link: "" }] }, { socials: [{ icon: "link", name: "", link: "javascript:alert(1)" }] }, { photos: Array(9).fill({ image: "", alt: ["", ""] }) }]) {
+    const other = structuredClone(site);
+    Object.assign(other.aboutPage.clubs[0], bad);
+    assert(!valid(other));
+    assert(describeProblem(other, problemAt(other)));
+  }
+}
 
 {
   // Get involved: change a box and its link, remove one, add one.

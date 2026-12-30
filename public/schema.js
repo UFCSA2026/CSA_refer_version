@@ -3,7 +3,8 @@ import { validEventStyle } from "./event-styles.js";
 import { dreamLimit, galleryLimit, validCoverCrop, validDay, validTime, validInterval } from "./event-calendar.js";
 import { aboutLimits, boardPositions } from "./organization-page.js";
 import { resourceGroups } from "./resource-groups.js";
-import { cardDefaults, cardLists, siteTexts, validLink } from "./site-content.js";
+import { cardDefaults, cardLists, retiredTexts, siteTexts, validLink } from "./site-content.js";
+import { socialIconNames } from "./student-resources.js";
 import { searchDescriptionLimit, searchTitleLimit } from "./search-settings.js";
 
 const isRecord = (value) => value && typeof value === "object" && !Array.isArray(value);
@@ -95,8 +96,10 @@ const sponsors = value => fields(value, {}, {
   email: email => email === "" || (text(email) && /^[\w.+-]+@[\w.-]+\.[a-z]+$/i.test(email)),
 });
 const line = (max) => (value) => typeof value === "string" && value.length <= max;
+const account = (value) => fields(value, { icon: (name) => Object.hasOwn(socialIconNames, name), name: line(80), link: optionalLink });
 const aboutItems = (list) => (items) => arrayOf(items, aboutLimits[list], (value) => fields(value, { title: pair, body: optionalPair, ...photo },
-  { when: optionalPair, details: optionalPair, link: optionalLink }));
+  list === "clubs" ? { photos: (photos) => arrayOf(photos, aboutLimits.clubPhotos, (entry) => fields(entry, photo)), socials: (socials) => arrayOf(socials, aboutLimits.clubSocials, account) }
+    : { when: optionalPair, details: optionalPair, link: optionalLink }));
 const aboutPage = (value) => fields(value, {
   title: pair, ...photo,
   milestones: (items) => arrayOf(items, aboutLimits.milestones, (entry) => fields(entry, { year: line(20), body: optionalPair })),
@@ -131,9 +134,10 @@ const calendar = (value) => fields(value, {
 
 // Cards, buttons and labels changed from the wording they come with.
 const cardLink = (value) => fields(value, { title: pair, link: validLink });
-function cardList(key, { fields: has, max, fixed, ids }) {
+function cardList(key, { fields: has, max, fixed, ids, old = [] }) {
   const count = fixed && cardDefaults({}, key).length;
   const shape = { title: pair };
+  if (has.places) shape.places = (items) => arrayOf(items, has.places, (entry) => fields(entry, { title: pair, body: optionalPair, link: validLink }));
   if (has.icon) shape.icon = (name) => Object.hasOwn(has.icon, name);
   if (has.link) shape.link = validLink;
   if (has.links) shape.links = (links) => arrayOf(links, has.links, cardLink);
@@ -142,12 +146,12 @@ function cardList(key, { fields: has, max, fixed, ids }) {
   if (has.image) shape.image = (value) => image(value) || cardDefaults({}, key).some((item) => item.image === value);
   const more = { ...(has.points && { points: (items) => arrayOf(items, has.points, (entry) => fields(entry, { title: pair, body: optionalPair })) }),
     ...(has.photos && { photos: (items) => arrayOf(items, has.photos, (entry) => fields(entry, photo)) }), ...(has.prize && { prize: optionalPair }),
-    ...(has.body && { body: optionalPair }), ...(has.action && { action: optionalPair }), ...(has.image && { alt: optionalPair }) };
+    ...(has.body && { body: optionalPair }), ...(has.action && { action: optionalPair }), ...(has.image && { alt: optionalPair }), ...Object.fromEntries(old.map((name) => [name, name === "image" ? image : optionalPair])) };
   return (items) => arrayOf(items, count || max, (item) => fields(item, shape, more)) &&
     (!fixed || items.length === count || note({ reason: "type" })) && (!ids || unique(items, "id"));
 }
 const cards = (value) => fields(value, {}, Object.fromEntries(Object.entries(cardLists).map(([key, list]) => [key, cardList(key, list)])));
-const texts = (value) => fields(value, {}, Object.fromEntries(Object.keys(siteTexts).map((key) => [key, optionalPair])));
+const texts = (value) => fields(value, {}, Object.fromEntries([...Object.keys(siteTexts), ...retiredTexts].map((key) => [key, optionalPair])));
 
 function section(value, home) {
   if (!isRecord(value)) return false;

@@ -4,6 +4,7 @@ import { forum, forumFile, forumPhoto, prepareForum } from "./forum.js";
 import { forumImageLimit, forumVideoLimit } from "./public/forum-fields.js";
 import { hub, prepareHub } from "./hub.js";
 import { dreams, prepareDreams } from "./dreams.js";
+import { handbook } from "./handbook.js";
 import { posts, preparePosts } from "./posts.js";
 import { postRequestLimit } from "./public/post-policy.js";
 import { queueSync, initializeSync, runSync, syncStatus } from "./editor-sync.js";
@@ -11,7 +12,7 @@ import { logActivity } from "./editor-activity.js";
 import { DurableObject } from "cloudflare:workers";
 import model from "./public/content.json";
 import { problemAt, valid } from "./public/schema.js";
-import { mediaId, mediaSizeLimit, videoSizeLimit, siteSizeLimit, withoutGatorConnect } from "./public/layout.js";
+import { handbookLimit, mediaId, mediaSizeLimit, videoSizeLimit, siteSizeLimit, withoutGatorConnect } from "./public/layout.js";
 import {
   accountRequest,
   checkSession,
@@ -25,7 +26,8 @@ import { mediaLibrary, resolveMedia, publishImages, serveMedia, storeMedia, ensu
 import { boardRequest } from "./editor-board.js";
 import { commitSite, enqueue, copyPending, backups, historyPage, validSnapshotId } from "./editor-backups.js";
 import { partnerMessage } from "./partner-message.js";
-import { siteTexts } from "./public/site-content.js";
+import { prepareQuestions, questions } from "./questions.js";
+import { cardLists, siteTexts } from "./public/site-content.js";
 import { excludedPage, pageResponse, publicPage, robots, sitemap, stripEditorStyles } from "./site-search.js";
 
 export class SiteEditor extends DurableObject {
@@ -138,6 +140,17 @@ export class SiteEditor extends DurableObject {
         return this.postsReady;
       });
     }
+    if (path === "/api/questions") {
+      const site = (await db.get("site")) ?? { data: model };
+      return questions(request, db, this.env, site.data, () => {
+        this.questionsReady ??= prepareQuestions(this.env.DB).catch((error) => {
+          this.questionsReady = null;
+          throw error;
+        });
+        return this.questionsReady;
+      });
+    }
+    if (path === "/api/handbook") return handbook(request, db, this.env);
     if (path === "/api/partner-message") {
       const site = (await db.get("site")) ?? { data: model };
       return partnerMessage(request, db, this.env, site.data);
@@ -308,7 +321,7 @@ async function guidePage(request, env, published) {
   try {
     const { data } = await published();
     const { email, instagram, cards, texts = {} } = data;
-    const content = { email, instagram, ...(cards?.firstWeek && { cards: { firstWeek: cards.firstWeek } }),
+    const content = { email, instagram, cards: Object.fromEntries(Object.entries(cards || {}).filter(([key]) => cardLists[key]?.section.includes("guide"))),
       texts: Object.fromEntries(Object.entries(texts).filter(([key]) => siteTexts[key]?.[0] === "guide")) };
     const headers = new Headers(page.headers);
     for (const name of ["Content-Length", "Content-Encoding", "ETag", "Last-Modified"]) headers.delete(name);
@@ -369,10 +382,11 @@ export default {
     if (request.method === "POST" || request.method === "PUT") {
       const size = Number(request.headers.get("content-length") ?? -1);
       const limit =
-        pathname === "/api/forum" || pathname === "/api/partner-message" ? 20000 : pathname === "/api/posts" ? postRequestLimit : pathname === "/api/hub" ? 120000 : pathname === "/api/me"
+        ["/api/forum", "/api/partner-message", "/api/questions"].includes(pathname) ? 20000 : pathname === "/api/posts" ? postRequestLimit : pathname === "/api/hub" ? 120000 : pathname === "/api/me"
           ? 230000
           : pathname === "/api/forum-media"
             ? request.headers.get("content-type")?.startsWith("video/") ? forumVideoLimit : forumImageLimit
+          : pathname === "/api/handbook" ? handbookLimit
           : pathname === "/api/media"
             ? request.headers.get("content-type")?.startsWith("video/")
               ? videoSizeLimit
@@ -391,14 +405,14 @@ export default {
     }
     if (
       request.method === "POST" &&
-      (isAuthRoute(pathname) || ["/api/password", "/api/management", "/api/accounts", "/api/board", "/api/me", "/api/forum", "/api/hub", "/api/dreams", "/api/partner-message"].includes(pathname))
+      (isAuthRoute(pathname) || ["/api/password", "/api/management", "/api/accounts", "/api/board", "/api/me", "/api/forum", "/api/hub", "/api/dreams", "/api/partner-message", "/api/questions"].includes(pathname))
     ) {
       if (request.headers.get("content-type")?.split(";")[0].trim() !== "application/json")
         return reply(null, 415);
       const ip = request.headers.get("CF-Connecting-IP") || "local";
       const { success } = await env.AUTH_LIMIT.limit({
         // A whole event may vote from one campus address, so the hub counts each account there by itself.
-        key: (pathname === "/api/hub" ? "hub:" + account() : pathname === "/api/dreams" ? "dreams:" + account() : pathname === "/api/forum" ? "forum:" + account() : pathname === "/api/partner-message" ? "partner:" : isAuthRoute(pathname) ? "ip:" : "management:") + ip,
+        key: (pathname === "/api/hub" ? "hub:" + account() : pathname === "/api/dreams" ? "dreams:" + account() : pathname === "/api/forum" ? "forum:" + account() : pathname === "/api/partner-message" ? "partner:" : pathname === "/api/questions" ? "questions:" + account() : isAuthRoute(pathname) ? "ip:" : "management:") + ip,
       });
       if (!success) return reply({ error: "limit" }, 429);
     }

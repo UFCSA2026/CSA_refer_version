@@ -198,7 +198,7 @@ function watchPublications(site) {
       if (!latest || latest.version < site.version || document.hidden) return;
       if (latest.version === site.version && JSON.stringify(latest.data) === JSON.stringify(site.data)) return;
       if (publicRoute(location.pathname)?.slug !== route.slug || document.querySelector("dialog[open]")) return;
-      if (main.querySelector("input:focus, textarea:focus, .entries details[open], .ask-launcher[aria-expanded=true]")) return;
+      if (main.querySelector("input:focus, textarea:focus, .ask-launcher[aria-expanded=true]")) return;
       // Navigation and language switching both hold a reference to this object.
       for (const key of Object.keys(site.data)) delete site.data[key];
       Object.assign(site.data, latest.data);
@@ -304,6 +304,7 @@ async function render(data, hydrate = false, site) {
       event.preventDefault();
       login();
     };
+    if (page?.slug === "resources" && !isPreview) import("./handbook.js").then(({ mountHandbook }) => mountHandbook(main, lang)).catch(() => {});
     if (page?.slug === "forum") {
       const root = main.querySelector(".hub");
       // The page's own script does this when the server renders it.

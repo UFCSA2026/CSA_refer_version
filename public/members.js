@@ -450,6 +450,9 @@ export async function directory(root, me, t, mediaType) {
     { key: "posts", name: t("Posts", "文章"), items: [
       tool("posts", t("All posts", "所有文章"), access.edit),
     ] },
+    { key: "questions", name: t("Questions", "新生提问"), items: [
+      tool("questions", t("All questions", "所有提问"), access.edit),
+    ] },
     { key: "hub", name: t("Student Hub", "学生中心"), items: [
       tool("hub", t("Run the hub", "学生中心管理"), access.edit),
     ] },
@@ -554,6 +557,10 @@ export async function directory(root, me, t, mediaType) {
       if (group.hidden) group.querySelector("button").click();
     };
   }
+  // How many questions wait for an answer, beside the name in the menu.
+  const questionArea = areaButtons.find(({ dataset }) => dataset.area === "questions");
+  const showWaiting = (total) => { questionArea.textContent = t("Questions", "新生提问") + (total ? ` (${total})` : ""); };
+  if (questionArea) api("questions?all").then(({ items }) => showWaiting(items.filter((item) => !item.answered).length)).catch(() => {});
   let currentTool = null;
   let closeEditor;
   function selectPanel(tool) {
@@ -614,6 +621,9 @@ export async function directory(root, me, t, mediaType) {
       } else if (type === "hub") {
         const { mountHubDesk } = await import("./hub-manage.js");
         if (panel.isConnected) await mountHubDesk(panel, { access, t, zh: t(false, true) });
+      } else if (type === "questions") {
+        const { mountQuestions } = await import("./question-desk.js");
+        if (panel.isConnected) await mountQuestions(panel, { access, t, zh: t(false, true), count: showWaiting });
       } else if (type === "history") {
         const { mountHistory } = await import("./dashboard-history.js");
         if (panel.isConnected) await mountHistory(panel, t);
