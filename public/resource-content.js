@@ -1,4 +1,6 @@
-// What the sections of the Resources page say until an editor changes them (site-content.js lists them).
+// What the sections of the Resources page and the first-week guide say until an editor changes them (site-content.js lists them).
+import { campusLinks } from "./student-resources.js";
+
 const card = (en, zh, body, bodyZh, more) => ({ title: [en, zh], ...(body && { body: [body, bodyZh] }), ...more });
 const to = (en, zh, link) => ({ title: [en, zh], link });
 const place = (en, zh, body, bodyZh, link = "") => ({ title: [en, zh], body: [body, bodyZh], link });
@@ -115,7 +117,7 @@ export const newSteps = () => [
       "办好手机卡和银行账户。",
       "下载 I-94 记录，确认身份是 F-1。",
       "开学前走一遍上课的路线。"),
-    { links: [to("First week guide", "新生第一周指南", "/first-week"), to("I-94 record", "查询 I-94", "https://i94.cbp.dhs.gov/"), to("Campus map", "校园地图", "https://campusmap.ufl.edu/")] }),
+    { links: [to("Your first-week checklist", "第一周清单", "/first-week#checklist"), to("I-94 record", "查询 I-94", "https://i94.cbp.dhs.gov/"), to("Campus map", "校园地图", "https://campusmap.ufl.edu/")] }),
   card("Learn your resources", "了解校园资源",
     lines("Most services are already covered by your fees: tutoring, the Writing Studio, career advice, counseling and the gyms.",
       "Read the UFCSA Student Handbook for details on each step above.",
@@ -126,18 +128,43 @@ export const newSteps = () => [
     { links: [to("Campus Resources", "校园资源", "/resources#campus"), to("Student Handbook", "学生手册", "/resources#handbook"), to("Help & Support", "帮助与支持", "/resources#help")] }),
 ];
 
-export const groupChats = () => {
-  const official = ["Add UF_CSA and say you’re a new student. Then email us from your @ufl.edu address with your WeChat ID.", "添加 UF_CSA 并注明新生，再用 @ufl.edu 邮箱把微信号发给我们。"];
-  const wall = ["Add UFCSA_Crushes on WeChat, say you’re a new student and send your offer letter.", "添加微信 UFCSA_Crushes，注明新生并发送录取信。"];
-  const chat = (en, zh, body, bodyZh, how) => card(en, zh, body, bodyZh, { action: [...how], image: "" });
-  return [
-    chat("New student chat", "新生群", "Ask questions, meet classmates and hear about welcome events first.", "提问、认识同学，第一时间收到迎新活动通知。", official),
-    chat("Roommate chat", "找室友群", "Introduce yourself and find someone to live with.", "介绍自己，找到合适的室友。", official),
-    chat("Housing & sublet chat", "租房转租群", "Rooms, sublets and lease transfers around campus.", "学校周边的房源、短租和转租信息。", official),
-    chat("Carpool chat", "Carpool 拼车群", "Share a ride from Orlando airport or go on a weekend trip together.", "从奥兰多机场拼车回甘村，或周末结伴出游。", wall),
-    chat("Second-hand chat", "二手群", "Buy and sell furniture, textbooks, bikes and more.", "买卖家具、教材、自行车和各种闲置。", wall),
-  ];
-};
+export const guideFaq = () => [
+  card("When should I start my visa application?", "什么时候开始办签证？",
+    "As soon as you have your I-20. Pay the SEVIS fee, fill in the DS-160 and book the interview right away, because summer is the busiest season.",
+    "拿到 I-20 就可以开始：缴 SEVIS 费、填 DS-160，然后马上预约面签。夏天是高峰期，越早约越好。",
+    { links: [to("Visa & I-20 step", "签证与 I-20 步骤", "/first-week#steps")] }),
+  card("I can’t come to Preview in summer. What now?", "暑假来不了 Preview 怎么办？",
+    "Write to new-students@ufl.edu early and ask about other dates. Your Preview hold stays until you attend, and you can’t register for classes before that.",
+    "尽早写信到 new-students@ufl.edu 询问其他场次。参加之前 Preview Hold 不会解除，也就不能选课。",
+    { links: [to("Email New Student programs", "发邮件询问", "mailto:new-students@ufl.edu")] }),
+  card("Do I have to buy UF’s health insurance?", "一定要买学校的医疗保险吗？",
+    "No, but international students need a plan that meets UF’s rules. Ask the Health Compliance Office whether another plan qualifies before you pay for it, then send the waiver by the deadline.",
+    "不一定，但国际生的保险必须符合学校要求。想用其他保险，付款前先向 Health Compliance Office 确认，再在截止日期前提交 waiver。",
+    { links: [to("Health Compliance Office", "免疫与保险办公室", "https://healthcompliance.shcc.ufl.edu/")] }),
+  card("How do I find a roommate?", "怎么找室友？",
+    "Join our roommate chat and introduce yourself. Meet by video before you sign a lease together, and never send money to someone you haven’t checked.",
+    "加入我们的找室友群，先介绍一下自己。一起签约之前最好视频聊一聊，没有核实身份不要转账。",
+    { links: [to("Group chats", "学生群聊", "/resources#groupchat")] }),
+  card("Which airport should I fly to?", "应该飞哪个机场？",
+    "Most students choose Orlando (MCO), about two hours from campus by road. Gainesville (GNV) is 20 minutes away but has fewer flights. From Orlando, take a RedCoach bus or share a ride through our carpool chat.",
+    "大部分同学选择奥兰多（MCO），离学校约两小时车程。盖恩斯维尔机场（GNV）只要 20 分钟，但航班较少。从奥兰多可以坐 RedCoach 大巴，或在 carpool 群里拼车。",
+    { links: [to("RedCoach buses", "RedCoach 大巴", "https://www.redcoachusa.com/"), to("Carpool chat", "Carpool 群", "/resources#groupchat")] }),
+  card("Can I live here without a car?", "没有车方便吗？",
+    "Yes. RTS buses are free with your Gator 1 Card, and many students walk or cycle. Before you sign a lease, check which bus stops nearby and how late it runs.",
+    "可以。凭 Gator 1 Card 免费乘坐 RTS 公交，很多同学步行或骑车上课。签约前先看看附近有哪路公交、末班车是几点。",
+    { links: [to("RTS buses", "RTS 公交", campusLinks.bus[2])] }),
+  card("Do I need a meal plan?", "一定要买 Meal Plan 吗？",
+    "No. It suits people who live on campus and eat there most days. If you cook or live off campus, a small plan or paying each time may be enough.",
+    "不是必须的。住校、每天在食堂吃饭的同学比较适合。如果自己做饭或住在校外，选次数少的计划或单次付款就够了。",
+    { links: [to("UF Dining", "UF 餐饮", campusLinks.dining[2])] }),
+  card("How many credits should I take first?", "第一学期修多少学分？",
+    "12 to 15 suits most people. F-1 undergraduates normally need at least 12 to stay full time. Talk to your academic advisor before you drop a class.",
+    "大多数人选 12–15 学分。F-1 本科生通常至少要修 12 学分才算全日制。退课之前先问 Academic Advisor。"),
+].map((entry) => ({ links: [], ...entry }));
+
+export const groupChats = () => [
+  card("New student chat", "新生群"), card("Roommate chat", "找室友群"), card("Housing & sublet chat", "租房转租群"), card("Carpool chat", "Carpool 拼车群"), card("Second-hand chat", "二手群"),
+];
 
 export const campusGroups = () => [
   card("Study", "学习", "", "", { icon: "book", places: [

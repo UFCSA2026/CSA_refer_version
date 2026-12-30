@@ -1,7 +1,7 @@
 import { showNewStudentPreview } from "./new-student-preview.js";
 import { cardIcon } from "./student-resources.js";
-import { cardsOf, resolveLink, siteOnlyActions, textOf } from "./site-content.js";
-import { previewChannel } from "./layout.js";
+import { cardsOf, guideParts, resolveLink, siteOnlyActions, textOf } from "./site-content.js";
+import { previewChannel, questionLimits } from "./layout.js";
 
 const key = "ufcsa-first-week-v1";
 // The server adds the published checklist to the page. The website editor sends its draft instead.
@@ -54,6 +54,85 @@ function action({ title, link: target }) {
 }
 
 const words = (name) => t(...textOf(data, name));
+const esc = (value) => String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
+const lines = (text) => text.split(/\n+/).filter((line) => line.trim());
+
+// A letter: blank lines part the verses, **stars** make bold words, and lines that open with a quotation mark are questions.
+const letter = (text) => esc(text).trim().split(/\n\s*\n/).map((verse) => `<p>${verse.split("\n").map((line) => {
+  const words = line.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+  return /^(?:“|&quot;)/.test(line) ? `<em>${words}</em>` : `<span>${words}</span>`;
+}).join("")}</p>`).join("") + '<img src="/csa.svg" alt="" width="62" height="62">';
+
+// Entries that open one at a time. One that is open stays open when the page is drawn again.
+function drawers(box, entries, group, mark, content) {
+  const open = box.querySelector("details[open]")?.dataset.entry;
+  box.replaceChildren(...entries.map((entry, index) => {
+    const row = document.createElement("details");
+    row.name = group;
+    row.dataset.entry = entry.id || index;
+    row.open = row.dataset.entry === open;
+    if (!entry.id) row.dataset.builderItem = group + "-" + index;
+    row.innerHTML = `<summary><i${mark ? ' aria-hidden="true"' : ""}>${mark || index + 1}</i><span>${esc(t(...entry.title))}</span></summary><div>${content(t(...(entry.body || ["", ""])))}</div>`;
+    const links = (entry.links || []).map(action).filter(Boolean);
+    if (links.length) {
+      const list = document.createElement("div");
+      list.className = "step-links";
+      list.append(...links);
+      row.lastElementChild.append(list);
+    }
+    return row;
+  }));
+}
+const points = (text) => lines(text).length > 1 ? `<ul>${lines(text).map((line) => `<li>${esc(line)}</li>`).join("")}</ul>` : paragraphs(text);
+const paragraphs = (text) => lines(text).map((line) => `<p>${esc(line)}</p>`).join("");
+
+// Answers UFCSA published to questions students sent; they follow the ones from the website editor.
+let answered = [];
+function drawFaq() { drawers($("faq").querySelector(".new-steps"), [...cardsOf(data, "guideFaq"), ...answered], "guideFaq", "Q", paragraphs); }
+
+const form = document.querySelector("#ask form"), note = form.querySelector("output");
+function drawForm() {
+  const [question, email] = form.querySelectorAll("label > span");
+  question.textContent = t("Your question", "你的问题");
+  email.textContent = t("Email (optional)", "邮箱（选填）");
+  form.elements.question.maxLength = questionLimits.question;
+  form.elements.email.placeholder = "name@example.com";
+  form.querySelector("small").textContent = t("We use your email only to send you the answer. Your question may appear on this page with its answer, but never your email.", "邮箱只用来给你回信。问题和回答可能会公布在本页，但不会显示你的邮箱。");
+  form.querySelector("button").textContent = t("Send question", "发送问题");
+}
+form.onsubmit = async (event) => {
+  event.preventDefault();
+  const button = form.querySelector("button"), { question, email } = form.elements;
+  const fail = (text, input) => {
+    note.className = "is-error";
+    note.textContent = text;
+    input?.setAttribute("aria-invalid", "true");
+    input?.focus();
+  };
+  for (const input of [question, email]) input.removeAttribute("aria-invalid");
+  if (question.value.trim().length < questionLimits.shortest) return fail(t("Write your question first.", "请先写下你的问题。"), question);
+  if (!email.checkValidity()) return fail(t("Check your email address.", "请检查邮箱地址。"), email);
+  if (isPreview || button.disabled) return;
+  button.disabled = true;
+  note.className = "";
+  note.textContent = t("Sending…", "正在发送…");
+  try {
+    const response = await fetch("/api/questions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...Object.fromEntries(new FormData(form)), lang }) });
+    const result = await response.json().catch(() => null);
+    if (response.ok) {
+      note.className = "is-sent";
+      note.textContent = words("guideAskThanks") + (email.value.trim() ? t(" We’ll email you the answer.", "我们会用邮件回复你。") : "");
+      form.reset();
+    } else if (result?.error === "language") fail(t("Please remove this wording and try again: ", "请删除以下不当用语后重试：") + result.words.join(t(", ", "、")), question);
+    else if (response.status === 429) fail(t("Too many questions were sent recently. Please try again later.", "近期提问过多，请稍后再试。"));
+    else if (result?.field === "email") fail(t("Check your email address.", "请检查邮箱地址。"), email);
+    else fail(t("Your question couldn’t be sent. Please try again.", "问题未能发送，请重试。"));
+  } catch {
+    fail(t("Unable to connect. Please try again.", "连接失败，请重试。"));
+  } finally {
+    button.disabled = false;
+  }
+};
 
 function render() {
   document.documentElement.lang = t("en", "zh-Hans");
@@ -67,6 +146,19 @@ function render() {
   document.title = $("heading").textContent + " | UFCSA";
   $("intro").textContent = words("guideIntro");
   $("progress-title").textContent = words("guideList");
+  $("contents").setAttribute("aria-label", t("On this page", "本页内容"));
+  const shown = guideParts.filter(([id]) => id !== "letter" || words("newWelcome").trim());
+  $("contents").innerHTML = shown.map(([id, name]) => `<a href="#${id}">${esc(words(name))}</a>`).join("");
+  $("letter").hidden = shown.length < guideParts.length;
+  $("letter-title").textContent = words("guideLetter");
+  document.querySelector(".new-letter").innerHTML = letter(words("newWelcome"));
+  $("steps-title").textContent = words("newStepsTitle");
+  drawers($("steps").querySelector(".new-steps"), cardsOf(data, "newSteps"), "newSteps", "", points);
+  $("faq-title").textContent = words("guideFaqTitle");
+  drawFaq();
+  $("ask-title").textContent = words("guideAskTitle");
+  $("ask-intro").textContent = words("guideAskIntro");
+  drawForm();
   $("tasks").replaceChildren(...tasks.map((task, index) => {
     const row = document.createElement("li");
     row.dataset.builderItem = "firstWeek-" + index;
@@ -74,7 +166,7 @@ function render() {
     const input = row.querySelector("input");
     row.querySelector("strong").textContent = t(...task.title);
     row.querySelector("p").textContent = t(...(task.body || ["", ""]));
-    row.querySelector("div").append(...task.links.map(action));
+    row.querySelector("div").append(...(task.links || []).map(action));
     input.checked = done.has(task.id);
     input.onchange = () => {
       if (input.checked) done.add(task.id);
@@ -95,14 +187,25 @@ $("language").onclick = () => {
   const url = new URL(location.href);
   url.searchParams.set("lang", lang);
   history.replaceState(null, "", url);
+  note.textContent = "";
   render();
 };
 render();
+const go = () => document.getElementById(location.hash.slice(1))?.scrollIntoView();
+if (!isPreview) {
+  // The parts are drawn after the browser has looked for the one in the address.
+  if (location.hash) document.fonts.ready.then(go);
+  fetch("/api/questions").then((response) => response.ok ? response.json() : null).then((result) => {
+    if (!result?.items?.length) return;
+    answered = result.items;
+    drawFaq();
+  }).catch(() => { /* The questions from the website editor still show. */ });
+}
 
 if (isPreview) {
   const send = (message) => parent.postMessage({ ...message, channel: previewChannel }, location.origin);
   document.querySelector("main").dataset.builderSection = "guide";
-  document.querySelector(".campus-banner").dataset.builderItem = "guide-texts";
+  for (const part of document.querySelectorAll(".campus-banner, #contents, #letter, #ask")) part.dataset.builderItem = "guide-texts";
   window.addEventListener("message", ({ data: message, origin, source }) => {
     if (origin !== location.origin || source !== parent || message?.channel !== previewChannel || message.type !== "render") return;
     data = message.data;
@@ -112,7 +215,7 @@ if (isPreview) {
     if (message.focus === "top") scrollTo(0, 0);
   });
   document.addEventListener("click", (event) => {
-    if (event.target.closest("a")) event.preventDefault();
+    if (event.target.closest("a") && !event.target.closest("#contents")) event.preventDefault();
     if (event.target.closest("header")) return;
     send({ type: "select", id: "guide", item: event.target.closest("[data-builder-item]")?.dataset.builderItem });
   });

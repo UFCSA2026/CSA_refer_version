@@ -1,9 +1,11 @@
+@font-face { font-family: "Board Slab"; src: url("/fonts/board/arvo-bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
 .guide {
   font-family: Arial, "Microsoft YaHei", sans-serif;
   --guide-ink: #425974;
   --guide-line: #d3deeb;
+  --deep: #0b2a63;
 }
-.guide-width { width: min(100% - 40px, 1020px); margin-inline: auto; }
+.guide-width { width: min(100% - 40px, 1160px); margin-inline: auto; }
 .guide :is(a, button, input):focus-visible { outline: 3px solid #166bc0; outline-offset: 4px; }
 .guide-bar { display: flex; align-items: center; gap: 24px; min-height: 72px; }
 .guide-brand { display: flex; align-items: center; gap: 10px; margin-right: auto; font-size: 21px; letter-spacing: .04em; font-weight: 800; }
@@ -11,11 +13,40 @@
 .guide #language { border: 1px solid #aebfd3; border-radius: 22px; min-height: 40px; padding: 4px 17px; }
 .guide #language:hover { background: #edf4fc; }
 .guide #resources-link:hover { text-decoration: underline; text-underline-offset: 4px; }
-.guide .campus-banner { min-height: 200px; display: grid; align-content: center; }
+.guide .campus-banner { min-height: 200px; display: grid; align-content: center; margin-bottom: 0; }
+.guide :is(h1, h2) { font-family: "Board Slab", "Huiwen ZhengKai", Georgia, serif; letter-spacing: 0; }
+.guide main h2 { margin: 0 0 18px; font-size: clamp(25px, 2.4vw, 33px); line-height: 1.3; color: var(--deep); }
+.guide main section { scroll-margin-top: 78px; }
+
+/* What is on the page; it stays in reach while reading. */
+.guide #contents { position: sticky; top: 0; z-index: 5; display: flex; gap: 6px clamp(16px, 2.6vw, 38px); margin: 0 calc(50% - 50vw) 0; padding: 0 max(20px, calc(50vw - 580px)); overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--guide-line); background: #fbfaf4; }
+.guide #contents a { flex: none; display: inline-flex; align-items: center; min-height: 58px; border-block: 3px solid #0000; color: #1c4f8f; font-size: 1rem; font-weight: 700; }
+.guide #contents a:hover { border-bottom-color: var(--orange); }
+.guide #contents a:focus-visible { outline-offset: -4px; }
+
+.guide-start, .guide-questions { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: start; gap: clamp(36px, 5vw, 70px); margin-top: clamp(32px, 4vw, 54px); }
+.guide-questions { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); padding-bottom: clamp(48px, 6vw, 84px); }
+.guide .new-letter { padding-inline: clamp(30px, 3vw, 42px) 20px; font-size: 17px; }
+.guide .new-steps p { margin: 0 0 10px; font-size: 17px; line-height: 1.6; }
+#faq .new-steps summary i { font-size: 1.05em; }
+.guide #ask { position: sticky; top: 92px; box-sizing: border-box; padding: clamp(22px, 2.4vw, 32px); border: 1px solid #d9d2bd; border-top: 6px solid var(--board); background: #fffdf6; }
+.guide #ask h2 { margin-bottom: 8px; }
+.guide #ask p { margin: 0 0 18px; font-size: 1.05rem; line-height: 1.55; }
+.guide #ask label { display: block; margin: 0 0 16px; font-size: 1rem; font-weight: 700; }
+.guide #ask :is(input, textarea) { display: block; box-sizing: border-box; width: 100%; margin: 6px 0 0; padding: 11px 13px; border: 1.5px solid #8b9bb0; border-radius: 3px; background: #fff; color: var(--deep); font: 400 17px/1.5 inherit; font-family: inherit; }
+.guide #ask input { min-height: 48px; }
+.guide #ask textarea { min-height: 132px; resize: vertical; }
+.guide #ask [aria-invalid] { border-color: #b3261e; }
+.guide #ask small { display: block; margin-bottom: 16px; color: var(--guide-ink); font-size: .9rem; font-weight: 400; letter-spacing: 0; text-transform: none; line-height: 1.5; }
+.guide #ask output:not(:empty) { display: block; margin-bottom: 16px; font-weight: 700; line-height: 1.45; }
+.guide #ask output.is-error { color: #b3261e; }
+.guide #ask output.is-sent { color: #146440; }
+.guide #ask button:disabled { opacity: .6; cursor: default; }
+.guide .guide-trap { position: absolute; left: -9999px; }
 .guide #guide-label { font-size: .82rem; }
-.guide-progress { margin: 30px 0 21px; }
+.guide-progress { margin: clamp(40px, 5vw, 66px) 0 21px; }
 .guide-progress div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.guide-progress h2 { font-size: 1.7rem; line-height: 1.2; letter-spacing: -.015em; }
+.guide .guide-progress h2 { margin: 0; }
 .guide-progress #count { font-size: .94rem; font-weight: 700; }
 .guide-progress progress { display: block; width: 100%; margin: 11px 0 8px; height: 8px; border: 0; border-radius: 5px; overflow: hidden; background: #dbe3ed; color: var(--orange); appearance: none; }
 .guide-progress progress::-webkit-progress-bar { background: #dbe3ed; }
@@ -24,7 +55,7 @@
 .guide-progress p { margin: 0; color: var(--guide-ink); font-size: .9rem; }
 .guide #tasks {
   list-style: none;
-  padding: 0 0 48px;
+  padding: 0 0 12px;
   margin: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -47,14 +78,19 @@
 .guide #tasks :is(a, button) { color: #144e90; display: inline-flex; align-items: center; min-height: 42px; gap: 5px; font-size: .94rem; text-align: start; }
 .guide #tasks :is(a, button):hover { text-decoration: underline; text-underline-offset: 4px; }
 .guide #tasks span { font: 1.12rem Arial, sans-serif; }
+@media (max-width: 940px) {
+  .guide-start, .guide-questions { grid-template-columns: minmax(0, 1fr); }
+  .guide #ask { position: static; }
+}
 @media (max-width: 760px) {
-  .guide-width { width: min(100% - 32px, 540px); }
+  .guide #contents { gap: 6px 22px; padding-inline: 16px; }
+  .guide #contents a { min-height: 50px; }
+  .guide-width { width: min(100% - 32px, 640px); }
   .guide-bar { min-height: 62px; gap: 14px; font-size: .94rem; }
   .guide-brand { font-size: 18px; gap: 6px; }
   .guide-brand img { width: 27px; }
   .guide #language { padding-inline: 12px; }
-  .guide-progress { margin: 21px 0 16px; }
-  .guide-progress h2 { font-size: 1.4rem; }
+  .guide-progress { margin: 40px 0 16px; }
   .guide #tasks { grid-template-columns: 1fr; gap: 12px; }
   .guide #tasks li { padding: 10px 16px 6px; }
   .guide #tasks li div { column-gap: 15px; }
@@ -62,7 +98,6 @@
 @media (max-width: 360px) {
   .guide-bar { gap: 10px; font-size: .86rem; }
   .guide-brand { font-size: 16px; }
-  .guide-progress h2 { font-size: 1.23rem; }
   .guide-progress #count { font-size: .85rem; }
   .guide #tasks label { font-size: 1.06rem; }
   .guide #tasks :is(a, button) { font-size: .88rem; }

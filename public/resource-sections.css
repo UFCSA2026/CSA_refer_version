@@ -9,10 +9,19 @@
 .resource-button:hover { background: #1b3f31; color: #fff; }
 .resource-list :is(a, button, summary, select, .handbook-book):focus-visible { outline: 3px solid var(--pen); outline-offset: 3px; }
 
-/* New to UF: the name on the left, the letter and the steps on the right. */
+/* New to UF: the name on the left, the guide's cover and contents on the right. The letter and the steps are in the guide itself (first-week.html). */
 .resource.is-new { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); align-items: start; gap: clamp(30px, 5vw, 76px); }
 .new-side { position: sticky; top: calc(var(--header-h, 80px) + 34px); }
 .new-side > p { margin: 18px 0 0; font-size: clamp(17px, 1.4vw, 20px); line-height: 1.6; }
+.new-guide { border: 1px solid #cedeea; border-radius: 4px; overflow: hidden; background: #fff; }
+.new-guide h3 { max-width: none; margin: 12px 0; font-size: clamp(27px, 2.5vw, 38px); line-height: 1.16; }
+.new-guide .campus-kicker { width: max-content; }
+.new-guide ol { display: flex; flex-wrap: wrap; margin: 0 0 -1px -1px; padding: 0; list-style: none; }
+.new-guide li { flex: 1 1 210px; border: solid var(--rule); border-width: 0 0 1px 1px; }
+.new-guide ol a { display: flex; align-items: center; justify-content: space-between; gap: 12px; box-sizing: border-box; min-height: 66px; padding: 12px 20px; color: var(--deep); font-size: 17px; line-height: 1.35; text-decoration: none; }
+.new-guide ol a span { color: var(--pen); }
+.new-guide ol a:hover { background: #eef5ee; }
+.new-guide ol a:focus-visible { outline-offset: -4px; }
 .new-letter { position: relative; box-sizing: border-box; padding: 40px clamp(22px, 4vw, 58px) 38px clamp(30px, 4vw, 58px); border: 1px solid #d9d2bd; background: linear-gradient(90deg, #0000 13px, #e58f8899 13px 14.5px, #0000 14.5px), repeating-linear-gradient(#0000 0 35px, #5b9bd040 35px 36px) 0 -1px, #fffdf6; box-shadow: 0 1px 0 #fff inset, 0 12px 26px -16px #0b2a6370; font-size: clamp(16.5px, 1.3vw, 18.5px); line-height: 36px; }
 .new-letter p { margin: 0 0 36px; font-size: inherit; line-height: inherit; }
 .new-letter p:last-of-type { margin: 0; }
@@ -20,7 +29,6 @@
 .new-letter em { color: #1c5fae; font-style: normal; font-weight: 700; }
 .new-letter p:last-of-type strong { color: var(--pen); }
 .new-letter img { position: absolute; right: clamp(16px, 3vw, 40px); bottom: clamp(16px, 2.6vw, 34px); width: clamp(46px, 5vw, 70px); height: auto; rotate: -7deg; }
-.new-main h3 { margin: clamp(34px, 4vw, 54px) 0 14px; font-size: clamp(22px, 1.9vw, 28px); line-height: 1.3; }
 .new-steps { border-top: 2px solid var(--deep); }
 .new-steps details { margin: 0; font-weight: 400; border-bottom: 1px solid var(--rule); }
 .new-steps summary { background: none; display: flex; align-items: center; gap: 18px; min-height: 66px; padding: 8px 6px; font-size: clamp(18px, 1.45vw, 21px); font-weight: 700; line-height: 1.35; list-style: none; cursor: pointer; }
@@ -66,49 +74,54 @@
 .handbook-bar .resource-button { grid-column: 3; justify-self: end; }
 .handbook-number { grid-column: 2; font-weight: 600; font-variant-numeric: tabular-nums; }
 
-/* Student Groupchat: the code on the left, the chats as a class list on the right. */
-.chats { display: grid; grid-template-columns: minmax(200px, 300px) minmax(0, 1fr); align-items: start; gap: clamp(28px, 5vw, 70px); }
-.chats.has-no-code { grid-template-columns: minmax(0, 1fr); }
-.chat-code { margin: 0; padding: 12px; border: solid #b6965a; border-width: 9px 9px 13px; background: var(--slate); }
-.chat-code img { display: block; box-sizing: border-box; width: 100%; height: auto; padding: 6px; background: #fff; }
+/* Student Groupchat: the chats as a class list, and one way to join them all. */
+.chats { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: center; gap: clamp(28px, 5vw, 76px); }
 .chat-list { margin: 0; padding: 0; border-top: 2px solid var(--deep); list-style: none; }
-.chat-list li { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 17px 4px; border-bottom: 1px solid var(--rule); }
-.chat-list h3 { margin: 0 0 3px; font-size: clamp(18px, 1.5vw, 21px); line-height: 1.35; }
-.chat-list h3:lang(zh) { font-size: clamp(22px, 1.8vw, 26px); }
-.chat-list p { margin: 0; font-size: 17px; line-height: 1.55; }
-.chat-list .chat-join { margin-top: 6px; color: #1c4c8c; }
-.chat-join strong { margin-right: 6px; color: var(--pen); }
-.chat-list img { flex: none; width: 128px; height: 128px; object-fit: contain; background: #fff; }
-.chat-end { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; margin-top: 24px; }
-.chat-end p { flex: 1 1 260px; margin: 0; font-size: 16px; line-height: 1.55; }
+.chat-list li { display: flex; align-items: center; min-height: 74px; padding: 8px 6px; border-bottom: 1px solid var(--rule); box-sizing: border-box; }
+.chat-list h3 { margin: 0; font-size: clamp(20px, 1.8vw, 26px); line-height: 1.3; }
+.chat-list h3:lang(zh) { font-size: clamp(23px, 2.1vw, 30px); }
+.chat-join { display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr); align-content: center; gap: 0 clamp(20px, 2.4vw, 34px); box-sizing: border-box; padding: clamp(18px, 2vw, 28px); border: solid #b6965a; border-width: 9px 9px 13px; background: var(--slate); color: #fdfef8; }
+.chats.has-no-code .chat-join { grid-template-columns: minmax(0, 1fr); }
+.chat-join figure { grid-row: 1 / 4; align-self: center; margin: 0; }
+.chat-join img { display: block; box-sizing: border-box; width: 100%; height: auto; padding: 6px; background: #fff; }
+.chat-join h3 { align-self: end; margin: 0 0 8px; font-size: clamp(21px, 1.7vw, 25px); line-height: 1.3; }
+.chat-join p { margin: 0; font-size: 17px; line-height: 1.6; }
+.chat-join small { display: block; margin-top: 14px; color: inherit; font-size: 15px; font-weight: 400; line-height: 1.5; letter-spacing: 0; text-transform: none; }
 
-/* Student Orgs: club posters pinned up on the classroom's long blackboard. */
-.org-wall { padding: clamp(24px, 3.4vw, 48px) clamp(16px, 3vw, 44px) clamp(28px, 3.8vw, 54px); border: solid #b6965a; border-width: 11px 11px 16px; background: var(--slate); }
-.org-wall ul { display: block; columns: 3; column-gap: clamp(18px, 2.4vw, 34px); margin: 0; padding: 9px 0 0; list-style: none; }
-.org-wall li { --paper: #fff8e3; --tint: #f6b26b; position: relative; display: inline-block; box-sizing: border-box; width: 100%; margin: 0 0 clamp(22px, 2.6vw, 36px); padding: 14px 14px 20px; background: var(--paper); box-shadow: 0 10px 16px -7px #000a; rotate: -.8deg; transition: rotate .2s, translate .2s; }
-.org-wall li:nth-child(3n + 2) { rotate: .9deg; }
-.org-wall li:nth-child(4n) { rotate: -.2deg; }
-.org-wall li:nth-child(5n + 2) { --paper: #e6f0fb; --tint: #8dbbe8; }
-.org-wall li:nth-child(5n + 3) { --paper: #fde9e2; --tint: #ee8f78; }
-.org-wall li:nth-child(5n + 4) { --paper: #e7f3e3; --tint: #92c48a; }
-.org-wall li:nth-child(5n) { --paper: #fff; --tint: #ffd36b; }
-.org-wall li:hover { rotate: 0deg; translate: 0 -4px; }
-/* A round magnet holds each poster. */
-.org-wall li::before { content: ""; position: absolute; z-index: 1; top: -9px; left: calc(50% - 10px); width: 20px; height: 20px; border-radius: 50%; background: #d9402b; box-shadow: inset 0 -3px 0 #0002, 0 3px 4px #0006; }
-.org-wall li:nth-child(even)::before { background: #2f6fb5; }
-.org-picture { display: grid; place-items: center; overflow: hidden; background: color-mix(in srgb, var(--tint) 24%, var(--paper)); color: #0b2a63; }
-.org-picture img { display: block; width: 100%; height: auto; max-height: 300px; object-fit: cover; }
-.org-picture svg { width: min(74%, 210px); margin: 14px 0; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-.org-picture .fill { fill: var(--tint); }
-.org-picture .ink { fill: currentColor; stroke: none; }
-.org-wall li:is(.is-logo, .is-dark) .org-picture { background: #fff; }
-.org-wall li.is-dark .org-picture { background: #111; }
-.org-wall li:is(.is-logo, .is-dark) img { box-sizing: border-box; max-height: 170px; padding: 18px; object-fit: contain; }
-.org-wall h3 { margin: 15px 2px 6px; font-size: clamp(19px, 1.6vw, 23px); line-height: 1.25; }
-.org-wall h3:lang(zh) { font-size: clamp(24px, 2vw, 29px); }
-.org-wall p { margin: 0 2px; font-size: 16.5px; line-height: 1.55; }
-.org-wall p + p { margin-top: 8px; }
-.org-wall li a { display: inline-flex; gap: 8px; margin: 10px 2px 0; color: #1c5fae; font-weight: 700; text-underline-offset: 4px; }
+/* Student Orgs: each club with its pictures and accounts, laid out like the Signature Events (the shuffling deck comes from event-styles.css). */
+.org-list { display: grid; gap: clamp(54px, 6vw, 92px); }
+.org { --a: #2a5846; --tint: #f6b26b; --paper: #fff8e3; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); align-items: center; gap: clamp(28px, 5vw, 76px); margin: 0; padding: 0; }
+.org:nth-child(5n + 2) { --paper: #e6f0fb; --tint: #8dbbe8; --a: #1c5fae; }
+.org:nth-child(5n + 3) { --paper: #fde9e2; --tint: #ee8f78; --a: #b23f22; }
+.org:nth-child(5n + 4) { --paper: #e7f3e3; --tint: #92c48a; }
+.org:nth-child(5n) { --paper: #fff6d8; --tint: #ffd36b; --a: #865a17; }
+.org:nth-child(even) .sig-pictures { order: 1; }
+.org .sig-deck { margin: 14px 20px 0 0; }
+.org:nth-child(even) .sig-deck { --out: 1; margin: 14px 0 0 20px; }
+/* Tape in place of the flowers, and a sheet of coloured paper behind. */
+.org .sig-deck::before { top: -13px; right: auto; left: calc(50% - 58px); width: 116px; aspect-ratio: auto; height: 30px; background: #ffe9a8d9; rotate: -3deg; filter: drop-shadow(0 1px 1px #0003); }
+.org .sig-deck::after { z-index: 0; inset: 0; width: auto; aspect-ratio: auto; background: var(--tint); rotate: calc(var(--out) * -3.4deg); translate: calc(var(--out) * -9px) 7px; opacity: .8; filter: none; }
+.org .sig-card { box-sizing: border-box; background: #fff; }
+.org div.sig-card { cursor: default; }
+.sig-card:is(.is-drawn, .is-logo) { display: grid; place-items: center; aspect-ratio: 4 / 3; }
+.org .sig-card.is-drawn { background: linear-gradient(#5b9bd026 1px, #0000 1px) 0 0 / 26px 26px, linear-gradient(90deg, #5b9bd026 1px, #0000 1px) 0 0 / 26px 26px, var(--paper); }
+.sig-card.is-drawn svg { width: 74%; fill: none; stroke: var(--deep); stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
+.is-drawn .fill { fill: var(--tint); }
+.is-drawn .ink { fill: var(--deep); stroke: none; }
+.sig-card.is-logo img { width: auto; max-width: 78%; height: auto; max-height: 72%; aspect-ratio: auto; object-fit: contain; outline: 0; }
+.org .sig-card.is-dark { background: #111; }
+.org-words { min-width: 0; }
+.org-words h3 { margin: 0 0 12px; font-size: clamp(26px, 2.7vw, 40px); line-height: 1.18; }
+.org-words h3:lang(zh) { font-size: clamp(30px, 3.1vw, 46px); }
+.org-words p { margin: 0 0 10px; font-size: 18px; line-height: 1.65; }
+.org-words h4 { margin: 24px 0 10px; color: var(--a); font: 700 17px/1.4 inherit; font-family: inherit; letter-spacing: 0; }
+.org-social { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.org-social li > * { display: flex; align-items: center; gap: 11px; box-sizing: border-box; min-height: 56px; padding: 8px 18px 8px 13px; border: 1.5px solid #0b2a6340; border-radius: 3px; background: #fff; color: var(--deep); font: 700 17px/1.25 inherit; font-family: inherit; text-align: left; text-decoration: none; overflow-wrap: anywhere; }
+.org-social :is(a, button) { cursor: pointer; }
+.org-social :is(a, button):hover { border-color: var(--a); background: #f3f8f2; }
+.org-social i { flex: none; display: grid; }
+.org-social svg { width: 25px; height: 25px; }
+.org-social small { display: block; color: #4a5c78; font-size: 13.5px; font-weight: 400; line-height: 1.3; letter-spacing: 0; text-transform: none; }
 .org-end { margin: 26px 0 0; }
 
 /* Campus Resources: one ruled sheet for each subject, with a coloured tab. */
@@ -146,7 +159,7 @@
 .help-places p { margin: 0; font-size: 16.5px; line-height: 1.6; }
 .help-places .step-links { margin-top: 10px; }
 
-@media (max-width: 1150px) { .org-wall ul { columns: 2; } .help-lines { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1150px) { .help-lines { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 900px) { .resource.is-new { grid-template-columns: minmax(0, 1fr); } .new-side { position: static; } }
 @media (max-width: 720px) {
   .resource-head, .chats, .handbook-closed, .help-places { grid-template-columns: minmax(0, 1fr); }
@@ -164,17 +177,12 @@
   .handbook-bar { grid-template-columns: minmax(0, 1fr); justify-items: stretch; padding: 0 14px 18px; text-align: center; }
   .handbook-bar :is(select, .resource-button, .handbook-number) { grid-column: 1; justify-self: stretch; width: 100%; justify-content: center; }
   .handbook-number { order: -1; }
-  .chat-code { width: min(100%, 270px); box-sizing: border-box; }
-  .chat-list li { align-items: start; }
-  .chat-list img { width: 92px; height: 92px; }
-  /* Posters lie flat, with the drawing beside the text. */
-  .org-wall { padding: 20px 12px 8px; border-width: 8px 8px 12px; }
-  .org-wall ul { columns: 1; }
-  .org-wall li { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: start; gap: 14px; margin-bottom: 20px; padding: 14px 12px; }
-  .org-picture svg { width: 84px; margin: 6px 0; }
-  .org-picture img { height: 92px; }
-  .org-wall li:is(.is-logo, .is-dark) img { padding: 6px; }
-  .org-wall h3 { margin: 0 0 4px; }
-  .org-wall p { margin-inline: 0; font-size: 16px; }
+  .chat-list li { min-height: 62px; }
+  .chat-join { grid-template-columns: minmax(0, 1fr); }
+  .chat-join figure { grid-row: auto; width: min(100%, 250px); margin: 0 auto 20px; }
+  .org { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .org:nth-child(even) .sig-pictures { order: 0; }
+  .org .sig-deck, .org:nth-child(even) .sig-deck { margin: 14px 12px 0; }
+  .org-words p { font-size: 17px; }
 }
 @media (max-width: 460px) { .help-lines { grid-template-columns: minmax(0, 1fr); } .help-lines li > * { padding-block: 14px; } }

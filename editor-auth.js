@@ -40,7 +40,7 @@ const digest = async (value) =>
 const matches = (left, right) =>
   left.length === right.length && timingSafeEqual(encoder.encode(left), encoder.encode(right));
 
-function validEmail(email) {
+export function validEmail(email) {
   const separator = email.indexOf("@");
   if (email.length > 254 || separator < 1 || separator > 64) return false;
   const local = email.slice(0, separator);

@@ -1,7 +1,7 @@
 // Run against local Wrangler. The SPA fallback can return HTTP 200 for a missing guide.
 import assert from "node:assert/strict";
 import { campusLinks } from "../public/student-resources.js";
-import { cardDefaults, cardsOf } from "../public/site-content.js";
+import { cardDefaults, cardsOf, guideParts, resolveLink } from "../public/site-content.js";
 import seed from "../public/content.json" with { type: "json" };
 
 const base = "http://127.0.0.1:" + (Number(process.env.TEST_PORT) || 8787);
@@ -35,18 +35,28 @@ for (const [i, lang] of ["en", "zh"].entries()) {
     assert.ok(main.includes(`href="${link[2]}"`), link[2]);
     assert.ok(campus.some((entry) => entry.link === link[2] && entry.title[i] === link[i]), link[i]);
   }
-  // New to UF opens with the letter, then the steps. A board saved before Student Orgs and Help & Support gets both.
-  assert.ok(main.indexOf('class="new-letter"') < main.indexOf("<details"));
-  assert.equal(main.match(/<details name="new-steps"/g)?.length, cardDefaults(seed, "newSteps").length);
+  // New to UF is the cover of the guide, with a link to each of its parts. A board saved before Student Orgs and Help & Support gets both.
+  assert.match(main, /<section class="resource is-new"[^]*?class="campus-banner"/);
+  for (const [id] of guideParts) assert.ok(main.includes(`href="${path}#${id}"`), id);
+  assert.doesNotMatch(main, /class="new-letter"/);
+  // Each chat by name only, with one way to join; each club with a picture and accounts.
+  const chats = main.split('id="groupchat"')[1].split("</section>")[0], orgs = main.split('id="orgs"')[1].split("</section>")[0];
+  assert.equal(chats.match(/<li /g).length, cardDefaults(seed, "groupChats").length);
+  assert.equal(chats.split("UF_CSA").length, 2);
+  assert.doesNotMatch(chats, /ufl\.edu|Crushes/);
+  assert.equal(orgs.match(/class="org"/g).length, orgs.match(/class="org-social"/g).length);
+  assert.equal(orgs.match(/class="org"/g).length, orgs.match(/class="sig-deck"/g).length);
   const saved = cardDefaults(seed, "resourceBoard").filter(({ id }) => id !== "orgs" && id !== "help");
   assert.deepEqual(cardsOf({ cards: { resourceBoard: saved } }, "resourceBoard").map(({ id }) => id), names);
   const guide = await read(path, /text\/html/);
+  for (const [id] of guideParts) assert.ok(guide.includes(`id="${id}"`), id);
   assert.match(guide, /<ul id="tasks">/);
   assert.match(guide, /<progress id="progress"/);
   assert.match(guide, /src="\/first-week.js"/);
   assert.match(guide, /href="\/first-week.css"/);
   assert.doesNotMatch(guide, /id="site-state"|\/script\.js/);
 }
+assert.equal(resolveLink("/first-week#faq", { lang: "zh", data: seed }).href, "/first-week?lang=zh#faq");
 await read("/first-week.css", /text\/css/);
 assert.match(await read("/first-week-campus.svg", /image\/svg\+xml/), /<svg /);
 const script = await read("/first-week.js", /javascript/);

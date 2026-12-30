@@ -52,6 +52,8 @@ export function mediaReferences(data) {
 export const videoSizeLimit = 90_000_000;
 export const mediaSizeLimit = 1_500_000;
 export const handbookLimit = 30_000_000;
+// Questions students send from the first-week guide, and their answers.
+export const questionLimits = { shortest: 4, question: 600, answer: 2000 };
 export const siteSizeLimit = 350_000;
 
 // Keep stable IDs for drafts, previews and existing publications without a layout.

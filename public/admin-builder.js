@@ -9,7 +9,7 @@ import { describeProblem } from "./schema-message.js";
 import { canonicalPath, homeName, searchDescriptionLimit, searchSettings, searchTitleLimit } from "./search-settings.js";
 import { resourceGroup, resourceGroups } from "./resource-groups.js";
 import { addNewCards, cardDefaults, cardLists, cardsOf, linkActions, siteOnlyActions, siteTexts, textOf, validLink } from "./site-content.js";
-import { cardIcon } from "./student-resources.js";
+import { cardIcon, socialIconNames } from "./student-resources.js";
 import { stalls } from "./hub-places.js";
 import { eventStyles, styleFor, styleSeal } from "./event-styles.js";
 import { calendarDefaults, dreamLimit, dreamList, eventPictures, eventRef, eventTerm, fillCrop, galleryCropStyle, pictureCrop, wholeCrop, galleryEvents, galleryLimit, eventTime, groupEvents, namedEvent, validDay, validTime, validInterval, schedule } from "./event-calendar.js";
@@ -791,7 +791,21 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
           ...(event ? [node("p", "search-help", t("Visitors see the rest after they click the event.", "访客点击活动后会看到以下内容。")),
             bilingual(item, "when", t("Time and place (optional)", "时间地点（可选）")), bilingual(item, "details", t("Details", "详细介绍"), true),
             field(t("Link (optional)", "链接（可选）"), item.link, (value) => { item.link = value.trim(); }, { type: "url", placeholder: "https://" })] : []),
-          photoField(item, false, undefined, () => key === "clubs" ? "organizations" : "")]);
+          photoField(item, false, undefined, () => key === "clubs" ? "organizations" : ""), ...(key === "clubs" ? clubExtras(item) : [])]);
+    }
+
+    // More pictures and the club's own accounts, for Student Orgs on the Resources page.
+    function clubExtras(club) {
+      club.photos ??= [];
+      club.socials ??= [];
+      return [node("h4", "", t("More pictures (Student Orgs)", "更多图片（学生社团）")),
+        itemList(club.photos, "photos", t("Picture", "图片"), () => ({ image: "", alt: ["", ""] }), (picture) => [photoField(picture, false, undefined, () => "organizations")], { max: aboutLimits.clubPhotos }),
+        node("h4", "", t("Social media (Student Orgs)", "社交媒体（学生社团）")),
+        itemList(club.socials, "socials", t("Account", "账号"), () => ({ icon: "instagram", name: "", link: "" }), (account) => [
+          iconField(account, socialIconNames),
+          field(t("Account name, such as @ufcsa", "账号名称，如 @ufcsa"), account.name, (value) => { account.name = value; }, { maxLength: 80 }),
+          field(t("Link (optional)", "链接（可选）"), account.link, (value) => { account.link = value.trim(); }, { type: "url", placeholder: "https://" }),
+        ], { max: aboutLimits.clubSocials })];
     }
 
     function list(key, label, make, controls) {
@@ -817,7 +831,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       add.disabled = items.length >= max;
       rows.replaceChildren(...items.map((item, index) => {
         const details = node("details", "builder-item");
-        const name = () => [item.year, item.name, (item.title || item.body || item.alt)[+(lang === "zh")]].filter(Boolean).join(" · ") || label;
+        const name = () => [item.year, item.name, (item.title || item.body || item.alt || [])[+(lang === "zh")]].filter(Boolean).join(" · ") || label;
         const summary = node("summary", "", name());
         const inner = node("div", "builder-item-fields");
         details.append(summary, inner);
@@ -865,8 +879,8 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
   function clubsField() {
     const box = node("section", "builder-cards");
     box.append(node("h3", "", t("Student Orgs: clubs", "学生社团：社团列表")), node("p", "search-help", t(
-      "The same clubs as on the About page: a change here shows on both. Partners marked as Organizations follow them.",
-      "与“关于我们”页面的社团相同，在这里修改后两处都会更新。标记为“组织机构”的合作伙伴排在社团之后。")));
+      "The same clubs as on the About page: a change here shows on both. Each one shows its pictures as a deck that shuffles, and its social media. Without accounts of its own, UFCSA’s Instagram and WeChat show. Partners marked as Organizations follow.",
+      "与“关于我们”页面的社团相同，在这里修改后两处都会更新。每个社团展示一叠自动切换的图片和社交媒体账号；没有填写账号时，显示学联的 Instagram 和微信。标记为“组织机构”的合作伙伴排在社团之后。")));
     aboutEditor(box, draft.aboutPage = aboutPageFor(draft), "clubs");
     return box;
   }

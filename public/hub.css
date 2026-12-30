@@ -220,6 +220,9 @@
 .hub-field small { display: block; margin-top: 4px; font-size: 13px; font-weight: 400; color: #6d7788; letter-spacing: 0; text-transform: none; }
 .hub-field.is-check { display: flex; align-items: center; gap: 8px; flex-direction: row-reverse; justify-content: flex-end; }
 .hub-field.is-check input { width: 20px; height: 20px; margin: 0; }
+.hub-field.is-check:has(small) { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 2px 10px; }
+.hub-field.is-check:has(small) input { grid-area: 1 / 1; }
+.hub-field.is-check:has(small) :is(span, small) { grid-column: 2; overflow-wrap: anywhere; }
 .hub [aria-invalid="true"] { border-color: #c8321f; box-shadow: 0 0 0 2px #c8321f44; }
 .hub-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 14px 18px; margin-bottom: 22px; padding: 24px; border-radius: 24px; background: var(--cream); }
 .hub-form > :is(.hub-actions, .hub-field:has(textarea)) { grid-column: 1 / -1; }

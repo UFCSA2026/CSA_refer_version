@@ -1,5 +1,5 @@
 import { annualTitle, contactLink, homeBlocks, homeSections, mapLink, partnerBackground, sponsorDefaults, partnerList, partnerStats, newSponsors, layoutFor, menuPages, pageUrl, sharedSection, rednoteUrl, socialName, withoutGatorConnect } from "./layout.js";
-import { aboutHtml, bindAbout } from "./organization-page.js";
+import { aboutHtml, aboutPageFor, bindAbout } from "./organization-page.js";
 import { boardHtml, closeBoard, glide, slideBoard } from "./chalk-board.js";
 import { resourceSections } from "./resource-sections.js";
 import { hubHtml } from "./hub-page.js";
@@ -226,7 +226,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   if (events) heading = `<h1 class="only-read">${tr(page.title)}</h1>${events}`;
   if (page?.slug === "resources") {
     heading = boardHtml(cards("resourceBoard"), { title: tr(page.title), hint: words("boardHint"), tap: words("boardTap"), close: words("boardClose"), photo: banner, tr, esc, item, still: preview })
-      + resourceSections(data, { zh, tr, esc, item, linkTag, photo, images, preview });
+      + resourceSections(data, { zh, tr, esc, item, linkTag, photo, pictures: signaturePictures, preview });
   }
   if (page?.slug === "contact") heading += `<section class="wrap contact-links" data-builder-section="footer">
     <a href="mailto:${esc(data.email)}">${esc(data.email)} ↗</a>
@@ -267,7 +267,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
       if (event.target.closest(".board-button")) return preview || glide();
       const button = event.target.closest("[data-signature]");
       if (!button) return;
-      const chosen = cards("signature")[button.dataset.signature], name = chosen.title[+zh];
+      const chosen = (button.dataset.list === "clubs" ? aboutPageFor(data).clubs : cards("signature"))[button.dataset.signature], name = chosen.title[+zh];
       openViewer(main, signaturePictures(chosen).map((picture) => ({ src: images[picture.image] || picture.image, alt: picture.alt?.[+zh] || name, caption: picture.alt?.[+zh] ? `${name} · ${picture.alt[+zh]}` : name })),
         Number(button.dataset.picture), name, lang);
     };
@@ -309,7 +309,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     if (id === "events") return `<section class="wrap block" id="events" ${marker}>
       <div class="label" data-builder-item="events-texts">${words("signatureLabel")}</div>
       <div class="row"><h2>${block.title ? tr(block.title) : t("Signature Events", "特色活动")}</h2><a href="${page ? esc(data.instagram) : pageUrl(lang, { slug: "events" })}"${page ? ' target="_blank" rel="noopener noreferrer"' : ""} data-builder-item="events-texts">${words("signatureLink")} <span class="arrow" aria-hidden="true">→</span></a></div>${cards("signature").length
-        ? signatureHtml(cards("signature"), { tr, esc, photo, item, pictures: signaturePictures, t }) : `<p>${words("signatureEmpty")}</p>`}</section>`;
+        ? signatureHtml(cards("signature"), { tr, photo, item, pictures: signaturePictures, t }) : `<p>${words("signatureEmpty")}</p>`}</section>`;
     if (id === "directory") return sponsorSection(marker);
     if (id === "involve") return involveSection(block, marker);
     if (!page && id === "join") return socialSection(data.join, marker);

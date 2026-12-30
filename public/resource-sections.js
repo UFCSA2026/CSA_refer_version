@@ -1,10 +1,11 @@
 // The sections below the board on the Resources page, one for each button and in the same order.
 // Most have a layout of their own; a resource an editor adds gets the plain one, a blackboard beside its text.
-import { cardsOf, textOf } from "./site-content.js";
-import { partnerList } from "./layout.js";
+import { cardsOf, guideParts, textOf } from "./site-content.js";
+import { partnerList, socialName } from "./layout.js";
 import { aboutPageFor } from "./organization-page.js";
 import { resourceGroup } from "./resource-groups.js";
-import { cardIcon } from "./student-resources.js";
+import { pictureDeck } from "./signature-events.js";
+import { cardIcon, socialIconNames } from "./student-resources.js";
 
 // Links saved before the board point at the entries the page used to list.
 const groups = { mentor: "mentor", career: "career", sports: "activities" };
@@ -29,7 +30,7 @@ const sketches = [
 ];
 const sketch = (name) => `<svg viewBox="0 0 120 90" aria-hidden="true">${(sketches.find(([words]) => words.test(name)) || [, '<path class="fill" d="m60 12 10 22 24 3-18 16 5 24-21-12-21 12 5-24-18-16 24-3z"/>'])[1]}</svg>`;
 
-export function resourceSections(data, { zh, tr, esc, item, linkTag, photo, images, preview }) {
+export function resourceSections(data, { zh, tr, esc, item, linkTag, photo, pictures, preview }) {
   const cards = cardsOf(data, "resourceBoard"), words = (key) => tr(textOf(data, key)), t = (en, cn) => zh ? cn : en;
   const link = (entry, about = entry.title) => linkTag(entry.link, about, "", `<span>${tr(entry.title)}</span>${arrow}`);
   const linkRow = (links) => links.length ? `<div class="resource-links${links.length > 2 ? " is-many" : ""}">${links.join("")}</div>` : "";
@@ -37,25 +38,16 @@ export function resourceSections(data, { zh, tr, esc, item, linkTag, photo, imag
   const heading = (card) => `<h2 id="${esc(card.id)}-title">${squares(tr(card.title))}</h2>`;
   const head = (card) => `<div class="resource-head">${heading(card)}<div>${tr(card.body) ? `<p>${tr(card.body)}</p>` : ""}${ownLinks(card)}</div></div>`;
   const paragraphs = (pair) => tr(pair).split(/\n+/).filter((line) => line.trim()).map((line) => `<p>${line}</p>`).join("");
-  const points = (pair) => {
-    const list = tr(pair).split(/\n+/).filter((line) => line.trim());
-    return list.length > 1 ? `<ul>${list.map((line) => `<li>${line}</li>`).join("")}</ul>` : list.length ? `<p>${list[0]}</p>` : "";
-  };
-
-  // A letter: blank lines part the verses, **stars** make bold words, and lines that open with a quotation mark are questions.
-  const letter = (text) => text.trim().split(/\n\s*\n/).map((verse) => `<p>${verse.split("\n").map((line) => {
-    const words = line.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
-    return /^(?:“|&quot;)/.test(line) ? `<em>${words}</em>` : `<span>${words}</span>`;
-  }).join("")}</p>`).join("");
-
   const layouts = {
-    new: (card) => `<div class="new-side">${heading(card)}${tr(card.body) ? `<p>${tr(card.body)}</p>` : ""}${ownLinks(card)}</div>
-      <div class="new-main">
-        ${words("newWelcome").trim() ? `<div class="new-letter" data-builder-item="campus-texts">${letter(words("newWelcome"))}<img src="/csa.svg" alt="" width="62" height="62" loading="lazy"></div>` : ""}
-        <h3 data-builder-item="campus-texts">${words("newStepsTitle")}</h3>
-        <div class="new-steps">${cardsOf(data, "newSteps").map((step, i) => `<details name="new-steps" ${item("newSteps", i)}><summary><i>${i + 1}</i><span>${tr(step.title)}</span></summary>
-          <div>${points(step.body)}${step.links?.length ? `<div class="step-links">${step.links.map((entry) => link(entry)).join("")}</div>` : ""}</div></details>`).join("")}</div>
-      </div>`,
+    // The first-week guide holds everything for new students; this is its cover and contents.
+    new: (card) => {
+      const guide = (part) => `href="/first-week?lang=${zh ? "zh" : "en"}${part}"`, more = { ...card, links: (card.links || []).filter((entry) => !entry.link.startsWith("/first-week")) };
+      return `<div class="new-side">${heading(card)}${tr(card.body) ? `<p>${tr(card.body)}</p>` : ""}${ownLinks(more)}</div>
+      <div class="new-guide">
+        <div class="campus-banner"><span class="campus-kicker">${words("guideLabel")}</span><h3>${words("guideTitle")}</h3><p>${words("guideIntro")}</p><a ${guide("")}>${cardIcon("book")}${words("guideOpen")}${arrow}</a></div>
+        <ol>${guideParts.map(([id, name]) => `<li><a ${guide("#" + id)}><b>${words(name)}</b>${arrow}</a></li>`).join("")}</ol>
+      </div>`;
+    },
 
     handbook: (card) => `${head(card)}<div class="handbook" data-handbook${preview ? " data-preview" : ""} data-sign-in="${words("handbookSignIn")}" data-soon="${words("handbookSoon")}">
         <div class="handbook-closed"><div class="handbook-cover" aria-hidden="true"><small>UFCSA</small><strong lang="zh-Hans">中国学生手册</strong><img src="/art/board-logo.webp" alt="" loading="lazy"></div>
@@ -63,21 +55,33 @@ export function resourceSections(data, { zh, tr, esc, item, linkTag, photo, imag
 
     groupchat: (card) => {
       const code = photo(card);
-      return `${head(card)}<div class="chats${code ? "" : " has-no-code"}">${code ? `<figure class="chat-code">${code}</figure>` : ""}
-        <div><ul class="chat-list">${cardsOf(data, "groupChats").map((chat, i) => `<li ${item("groupChats", i)}><div><h3>${tr(chat.title)}</h3>${tr(chat.body) ? `<p>${tr(chat.body)}</p>` : ""}
-          ${tr(chat.action) ? `<p class="chat-join"><strong>${words("chatJoin")}</strong> ${tr(chat.action)}</p>` : ""}</div>${photo(chat)}</li>`).join("")}</ul>
-          <div class="chat-end">${linkTag("email", ["Join the UFCSA group chats", "加入 UFCSA 微信群"], 'class="resource-button" data-builder-item="campus-texts"', `<span>${words("chatEmail")}</span>${arrow}`)}${words("chatNote").trim() ? `<p data-builder-item="campus-texts">${words("chatNote")}</p>` : ""}</div></div></div>`;
+      return `${head(card)}<div class="chats${code ? "" : " has-no-code"}"><ul class="chat-list">${cardsOf(data, "groupChats").map((chat, i) => `<li ${item("groupChats", i)}><h3>${tr(chat.title)}</h3></li>`).join("")}</ul>
+        <div class="chat-join" data-builder-item="campus-texts">${code ? `<figure>${code}</figure>` : ""}<h3>${words("chatJoin")}</h3><p>${words("chatHow")}</p>${words("chatNote").trim() ? `<small>${words("chatNote")}</small>` : ""}</div></div>`;
     },
 
     // Every club on the About page, then the partners marked as Organizations.
     orgs: (card) => {
       const clubs = aboutPageFor(data).clubs, named = new Set(clubs.flatMap(({ title }) => title));
       const others = partnerList(data.sponsors || {}).filter((entry) => entry.types?.includes("organizations") && !entry.title.some((name) => named.has(name)));
-      const poster = (entry, picture, attrs, more = "") => `<li ${attrs}><div class="org-picture">${picture}</div><div><h3>${tr(entry.title)}</h3>${paragraphs(entry.body)}${more}</div></li>`;
-      return `${head(card)}<div class="org-wall"><ul>${clubs.map((club, i) => poster(club, photo(club) || sketch(club.title[0]), item("clubs", i))).join("")}${others.map((entry) => {
-        const logo = images[entry.image] || entry.image;
-        return poster(entry, logo ? photo({ ...entry, alt: entry.title }) : sketch(entry.title[0]), `class="${entry.background === "black" ? "is-dark" : "is-logo"}"`, entry.link ? linkTag(entry.link, entry.title, "", `<span>${words("boardMore")}</span>${arrow}`) : "");
-      }).join("")}</ul></div>
+      const about = (entry, socials) => `<div class="org-words"><h3>${tr(entry.title)}</h3>${paragraphs(entry.body)}${socials}</div>`;
+      const account = (icon, platform, name, link) => {
+        const inside = `<i>${cardIcon(icon)}</i><span><small>${tr(platform)}</small>${esc(name)}</span>`;
+        return `<li>${link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${inside}</a>` : `<span>${inside}</span>`}</li>`;
+      };
+      const accounts = (label, list) => list.length ? `<h4>${label}</h4><ul class="org-social">${list.join("")}</ul>` : "";
+      // A club without accounts of its own is reached through UFCSA's.
+      const through = accounts(words("orgsThrough"), cardsOf(data, "social").filter(({ icon }) => icon === "instagram" || icon === "wechat")
+        .map((entry) => `<li>${linkTag(entry.link, entry.title, "", `<i>${cardIcon(entry.icon)}</i><span><small>${tr(entry.title)}</small>${tr(entry.body)}</span>`)}</li>`));
+      const drawn = (inside, look = "") => `<div class="sig-pictures"><div class="sig-deck"><div class="sig-card${look}" style="--p:0">${inside}</div></div></div>`;
+      return `${head(card)}<div class="org-list">${clubs.map((club, i) => {
+        const shown = pictures(club), socials = (club.socials || []).filter(({ name, link }) => name.trim() || link);
+        return `<article class="org" ${item("clubs", i)}>${pictureDeck(shown, { name: tr(club.title), index: i, list: "clubs", photo, t }) || drawn(sketch(club.title[0]), " is-drawn")}
+          ${about(club, socials.length ? accounts(words("orgsFollow"), socials.map(({ icon, name, link }) => account(icon, socialIconNames[icon], name || link.replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, ""), link))) : through)}</article>`;
+      }).join("")}${others.map((entry) => {
+        const social = [...entry.social ? [["link", socialName(entry.social), entry.social]] : [], ...entry.link ? [["globe", socialIconNames.globe, entry.link]] : []];
+        return `<article class="org">${entry.image && photo({ ...entry, alt: entry.title }) ? drawn(photo({ ...entry, alt: entry.title }), entry.background === "black" ? " is-logo is-dark" : " is-logo") : drawn(sketch(entry.title[0]), " is-drawn")}
+          ${about(entry, accounts(words("orgsFollow"), social.map(([icon, platform, link]) => account(icon, platform, link.replace(/^https:\/\/(www\.)?/, "").replace(/[/?].*$/, (path) => icon === "link" ? path.replace(/\?.*$/, "").replace(/\/$/, "") : ""), link))))}</article>`;
+      }).join("")}</div>
         <p class="org-end">${linkTag("email", ["Join or start a club", "加入或创办社团"], 'class="resource-button" data-builder-item="campus-texts"', `<span>${words("orgsAction")}</span>${arrow}`)}</p>`;
     },
 

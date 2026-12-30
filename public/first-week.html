@@ -7,6 +7,7 @@
   <link rel="icon" href="/csa.svg">
   <link rel="stylesheet" href="/fonts/huiwen-zhengkai/huiwen-zhengkai.css">
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/resource-sections.css">
   <link rel="stylesheet" href="/first-week.css">
   <script type="module" src="/first-week.js"></script>
 </head>
@@ -19,18 +20,38 @@
     </div>
   </header>
   <main>
-    <div class="guide-width">
+    <div class="guide-width resource-list">
       <div class="campus-banner">
         <span id="guide-label" class="campus-kicker"></span>
         <h1 id="heading">新生第一周指南</h1>
         <p id="intro"></p>
       </div>
-      <section class="guide-progress" aria-labelledby="progress-title">
+      <nav id="contents"></nav>
+      <div class="guide-start">
+        <section id="letter" aria-labelledby="letter-title"><h2 id="letter-title"></h2><div class="new-letter"></div></section>
+        <section id="steps" aria-labelledby="steps-title"><h2 id="steps-title"></h2><div class="new-steps"></div></section>
+      </div>
+      <section class="guide-progress" id="checklist" aria-labelledby="progress-title">
         <div><h2 id="progress-title"></h2><span id="count" role="status"></span></div>
         <progress id="progress" aria-labelledby="progress-title"></progress>
         <p id="storage-note"></p>
       </section>
       <ul id="tasks"></ul>
+      <div class="guide-questions">
+        <section id="faq" aria-labelledby="faq-title"><h2 id="faq-title"></h2><div class="new-steps"></div></section>
+        <section id="ask" aria-labelledby="ask-title">
+          <h2 id="ask-title"></h2>
+          <p id="ask-intro"></p>
+          <form novalidate>
+            <label><span></span><textarea name="question" rows="5" required></textarea></label>
+            <label><span></span><input name="email" type="email" autocomplete="email" maxlength="254"></label>
+            <label class="guide-trap" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+            <small></small>
+            <output></output>
+            <button type="submit" class="resource-button"></button>
+          </form>
+        </section>
+      </div>
       <noscript>请开启 JavaScript 使用清单。Please enable JavaScript to use the checklist.</noscript>
     </div>
   </main>

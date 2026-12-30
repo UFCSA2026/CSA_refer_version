@@ -56,7 +56,7 @@ export const personName = (profile) => [profile?.english, profile?.chinese].filt
 export const namesPerson = (name, profile) => Boolean(name?.trim()) && [profile?.english, profile?.chinese]
   .some((part) => part && name.toLowerCase().includes(part.toLowerCase()));
 
-export const aboutLimits = { milestones: 8, board: 40, departments: 12, clubs: 30, major: 20, other: 30 };
+export const aboutLimits = { milestones: 8, board: 40, departments: 12, clubs: 30, clubPhotos: 8, clubSocials: 6, major: 20, other: 30 };
 
 export const newAboutPage = () => ({
   title: ["University of Florida Chinese Student Association", "佛罗里达大学中国学生会"],
