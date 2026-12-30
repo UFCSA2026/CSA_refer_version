@@ -237,9 +237,13 @@ assert.doesNotMatch(home, /Explore UFCSA|id="programs"/);
 // The home page has no sponsor button; the Partners page keeps its own.
 assert.doesNotMatch(home, /partner-contact|Become a sponsor/);
 assert.match(await markup("/en/sponsor"), /partner-contact[^>]*data-partner-form>Become a sponsor/);
-// The Partners page: no default cover photo, the poster figure holding the thread, a knot at its end, and a box for every way to partner.
+// The Partners page: no cover photo, even when one is saved, the poster figure holding the thread, a knot at its end, and a box for every way to partner.
 const sponsorMarkup = await markup("/en/sponsor");
 assert.doesNotMatch(sponsorMarkup, /partner-cover/);
+const partnersText = data.partners;
+data.partners = { ...partnersText, image: "/saved-cover.png" };
+assert.doesNotMatch(await markup("/en/sponsor"), /saved-cover/);
+data.partners = partnersText;
 assert.equal(sponsorMarkup.match(/class="thread-point"/g).length, 1);
 assert.match(sponsorMarkup, /We want <em>you<\/em><\/p><h1>Partner with us<\/h1>/);
 assert.match(sponsorMarkup, /class="end-knot"/);

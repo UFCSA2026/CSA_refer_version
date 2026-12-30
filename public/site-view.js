@@ -352,8 +352,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     const poster = words("sponsorPoster").replace(/([A-Za-z’']+|[\u4e00-\u9fff])([!！.。]?)$/, "<em>$1$2</em>");
     return `<section id="partners" class="sponsor-page" ${marker}>
       <div class="sponsor-hero">
-        <div class="wrap"><div class="sponsor-words"><p class="poster-line" data-builder-item="sponsor-texts">${poster}</p><h1>${tr(cover.title)}</h1><p>${tr(cover.body)}</p>${contact}
-        ${cover.image ? `<div class="sponsor-photo">${photo(cover, true)}</div>` : ""}</div>${posterFigure()}</div>
+        <div class="wrap"><div class="sponsor-words"><p class="poster-line" data-builder-item="sponsor-texts">${poster}</p><h1>${tr(cover.title)}</h1><p>${tr(cover.body)}</p>${contact}</div>${posterFigure()}</div>
       </div>
       ${stats}
       ${sponsorSection("")}

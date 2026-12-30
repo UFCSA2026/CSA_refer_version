@@ -18,8 +18,6 @@
 .sponsor-hero .partner-contact:is(:hover, :focus-visible) { background: var(--ink); }
 .poster-figure { position: relative; z-index: -2; align-self: end; width: 100%; height: calc(var(--figure) * 1.06); margin-top: 14px; overflow: hidden; }
 .poster-figure :is(img, svg) { position: absolute; top: 0; left: 0; display: block; width: 100%; height: auto; }
-.sponsor-photo { width: min(100%, 460px); margin-top: 30px; aspect-ratio: 16 / 9; overflow: hidden; border: 2px solid var(--ink); border-radius: 14px; }
-.sponsor-photo img { width: 100%; height: 100%; object-fit: cover; }
 
 /* The numbers stand on the thread. */
 .sponsor-page .partner-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-block: clamp(10px, 1.6vw, 26px) 16px; border: 0; }
@@ -122,7 +120,7 @@
   .sponsor-page .sponsor-hero h1 { font-size: clamp(20px, 5.6vw, 24px); white-space: nowrap; }
   .sponsor-hero p:not(.poster-line) { margin-top: 5px; font-size: 14px; line-height: 1.4; }
   .sponsor-hero p:not(.poster-line):lang(zh) { font-size: 16px; line-height: 1.6; }
-  .sponsor-page .sponsor-hero :is(h1, p:not(.poster-line), .partner-contact, .sponsor-photo) { max-width: calc(100% - var(--figure) + 14px); }
+  .sponsor-page .sponsor-hero :is(h1, p:not(.poster-line), .partner-contact) { max-width: calc(100% - var(--figure) + 14px); }
   .sponsor-hero .partner-contact { min-height: 44px; margin-top: 12px; padding: 9px 12px; gap: 6px; font-size: 14px; white-space: nowrap; }
   .poster-figure { position: absolute; right: -8px; bottom: 0; width: var(--figure); margin: 0; }
 }
