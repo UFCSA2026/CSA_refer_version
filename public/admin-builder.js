@@ -942,7 +942,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
       ["/first-week", t(...textOf(draft, "guideTitle"))]]);
     choices(t("On this website", "本网站功能"), Object.entries(linkActions).filter(([key]) => !onGuide() || !siteOnlyActions.includes(key)).map(([key, text]) => [key, t(...text)]));
     choices(t("Student Hub", "学生中心"), cardsOf(draft, "hubPlaces").map((place, i) => ["/forum?stall=" + stalls[i][0], t(...place.title)]));
-    choices(t("Resources", "资源条目"), cardsOf(draft, "resourceBoard").filter(({ link }) => !link).map(({ id, title }) => ["/resources#" + id, t(...title)]));
+    choices(t("Resources", "资源条目"), cardsOf(draft, "resourceBoard").map(({ id, title }) => ["/resources#" + id, t(...title)]));
     const custom = { https: ["Web address", "https://"], mailto: ["Email address", "name@example.com"], tel: ["Phone number", "352-555-0100"] };
     choices(t("Somewhere else", "其他"), [["https", t("Web address", "网页地址")], ["mailto", t("Another email address", "其他邮箱")], ["tel", t("Phone number", "电话号码")]]);
     const listed = (value) => [...select.options].some((option) => option.value === value);

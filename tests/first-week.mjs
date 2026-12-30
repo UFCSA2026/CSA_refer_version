@@ -22,9 +22,12 @@ for (const [i, lang] of ["en", "zh"].entries()) {
   const resources = await read("/" + lang + "/resources", /text\/html/);
   const main = resources.split("<main>")[1]?.split("</main>")[0];
   assert.ok(main?.includes(`href="${path}"`), "Missing resource page link for " + lang);
-  // The board: seven buttons, and the small boards the older links open.
+  // The board: seven buttons, their sections in the same order, and the anchors older links use.
   assert.equal(main.match(/class="board-button"/g)?.length, 7);
-  assert.match(main, /id="mentor"[^>]*data-old="mentor-mentee"/);
+  const names = ["new", "handbook", "groupchat", "mentor", "career", "sports", "campus"];
+  assert.deepEqual([...main.matchAll(/<a href="#(\w+)" class="board-button"/g)].map((match) => match[1]), names);
+  assert.deepEqual([...main.matchAll(/<section class="resource" id="(\w+)"/g)].map((match) => match[1]), names);
+  assert.match(main, /id="mentor"[^>]*><span id="mentor-mentee">/);
   assert.match(main, /class="board-screen" inert/);
   const campus = cardDefaults(seed, "resourceBoard").find(({ id }) => id === "campus").links;
   for (const link of Object.values(campusLinks)) {

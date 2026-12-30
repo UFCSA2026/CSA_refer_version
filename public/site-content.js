@@ -114,15 +114,15 @@ export const cardLists = {
     ].map(([en, zh, icon, saved, words, wordsZh]) => card(en, zh, words, wordsZh, { icon, ...(data?.sponsors?.[saved] && { body: [...data.sponsors[saved]] }) })),
   },
   resourceBoard: {
-    section: ["campus"], name: ["Buttons on the screen", "屏幕上的按钮"], item: ["button", "按钮"], max: 10, ids: true,
-    note: ["The first half stands left of the logo and the rest right. A button with a link goes there. With “No link”, it opens a window with the text, picture and links you set here. The page name and background photo are under Page settings.", "前一半显示在会徽左侧，其余在右侧。设置了链接的按钮会直接跳转；选择“无链接”时，点击后弹出窗口，显示这里填写的文字、图片和链接。页面名称和背景照片在“页面设置”中修改。"],
-    fields: { title: ["Button text", "按钮文字"], icon: iconNames, link: ["Where the button goes", "按钮跳转到"], body: ["Text in the window", "弹窗文字"], image: ["Picture, such as a QR code", "图片，如二维码"], links: 8 },
+    section: ["campus"], name: ["Resources", "资源"], item: ["resource", "资源"], max: 10, ids: true,
+    note: ["Each one is a button on the board’s screen and a section below it, in this order. The first half stands left of the logo and the rest right. The page name and the board’s photo are under Page settings.", "每一项都是黑板屏幕上的一个按钮，也是黑板下方的一个板块，顺序相同。前一半显示在会徽左侧，其余在右侧。页面名称和黑板照片在页面设置里。"],
+    fields: { title: ["Name", "名称"], icon: iconNames, body, image: ["Picture, such as a QR code", "图片，如二维码"], link: ["Main link", "主要链接"], links: 8 },
     items: (data) => {
       const pop = (id, icon, en, zh, words, wordsZh, links, more) => card(en, zh, words, wordsZh, { id, icon, link: "", image: "", links, ...more });
       const to = (en, zh, link) => ({ title: [en, zh], link });
       const wechat = cardsOf(data, "popups")[0];
       return [
-        pop("new", "star", "New to UF", "初到佛大", "Follow the checklist for your first week on campus.", "跟着清单，安排好开学第一周。", [], { link: "/first-week" }),
+        pop("new", "star", "New to UF", "初到佛大", "Follow the checklist for your first week on campus.", "跟着清单，安排好开学第一周。", [to("Open the first week guide", "打开新生第一周指南", "/first-week")]),
         pop("handbook", "book", "Student Handbook", "学生手册", "Email us and we’ll send you the student handbook.", "给我们发邮件，即可领取学生手册。", [to("Email us", "发送邮件", "email")]),
         pop("groupchat", "forum", "Student Groupchat", "学生群聊", "Scan the code to add UFCSA on WeChat, then ask us to add you to the student group chat.", "扫码添加学联微信，我们会邀请你加入学生群。", [], { image: wechat.image, alt: [...wechat.alt || wechat.title] }),
         pop("mentor", "people", "Mentor & Mentee", "学长学姐计划", "Pair up for a semester of academic guidance, campus tips and friendship.", "与学长学姐结对，在一个学期里交流学习经验和校园生活。", [to("Email us to join", "发邮件报名", "email")]),
@@ -201,7 +201,8 @@ export const siteTexts = {
   contactEmail: ["join", ["Email button on the Contact page", "联系页面的邮件按钮"], "Email us", "发送邮件"],
   boardTap: ["campus", ["Writing on the closed board", "黑板关闭时的文字"], "Tap to open", "点击打开"],
   boardHint: ["campus", ["Text at the top of the screen", "屏幕上方文字"], "Pick a topic", "点一点，找到需要的资源"],
-  boardClose: ["campus", ["Button that closes the board", "关闭黑板的按钮"], "Close board", "合上黑板"],
+  boardClose: ["campus", ["Label of the side panels, which close the board", "两侧黑板的提示（点击可合上黑板）"], "Close board", "合上黑板"],
+  boardMore: ["campus", ["Text of a resource’s main link", "资源主要链接的文字"], "Open", "打开"],
   // From before the board; not shown in the editor.
   directorySearch: ["", ["Search box", "搜索框提示"], "Search programs and resources", "搜索项目和资源"],
   directoryEmpty: ["", ["Message without results", "无结果时的提示"], "No matching entries", "暂无匹配结果"],

@@ -1,6 +1,6 @@
 import { annualTitle, contactLink, homeBlocks, homeSections, mapLink, partnerBackground, sponsorDefaults, partnerList, partnerStats, newSponsors, layoutFor, menuPages, pageUrl, sharedSection, rednoteUrl, socialName, withoutGatorConnect } from "./layout.js";
 import { aboutHtml, bindAbout } from "./organization-page.js";
-import { boardHtml, closeBoard, openResource, slideBoard } from "./chalk-board.js";
+import { boardHtml, closeBoard, glide, resourceSections, slideBoard } from "./chalk-board.js";
 import { hubHtml } from "./hub-page.js";
 import { openPartnerForm } from "./partner-form.js";
 import { cardIcon, studentIcon } from "./student-resources.js";
@@ -224,7 +224,8 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   // The Events page opens with its pictures. Its name stays for screen readers and search engines.
   if (events) heading = `<h1 class="only-read">${tr(page.title)}</h1>${events}`;
   if (page?.slug === "resources") {
-    heading = boardHtml(cards("resourceBoard"), { title: tr(page.title), hint: words("boardHint"), tap: words("boardTap"), close: words("boardClose"), photo: banner, tr, esc, item, linkTag, directory: data.directory, still: preview });
+    heading = boardHtml(cards("resourceBoard"), { title: tr(page.title), hint: words("boardHint"), tap: words("boardTap"), close: words("boardClose"), photo: banner, tr, esc, item, still: preview })
+      + resourceSections(cards("resourceBoard"), { more: words("boardMore"), tr, esc, item, linkTag, photo, directory: data.directory });
   }
   if (page?.slug === "contact") heading += `<section class="wrap contact-links" data-builder-section="footer">
     <a href="mailto:${esc(data.email)}">${esc(data.email)} ↗</a>
@@ -261,9 +262,8 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
       const dot = event.target.closest("[data-sig-dot]");
       if (dot) return showPicture(dot);
       const slide = event.target.closest("[data-board]");
-      if (slide) return slideBoard(main, slide.dataset.board === "open");
-      const topic = event.target.closest("[data-resource]");
-      if (topic) return preview || openResource(main, cards("resourceBoard")[topic.dataset.resource], { tr, photo: (card) => photo(card, true), linkTag, close: t("Close", "关闭") });
+      if (slide) return preview || slideBoard(main, slide.dataset.board === "open");
+      if (event.target.closest(".board-button")) return preview || glide();
       const button = event.target.closest("[data-signature]");
       if (!button) return;
       const chosen = cards("signature")[button.dataset.signature], name = chosen.title[+zh];
@@ -603,12 +603,6 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
 }
 
 export function updateAnchor() {
-  // A link to one of the Resources page's buttons opens it.
-  const name = decodeURIComponent(location.hash.slice(1)), topic = name && [...document.querySelectorAll("[data-resource]")].find((button) => button.id === name || button.dataset.old.split(" ").includes(name));
-  if (topic && !document.querySelector("dialog[open]")) {
-    slideBoard(document, true);
-    topic.click();
-  }
   if (location.hash === "#home") scrollTo(0, 0);
   if (location.hash === "#sponsors") $("#partners")?.scrollIntoView();
   document.querySelectorAll("nav a").forEach((link) => {
