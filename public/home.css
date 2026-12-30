@@ -132,8 +132,8 @@ main:has(> #top) .involve-card:nth-child(even) > svg { border-radius: 56% 44% 52
 }
 @media (prefers-reduced-motion: reduce) { main:has(> #top) :is(.post-feed-row > div, .post-feed-row > div::before, .involve-card) { transition: none; } }
 
-/* Join our community: a hand of mahjong tiles on the green table, one for each app. */
-main:has(> #top) #join { position: relative; isolation: isolate; overflow: hidden; background: radial-gradient(90% 130% at 68% 18%, #21755a, #0f4d3b 78%); }
+/* Join our community: a hand of mahjong tiles on a navy table, one for each app. */
+main:has(> #top) #join { position: relative; isolation: isolate; overflow: hidden; background: radial-gradient(90% 130% at 68% 18%, #17427f, #09285a 78%); }
 main:has(> #top) #join::before { content: ""; position: absolute; z-index: -1; inset: 0; background: repeating-linear-gradient(45deg, #ffffff09 0 1px, #0000 1px 4px), repeating-linear-gradient(-45deg, #0000000d 0 1px, #0000 1px 4px); }
 main:has(> #top) .home-social { --face: #fffaec; padding-bottom: clamp(56px, 5.4vw, 84px); }
 main:has(> #top) .home-social ul { --rack: 26px; position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 34px clamp(6px, .7vw, 11px); width: fit-content; max-width: 100%; margin: 52px auto 0; padding-bottom: var(--rack); }
@@ -141,7 +141,7 @@ main:has(> #top) .home-social ul { --rack: 26px; position: relative; display: fl
 main:has(> #top) .home-social ul::after { content: ""; position: absolute; z-index: 1; inset: auto -26px 0; height: calc(var(--rack) + 12px); border-radius: 5px; background: linear-gradient(#e3a563 0 5px, #0000 5px), repeating-linear-gradient(91deg, #0000 0 37px, #6b38161f 37px 39px, #0000 39px 90px), linear-gradient(#b87436, #8a4f20); box-shadow: 0 15px 20px -7px #0008; pointer-events: none; }
 main:has(> #top) .home-social li { flex: 0 0 clamp(138px, 13.6vw, 186px); }
 main:has(> #top) .home-social li:nth-child(4n + 3) { translate: 0 -9px; }
-main:has(> #top) .home-social li > *:is(*, :hover, :focus-visible) { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; height: auto; aspect-ratio: 4 / 5.1; padding: 10px 8px 26px; border: 0; border-radius: 13px; background: linear-gradient(115deg, #fffef8, var(--face) 55%, #f3e9d0); color: var(--ink); text-align: center; box-shadow: inset 0 0 0 1.5px #fff, inset -4px -4px 9px #b59a6433, 0 -5px 0 #e2d5b5, 0 -6px 0 #cdbd96, 0 -15px 0 #2aa273, 0 -16.5px 0 #12664a, 14px 12px 20px -8px #0007; transition: translate .35s var(--lift), rotate .35s var(--lift); }
+main:has(> #top) .home-social li > *:is(*, :hover, :focus-visible) { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; height: auto; aspect-ratio: 4 / 5.1; padding: 10px 8px 26px; border: 0; border-radius: 13px; background: linear-gradient(115deg, #fffef8, var(--face) 55%, #f3e9d0); color: var(--ink); text-align: center; box-shadow: inset 0 0 0 1.5px #fff, inset -4px -4px 9px #b59a6433, 0 -5px 0 #e2d5b5, 0 -6px 0 #cdbd96, 0 -15px 0 #f0702f, 0 -16.5px 0 #b9450f, 14px 12px 20px -8px #0007; transition: translate .35s var(--lift), rotate .35s var(--lift); }
 main:has(> #top) .home-social :is(a, button):is(:hover, :focus-visible) { translate: 0 -16px; rotate: -1.5deg; }
 main:has(> #top) .home-social li:nth-child(even) :is(a, button):is(:hover, :focus-visible) { rotate: 1.5deg; }
 main:has(> #top) .home-social :is(a, button):focus-visible { outline: 3px solid #ffd27a; outline-offset: 5px; }
