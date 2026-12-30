@@ -2,8 +2,13 @@
 // The panels share one chalk picture; the screen leads to the sections below the board.
 import { cardIcon } from "./student-resources.js";
 
-// Turns Chinese letters into a clean pen outline: their strokes overlap, so a text stroke would cut through them.
-const outline = `<svg class="board-filter" width="0" height="0" aria-hidden="true"><filter id="pen-outline" x="-5%" y="-10%" width="110%" height="120%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="2"/><feComponentTransfer result="wide"><feFuncA type="linear" slope="7" intercept="-.7"/></feComponentTransfer><feComposite in="wide" in2="SourceAlpha" operator="out" result="ring"/><feFlood flood-color="#fdfef8"/><feComposite in2="ring" operator="in"/></filter></svg>`;
+// Turns clean letters into chalk: crumbly edges and gaps where the board shows through.
+const filter = (id, outline) => `<filter id="${id}" x="-4%" y="-8%" width="108%" height="116%" color-interpolation-filters="sRGB">
+  ${outline ? `<feMorphology in="SourceGraphic" operator="dilate" radius="${outline}" result="fat"/><feComposite in="fat" in2="SourceGraphic" operator="out" result="line"/>` : `<feOffset in="SourceGraphic" result="line"/>`}<feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" seed="3" result="grit"/><feDisplacementMap in="line" in2="grit" scale="3.200" xChannelSelector="G" yChannelSelector="R" result="rough"/>
+  <feColorMatrix in="grit" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 7 0 -2.300" result="holes"/><feComposite in="rough" in2="holes" operator="in" result="top"/>
+  <feComponentTransfer in="rough" result="under"><feFuncA type="linear" slope=".6"/></feComponentTransfer><feMerge><feMergeNode in="under"/><feMergeNode in="top"/></feMerge></filter>`;
+// The second one draws round solid letters, for Chinese characters.
+const chalkFilter = `<svg class="board-filter" width="0" height="0" aria-hidden="true">${filter("chalk-letters")}${filter("chalk-outline-thick", 1.8)}</svg>`;
 
 // An open board stays open when the page is drawn again, such as in the other language.
 let opened = false;
@@ -31,7 +36,7 @@ export function boardHtml(cards, { title, hint, tap, close, photo, tr, esc, item
   const side = (name, list) => `<div class="board-side is-${name}">${list.map(button).join("")}</div>`;
   // Each panel shows its own part of the picture.
   const panel = (name) => `<div class="board-panel is-${name}"><div class="board-picture" data-builder-page>${photo}<div class="board-art"></div><p class="board-title">${title}</p><img class="board-logo" src="/art/board-logo.webp" alt=""></div></div>`;
-  return `<section class="chalk-board${photo && " has-photo"}${open ? " is-open" : ""}${still ? " is-still" : ""}${cards.length > 7 ? " is-full" : ""}" data-builder-section="campus">${outline}<h1 class="board-heading">${title}</h1>
+  return `<section class="chalk-board${photo && " has-photo"}${open ? " is-open" : ""}${still ? " is-still" : ""}${cards.length > 7 ? " is-full" : ""}" data-builder-section="campus">${chalkFilter}<h1 class="board-heading">${title}</h1>
     <div class="board-frame">
       <div class="board-screen"${open ? "" : " inert"}><div class="board-display">
         <div class="board-bar"><p data-builder-item="campus-texts">${hint}</p></div>

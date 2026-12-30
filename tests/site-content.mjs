@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { layoutFor, mediaReferences } from "../public/layout.js";
 import { problemAt, valid } from "../public/schema.js";
 import { describeProblem } from "../public/schema-message.js";
-import { cardDefaults, cardLists, resolveLink, siteTexts, textOf, validLink } from "../public/site-content.js";
+import { cardDefaults, cardLists, cardsOf, resolveLink, siteTexts, textOf, validLink } from "../public/site-content.js";
 import { newAboutPage } from "../public/organization-page.js";
 import { siteMarkup } from "../public/site-view.js";
 
@@ -25,6 +25,23 @@ for (const [key, [, label, en, zh, options]] of Object.entries(siteTexts)) asser
 const pairs = (value) => Array.isArray(value) && value.length === 2 && value.every((part) => typeof part === "string") ? [value]
   : value && typeof value === "object" ? Object.values(value).flatMap(pairs) : [];
 for (const key of Object.keys(cardLists)) for (const pair of pairs(cardDefaults(seed, key))) assert(pair.every(Boolean), key + JSON.stringify(pair));
+
+{
+  // Sections an editor made for clubs and help take the place of the ones added later, whether or not those were saved too.
+  const site = structuredClone(seed), card = (id, icon, en, zh, body = ["", ""]) => ({ id, icon, title: [en, zh], body, link: "", image: "", alt: ["", ""], links: [] });
+  const [first, , chat, orgs, mentor, , , campus, help] = cardDefaults(seed, "resourceBoard");
+  const mine = [first, chat, card("a1b2", "globe", "Student Organizations", "学生组织"), campus, mentor, card("c3d4", "phone", "Help & Support", "帮助与支持", ["Call us.", ""])];
+  for (const saved of [mine, [...mine.slice(0, 2), orgs, ...mine.slice(2), help]]) {
+    site.cards = { resourceBoard: saved };
+    const list = cardsOf(site, "resourceBoard");
+    assert.deepEqual(list.map(({ id }) => id), ["new", "groupchat", "orgs", "campus", "mentor", "help"]);
+    assert.deepEqual([list[2].title[0], list[2].body, list[5].body], ["Student Organizations", orgs.body, ["Call us.", help.body[1]]]);
+    assert(valid({ ...site, cards: { resourceBoard: list } }));
+    const { main } = draw(site, "resources");
+    assert(main.includes('class="org-list"') && main.includes('class="help-lines"'));
+    assert.equal(main.match(/class="board-button"/g).length, 6);
+  }
+}
 
 {
   // Clubs with pictures and accounts of their own, and chats saved while each had its own text and code.

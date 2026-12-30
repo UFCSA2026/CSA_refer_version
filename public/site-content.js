@@ -279,11 +279,24 @@ export const siteTexts = {
 export const guideParts = [["letter", "guideLetter"], ["steps", "newStepsTitle"], ["checklist", "guideList"], ["faq", "guideFaqTitle"], ["ask", "guideAskTitle"]];
 export const cardDefaults = (data, key) => cardLists[key].items(data);
 // A board saved before Student Orgs and Help & Support were added gets both. Without either it counts as saved before.
+// A section an editor had already made for one of them becomes that section, so none shows twice.
+const sameAs = { orgs: [/^(student|affiliated) (org(ani[sz]ation)?s?|clubs?)\.?$/i, /^(学生)?(社团|组织)$/], help: [/^(help|support)( ?(&|and) ?(help|support))?$/i, /^帮助(与|和|及)?支持$/] };
+const defaultIds = ["new", "handbook", "groupchat", "orgs", "mentor", "career", "sports", "campus", "help"];
 export function addNewCards(data, key, items) {
-  if (key !== "resourceBoard" || items.some(({ id }) => id === "orgs" || id === "help")) return items;
-  const added = cardDefaults(data, key), at = items.findIndex(({ id }) => id === "groupchat");
-  const [orgs, help] = ["orgs", "help"].map((id) => added.find((entry) => entry.id === id));
-  return items.length > cardLists[key].max - 2 ? items : [...items.slice(0, at + 1 || items.length), orgs, ...items.slice(at + 1 || items.length), help];
+  if (key !== "resourceBoard") return items;
+  const added = cardDefaults(data, key), fresh = !items.some(({ id }) => id === "orgs" || id === "help");
+  for (const id of ["orgs", "help"]) {
+    const first = added.find((entry) => entry.id === id);
+    const own = items.find((entry) => !defaultIds.includes(entry.id) && sameAs[id].some((name, i) => name.test(entry.title[i].trim())));
+    if (own) {
+      const body = first.body.map((text, i) => own.body?.[i]?.trim() ? own.body[i] : text);
+      items = items.filter((entry) => entry.id !== id).map((entry) => entry === own ? { ...own, id, body } : entry);
+    } else if (fresh && items.length < cardLists[key].max) {
+      const at = id === "orgs" ? items.findIndex((entry) => entry.id === "groupchat") + 1 || items.length : items.length;
+      items = [...items.slice(0, at), first, ...items.slice(at)];
+    }
+  }
+  return items;
 }
 export const cardsOf = (data, key) => data?.cards?.[key] ? addNewCards(data, key, data.cards[key]) : cardDefaults(data, key);
 export function textOf(data, key) {

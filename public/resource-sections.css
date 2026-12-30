@@ -1,4 +1,4 @@
-/* Sections of the Resources page with a layout of their own (resource-sections.js). The graph paper, headings and buttons come from chalk-board.css. */
+/* Sections of the Resources page with a layout of their own (resource-sections.js). The headings and buttons come from chalk-board.css. */
 .resource:is(.is-new, .is-handbook, .is-groupchat, .is-orgs, .is-campus, .is-help) { display: block; }
 .resource-list { --rule: #5b9bd066; --pen: #c9430f; --board: #2a5846; }
 .resource-list :is(h3, summary) { font-family: "Board Slab", "Huiwen ZhengKai", Georgia, serif; letter-spacing: 0; }
@@ -47,15 +47,21 @@
 .step-links > * { display: inline-flex; gap: 8px; padding: 5px 0; border: 0; background: none; color: #1c5fae; font: 700 16px/1.45 inherit; font-family: inherit; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; cursor: pointer; }
 .step-links > *:hover { color: var(--pen); }
 
-/* Student Handbook: a closed book until it opens, then its pages on a desk. */
-.handbook { box-sizing: border-box; border: solid #b6965a; border-width: 10px 10px 14px; background: var(--slate); background-color: var(--board); color: #fdfef8; }
-.handbook-closed { display: grid; grid-template-columns: auto minmax(0, 26em); align-items: center; justify-content: center; gap: clamp(26px, 6vw, 90px); padding: clamp(34px, 5vw, 66px) 24px; }
+/* The Handbook's desk fills the page from side to side. */
+.resource.is-handbook { isolation: isolate; padding-block: clamp(48px, 5.4vw, 88px); }
+.resource.is-handbook::before { content: ""; position: absolute; z-index: -1; inset: 0 -50vw; }
+
+/* Student Handbook: a book on a wooden school desk. It stays closed until someone signed in opens it. */
+.is-handbook { color: #fff8e8; }
+.is-handbook::before { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1400' height='420'%3E%3Cfilter id='g' x='0' y='0' width='1' height='1'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0022 .085' numOctaves='4' seed='8' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .16 0 0 0 0 .07 0 0 0 0 .02 2.6 0 0 0 -.95'/%3E%3C/filter%3E%3Crect width='1400' height='420' filter='url(%23g)' opacity='.6'/%3E%3C/svg%3E"), #7c4a26; box-shadow: inset 0 7px 0 #5b3218, inset 0 -7px 0 #5b3218; }
+.handbook { color: #fff8e8; }
+.handbook-closed { display: grid; grid-template-columns: auto minmax(0, 26em); align-items: center; justify-content: center; gap: clamp(26px, 6vw, 90px); padding: clamp(10px, 1.6vw, 22px) 0 clamp(14px, 2vw, 28px); }
 .handbook-cover { display: flex; flex-direction: column; align-items: center; justify-content: space-between; box-sizing: border-box; width: clamp(170px, 19vw, 240px); aspect-ratio: 148 / 210; padding: 24px 14px 22px 24px; border-left: 9px solid #a3341d; border-radius: 3px 7px 7px 3px; background: #d9572b; box-shadow: 5px 5px 0 -1px #f3efe2, 6px 6px 0 #c9c2ad, 0 22px 34px -12px #000a; rotate: -4deg; text-align: center; }
 .handbook-cover small { color: inherit; font: 700 23px/1 "Board Slab", serif; letter-spacing: .08em; }
 .handbook-cover strong { font: 400 clamp(22px, 2.1vw, 29px)/1.25 "Huiwen ZhengKai", serif; white-space: nowrap; }
 .handbook-cover img { width: 56%; }
 .handbook-note p { margin: 0 0 20px; font-size: clamp(18px, 1.6vw, 22px); line-height: 1.6; }
-.handbook .resource-button { border-color: #fdfef8; background: #fdfef8; color: #1b3f31; }
+.handbook .resource-button { border-color: #fdfef8; background: #fdfef8; color: #4a2812; }
 .handbook .resource-button:hover { border-color: #ffd98a; background: #ffd98a; }
 .handbook-book { display: grid; grid-template-columns: 54px minmax(0, 1fr) 54px; align-items: center; padding: clamp(18px, 2.6vw, 36px) 10px; }
 .handbook-pages { display: grid; grid-template-columns: minmax(0, min(100%, 560px)); justify-content: center; min-height: 300px; filter: drop-shadow(0 14px 18px #0008); }
@@ -70,23 +76,28 @@
 .handbook-turn:hover:not(:disabled) { color: #ffd98a; }
 .handbook-turn:disabled { opacity: .25; cursor: default; }
 .handbook-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px 20px; padding: 0 clamp(14px, 3vw, 34px) 24px; }
-.handbook-bar select { justify-self: start; box-sizing: border-box; max-width: 100%; width: 220px; min-height: 48px; padding: 8px 12px; border: 2px solid #fdfef8; border-radius: 3px; background: #1b3f31; color: #fdfef8; font: 600 16px/1.3 inherit; font-family: inherit; }
+.handbook-bar select { justify-self: start; box-sizing: border-box; max-width: 100%; width: 220px; min-height: 48px; padding: 8px 12px; border: 2px solid #fdfef8; border-radius: 3px; background: #4a2812; color: #fdfef8; font: 600 16px/1.3 inherit; font-family: inherit; }
 .handbook-bar .resource-button { grid-column: 3; justify-self: end; }
 .handbook-number { grid-column: 2; font-weight: 600; font-variant-numeric: tabular-nums; }
 
-/* Student Groupchat: the chats as a class list, and one way to join them all. */
-.chats { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: center; gap: clamp(28px, 5vw, 76px); }
-.chat-list { margin: 0; padding: 0; border-top: 2px solid var(--deep); list-style: none; }
-.chat-list li { display: flex; align-items: center; min-height: 74px; padding: 8px 6px; border-bottom: 1px solid var(--rule); box-sizing: border-box; }
-.chat-list h3 { margin: 0; font-size: clamp(20px, 1.8vw, 26px); line-height: 1.3; }
-.chat-list h3:lang(zh) { font-size: clamp(23px, 2.1vw, 30px); }
-.chat-join { display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr); align-content: center; gap: 0 clamp(20px, 2.4vw, 34px); box-sizing: border-box; padding: clamp(18px, 2vw, 28px); border: solid #b6965a; border-width: 9px 9px 13px; background: var(--slate); color: #fdfef8; }
-.chats.has-no-code .chat-join { grid-template-columns: minmax(0, 1fr); }
-.chat-join figure { grid-row: 1 / 4; align-self: center; margin: 0; }
-.chat-join img { display: block; box-sizing: border-box; width: 100%; height: auto; padding: 6px; background: #fff; }
-.chat-join h3 { align-self: end; margin: 0 0 8px; font-size: clamp(21px, 1.7vw, 25px); line-height: 1.3; }
+/* Student Groupchat: an open ring notebook. The chats are written on the left page, how to join them all is taped to the right one. */
+.chats { position: relative; display: grid; grid-template-columns: 1fr 1fr; border-radius: 8px; background: #fffdf4; box-shadow: 0 0 0 1px #d8cfb4, 5px 6px 0 #f6f0dc, 5px 6px 0 1px #d8cfb4, 10px 12px 0 #2f6fae, 0 34px 44px -20px #0b2a6380; }
+/* The rings, down the fold. */
+.chats::before { content: ""; position: absolute; z-index: 1; inset: 22px auto 22px calc(50% - 25px); width: 50px; background: radial-gradient(circle at 5px 17px, #0b2a63 4px, #0000 4.6px), radial-gradient(circle at 45px 17px, #0b2a63 4px, #0000 4.6px), linear-gradient(#0000 13px, #7d8a9c 13px, #eef2f6 16px, #69778b 20px, #0000 20px) 5px 0 / 40px 34px; background-size: 50px 34px, 50px 34px, 50px 34px; background-repeat: repeat-y; background-position: 0 0; }
+.chat-list { --line: clamp(64px, 5.6vw, 82px); margin: 0; padding: clamp(26px, 3vw, 44px) 48px clamp(30px, 4vw, 60px) 0; background: linear-gradient(90deg, #0000 58px, #e58f88 58px 59.5px, #0000 59.5px calc(100% - 34px), #0b2a6314); list-style: none; }
+.chat-list li { display: flex; align-items: flex-end; box-sizing: border-box; min-height: var(--line); padding: 10px 0 9px 84px; border-bottom: 1.5px solid #5b9bd073; }
+.chat-list h3 { margin: 0; font-size: clamp(22px, 2.1vw, 32px); line-height: 1.25; }
+.chat-list h3:lang(zh) { font-size: clamp(27px, 2.6vw, 39px); }
+/* A highlighter over each name. */
+.chat-list h3 span { --ink: #ffe37a; padding: 0 .3em; margin-left: -.3em; border-radius: .5em .2em .45em .15em; background: linear-gradient(92deg, #0000 1%, var(--ink) 3% 96%, #0000 99%) 0 78% / 100% 56% no-repeat; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.chat-list li:nth-child(4n + 2) h3 span { --ink: #ffc2cd; } .chat-list li:nth-child(4n + 3) h3 span { --ink: #b9e0f7; } .chat-list li:nth-child(4n) h3 span { --ink: #c5e8b4; }
+.chat-join { box-sizing: border-box; padding: clamp(34px, 3.6vw, 56px) clamp(24px, 3vw, 48px) 34px 62px; border-radius: 0 8px 8px 0; background: linear-gradient(90deg, #0b2a631f, #0000 34px), linear-gradient(#5b9bd038 1px, #0000 1px) 0 0 / 22px 22px, linear-gradient(90deg, #5b9bd038 1px, #0000 1px) 0 0 / 22px 22px; }
+.chat-join figure { position: relative; width: min(100%, 236px); margin: 6px auto 30px; padding: 10px; box-sizing: border-box; background: #fff; box-shadow: 0 6px 14px -5px #0b2a6370; rotate: 2deg; }
+.chat-join figure::before { content: ""; position: absolute; top: -16px; left: calc(50% - 48px); width: 96px; height: 28px; background: #ffd2a8d9; rotate: -4deg; }
+.chat-join img { display: block; width: 100%; height: auto; }
+.chat-join h3 { margin: 0 0 6px; font-size: clamp(22px, 1.8vw, 26px); line-height: 1.3; }
 .chat-join p { margin: 0; font-size: 17px; line-height: 1.6; }
-.chat-join small { display: block; margin-top: 14px; color: inherit; font-size: 15px; font-weight: 400; line-height: 1.5; letter-spacing: 0; text-transform: none; }
+.chat-join small { display: block; margin-top: 12px; color: inherit; font-size: 15px; font-weight: 400; line-height: 1.5; letter-spacing: 0; text-transform: none; }
 
 /* Student Orgs: each club with its pictures and accounts, laid out like the Signature Events (the shuffling deck comes from event-styles.css). */
 .org-list { display: grid; gap: clamp(54px, 6vw, 92px); }
@@ -104,10 +115,8 @@
 .org .sig-card { box-sizing: border-box; background: #fff; }
 .org div.sig-card { cursor: default; }
 .sig-card:is(.is-drawn, .is-logo) { display: grid; place-items: center; aspect-ratio: 4 / 3; }
-.org .sig-card.is-drawn { background: linear-gradient(#5b9bd026 1px, #0000 1px) 0 0 / 26px 26px, linear-gradient(90deg, #5b9bd026 1px, #0000 1px) 0 0 / 26px 26px, var(--paper); }
-.sig-card.is-drawn svg { width: 74%; fill: none; stroke: var(--deep); stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
-.is-drawn .fill { fill: var(--tint); }
-.is-drawn .ink { fill: var(--deep); stroke: none; }
+.org .sig-card.is-drawn { background: var(--paper); }
+.sig-card.is-drawn img { width: 78%; height: auto; aspect-ratio: auto; outline: 0; mix-blend-mode: multiply; }
 .sig-card.is-logo img { width: auto; max-width: 78%; height: auto; max-height: 72%; aspect-ratio: auto; object-fit: contain; outline: 0; }
 .org .sig-card.is-dark { background: #111; }
 .org-words { min-width: 0; }
@@ -122,53 +131,57 @@
 .org-social i { flex: none; display: grid; }
 .org-social svg { width: 25px; height: 25px; }
 .org-social small { display: block; color: #4a5c78; font-size: 13.5px; font-weight: 400; line-height: 1.3; letter-spacing: 0; text-transform: none; }
-.org-end { margin: 26px 0 0; }
+.org-end { margin: 46px 0 0; }
 
-/* Campus Resources: one ruled sheet for each subject, with a coloured tab. */
-.campus-groups { columns: 2; column-gap: clamp(26px, 4vw, 56px); }
-.campus-groups section { --tab: #2a5846; display: inline-block; width: 100%; margin: 0 0 clamp(28px, 3.4vw, 46px); }
-.campus-groups section:nth-child(4n + 2) { --tab: #b23a1c; }
-.campus-groups section:nth-child(4n + 3) { --tab: #1c5fae; }
-.campus-groups section:nth-child(4n) { --tab: #7a4a12; }
-.campus-groups h3 { display: inline-flex; align-items: center; gap: 11px; margin: 0; padding: 10px 24px 9px 16px; border-radius: 8px 8px 0 0; background: var(--tab); color: #fff; font-size: 19px; line-height: 1.3; }
-.campus-groups h3:lang(zh) { font-size: 23px; }
-.campus-groups h3 i { display: grid; }
-.campus-groups section > p { margin: 0; padding: 14px 18px 0; border-top: 3px solid var(--tab); background: #fff; }
-.campus-groups ul { margin: 0; padding: 4px 18px 8px; border: 1px solid #c9d6e6; border-top: 3px solid var(--tab); background: #fff; list-style: none; }
-.campus-groups section > p + ul { border-top-width: 0; }
-.campus-groups li + li { border-top: 1px solid var(--rule); }
-.campus-groups li > * { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; box-sizing: border-box; width: 100%; padding: 13px 2px; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; }
-.campus-groups li strong { font-size: 17px; line-height: 1.4; }
-.campus-groups li strong ~ span:not([aria-hidden]) { grid-column: 1; font-size: 16px; line-height: 1.5; color: #37475f; }
-.campus-groups li span[aria-hidden] { color: var(--tab); font-weight: 700; }
-.campus-groups li :is(a, button):hover strong { color: var(--tab); text-decoration: underline; text-underline-offset: 4px; }
+/* Campus Resources: set out like a class timetable (课程表), a row for each subject. */
+.campus-groups { border: 2px solid var(--deep); background: #fff; }
+.campus-groups section { display: grid; grid-template-columns: clamp(170px, 19vw, 250px) minmax(0, 1fr); margin: 0; padding: 0; }
+.campus-groups section + section { border-top: 1.5px solid var(--deep); }
+.campus-groups section > div { padding: 20px 18px; background: #f7e6a8; border-right: 1.5px solid var(--deep); }
+.campus-groups section:nth-child(even) > div { background: #d8e8d2; }
+.campus-groups h3 { margin: 0; font-size: clamp(20px, 1.8vw, 26px); line-height: 1.24; }
+.campus-groups h3:lang(zh) { font-size: clamp(24px, 2.1vw, 31px); }
+.campus-groups section > div p { margin: 6px 0 0; font-size: 15.5px; line-height: 1.5; }
+.campus-groups ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin: 0; padding: 0; list-style: none; overflow: hidden; }
+.campus-groups ul:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.campus-groups li { margin: 0 -1px -1px 0; border: solid #0b2a6338; border-width: 0 1px 1px 0; }
+.campus-groups li > * { display: block; box-sizing: border-box; width: 100%; height: 100%; padding: 17px 18px 18px; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; }
+.campus-groups li strong { display: block; font-size: 17.5px; line-height: 1.35; }
+.campus-groups li :is(a, button) strong { color: #1c5fae; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
+.campus-groups li span { display: block; margin-top: 5px; font-weight: 400; font-size: 15.5px; line-height: 1.5; color: #37475f; }
+.campus-groups li :is(a, button):hover { background: #fff8e0; }
+.campus-groups li :is(a, button):focus-visible { outline-offset: -4px; }
 
-/* Help & Support: numbers to call first, then what to do about common problems. */
-.help-note { box-sizing: border-box; margin: 0 0 20px; padding: 14px 18px; background: #b3261e; color: #fff; font-size: clamp(17px, 1.35vw, 19px); font-weight: 600; line-height: 1.55; }
-.help-lines { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; padding: 0; border: solid var(--deep); border-width: 2px 0 0; list-style: none; }
-.help-lines li { border-bottom: 1px solid var(--rule); }
-.help-lines li > * { display: grid; align-content: start; gap: 4px; box-sizing: border-box; height: 100%; padding: 18px 14px 20px 2px; color: inherit; text-decoration: none; }
-.help-lines strong { font: 700 clamp(20px, 1.75vw, 25px)/1.2 "Board Slab", Georgia, serif; color: #b3261e; white-space: nowrap; }
+/* Help & Support: an address book with coloured tabs, then an index card for each common problem. */
+.help-note { max-width: 27em; margin: 0 0 30px; color: #b3261e; font: 700 clamp(22px, 2.2vw, 32px)/1.35 "Board Slab", "Huiwen ZhengKai", Georgia, serif; }
+.help-lines { position: relative; columns: 2; column-gap: clamp(30px, 5vw, 76px); margin: 0 34px 0 0; padding: clamp(20px, 2.4vw, 34px) clamp(20px, 3vw, 42px); border: 2px solid var(--deep); border-left-width: 16px; border-radius: 4px 0 0 4px; background: #fffdf4; list-style: none; }
+.help-lines::after { content: ""; position: absolute; top: 18px; bottom: 18px; left: calc(100% + 2px); width: 32px; border-radius: 0 9px 9px 0; background: linear-gradient(#e2604a 0 20%, #f3a24e 0 40%, #f4d35e 0 60%, #7dbb7a 0 80%, #6aa7dd 0); box-shadow: inset 7px 0 6px -6px #0006; }
+.help-lines li { break-inside: avoid; }
+.help-lines li > * { display: grid; grid-template-columns: auto minmax(14px, 1fr) auto; align-items: baseline; gap: 2px 9px; padding: 11px 0; color: inherit; text-decoration: none; }
+/* Dots lead from the name to the number. */
+.help-lines li > *::before { content: ""; grid-area: 1 / 2; height: 3px; background: radial-gradient(circle, currentColor 1.2px, #0000 1.5px) 0 0 / 8px 3px; opacity: .55; }
+.help-lines b { grid-area: 1 / 1; font-size: 18px; line-height: 1.35; }
+.help-lines strong { grid-area: 1 / 3; font: 700 clamp(19px, 1.6vw, 23px)/1.2 "Board Slab", Georgia, serif; color: #b3261e; white-space: nowrap; }
 .help-lines a:hover strong { text-decoration: underline; text-underline-offset: 5px; }
-.help-lines b { font-size: 17px; line-height: 1.35; }
-.help-lines span { font-weight: 400; font-size: 15.5px; line-height: 1.45; color: #37475f; }
-.help-places { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 clamp(28px, 4vw, 60px); margin-top: clamp(28px, 3.4vw, 46px); }
-.help-places article { padding: 20px 0; border-top: 1px solid var(--rule); }
-.help-places h3 { margin: 0 0 7px; font-size: clamp(18px, 1.5vw, 21px); line-height: 1.35; }
-.help-places h3:lang(zh) { font-size: clamp(21px, 1.75vw, 25px); }
-.help-places p { margin: 0; font-size: 16.5px; line-height: 1.6; }
-.help-places .step-links { margin-top: 10px; }
+.help-lines span { grid-column: 1 / -1; font-weight: 400; font-size: 15.5px; line-height: 1.45; color: #37475f; }
+.help-places { columns: 2; column-gap: clamp(22px, 3vw, 40px); margin-top: clamp(38px, 4.2vw, 60px); }
+.help-places article { --row: 28px; break-inside: avoid; margin: 0 0 clamp(20px, 2.4vw, 32px); padding: 16px 24px 18px; border: 1px solid #d3cdb9; background: #fffef9; box-shadow: 0 3px 0 -1px #efe9d6, 0 4px 0 -1px #d3cdb9; }
+.help-places h3 { margin: 0 -24px 12px; padding: 0 24px 11px; border-bottom: 2px solid #e2604a; font-size: clamp(20px, 1.7vw, 25px); line-height: 1.3; }
+.help-places h3:lang(zh) { font-size: clamp(23px, 1.95vw, 29px); }
+.help-places p { margin: 0; font-size: 17px; line-height: var(--row); background: repeating-linear-gradient(#0000 0 27px, #5b9bd04d 27px 28px); }
+.help-places .step-links { margin-top: 8px; }
 
-@media (max-width: 1150px) { .help-lines { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1080px) { .campus-groups ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 900px) { .resource.is-new { grid-template-columns: minmax(0, 1fr); } .new-side { position: static; } }
 @media (max-width: 720px) {
-  .resource-head, .chats, .handbook-closed, .help-places { grid-template-columns: minmax(0, 1fr); }
-  .campus-groups { columns: 1; }
+  .resource-head, .handbook-closed, .campus-groups section { grid-template-columns: minmax(0, 1fr); }
+  .campus-groups section > div { padding: 13px 16px; border: 0; border-bottom: 1.5px solid var(--deep); }
+  .campus-groups ul, .campus-groups ul:has(> :nth-child(4):last-child) { grid-template-columns: minmax(0, 1fr); }
+  .help-lines, .help-places { columns: 1; }
   .new-letter { font-size: 16.5px; }
   .new-letter p:last-of-type { padding-right: 52px; }
   .new-steps summary { gap: 10px; }
   .new-steps details > div { padding: 0 2px 24px; }
-  .handbook { border-width: 7px 7px 10px; }
   .handbook-closed { justify-items: center; text-align: center; }
   /* Pages take the full width; the arrows move into the bar below. */
   .handbook-book { grid-template-columns: 1fr 1fr; gap: 8px 0; padding: 10px 8px; }
@@ -177,12 +190,19 @@
   .handbook-bar { grid-template-columns: minmax(0, 1fr); justify-items: stretch; padding: 0 14px 18px; text-align: center; }
   .handbook-bar :is(select, .resource-button, .handbook-number) { grid-column: 1; justify-self: stretch; width: 100%; justify-content: center; }
   .handbook-number { order: -1; }
-  .chat-list li { min-height: 62px; }
-  .chat-join { grid-template-columns: minmax(0, 1fr); }
-  .chat-join figure { grid-row: auto; width: min(100%, 250px); margin: 0 auto 20px; }
+  /* The notebook opens upwards, so its rings lie across the fold. */
+  .chats { grid-template-columns: minmax(0, 1fr); margin-right: 10px; }
+  .chats::before { content: none; }
+  .chat-list { padding: 18px 0 30px; background: linear-gradient(90deg, #0000 38px, #e58f88 38px 39.5px, #0000 39.5px); }
+  .chat-list li { padding-left: 58px; }
+  .chat-join { position: relative; padding: 62px 24px 28px; border-radius: 0 0 8px 8px; background: linear-gradient(#0b2a631f, #0000 34px), linear-gradient(#5b9bd038 1px, #0000 1px) 0 0 / 22px 22px, linear-gradient(90deg, #5b9bd038 1px, #0000 1px) 0 0 / 22px 22px; }
+  .chat-join::before { content: ""; position: absolute; inset: -24px 14px auto; height: 50px; background: radial-gradient(circle at 17px 5px, #0b2a63 4px, #0000 4.6px), radial-gradient(circle at 17px 45px, #0b2a63 4px, #0000 4.6px), linear-gradient(90deg, #0000 13px, #7d8a9c 13px, #eef2f6 16px, #69778b 20px, #0000 20px); background-size: 34px 50px; background-repeat: space no-repeat; }
+  .help-lines { margin-right: 14px; padding: 14px 14px; border-left-width: 9px; }
+  .help-lines::after { width: 13px; }
+  .help-places article { padding-inline: 18px; }
+  .help-places h3 { margin-inline: -18px; padding-inline: 18px; }
   .org { grid-template-columns: minmax(0, 1fr); gap: 32px; }
   .org:nth-child(even) .sig-pictures { order: 0; }
   .org .sig-deck, .org:nth-child(even) .sig-deck { margin: 14px 12px 0; }
   .org-words p { font-size: 17px; }
 }
-@media (max-width: 460px) { .help-lines { grid-template-columns: minmax(0, 1fr); } .help-lines li > * { padding-block: 14px; } }
