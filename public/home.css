@@ -1,0 +1,80 @@
+/* The home page: the ink outlines, slab letters and crayon lines of the Resources and Partners pages. Only Home has #top. */
+main:has(> #top) { --ink: #0b2a63; --crayon: #e8622a; --slab: "Board Slab", "Huiwen ZhengKai", Georgia, serif; --lift: cubic-bezier(.2, .8, .3, 1); }
+main:has(> #top) .intro h1:lang(en) { font-family: var(--slab); font-size: clamp(38px, 4.5vw, 74px); line-height: 1.1; letter-spacing: -.01em; }
+
+/* Section headings, each with a crayon line under it. */
+main:has(> #top) > :is(.event-calendar, .partner-showcase, #join, #partners, #involve, .content-block) h2:not(dialog h2) { color: var(--ink); font-family: var(--slab); font-size: clamp(29px, 2.9vw, 42px); line-height: 1.15; letter-spacing: 0; }
+main:has(> #top) > :is(.event-calendar, .partner-showcase, #join, #partners, #involve) h2:not(dialog h2)::after { content: ""; display: block; width: 3.5em; height: .34em; margin: .1em auto 0; background: var(--crayon); mask: url("/art/underline.webp") 50% / 100% 100% no-repeat; -webkit-mask: url("/art/underline.webp") 50% / 100% 100% no-repeat; }
+main:has(> #top) > :is(.event-calendar, .partner-showcase, #join, #partners, #involve) h2:lang(zh):not(dialog h2) { font-size: clamp(34px, 3.3vw, 48px); }
+main:has(> #top) :is(.calendar-info, .post-card-text) h3 { font-family: var(--slab); letter-spacing: 0; color: var(--ink); }
+
+/* Everything that opens is a card with an ink outline. */
+main:has(> #top) :is(.event-stage .event-item, .post-card) { border: 1.5px solid var(--ink); border-radius: 14px; box-shadow: 0 18px 26px -18px #0b2a6380; }
+main:has(> #top) .calendar-upcoming { padding-top: 8px; }
+main:has(> #top) .post-feed { padding-block: clamp(40px, 4.4vw, 66px) 0; }
+/* The row of posts runs to the edges of the screen instead of being cut off beside them. */
+main:has(> #top) .post-feed-row { --side: max(5vw, calc((100% - 1200px) / 2)); box-sizing: border-box; width: 100%; padding: 8px var(--side) 26px; scroll-padding-inline: var(--side); }
+main:has(> #top) .post-card { transition: translate .3s var(--lift), box-shadow .3s; }
+main:has(> #top) .post-card:hover { transform: none; translate: 0 -5px; box-shadow: 0 26px 30px -18px #0b2a6399; }
+main:has(> #top) .post-card-image { border-bottom: 1.5px solid var(--ink); }
+main:has(> #top) .post-card-image img { transition: scale .6s var(--lift); }
+main:has(> #top) .post-card:hover .post-card-image img { scale: 1.035; }
+
+main:has(> #top) .event-gallery { margin-top: clamp(40px, 4.4vw, 66px); }
+main:has(> #top) .event-gallery-layout { padding-bottom: 0; }
+
+/* The partners follow the gallery without a line between them. */
+main:has(> #top) .partner-showcase { padding-block: clamp(48px, 5vw, 78px) clamp(30px, 3vw, 46px); border: 0; }
+main:has(> #top) .annual-logos { gap: clamp(12px, 1.8vw, 26px); margin-top: 26px; }
+main:has(> #top) .partner-showcase > h2:not(:first-child) { margin-top: clamp(42px, 4.4vw, 64px); }
+main:has(> #top) .partner-showcase button[data-partner] { border: 1.5px solid var(--ink); border-radius: 12px; box-shadow: 0 12px 20px -15px #0b2a6380; }
+main:has(> #top) .annual-logos .partner-name { word-break: keep-all; text-wrap: balance; display: grid; place-items: center; border-top: 1.5px solid var(--ink); color: var(--ink); font-size: 16px; font-weight: 700; }
+main:has(> #top) .partner-showcase button[data-partner]:is(:hover, :focus-visible) { border-color: var(--ink); box-shadow: 0 20px 24px -15px #0b2a6399; }
+main:has(> #top) .annual-logos .partner-logo { align-self: stretch; height: auto; min-height: clamp(92px, 9vw, 120px); }
+main:has(> #top) .partner-showcase .partner-wordmark { -webkit-line-clamp: 3; font-family: var(--slab); word-break: keep-all; }
+
+/* The numbers, in the same letters as on the Partners page. */
+main:has(> #top) .partner-stats { padding: clamp(14px, 1.6vw, 24px) 0 34px; border: 0; }
+main:has(> #top) .partner-stats div { gap: 6px; border: 0; }
+main:has(> #top) .partner-stats dd { margin: 0; color: var(--ink); font: 700 clamp(31px, 4.8vw, 70px)/1 var(--slab); letter-spacing: 0; }
+main:has(> #top) .partner-stats dt { color: #2c4568; font-size: clamp(13.5px, 1.25vw, 18px); }
+main:has(> #top) .home-partners { padding-bottom: clamp(50px, 5.4vw, 84px); }
+
+/* Join our community: cream tickets on navy, above rows of sea waves. */
+main:has(> #top) #join { position: relative; isolation: isolate; overflow: hidden; }
+main:has(> #top) #join::before { content: ""; position: absolute; z-index: -1; inset: auto 0 0; height: 144px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='36' fill='none' stroke='%23a9c9f2' stroke-width='1.3'%3E%3Ccircle cx='36' cy='36' r='35'/%3E%3Ccircle cx='36' cy='36' r='25'/%3E%3Ccircle cx='36' cy='36' r='15'/%3E%3C/svg%3E") 50% 100% / 72px 36px; opacity: .3; mask: linear-gradient(#0000, #000); -webkit-mask: linear-gradient(#0000, #000); }
+main:has(> #top) #join h2:not(dialog h2) { color: #fff; }
+main:has(> #top) :is(.home-social, .home-involve) { padding-block: clamp(50px, 5.4vw, 84px); }
+main:has(> #top) .home-social li > * { box-sizing: border-box; grid-template-columns: auto minmax(0, 1fr); align-items: center; justify-items: start; gap: 2px 16px; min-height: 104px; padding: 18px 20px; border: 0; border-radius: 12px; background: #fffdf6; color: var(--ink); text-align: left; box-shadow: 0 14px 22px -12px #0009; transition: translate .3s var(--lift), box-shadow .3s; }
+main:has(> #top) .home-social .social-icon { grid-row: 1 / 3; }
+main:has(> #top) .home-social svg { width: 40px; height: 40px; margin: 0; }
+/* These icons cut their shapes out in the colour behind them. */
+main:has(> #top) .home-social svg [fill="var(--blue)"] { fill: #fffdf6; }
+main:has(> #top) .home-social strong { align-self: end; font-size: 18px; }
+main:has(> #top) .home-social strong:last-child { grid-row: 1 / 3; align-self: center; }
+main:has(> #top) .home-social small { align-self: start; color: #41557a; font-size: 15px; overflow-wrap: anywhere; }
+main:has(> #top) .home-social :is(a, button):is(:hover, :focus-visible) { background: #fff; translate: 0 -5px; box-shadow: 0 5px 0 var(--crayon), 0 22px 26px -12px #000a; }
+
+/* Get involved: coloured paper, each with its picture as a badge on the upper edge. */
+main:has(> #top) .involve-cards { gap: 46px clamp(14px, 1.7vw, 24px); margin-top: 58px; }
+main:has(> #top) .involve-card { --paper: #ffedb8; position: relative; padding: 48px 24px 24px; border: 1.5px solid var(--ink); border-radius: 12px; background: var(--paper); color: var(--ink); box-shadow: 0 16px 22px -17px #0b2a6399; transition: translate .3s var(--lift), box-shadow .3s; }
+main:has(> #top) .involve-card:nth-child(4n + 2) { --paper: #d9ecd0; } main:has(> #top) .involve-card:nth-child(4n + 3) { --paper: #cfe4f7; } main:has(> #top) .involve-card:nth-child(4n) { --paper: #fbd8cf; }
+main:has(> #top) .involve-card > svg { position: absolute; top: -31px; left: 20px; box-sizing: border-box; width: 62px; height: 62px; padding: 14px; border: 1.5px solid var(--ink); border-radius: 50%; background: #fff; transition: rotate .4s var(--lift), scale .4s var(--lift); }
+main:has(> #top) .involve-card h3 { margin: 0 0 8px; font-family: var(--slab); font-size: clamp(20px, 1.6vw, 24px); line-height: 1.25; letter-spacing: 0; }
+main:has(> #top) .involve-card h3:lang(zh) { font-size: clamp(24px, 1.9vw, 28px); }
+main:has(> #top) .involve-card p { margin-bottom: 20px; color: #22395f; font-weight: 400; font-size: 17px; }
+main:has(> #top) .involve-card > span { font-size: 16.5px; text-decoration-thickness: 2px; text-decoration-color: var(--crayon); text-underline-offset: 5px; }
+main:has(> #top) .involve-card > span > span { display: inline-block; transition: translate .3s var(--lift); }
+main:has(> #top) .involve-cards :is(a, button):is(:hover, :focus-visible) { border-color: var(--ink); translate: 0 -5px; box-shadow: 0 26px 28px -18px #0b2a63b3; }
+main:has(> #top) .involve-cards :is(a, button):hover > svg { rotate: -8deg; scale: 1.08; }
+main:has(> #top) .involve-cards :is(a, button):hover > span > span { translate: 5px 0; }
+
+@media (max-width: 720px) {
+  main:has(> #top) .intro h1:lang(en) { max-width: 100%; font-size: clamp(30px, 9.9vw, 60px); }
+  main:has(> #top) .event-gallery-layout { padding-bottom: 6px; }
+  main:has(> #top) .partner-showcase .partner-wordmark { font-size: 16px; }
+  main:has(> #top) .home-social li > * { grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: center; gap: 3px; min-height: 138px; padding: 14px 8px; text-align: center; }
+  main:has(> #top) .home-social .social-icon { grid-row: auto; margin-bottom: 5px; }
+  main:has(> #top) .home-social strong, main:has(> #top) .home-social strong:last-child { grid-row: auto; font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { main:has(> #top) :is(.post-card, .post-card img, .home-social li > *, .involve-card, .involve-card *) { transition: none; } }
