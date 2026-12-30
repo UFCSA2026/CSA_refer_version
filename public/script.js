@@ -304,6 +304,7 @@ async function render(data, hydrate = false, site) {
       event.preventDefault();
       login();
     };
+    if (page?.slug === "resources" && !isPreview) import("./handbook.js").then(({ mountHandbook }) => mountHandbook(main, lang)).catch(() => {});
     if (page?.slug === "forum") {
       const root = main.querySelector(".hub");
       // The page's own script does this when the server renders it.

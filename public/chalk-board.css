@@ -113,10 +113,10 @@
 .resource-board i { width: 34%; color: #fbfdf6; }
 .resource-board i svg { display: block; width: 100%; height: auto; stroke-width: 1.2; }
 /* English names stand on the four lines of an English exercise book, Chinese ones in practice squares. */
-.resource-text h2 { --row: 1.62em; margin: 0; padding: 0 .3em; font: 700 clamp(28px, 3vw, 44px)/var(--row) "Board Slab", "Huiwen ZhengKai", Georgia, serif; letter-spacing: 0; color: inherit;
+.resource h2 { --row: 1.62em; margin: 0; padding: 0 .3em; font: 700 clamp(28px, 3vw, 44px)/var(--row) "Board Slab", "Huiwen ZhengKai", Georgia, serif; letter-spacing: 0; color: inherit;
   background: linear-gradient(#5b9bd0 1px, #0000 1px) 0 .3em / 100% var(--row), linear-gradient(#5b9bd0 1px, #0000 1px) 0 .66em / 100% var(--row), linear-gradient(#d9534a 1.5px, #0000 1.5px) 0 1.17em / 100% var(--row), linear-gradient(#5b9bd0 1px, #0000 1px) 0 1.46em / 100% var(--row), #fff; }
-.resource-text h2:lang(zh) { padding: 0; background: none; font-size: clamp(42px, 4.3vw, 64px); line-height: 1.34; }
-.resource-text h2 b { display: inline-block; width: 1.26em; height: 1.26em; margin: 0 -1px 6px 0; box-sizing: border-box; border: 1.5px solid #c9463d; font-weight: inherit; line-height: 1.2em; text-align: center; background: repeating-linear-gradient(#e58f88 0 4px, #0000 4px 8px) 50% 0 / 1px 100% no-repeat, repeating-linear-gradient(90deg, #e58f88 0 4px, #0000 4px 8px) 0 50% / 100% 1px no-repeat, #fff; }
+.resource h2:lang(zh) { padding: 0; background: none; font-size: clamp(42px, 4.3vw, 64px); line-height: 1.34; }
+.resource h2 b { display: inline-block; width: 1.26em; height: 1.26em; margin: 0 -1px 6px 0; box-sizing: border-box; border: 1.5px solid #c9463d; font-weight: inherit; line-height: 1.2em; text-align: center; background: repeating-linear-gradient(#e58f88 0 4px, #0000 4px 8px) 50% 0 / 1px 100% no-repeat, repeating-linear-gradient(90deg, #e58f88 0 4px, #0000 4px 8px) 0 50% / 100% 1px no-repeat, #fff; }
 .resource-text p { max-width: 34em; margin: 18px 0 0; font-size: clamp(17px, 1.4vw, 20px); line-height: 1.6; white-space: pre-line; }
 .resource-links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
 .resource-links > * { display: inline-flex; align-items: center; justify-content: space-between; gap: 14px; box-sizing: border-box; min-height: 50px; padding: 11px 20px; border: 2px solid #2a5846; border-radius: 5px; background: #fff; color: #1f4a39; font-family: inherit; font-size: 17px; font-weight: 700; line-height: 1.25; text-align: left; text-decoration: none; cursor: pointer; transition: background .18s, color .18s; }
@@ -150,6 +150,11 @@
   .board-side:is(.is-left, .is-right) .board-button { flex-direction: row; min-height: 49px; margin: 0; padding: 4px 6px; gap: 13px; text-align: left; font-size: 17px; --from: 0; --side: 0%; --out: 90deg; }
   .board-side .board-button:lang(zh) { font-size: 20px; }
   .board-shut { width: 34px; }
+  /* More than seven rows need the logo's room, so it moves beside the text at the top. */
+  .is-full .board-plan { --disc: 40px; align-content: center; }
+  .is-full .board-emblem { position: absolute; top: -42px; right: 6px; margin: 0; }
+  .is-full .board-bar { min-height: 44px; display: flex; align-items: center; }
+  .is-full .board-side:is(.is-left, .is-right) .board-button { min-height: 44px; }
   .resource, .resource:nth-child(even) { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .resource:nth-child(even) .resource-board { order: 0; }
   .is-right .board-button:last-child { background-size: 0 100%, 0 0; }

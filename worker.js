@@ -4,6 +4,7 @@ import { forum, forumFile, forumPhoto, prepareForum } from "./forum.js";
 import { forumImageLimit, forumVideoLimit } from "./public/forum-fields.js";
 import { hub, prepareHub } from "./hub.js";
 import { dreams, prepareDreams } from "./dreams.js";
+import { handbook } from "./handbook.js";
 import { posts, preparePosts } from "./posts.js";
 import { postRequestLimit } from "./public/post-policy.js";
 import { queueSync, initializeSync, runSync, syncStatus } from "./editor-sync.js";
@@ -11,7 +12,7 @@ import { logActivity } from "./editor-activity.js";
 import { DurableObject } from "cloudflare:workers";
 import model from "./public/content.json";
 import { problemAt, valid } from "./public/schema.js";
-import { mediaId, mediaSizeLimit, videoSizeLimit, siteSizeLimit, withoutGatorConnect } from "./public/layout.js";
+import { handbookLimit, mediaId, mediaSizeLimit, videoSizeLimit, siteSizeLimit, withoutGatorConnect } from "./public/layout.js";
 import {
   accountRequest,
   checkSession,
@@ -138,6 +139,7 @@ export class SiteEditor extends DurableObject {
         return this.postsReady;
       });
     }
+    if (path === "/api/handbook") return handbook(request, db, this.env);
     if (path === "/api/partner-message") {
       const site = (await db.get("site")) ?? { data: model };
       return partnerMessage(request, db, this.env, site.data);
@@ -373,6 +375,7 @@ export default {
           ? 230000
           : pathname === "/api/forum-media"
             ? request.headers.get("content-type")?.startsWith("video/") ? forumVideoLimit : forumImageLimit
+          : pathname === "/api/handbook" ? handbookLimit
           : pathname === "/api/media"
             ? request.headers.get("content-type")?.startsWith("video/")
               ? videoSizeLimit

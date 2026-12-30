@@ -4,6 +4,7 @@ import { campusLinks, iconNames, socialIconNames } from "./student-resources.js"
 import { resourceGroups } from "./resource-groups.js";
 import { stalls } from "./hub-places.js";
 import { signatureEvents } from "./signature-events.js";
+import { campusGroups, groupChats, helpLines, helpPlaces, newSteps, welcomeLetter } from "./resource-content.js";
 
 const instagramName = (data) => /^https:\/\/(?:www\.)?instagram\.com\/([\w.]+)/i.exec(data?.instagram)?.[1];
 
@@ -115,23 +116,46 @@ export const cardLists = {
   },
   resourceBoard: {
     section: ["campus"], name: ["Resources", "资源"], item: ["resource", "资源"], max: 10, ids: true,
-    note: ["Each one is a button on the board’s screen and a section below it, in this order. The first half stands left of the logo and the rest right. The page name and the board’s photo are under Page settings.", "每一项都是黑板屏幕上的一个按钮，也是黑板下方的一个板块，顺序相同。前一半显示在会徽左侧，其余在右侧。页面名称和黑板照片在页面设置里。"],
+    note: ["Each one is a button on the board’s screen and a section below it, in this order. The first half stands left of the logo and the rest right. The page name and the board’s photo are under Page settings. New to UF, Student Groupchat, Student Orgs, Campus Resources and Help & Support have their own lists below.", "每一项都是黑板屏幕上的一个按钮，也是黑板下方的一个板块，顺序相同。前一半显示在会徽左侧，其余在右侧。页面名称和黑板照片在页面设置里。初到佛大、学生群聊、学生社团、校园资源和帮助与支持的内容在下方各自的列表里。"],
     fields: { title: ["Name", "名称"], icon: iconNames, body, image: ["Picture, such as a QR code", "图片，如二维码"], link: ["Main link", "主要链接"], links: 8 },
     items: (data) => {
       const pop = (id, icon, en, zh, words, wordsZh, links, more) => card(en, zh, words, wordsZh, { id, icon, link: "", image: "", links, ...more });
       const to = (en, zh, link) => ({ title: [en, zh], link });
       const wechat = cardsOf(data, "popups")[0];
       return [
-        pop("new", "star", "New to UF", "初到佛大", "Follow the checklist for your first week on campus.", "跟着清单，安排好开学第一周。", [to("Open the first week guide", "打开新生第一周指南", "/first-week")]),
-        pop("handbook", "book", "Student Handbook", "学生手册", "Email us and we’ll send you the student handbook.", "给我们发邮件，即可领取学生手册。", [to("Email us", "发送邮件", "email")]),
-        pop("groupchat", "forum", "Student Groupchat", "学生群聊", "Scan the code to add UFCSA on WeChat, then ask us to add you to the student group chat.", "扫码添加学联微信，我们会邀请你加入学生群。", [], { image: wechat.image, alt: [...wechat.alt || wechat.title] }),
-        pop("mentor", "people", "Mentor & Mentee", "学长学姐计划", "Pair up for a semester of academic guidance, campus tips and friendship.", "与学长学姐结对，在一个学期里交流学习经验和校园生活。", [to("Email us to join", "发邮件报名", "email")]),
+        pop("new", "star", "New to UF", "初到佛大", "Your steps from offer letter to first class.", "从收到 Offer 到第一堂课，一步一步来。", [to("Open the first week guide", "打开新生第一周指南", "/first-week")]),
+        pop("handbook", "book", "Student Handbook", "学生手册", "UFCSA’s Chinese guide to visas, housing, classes and life in Gainesville, for signed-in students.", "学联编写的新生手册：签证、住宿、选课和在甘村的生活。登录后即可阅读。", []),
+        pop("groupchat", "forum", "Student Groupchat", "学生群聊", "Scan the code to add UFCSA on WeChat, then ask for the chats you’d like to join.", "扫码添加学联微信，告诉我们你想加入哪些群。", [], { image: wechat.image, alt: [...wechat.alt || wechat.title] }),
+        pop("orgs", "music", "Student Orgs", "学生社团", "Bands, dance, ball games and board games: find the people who share your interest.", "乐队、舞蹈、球类和桌游，总有一群人和你兴趣相投。", []),
+        pop("mentor", "people", "Mentor & Mentee", "学长学姐计划", "Coming soon.", "敬请期待。", []),
         pop("career", "briefcase", "Career & Internships", "职业与实习", "Find internships, résumé help and career advice.", "查找实习机会，获取简历修改和求职建议。", [to("UF Career Connections Center", "佛大职业发展中心", "https://career.ufl.edu/"), to("Ask UFCSA", "咨询学联", "email")]),
         pop("sports", "trophy", "Sports & Activities", "体育与活动", "Find a team, a gym or something to do this week.", "找队友、找健身房，或看看这周有什么活动。", [to("Upcoming events", "近期活动", "/events"), to("UF RecSports", "佛大体育中心", "https://recsports.ufl.edu/")]),
-        pop("campus", "map", "Campus Resources", "校园资源", "UF pages you’ll use all semester.", "整个学期都用得上的佛大网站。",
-          [...cardsOf(data, "campusLinks").slice(0, 7).map(({ title, link }) => ({ title: [...title], link })), to("Student organizations", "学生组织", "https://studentinvolvement.ufl.edu/")]),
+        pop("campus", "map", "Campus Resources", "校园资源", "UF services you’ll use all semester, sorted by what you need.", "整个学期都用得上的佛大服务，按需要分类。", []),
+        pop("help", "heart", "Help & Support", "帮助与支持", "Who to call and where to go when something goes wrong.", "遇到困难时，可以打的电话和可以去的地方。", []),
       ];
     },
+  },
+  newSteps: {
+    section: ["campus"], name: ["New to UF: steps", "初到佛大：步骤"], item: ["step", "步骤"], max: 14,
+    note: ["They open one at a time under the welcome letter, numbered in this order. Each line of the text is its own point. The letter is under Buttons & labels.", "欢迎信下方可展开的步骤，按此顺序编号。文字每行一条要点。欢迎信在“按钮与标签”里修改。"],
+    fields: { title: ["Name", "名称"], body: ["Points, one per line", "要点（每行一条）"], links: 6 }, items: newSteps,
+  },
+  groupChats: {
+    section: ["campus"], name: ["Student Groupchat: chats", "学生群聊：群列表"], item: ["chat", "群"], max: 16,
+    note: ["Add a QR code to a chat that people can join by themselves. WeChat’s group codes expire after 7 days.", "可以直接扫码进的群，可加上二维码。微信群二维码 7 天后失效。"],
+    fields: { title: ["Name", "名称"], body: ["Who it is for", "群介绍"], action: ["How to join", "加入方式"], image: ["Group QR code (optional)", "群二维码（可选）"] }, items: groupChats,
+  },
+  campusGroups: {
+    section: ["campus"], name: ["Campus Resources: groups", "校园资源：分类"], item: ["group", "分类"], max: 12,
+    fields: { title: ["Name", "名称"], icon: iconNames, body: ["Text (optional)", "文字（可选）"], places: 12 }, items: campusGroups,
+  },
+  helpLines: {
+    section: ["campus"], name: ["Help & Support: phone numbers", "帮助与支持：电话"], item: ["number", "电话"], max: 16,
+    fields: { title: ["Name", "名称"], body: ["When to call", "什么时候拨打"], action: ["Number shown", "显示的号码"], link: ["Number dialed", "拨打的号码"] }, items: helpLines,
+  },
+  helpPlaces: {
+    section: ["campus"], name: ["Help & Support: situations", "帮助与支持：常见情况"], item: ["situation", "情况"], max: 20,
+    fields: { title: ["Name", "名称"], body, links: 4 }, items: helpPlaces,
   },
   // Lists from before the board. The editor doesn't show them, but sites saved with them stay valid.
   resourceBanner: {
@@ -203,6 +227,15 @@ export const siteTexts = {
   boardHint: ["campus", ["Text at the top of the screen", "屏幕上方文字"], "Pick a topic", "点一点，找到需要的资源"],
   boardClose: ["campus", ["Label of the side panels, which close the board", "两侧黑板的提示（点击可合上黑板）"], "Close board", "合上黑板"],
   boardMore: ["campus", ["Text of a resource’s main link", "资源主要链接的文字"], "Open", "打开"],
+  newWelcome: ["campus", ["New to UF: welcome letter (**two stars** around bold words, lines that start with “ are blue)", "初到佛大：欢迎信（**两个星号** 之间加粗，以“开头的行显示为蓝色）"], ...welcomeLetter, { long: true }],
+  newStepsTitle: ["campus", ["New to UF: heading over the steps", "初到佛大：步骤标题"], "Step by step", "一步一步来"],
+  chatJoin: ["campus", ["Student Groupchat: label before how to join", "学生群聊：加入方式前的文字"], "How to join", "加入方式"],
+  chatNote: ["campus", ["Student Groupchat: text under the list", "学生群聊：列表下方文字"], "We check every request to keep scammers out. UFCSA never charges a fee to join.", "为防止骗子混入，我们会核实每一位同学。学联不会收取任何进群费用。", { long: true, blank: true }],
+  chatEmail: ["campus", ["Student Groupchat: email button", "学生群聊：邮件按钮"], "Email your WeChat ID", "发送微信号到邮箱"],
+  handbookSignIn: ["campus", ["Student Handbook: message before signing in", "学生手册：登录前的提示"], "Sign in with your student account to read and download the handbook.", "登录学生账号，即可在线阅读和下载手册。", { long: true }],
+  handbookSoon: ["campus", ["Student Handbook: message without a file", "学生手册：未上传时的提示"], "The new edition is on its way. Please check back soon.", "新版手册正在准备中，敬请期待。", { long: true }],
+  orgsAction: ["campus", ["Student Orgs: button", "学生社团：按钮"], "Join or start a club", "加入或创办社团"],
+  helpNote: ["campus", ["Help & Support: text over the numbers", "帮助与支持：电话上方文字"], "In danger right now? Call 911. Say where you are first. You can ask for an interpreter: “Mandarin, please.”", "正处于危险之中？请拨打 911，先说清地点。需要翻译可以说：“Mandarin, please.”", { long: true, blank: true }],
   // From before the board; not shown in the editor.
   directorySearch: ["", ["Search box", "搜索框提示"], "Search programs and resources", "搜索项目和资源"],
   directoryEmpty: ["", ["Message without results", "无结果时的提示"], "No matching entries", "暂无匹配结果"],
@@ -228,7 +261,14 @@ export const siteTexts = {
 };
 
 export const cardDefaults = (data, key) => cardLists[key].items(data);
-export const cardsOf = (data, key) => data?.cards?.[key] ?? cardDefaults(data, key);
+// A board saved before Student Orgs and Help & Support were added gets both. Without either it counts as saved before.
+export function addNewCards(data, key, items) {
+  if (key !== "resourceBoard" || items.some(({ id }) => id === "orgs" || id === "help")) return items;
+  const added = cardDefaults(data, key), at = items.findIndex(({ id }) => id === "groupchat");
+  const [orgs, help] = ["orgs", "help"].map((id) => added.find((entry) => entry.id === id));
+  return items.length > cardLists[key].max - 2 ? items : [...items.slice(0, at + 1 || items.length), orgs, ...items.slice(at + 1 || items.length), help];
+}
+export const cardsOf = (data, key) => data?.cards?.[key] ? addNewCards(data, key, data.cards[key]) : cardDefaults(data, key);
 export function textOf(data, key) {
   const [, , en, zh, options] = siteTexts[key];
   const saved = data?.texts?.[key];

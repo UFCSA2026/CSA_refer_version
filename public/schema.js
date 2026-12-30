@@ -134,6 +134,7 @@ const cardLink = (value) => fields(value, { title: pair, link: validLink });
 function cardList(key, { fields: has, max, fixed, ids }) {
   const count = fixed && cardDefaults({}, key).length;
   const shape = { title: pair };
+  if (has.places) shape.places = (items) => arrayOf(items, has.places, (entry) => fields(entry, { title: pair, body: optionalPair, link: validLink }));
   if (has.icon) shape.icon = (name) => Object.hasOwn(has.icon, name);
   if (has.link) shape.link = validLink;
   if (has.links) shape.links = (links) => arrayOf(links, has.links, cardLink);

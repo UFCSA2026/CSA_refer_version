@@ -1,7 +1,7 @@
 // Run against local Wrangler. The SPA fallback can return HTTP 200 for a missing guide.
 import assert from "node:assert/strict";
 import { campusLinks } from "../public/student-resources.js";
-import { cardDefaults } from "../public/site-content.js";
+import { cardDefaults, cardsOf } from "../public/site-content.js";
 import seed from "../public/content.json" with { type: "json" };
 
 const base = "http://127.0.0.1:" + (Number(process.env.TEST_PORT) || 8787);
@@ -22,18 +22,24 @@ for (const [i, lang] of ["en", "zh"].entries()) {
   const resources = await read("/" + lang + "/resources", /text\/html/);
   const main = resources.split("<main>")[1]?.split("</main>")[0];
   assert.ok(main?.includes(`href="${path}"`), "Missing resource page link for " + lang);
-  // The board: seven buttons, their sections in the same order, and the anchors older links use.
-  assert.equal(main.match(/class="board-button"/g)?.length, 7);
-  const names = ["new", "handbook", "groupchat", "mentor", "career", "sports", "campus"];
+  // The board: nine buttons, their sections in the same order, and the anchors older links use.
+  assert.equal(main.match(/class="board-button"/g)?.length, 9);
+  const names = ["new", "handbook", "groupchat", "orgs", "mentor", "career", "sports", "campus", "help"];
   assert.deepEqual([...main.matchAll(/<a href="#(\w+)" class="board-button"/g)].map((match) => match[1]), names);
-  assert.deepEqual([...main.matchAll(/<section class="resource" id="(\w+)"/g)].map((match) => match[1]), names);
+  assert.deepEqual([...main.matchAll(/<section class="resource[^"]*" id="(\w+)"/g)].map((match) => match[1]), names);
   assert.match(main, /id="mentor"[^>]*><span id="mentor-mentee">/);
   assert.match(main, /class="board-screen" inert/);
-  const campus = cardDefaults(seed, "resourceBoard").find(({ id }) => id === "campus").links;
+  const campus = cardDefaults(seed, "campusGroups").flatMap(({ places }) => places);
   for (const link of Object.values(campusLinks)) {
     assert.match(link[2], /^https:\/\/[a-z]+\.ufl\.edu\//);
+    assert.ok(main.includes(`href="${link[2]}"`), link[2]);
     assert.ok(campus.some((entry) => entry.link === link[2] && entry.title[i] === link[i]), link[i]);
   }
+  // New to UF opens with the letter, then the steps. A board saved before Student Orgs and Help & Support gets both.
+  assert.ok(main.indexOf('class="new-letter"') < main.indexOf("<details"));
+  assert.equal(main.match(/<details name="new-steps"/g)?.length, cardDefaults(seed, "newSteps").length);
+  const saved = cardDefaults(seed, "resourceBoard").filter(({ id }) => id !== "orgs" && id !== "help");
+  assert.deepEqual(cardsOf({ cards: { resourceBoard: saved } }, "resourceBoard").map(({ id }) => id), names);
   const guide = await read(path, /text\/html/);
   assert.match(guide, /<ul id="tasks">/);
   assert.match(guide, /<progress id="progress"/);

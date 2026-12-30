@@ -1,0 +1,180 @@
+/* Sections of the Resources page with a layout of their own (resource-sections.js). The graph paper, headings and buttons come from chalk-board.css. */
+.resource:is(.is-new, .is-handbook, .is-groupchat, .is-orgs, .is-campus, .is-help) { display: block; }
+.resource-list { --rule: #5b9bd066; --pen: #c9430f; --board: #2a5846; }
+.resource-list :is(h3, summary) { font-family: "Board Slab", "Huiwen ZhengKai", Georgia, serif; letter-spacing: 0; }
+.resource-head { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: 16px clamp(28px, 4vw, 60px); margin-bottom: clamp(26px, 3vw, 42px); }
+.resource-head p { max-width: 38em; margin: 0; font-size: clamp(17px, 1.4vw, 20px); line-height: 1.6; }
+.resource-head .resource-links { margin-top: 16px; }
+.resource-button { display: inline-flex; align-items: center; gap: 14px; box-sizing: border-box; min-height: 48px; padding: 10px 20px; border: 2px solid var(--board); border-radius: 3px; background: var(--board); color: #fff; font: 700 16px/1.3 inherit; font-family: inherit; text-decoration: none; cursor: pointer; }
+.resource-button:hover { background: #1b3f31; color: #fff; }
+.resource-list :is(a, button, summary, select, .handbook-book):focus-visible { outline: 3px solid var(--pen); outline-offset: 3px; }
+
+/* New to UF: the name on the left, the letter and the steps on the right. */
+.resource.is-new { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); align-items: start; gap: clamp(30px, 5vw, 76px); }
+.new-side { position: sticky; top: calc(var(--header-h, 80px) + 34px); }
+.new-side > p { margin: 18px 0 0; font-size: clamp(17px, 1.4vw, 20px); line-height: 1.6; }
+.new-letter { position: relative; box-sizing: border-box; padding: 40px clamp(22px, 4vw, 58px) 38px clamp(30px, 4vw, 58px); border: 1px solid #d9d2bd; background: linear-gradient(90deg, #0000 13px, #e58f8899 13px 14.5px, #0000 14.5px), repeating-linear-gradient(#0000 0 35px, #5b9bd040 35px 36px) 0 -1px, #fffdf6; box-shadow: 0 1px 0 #fff inset, 0 12px 26px -16px #0b2a6370; font-size: clamp(16.5px, 1.3vw, 18.5px); line-height: 36px; }
+.new-letter p { margin: 0 0 36px; font-size: inherit; line-height: inherit; }
+.new-letter p:last-of-type { margin: 0; }
+.new-letter :is(span, em) { display: block; }
+.new-letter em { color: #1c5fae; font-style: normal; font-weight: 700; }
+.new-letter p:last-of-type strong { color: var(--pen); }
+.new-letter img { position: absolute; right: clamp(16px, 3vw, 40px); bottom: clamp(16px, 2.6vw, 34px); width: clamp(46px, 5vw, 70px); height: auto; rotate: -7deg; }
+.new-main h3 { margin: clamp(34px, 4vw, 54px) 0 14px; font-size: clamp(22px, 1.9vw, 28px); line-height: 1.3; }
+.new-steps { border-top: 2px solid var(--deep); }
+.new-steps details { margin: 0; font-weight: 400; border-bottom: 1px solid var(--rule); }
+.new-steps summary { background: none; display: flex; align-items: center; gap: 18px; min-height: 66px; padding: 8px 6px; font-size: clamp(18px, 1.45vw, 21px); font-weight: 700; line-height: 1.35; list-style: none; cursor: pointer; }
+.new-steps summary:lang(zh) { font-size: clamp(21px, 1.75vw, 25px); }
+.new-steps summary::-webkit-details-marker { display: none; }
+.new-steps summary i { flex: none; width: 34px; color: var(--pen); font-style: normal; font-size: 1.25em; text-align: center; }
+.new-steps summary span { flex: 1; }
+.new-steps summary::after { content: ""; flex: none; width: 11px; height: 11px; margin-right: 8px; border: solid var(--board); border-width: 0 2.5px 2.5px 0; rotate: 45deg; translate: 0 -3px; transition: rotate .2s, translate .2s; }
+.new-steps details[open] summary::after { rotate: 225deg; translate: 0 3px; }
+.new-steps summary:hover { background: #eef5ee; }
+.new-steps details > div { padding: 2px 10px 26px 58px; }
+.new-steps ul { display: grid; gap: 11px; margin: 0; padding: 0; list-style: none; }
+.new-steps li { position: relative; padding-left: 24px; font-size: 17px; line-height: 1.6; }
+.new-steps li::before { content: ""; position: absolute; left: 1px; top: .45em; width: 6px; height: 11px; border: solid var(--pen); border-width: 0 2.2px 2.2px 0; rotate: 42deg; }
+.step-links { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 18px; }
+.step-links > * { display: inline-flex; gap: 8px; padding: 5px 0; border: 0; background: none; color: #1c5fae; font: 700 16px/1.45 inherit; font-family: inherit; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; cursor: pointer; }
+.step-links > *:hover { color: var(--pen); }
+
+/* Student Handbook: a closed book until it opens, then its pages on a desk. */
+.handbook { box-sizing: border-box; border: solid #b6965a; border-width: 10px 10px 14px; background: var(--slate); background-color: var(--board); color: #fdfef8; }
+.handbook-closed { display: grid; grid-template-columns: auto minmax(0, 26em); align-items: center; justify-content: center; gap: clamp(26px, 6vw, 90px); padding: clamp(34px, 5vw, 66px) 24px; }
+.handbook-cover { display: flex; flex-direction: column; align-items: center; justify-content: space-between; box-sizing: border-box; width: clamp(170px, 19vw, 240px); aspect-ratio: 148 / 210; padding: 24px 14px 22px 24px; border-left: 9px solid #a3341d; border-radius: 3px 7px 7px 3px; background: #d9572b; box-shadow: 5px 5px 0 -1px #f3efe2, 6px 6px 0 #c9c2ad, 0 22px 34px -12px #000a; rotate: -4deg; text-align: center; }
+.handbook-cover small { color: inherit; font: 700 23px/1 "Board Slab", serif; letter-spacing: .08em; }
+.handbook-cover strong { font: 400 clamp(22px, 2.1vw, 29px)/1.25 "Huiwen ZhengKai", serif; white-space: nowrap; }
+.handbook-cover img { width: 56%; }
+.handbook-note p { margin: 0 0 20px; font-size: clamp(18px, 1.6vw, 22px); line-height: 1.6; }
+.handbook .resource-button { border-color: #fdfef8; background: #fdfef8; color: #1b3f31; }
+.handbook .resource-button:hover { border-color: #ffd98a; background: #ffd98a; }
+.handbook-book { display: grid; grid-template-columns: 54px minmax(0, 1fr) 54px; align-items: center; padding: clamp(18px, 2.6vw, 36px) 10px; }
+.handbook-pages { display: grid; grid-template-columns: minmax(0, min(100%, 560px)); justify-content: center; min-height: 300px; filter: drop-shadow(0 14px 18px #0008); }
+.handbook-pages.is-spread { grid-template-columns: repeat(2, minmax(0, 520px)); }
+.handbook-page { position: relative; overflow: hidden; background: #fff; }
+.is-spread .handbook-page::after { content: ""; position: absolute; inset: 0 0 0 auto; width: 26px; background: linear-gradient(90deg, #0000, #0b2a6326); pointer-events: none; }
+.is-spread .handbook-page:last-child::after { inset: 0 auto 0 0; scale: -1 1; }
+.handbook-page canvas { display: block; width: 100%; height: auto; }
+.handbook-page a { position: absolute; border-radius: 2px; }
+.handbook-page a:hover { background: #ffd98a55; }
+.handbook-turn { justify-self: center; width: 46px; height: 64px; padding: 0 0 6px; border: 0; background: none; color: #fdfef8; font: 400 46px/1 Georgia, serif; cursor: pointer; }
+.handbook-turn:hover:not(:disabled) { color: #ffd98a; }
+.handbook-turn:disabled { opacity: .25; cursor: default; }
+.handbook-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px 20px; padding: 0 clamp(14px, 3vw, 34px) 24px; }
+.handbook-bar select { justify-self: start; box-sizing: border-box; max-width: 100%; width: 220px; min-height: 48px; padding: 8px 12px; border: 2px solid #fdfef8; border-radius: 3px; background: #1b3f31; color: #fdfef8; font: 600 16px/1.3 inherit; font-family: inherit; }
+.handbook-bar .resource-button { grid-column: 3; justify-self: end; }
+.handbook-number { grid-column: 2; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Student Groupchat: the code on the left, the chats as a class list on the right. */
+.chats { display: grid; grid-template-columns: minmax(200px, 300px) minmax(0, 1fr); align-items: start; gap: clamp(28px, 5vw, 70px); }
+.chats.has-no-code { grid-template-columns: minmax(0, 1fr); }
+.chat-code { margin: 0; padding: 12px; border: solid #b6965a; border-width: 9px 9px 13px; background: var(--slate); }
+.chat-code img { display: block; box-sizing: border-box; width: 100%; height: auto; padding: 6px; background: #fff; }
+.chat-list { margin: 0; padding: 0; border-top: 2px solid var(--deep); list-style: none; }
+.chat-list li { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 17px 4px; border-bottom: 1px solid var(--rule); }
+.chat-list h3 { margin: 0 0 3px; font-size: clamp(18px, 1.5vw, 21px); line-height: 1.35; }
+.chat-list h3:lang(zh) { font-size: clamp(22px, 1.8vw, 26px); }
+.chat-list p { margin: 0; font-size: 17px; line-height: 1.55; }
+.chat-list .chat-join { margin-top: 6px; color: #1c4c8c; }
+.chat-join strong { margin-right: 6px; color: var(--pen); }
+.chat-list img { flex: none; width: 128px; height: 128px; object-fit: contain; background: #fff; }
+.chat-end { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; margin-top: 24px; }
+.chat-end p { flex: 1 1 260px; margin: 0; font-size: 16px; line-height: 1.55; }
+
+/* Student Orgs: club posters pinned up on the classroom's long blackboard. */
+.org-wall { padding: clamp(24px, 3.4vw, 48px) clamp(16px, 3vw, 44px) clamp(28px, 3.8vw, 54px); border: solid #b6965a; border-width: 11px 11px 16px; background: var(--slate); }
+.org-wall ul { display: block; columns: 3; column-gap: clamp(18px, 2.4vw, 34px); margin: 0; padding: 9px 0 0; list-style: none; }
+.org-wall li { --paper: #fff8e3; --tint: #f6b26b; position: relative; display: inline-block; box-sizing: border-box; width: 100%; margin: 0 0 clamp(22px, 2.6vw, 36px); padding: 14px 14px 20px; background: var(--paper); box-shadow: 0 10px 16px -7px #000a; rotate: -.8deg; transition: rotate .2s, translate .2s; }
+.org-wall li:nth-child(3n + 2) { rotate: .9deg; }
+.org-wall li:nth-child(4n) { rotate: -.2deg; }
+.org-wall li:nth-child(5n + 2) { --paper: #e6f0fb; --tint: #8dbbe8; }
+.org-wall li:nth-child(5n + 3) { --paper: #fde9e2; --tint: #ee8f78; }
+.org-wall li:nth-child(5n + 4) { --paper: #e7f3e3; --tint: #92c48a; }
+.org-wall li:nth-child(5n) { --paper: #fff; --tint: #ffd36b; }
+.org-wall li:hover { rotate: 0deg; translate: 0 -4px; }
+/* A round magnet holds each poster. */
+.org-wall li::before { content: ""; position: absolute; z-index: 1; top: -9px; left: calc(50% - 10px); width: 20px; height: 20px; border-radius: 50%; background: #d9402b; box-shadow: inset 0 -3px 0 #0002, 0 3px 4px #0006; }
+.org-wall li:nth-child(even)::before { background: #2f6fb5; }
+.org-picture { display: grid; place-items: center; overflow: hidden; background: color-mix(in srgb, var(--tint) 24%, var(--paper)); color: #0b2a63; }
+.org-picture img { display: block; width: 100%; height: auto; max-height: 300px; object-fit: cover; }
+.org-picture svg { width: min(74%, 210px); margin: 14px 0; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.org-picture .fill { fill: var(--tint); }
+.org-picture .ink { fill: currentColor; stroke: none; }
+.org-wall li:is(.is-logo, .is-dark) .org-picture { background: #fff; }
+.org-wall li.is-dark .org-picture { background: #111; }
+.org-wall li:is(.is-logo, .is-dark) img { box-sizing: border-box; max-height: 170px; padding: 18px; object-fit: contain; }
+.org-wall h3 { margin: 15px 2px 6px; font-size: clamp(19px, 1.6vw, 23px); line-height: 1.25; }
+.org-wall h3:lang(zh) { font-size: clamp(24px, 2vw, 29px); }
+.org-wall p { margin: 0 2px; font-size: 16.5px; line-height: 1.55; }
+.org-wall p + p { margin-top: 8px; }
+.org-wall li a { display: inline-flex; gap: 8px; margin: 10px 2px 0; color: #1c5fae; font-weight: 700; text-underline-offset: 4px; }
+.org-end { margin: 26px 0 0; }
+
+/* Campus Resources: one ruled sheet for each subject, with a coloured tab. */
+.campus-groups { columns: 2; column-gap: clamp(26px, 4vw, 56px); }
+.campus-groups section { --tab: #2a5846; display: inline-block; width: 100%; margin: 0 0 clamp(28px, 3.4vw, 46px); }
+.campus-groups section:nth-child(4n + 2) { --tab: #b23a1c; }
+.campus-groups section:nth-child(4n + 3) { --tab: #1c5fae; }
+.campus-groups section:nth-child(4n) { --tab: #7a4a12; }
+.campus-groups h3 { display: inline-flex; align-items: center; gap: 11px; margin: 0; padding: 10px 24px 9px 16px; border-radius: 8px 8px 0 0; background: var(--tab); color: #fff; font-size: 19px; line-height: 1.3; }
+.campus-groups h3:lang(zh) { font-size: 23px; }
+.campus-groups h3 i { display: grid; }
+.campus-groups section > p { margin: 0; padding: 14px 18px 0; border-top: 3px solid var(--tab); background: #fff; }
+.campus-groups ul { margin: 0; padding: 4px 18px 8px; border: 1px solid #c9d6e6; border-top: 3px solid var(--tab); background: #fff; list-style: none; }
+.campus-groups section > p + ul { border-top-width: 0; }
+.campus-groups li + li { border-top: 1px solid var(--rule); }
+.campus-groups li > * { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; box-sizing: border-box; width: 100%; padding: 13px 2px; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; }
+.campus-groups li strong { font-size: 17px; line-height: 1.4; }
+.campus-groups li strong ~ span:not([aria-hidden]) { grid-column: 1; font-size: 16px; line-height: 1.5; color: #37475f; }
+.campus-groups li span[aria-hidden] { color: var(--tab); font-weight: 700; }
+.campus-groups li :is(a, button):hover strong { color: var(--tab); text-decoration: underline; text-underline-offset: 4px; }
+
+/* Help & Support: numbers to call first, then what to do about common problems. */
+.help-note { box-sizing: border-box; margin: 0 0 20px; padding: 14px 18px; background: #b3261e; color: #fff; font-size: clamp(17px, 1.35vw, 19px); font-weight: 600; line-height: 1.55; }
+.help-lines { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; padding: 0; border: solid var(--deep); border-width: 2px 0 0; list-style: none; }
+.help-lines li { border-bottom: 1px solid var(--rule); }
+.help-lines li > * { display: grid; align-content: start; gap: 4px; box-sizing: border-box; height: 100%; padding: 18px 14px 20px 2px; color: inherit; text-decoration: none; }
+.help-lines strong { font: 700 clamp(20px, 1.75vw, 25px)/1.2 "Board Slab", Georgia, serif; color: #b3261e; white-space: nowrap; }
+.help-lines a:hover strong { text-decoration: underline; text-underline-offset: 5px; }
+.help-lines b { font-size: 17px; line-height: 1.35; }
+.help-lines span { font-weight: 400; font-size: 15.5px; line-height: 1.45; color: #37475f; }
+.help-places { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 clamp(28px, 4vw, 60px); margin-top: clamp(28px, 3.4vw, 46px); }
+.help-places article { padding: 20px 0; border-top: 1px solid var(--rule); }
+.help-places h3 { margin: 0 0 7px; font-size: clamp(18px, 1.5vw, 21px); line-height: 1.35; }
+.help-places h3:lang(zh) { font-size: clamp(21px, 1.75vw, 25px); }
+.help-places p { margin: 0; font-size: 16.5px; line-height: 1.6; }
+.help-places .step-links { margin-top: 10px; }
+
+@media (max-width: 1150px) { .org-wall ul { columns: 2; } .help-lines { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 900px) { .resource.is-new { grid-template-columns: minmax(0, 1fr); } .new-side { position: static; } }
+@media (max-width: 720px) {
+  .resource-head, .chats, .handbook-closed, .help-places { grid-template-columns: minmax(0, 1fr); }
+  .campus-groups { columns: 1; }
+  .new-letter { font-size: 16.5px; }
+  .new-letter p:last-of-type { padding-right: 52px; }
+  .new-steps summary { gap: 10px; }
+  .new-steps details > div { padding: 0 2px 24px; }
+  .handbook { border-width: 7px 7px 10px; }
+  .handbook-closed { justify-items: center; text-align: center; }
+  /* Pages take the full width; the arrows move into the bar below. */
+  .handbook-book { grid-template-columns: 1fr 1fr; gap: 8px 0; padding: 10px 8px; }
+  .handbook-pages { grid-column: 1 / -1; order: -1; }
+  .handbook-turn { width: 100%; height: 52px; }
+  .handbook-bar { grid-template-columns: minmax(0, 1fr); justify-items: stretch; padding: 0 14px 18px; text-align: center; }
+  .handbook-bar :is(select, .resource-button, .handbook-number) { grid-column: 1; justify-self: stretch; width: 100%; justify-content: center; }
+  .handbook-number { order: -1; }
+  .chat-code { width: min(100%, 270px); box-sizing: border-box; }
+  .chat-list li { align-items: start; }
+  .chat-list img { width: 92px; height: 92px; }
+  /* Posters lie flat, with the drawing beside the text. */
+  .org-wall { padding: 20px 12px 8px; border-width: 8px 8px 12px; }
+  .org-wall ul { columns: 1; }
+  .org-wall li { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: start; gap: 14px; margin-bottom: 20px; padding: 14px 12px; }
+  .org-picture svg { width: 84px; margin: 6px 0; }
+  .org-picture img { height: 92px; }
+  .org-wall li:is(.is-logo, .is-dark) img { padding: 6px; }
+  .org-wall h3 { margin: 0 0 4px; }
+  .org-wall p { margin-inline: 0; font-size: 16px; }
+}
+@media (max-width: 460px) { .help-lines { grid-template-columns: minmax(0, 1fr); } .help-lines li > * { padding-block: 14px; } }

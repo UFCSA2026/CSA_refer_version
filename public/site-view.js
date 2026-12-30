@@ -1,6 +1,7 @@
 import { annualTitle, contactLink, homeBlocks, homeSections, mapLink, partnerBackground, sponsorDefaults, partnerList, partnerStats, newSponsors, layoutFor, menuPages, pageUrl, sharedSection, rednoteUrl, socialName, withoutGatorConnect } from "./layout.js";
 import { aboutHtml, bindAbout } from "./organization-page.js";
-import { boardHtml, closeBoard, glide, resourceSections, slideBoard } from "./chalk-board.js";
+import { boardHtml, closeBoard, glide, slideBoard } from "./chalk-board.js";
+import { resourceSections } from "./resource-sections.js";
 import { hubHtml } from "./hub-page.js";
 import { openPartnerForm } from "./partner-form.js";
 import { cardIcon, studentIcon } from "./student-resources.js";
@@ -225,7 +226,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   if (events) heading = `<h1 class="only-read">${tr(page.title)}</h1>${events}`;
   if (page?.slug === "resources") {
     heading = boardHtml(cards("resourceBoard"), { title: tr(page.title), hint: words("boardHint"), tap: words("boardTap"), close: words("boardClose"), photo: banner, tr, esc, item, still: preview })
-      + resourceSections(cards("resourceBoard"), { more: words("boardMore"), tr, esc, item, linkTag, photo, directory: data.directory });
+      + resourceSections(data, { zh, tr, esc, item, linkTag, photo, images, preview });
   }
   if (page?.slug === "contact") heading += `<section class="wrap contact-links" data-builder-section="footer">
     <a href="mailto:${esc(data.email)}">${esc(data.email)} ↗</a>
