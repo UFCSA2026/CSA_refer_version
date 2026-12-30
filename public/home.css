@@ -140,8 +140,7 @@ main:has(> #top) .home-social ul { --rack: 26px; position: relative; display: fl
 /* The wooden rack the tiles stand in. */
 main:has(> #top) .home-social ul::after { content: ""; position: absolute; z-index: 1; inset: auto -26px 0; height: calc(var(--rack) + 12px); border-radius: 5px; background: linear-gradient(#e3a563 0 5px, #0000 5px), repeating-linear-gradient(91deg, #0000 0 37px, #6b38161f 37px 39px, #0000 39px 90px), linear-gradient(#b87436, #8a4f20); box-shadow: 0 15px 20px -7px #0008; pointer-events: none; }
 main:has(> #top) .home-social li { flex: 0 0 clamp(138px, 13.6vw, 186px); }
-main:has(> #top) .home-social li:nth-child(4n + 3) { translate: 0 -9px; }
-main:has(> #top) .home-social li > *:is(*, :hover, :focus-visible) { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; height: auto; aspect-ratio: 4 / 5.1; padding: 10px 8px 26px; border: 0; border-radius: 13px; background: linear-gradient(115deg, #fffef8, var(--face) 55%, #f3e9d0); color: var(--ink); text-align: center; box-shadow: inset 0 0 0 1.5px #fff, inset -4px -4px 9px #b59a6433, 0 -5px 0 #e2d5b5, 0 -6px 0 #cdbd96, 0 -15px 0 #f0702f, 0 -16.5px 0 #b9450f, 14px 12px 20px -8px #0007; transition: translate .35s var(--lift), rotate .35s var(--lift); }
+main:has(> #top) .home-social li > *:is(*, :hover, :focus-visible) { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 0; height: 100%; min-height: clamp(212px, 17.4vw, 238px); padding: clamp(20px, 2.4vw, 34px) 8px 26px; border: 0; border-radius: 13px; background: linear-gradient(115deg, #fffef8, var(--face) 55%, #f3e9d0); color: var(--ink); text-align: center; box-shadow: inset 0 0 0 1.5px #fff, inset -4px -4px 9px #b59a6433, 0 -5px 0 #e2d5b5, 0 -6px 0 #cdbd96, 0 -15px 0 #f0702f, 0 -16.5px 0 #b9450f, 14px 12px 20px -8px #0007; transition: translate .35s var(--lift), rotate .35s var(--lift); }
 main:has(> #top) .home-social :is(a, button):is(:hover, :focus-visible) { translate: 0 -16px; rotate: -1.5deg; }
 main:has(> #top) .home-social li:nth-child(even) :is(a, button):is(:hover, :focus-visible) { rotate: 1.5deg; }
 main:has(> #top) .home-social :is(a, button):focus-visible { outline: 3px solid #ffd27a; outline-offset: 5px; }
@@ -166,9 +165,6 @@ main:has(> #top) .home-social small { margin-top: 4px; color: #4b5b78; font-size
   main:has(> #top) .home-social ul { gap: 36px 14px; width: auto; max-width: 370px; margin-top: 46px; padding: 0; }
   main:has(> #top) .home-social ul::after { display: none; }
   main:has(> #top) .home-social li { flex-basis: calc(50% - 7px); max-width: 178px; }
-  main:has(> #top) .home-social li:nth-child(4n + 3) { translate: none; }
-  main:has(> #top) .home-social li:nth-child(odd) { rotate: -1.5deg; }
-  main:has(> #top) .home-social li:nth-child(4n) { rotate: 1.2deg; }
-  main:has(> #top) .home-social li > *:is(*, :hover, :focus-visible) { padding-bottom: 12px; }
+  main:has(> #top) .home-social li > *:is(*, :hover, :focus-visible) { padding-block: 35px 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .home-social li > *:is(*, :hover, :focus-visible) { transition: none; } }
