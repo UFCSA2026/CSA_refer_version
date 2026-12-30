@@ -2,7 +2,7 @@ import { api } from "./members.js";
 import { optimizeImage } from "./photo-upload.js";
 import { bindCoverCrop, zoomCoverCrop } from "./crop-gestures.js";
 import { confirmDeletion, pickPhoto, resolvePhoto } from "./media-library.js";
-import { aboutLimits, aboutPageFor, aboutParts, newAboutPage } from "./organization-page.js";
+import { aboutLimits, aboutPageFor, aboutParts, eventAnchor, newAboutPage } from "./organization-page.js";
 import { annualTitle, handbookLimit, partnerBackground, partnerList, partnerTypes, homeBlocks, sponsorDefaults, partnerStats, newSponsors, newPartner, partnerLimit, socialName, upgradeSponsors, blockId, bundledPhotos, homeSections, layoutFor, mediaId, mediaReferences, newItem, newSection, pageUrl, previewChannel, sectionTemplates, siteSizeLimit, sharedSection, rednoteUrl } from "./layout.js";
 import { partnerProblem, problemAt, valid } from "./schema.js";
 import { describeProblem } from "./schema-message.js";
@@ -1030,6 +1030,8 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     choices(t("On this website", "本网站功能"), Object.entries(linkActions).filter(([key]) => !onGuide() || !siteOnlyActions.includes(key)).map(([key, text]) => [key, t(...text)]));
     choices(t("Student Hub", "学生中心"), cardsOf(draft, "hubPlaces").map((place, i) => ["/forum?stall=" + stalls[i][0], t(...place.title)]));
     choices(t("Resources", "资源条目"), cardsOf(draft, "resourceBoard").map(({ id, title }) => ["/resources#" + id, t(...title)]));
+    const about = aboutPageFor(draft);
+    choices(t("Events on the About page", "关于我们页面的活动"), [...about.major, ...about.other].map((entry) => ["/about#" + eventAnchor(entry), t(...entry.title)]));
     const custom = { https: ["Web address", "https://"], mailto: ["Email address", "name@example.com"], tel: ["Phone number", "352-555-0100"] };
     choices(t("Somewhere else", "其他"), [["https", t("Web address", "网页地址")], ["mailto", t("Another email address", "其他邮箱")], ["tel", t("Phone number", "电话号码")]]);
     const listed = (value) => [...select.options].some((option) => option.value === value);

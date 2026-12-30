@@ -61,8 +61,8 @@ export const cardLists = {
   },
   heroSlides: {
     section: ["hero"], name: ["More slides", "更多幻灯片"], item: ["slide", "幻灯片"], max: 8,
-    note: ["They follow the first slide, in this order. Without a photo, a slide shows the first slide’s photo. Its button opens a pop-up with the same photo and text.", "按此顺序排在第一张之后。没有照片的幻灯片会显示第一张的照片。按钮会打开弹窗，展示同样的照片和文字。"],
-    fields: { title, action: ["Small text above the title", "标题上方小字"], body, image: ["Photo", "照片"], link: ["Link in the pop-up", "弹窗中的链接"] },
+    note: ["They follow the first slide, in this order. Without a photo, a slide shows the first slide’s photo. Without a link, its button goes to the same event on the About page, or opens a pop-up if there is none.", "按此顺序排在第一张之后。没有照片的幻灯片会显示第一张的照片。没有链接时，按钮会前往“关于我们”页面的同一活动；没有对应活动则打开弹窗。"],
+    fields: { title, action: ["Small text above the title", "标题上方小字"], body, image: ["Photo", "照片"], link: ["Button link", "按钮链接"] },
     // Until they are edited, the first two of the older event cards, while Upcoming Events shows on Home.
     items: (data) => data?.layout?.home?.some((block) => block.id === "events" && block.hidden) ? []
       : (data?.events || []).filter(namedEvent).slice(0, 2).map(({ title, body, date, image, alt, link }) =>
