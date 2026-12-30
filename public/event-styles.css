@@ -117,6 +117,7 @@ main:has(> [data-scene]) > .event-calendar:not(:has(.dream-events)) + section[da
 .sig:nth-child(5n + 4) { --a: #a8231c; --spray: url("/art/spray-winter-over.webp"); }
 .sig:nth-child(5n) { --a: #8a3550; }
 .sig:nth-child(even) .sig-pictures { order: 1; }
+.sig { scroll-margin-top: 48px; }
 .sig:not(:has(.sig-pictures)) { grid-template-columns: minmax(0, 1fr); }
 /* The pictures are a deck of paper cards that shuffles, under a spray of flowers. --p is a card's place in the deck, 0 at the front. */
 .sig-pictures { min-width: 0; }

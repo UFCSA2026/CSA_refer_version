@@ -12,7 +12,7 @@ import { editorResetLink, showEditorAuth, showProfileSetup } from "./editor-auth
 import { profileComplete } from "./member-fields.js";
 import { layoutFor, pageUrl, previewChannel, sitePages } from "./layout.js";
 import { findPage, publicRoute, searchHead } from "./search-settings.js";
-import { showSite, updateAnchor } from "./site-view.js";
+import { showEvent, showSite, updateAnchor } from "./site-view.js";
 
 const main = document.querySelector("main");
 const motionQuery = matchMedia("(prefers-reduced-motion: reduce)");
@@ -246,7 +246,9 @@ function enableNavigation(data) {
           lang = route.language;
           document.querySelector("dialog[open]")?.close();
           await render(data);
-          if (!event.signal.aborted) event.scroll();
+          if (event.signal.aborted) return;
+          event.scroll();
+          if (event.navigationType !== "traverse") showEvent();
         };
         // Restore history immediately, even if a forward animation is still running.
         if (event.navigationType === "traverse") {

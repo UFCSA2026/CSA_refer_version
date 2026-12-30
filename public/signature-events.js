@@ -71,6 +71,21 @@ export const signatureEvents = () => [
   },
 ];
 
+// Every signature event has an address of its own on the Events page, from its English name, or its characters without one.
+export const signatureAnchor = (event) => "signature-" + (event.title[0].toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") ||
+  [...event.title[0].trim()].slice(0, 12).map((letter) => letter.codePointAt(0).toString(36)).join("-"));
+const festivals = [/spring (?:festival|gala)|(?:chinese|lunar) new year|\b[cl]ny\b|春节|春晚|新春|农历新年/i, /mid.?autumn|moon ?(?:cake|festival)|中秋/i];
+// Where a banner slide's button leads: the link chosen for it. Without one, or with one to the Events or About page as a whole,
+// the signature event with the slide's name or of the same festival.
+export function slideLink(events, title, link = "") {
+  const page = /^(?:https:\/\/(?:www\.)?ufcsa\.org)?(?:\/(?:en|zh))?\/(?:events|about)\/?(?:#(.*))?$/i.exec(link);
+  if (link && !page || events.some((event) => signatureAnchor(event) === page?.[1])) return link;
+  const festival = festivals.find((name) => name.test(title.join(" ")));
+  const found = events.find((event) => event.title.some((part, i) => part.trim().toLowerCase() === title[i].trim().toLowerCase())) ||
+    festival && events.find((event) => festival.test(event.title.join(" ")));
+  return found ? "/events#" + signatureAnchor(found) : festival && events.length ? "/events#events" : link;
+}
+
 // A deck of picture cards. The front card is the button that opens the picture; the ones behind it wait their turn (see shuffleSignature).
 export function pictureDeck(shown, { name, index, list = "signature", photo, t }) {
   const card = (at) => `<button type="button" class="sig-card" data-signature="${index}" data-list="${list}" data-picture="${at}" style="--p:${at}" aria-haspopup="dialog" aria-label="${t("View photo", "查看图片")}${shown.length > 1 ? ` ${at + 1}` : ""} · ${name}"${at ? ' tabindex="-1" aria-hidden="true"' : ""}>${photo(shown[at])}</button>`;
@@ -80,7 +95,7 @@ export function pictureDeck(shown, { name, index, list = "signature", photo, t }
 
 export const signatureHtml = (events, { tr, photo, item, pictures, t }) => `<div class="sig-list">${events.map((event, i) => {
   const name = tr(event.title);
-  return `<article class="sig" ${item("signature", i)}>
+  return `<article class="sig" id="${signatureAnchor(event)}" ${item("signature", i)}>
     ${pictureDeck(pictures(event), { name, index: i, photo, t })}
     <div class="sig-words">${styleSeal(styleFor(event.title))}
       ${event.action && tr(event.action) ? `<small>${tr(event.action)}</small>` : ""}
