@@ -2342,12 +2342,16 @@ dialog.check-in-preview {
   .post-embed iframe { width: 100%; border-radius: 0; height: 82vh; }
 }
 
-/* The guide replaces the small school label on the first slide only. */
+/* First slide: the university above the name, and the guide under the other buttons. */
 .intro:has(> .guide-shortcut) { padding-top: 42px; }
+.intro .hero-school { gap: 10px; font-size: clamp(15px, 1.3vw, 19px); letter-spacing: .02em; text-transform: none; text-shadow: 0 1px 5px #0007; }
+.hero-school::before { width: 18px; }
+.hero-school + h1 { margin-top: 10px; }
 .guide-shortcut {
   display: inline-flex;
   align-items: center;
   gap: 11px;
+  margin-top: 16px;
   min-height: 46px;
   border-radius: 9px;
   padding: 9px 17px;
@@ -2379,8 +2383,9 @@ dialog.check-in-preview {
     align-items: flex-start;
     padding-top: 20px;
   }
-  .guide-shortcut { margin-bottom: auto; padding: 8px 13px; font-size: 16px; min-height: 44px; gap: 8px; }
-  .guide-shortcut + h1 { margin-bottom: 0; }
+  .intro:has(> .guide-shortcut) > :first-child { margin-top: auto; }
+  .intro:has(> .guide-shortcut) > h1 { margin-bottom: 0; }
+  .guide-shortcut { margin-top: 10px; padding: 8px 13px; font-size: 16px; min-height: 44px; gap: 8px; }
 }
 /* Home: social media accounts and ways to get involved */
 .home-social, .home-involve { padding-block: clamp(36px, 4.4vw, 64px); text-align: center; }

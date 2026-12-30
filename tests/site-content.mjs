@@ -140,3 +140,13 @@ assert.equal(resolveLink("/first-week", { lang: "zh", data: seed }).href, "/firs
   refuse((site) => { site.texts.other = ["a", "b"]; }, /Buttons & labels/);
 }
 console.log("Editable boxes, buttons, labels and links passed.");
+{
+  // The banner: no check-in button, even on a site that saved it; the university is over the English name only, and the guide is last.
+  const site = structuredClone(seed);
+  site.cards = { heroButtons: [{ title: ["Events", "活动"], link: "/events" }, { title: ["New Student Check-In", "新生报到"], link: "check-in" }] };
+  assert(valid(site));
+  const { main } = draw(site);
+  assert(!main.includes('data-open="check-in"') && main.includes('data-builder-item="heroButtons-0"'));
+  assert(main.indexOf("hero-school") < main.indexOf("<h1>") && main.indexOf('class="actions"') < main.indexOf('class="guide-shortcut"'));
+  assert(!draw(site, "", "zh").main.includes("hero-school"));
+}

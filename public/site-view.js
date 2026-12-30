@@ -578,11 +578,12 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     const shown = slides[slide];
     const actions = cards("heroButtons").map((action, i) => linkTag(action.link, action.title,
       `class="btn${i ? " outline" : ""}" ${item("heroButtons", i)}`, tr(action.title) + (i ? "" : " →"), "span")).join("");
-    const lead = slide ? `<div class="label">${tr(shown.date)}</div>`
-      : cards("heroGuide").map((guide, i) => linkTag(guide.link, guide.title, `${item("heroGuide", i)} class="guide-shortcut"`,
+    // The Chinese title starts with the university, so its small line is empty unless an editor fills it in.
+    const lead = slide ? tr(shown.date) : words("heroSchool");
+    const guide = slide ? "" : cards("heroGuide").map((guide, i) => linkTag(guide.link, guide.title, `${item("heroGuide", i)} class="guide-shortcut"`,
         `${cardIcon(guide.icon)}${tr(guide.title)} <span aria-hidden="true">→</span>`)).join("");
-    return `${photo(shown, true) || photo(data.hero, true)}<div class="wrap intro">${lead}
-      <h1>${heroTitle(tr(shown.title))}</h1><p>${tr(shown.body)}</p><div class="actions">${slide ? `<button class="btn" id="more">${words("heroDetails")} →</button>` : actions}</div></div>
+    return `${photo(shown, true) || photo(data.hero, true)}<div class="wrap intro">${slide || lead.trim() ? `<div class="label${slide ? "" : " hero-school"}">${lead}</div>` : ""}
+      <h1>${heroTitle(tr(shown.title))}</h1><p>${tr(shown.body)}</p><div class="actions">${slide ? `<button class="btn" id="more">${words("heroDetails")} →</button>` : actions}</div>${guide}</div>
       ${slides.length > 1 ? `<div class="wrap controls">${slides.map((_, i) => `<button aria-label="${t("Slide", "幻灯片")} ${i + 1}" class="${i === slide ? "on" : ""}"></button>`).join("")}<button aria-label="${t("Previous", "上一张")}">←</button><button aria-label="${t("Next", "下一张")}">→</button></div>` : ""}`;
   }
 

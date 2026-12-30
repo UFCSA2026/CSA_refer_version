@@ -44,7 +44,7 @@ const card = (name, zh, words, wordsZh, more) => ({ title: [name, zh], ...(words
 // has besides its title (numbers are the most parts or extra pictures one can hold). fixed: entries can be edited, but not added, moved or removed.
 export const cardLists = {
   heroGuide: {
-    section: ["hero"], name: ["Shortcut above the title", "标题上方的快捷入口"], item: ["shortcut", "快捷入口"], max: 1,
+    section: ["hero"], name: ["Button under the others", "下方的快捷入口"], item: ["shortcut", "快捷入口"], max: 1,
     fields: { title: ["Button text", "按钮文字"], icon: iconNames, link },
     items: () => [card("New Student Guide", "新生第一周指南", undefined, undefined, { icon: "book", link: "/first-week" })],
   },
@@ -55,8 +55,7 @@ export const cardLists = {
     items: (data) => {
       const hidden = (id) => data?.layout?.home?.some((block) => block.id === id && block.hidden);
       return [!hidden("events") && card("Explore Events", "浏览活动", undefined, undefined, { link: "/events" }),
-        !hidden("about") && card("About Us", "关于我们", undefined, undefined, { link: "/about" }),
-        card("New Student Check-In", "新生报到", undefined, undefined, { link: "check-in" })].filter(Boolean);
+        !hidden("about") && card("About Us", "关于我们", undefined, undefined, { link: "/about" })].filter(Boolean);
     },
   },
   signature: {
@@ -207,6 +206,7 @@ export const cardLists = {
 // Texts that were removed from the site. Saved copies are still accepted.
 export const retiredTexts = ["sponsorLabel", "sponsorEmail"];
 export const siteTexts = {
+  heroSchool: ["hero", ["Small line above the title", "标题上方小字"], "University of Florida", "", { blank: true }],
   heroDetails: ["hero", ["Button on event slides", "活动幻灯片按钮"], "View details", "查看详情"],
   postsTitle: ["posts", ["Posts heading", "文章标题"], "Posts", "最新文章"],
   signatureLabel: ["events", ["Small text above the heading", "标题上方小字"], "Campus life", "校园生活"],
@@ -285,7 +285,10 @@ export const cardDefaults = (data, key) => cardLists[key].items(data);
 // A section an editor had already made for one of them becomes that section, so none shows twice.
 const sameAs = { orgs: [/^(student|affiliated) (org(ani[sz]ation)?s?|clubs?)\.?$/i, /^(学生)?(社团|组织)$/], help: [/^(help|support)( ?(&|and) ?(help|support))?$/i, /^帮助(与|和|及)?支持$/] };
 const defaultIds = ["new", "handbook", "groupchat", "orgs", "mentor", "career", "sports", "campus", "help"];
+const oldCheckIn = ({ link, title }) => link === "check-in" && title?.[0]?.trim() === "New Student Check-In";
 export function addNewCards(data, key, items) {
+  // The check-in button the banner used to come with is gone, also from sites that saved it.
+  if (key === "heroButtons" && items.some(oldCheckIn)) return items.filter((entry) => !oldCheckIn(entry));
   if (key !== "resourceBoard") return items;
   const added = cardDefaults(data, key), fresh = !items.some(({ id }) => id === "orgs" || id === "help");
   for (const id of ["orgs", "help"]) {
