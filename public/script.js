@@ -70,6 +70,7 @@ if (isPreview) {
       selected: message.selected,
       images: message.images,
       preview: true,
+      slide: message.slide,
       onLanguage: () => toBuilder({ type: "language" }),
     });
     if (page?.slug === "forum") {

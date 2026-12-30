@@ -151,7 +151,7 @@ export function showSite(data, options) {
 const openPartner = (button, data, lang) => openPartnerForm(button, { lang, title: data.partners.title[+(lang === "zh")],
   body: data.partners.body[+(lang === "zh")], email: data.sponsors?.email || data.email, data });
 
-export function siteMarkup(data, { lang, page, missing, admin, images = {}, selected, post, posts, preview }) {
+export function siteMarkup(data, { lang, page, missing, admin, images = {}, selected, post, posts, preview, slide = 0 }) {
   data = withoutGatorConnect(data);
   if (page?.slug !== "resources") closeBoard();
   const zh = lang === "zh";
@@ -209,7 +209,6 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   if (missing) return { header, footer, main: `<section class="wrap block"><h1>${t("Page not found", "页面不存在")}</h1><a class="btn" href="${home}">${t("Go to homepage", "返回首页")}</a></section>` };
   if (post) return { header, footer, main: articleShell(lang), bind: (main) => mountArticle(main, post, lang) };
   const eventLists = new Map();
-  const signature = data.events.filter(namedEvent);
   const builtIn = layout.home.find((item) => item.id === sharedSection(page?.slug));
   const sponsors = { ...sponsorDefaults, ...(data.sponsors || newSponsors()) };
   const partners = partnerList(sponsors);
@@ -234,7 +233,9 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     <a href="${esc(data.instagram)}">Instagram ↗</a>
     <a href="${esc(rednoteUrl(data))}">${t("RedNote", "小红书")} ↗</a></section>`;
   if (page?.slug === "forum") heading = hubHtml(lang, tr(page.title), banner, data);
-  const slides = [data.hero, ...(visible.has("events") ? signature.slice(0, 2) : [])];
+  const slides = [data.hero, ...cards("heroSlides").map((entry) => ({ ...entry, date: entry.action || ["", ""] }))];
+  // The editor shows the slide being edited.
+  const firstSlide = slides[slide] ? slide : 0;
   // Home keeps its sponsors in the slot that Resources once used for its directory.
   const main = heading + blocks.filter(block => {
     if (!block || block === builtIn && (events && inCalendar || page.slug === "resources")) return false;
@@ -274,7 +275,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
         Number(button.dataset.picture), name, lang);
     };
     for (const inquiry of main.querySelectorAll("[data-partner-form]")) inquiry.onclick = () => openPartner(inquiry, data, lang);
-    bindHero(0);
+    bindHero(firstSlide);
     if (selected) {
       const marked = [...main.querySelectorAll("[data-builder-section]")].find((node) => node.dataset.builderSection === selected);
       if (marked) marked.dataset.selected = "true";
@@ -301,7 +302,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   function builtinBlock(block) {
     const id = block.id;
     const marker = `data-builder-section="${id}"`;
-    if (id === "hero") return `<section id="top" ${marker}>${hero(0)}</section>`;
+    if (id === "hero") return `<section id="top" ${marker}>${hero(firstSlide)}</section>`;
     if (!page && id === "events") {
       const feed = postFeedHtml(lang, posts, textOf(data, "postsTitle")[+zh]);
       return calendarHtml(calendar, lang, images, undefined, true, feed) || feed;
@@ -562,8 +563,10 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
 
   function detail(event) {
     const dialog = $("dialog");
-    dialog.innerHTML = `<button aria-label="${t("Close", "关闭")}">×</button>${photo(event)}<article><small>${tr(event.date)}</small><h2>${tr(event.title)}</h2><p>${tr(event.body)}</p>${validHttps(event.link) ? `<a class="btn" href="${esc(event.link)}">${words("eventButton")} <span class="arrow" aria-hidden="true">→</span></a>` : ""}</article>`;
+    dialog.innerHTML = `<button aria-label="${t("Close", "关闭")}">×</button>${photo(event)}<article><small>${tr(event.date)}</small><h2>${tr(event.title)}</h2><p>${tr(event.body)}</p>${event.link && resolveLink(event.link, { lang, data }) ? linkTag(event.link, event.title, 'class="btn"', `${words("eventButton")} <span class="arrow" aria-hidden="true">→</span>`) : ""}</article>`;
     dialog.querySelector("button").onclick = () => dialog.close();
+    // A link to a QR code or form opens it in place of this pop-up.
+    dialog.querySelector("[data-open]")?.addEventListener("click", (event) => { dialog.close(); $("main").onclick?.(event); });
     if (!dialog.open) dialog.showModal();
   }
 
@@ -582,7 +585,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     const lead = slide ? tr(shown.date) : words("heroSchool");
     const guide = slide ? "" : cards("heroGuide").map((guide, i) => linkTag(guide.link, guide.title, `${item("heroGuide", i)} class="guide-shortcut"`,
         `${cardIcon(guide.icon)}${tr(guide.title)} <span aria-hidden="true">→</span>`)).join("");
-    return `${photo(shown, true) || photo(data.hero, true)}<div class="wrap intro">${slide || lead.trim() ? `<div class="label${slide ? "" : " hero-school"}">${lead}</div>` : ""}
+    return `${photo(shown, true) || photo(data.hero, true)}<div class="wrap intro">${lead.trim() ? `<div class="label${slide ? "" : " hero-school"}">${lead}</div>` : ""}
       <h1>${heroTitle(tr(shown.title))}</h1><p>${tr(shown.body)}</p><div class="actions">${slide ? `<button class="btn" id="more">${words("heroDetails")} →</button>` : actions}</div>${guide}</div>
       ${slides.length > 1 ? `<div class="wrap controls">${slides.map((_, i) => `<button aria-label="${t("Slide", "幻灯片")} ${i + 1}" class="${i === slide ? "on" : ""}"></button>`).join("")}<button aria-label="${t("Previous", "上一张")}">←</button><button aria-label="${t("Next", "下一张")}">→</button></div>` : ""}`;
   }
@@ -590,6 +593,9 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   function bindHero(slide) {
     const root = $('#top[data-builder-section="hero"]');
     if (!root) return;
+    // A click in the editor's preview opens this slide's fields.
+    if (slide) root.dataset.builderItem = "heroSlides-" + (slide - 1);
+    else delete root.dataset.builderItem;
     if (slide) $("#more").onclick = () => detail(slides[slide]);
     root.querySelectorAll(".controls button").forEach((button, i) => {
       button.onclick = () => {

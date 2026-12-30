@@ -150,3 +150,20 @@ console.log("Editable boxes, buttons, labels and links passed.");
   assert(main.indexOf("hero-school") < main.indexOf("<h1>") && main.indexOf('class="actions"') < main.indexOf('class="guide-shortcut"'));
   assert(!draw(site, "", "zh").main.includes("hero-school"));
 }
+{
+  // Banner slides: the older event cards until they are edited, then the saved list, with its own pictures and texts.
+  const site = structuredClone(seed);
+  const slides = cardsOf(site, "heroSlides");
+  assert.deepEqual(slides.map(({ title }) => title), site.events.slice(0, 2).map(({ title }) => title));
+  assert.equal((draw(site).main.match(/aria-label="Slide \d"/g) || []).length, 3);
+  site.cards = { heroSlides: [{ title: ["Lantern Walk", "灯笼夜行"], action: ["", ""], body: ["Bring a lantern", "带上灯笼"], image: site.events[2].image, alt: ["", ""], link: "wechat" }] };
+  assert(valid(site), describeProblem(site, problemAt(site)));
+  const { main } = siteMarkup(site, { lang: "zh", slide: 1 });
+  const banner = main.slice(main.indexOf('id="top"'), main.indexOf("</section>"));
+  for (const part of ["灯笼夜行", "带上灯笼", site.events[2].image]) assert(banner.includes(part), part);
+  assert(!banner.includes('class="label'), "an empty small line is left out");
+  site.cards.heroSlides = [];
+  assert(valid(site) && !draw(site).main.includes('aria-label="Slide 1"'));
+  site.cards.heroSlides = Array(9).fill(slides[0]);
+  assert(!valid(site));
+}

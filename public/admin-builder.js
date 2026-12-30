@@ -59,7 +59,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
   // Which partners the Partners list shows: all, annual, more or hidden.
   let partnerFilter = "all";
   // The box clicked in the preview, such as clubs-2: its fields open.
-  let openItem;
+  let openItem, shownSlide = 0;
   // Boxes in the inspector that still have the wording they come with. A change saves them with the site.
   const originals = [];
   let pageId = eventsOnly ? draft.layout.pages.find(page => page.slug === "events").id : "";
@@ -124,6 +124,8 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
   const outline = find(".builder-outline");
   const inspector = find(".builder-inspector");
   const frame = find("iframe");
+  // Opening or typing in a banner slide's fields shows that slide in the preview.
+  for (const type of ["focusin", "toggle"]) inspector.addEventListener(type, () => { if (heroSlide() !== shownSlide) queueFrame(); }, true);
   const stage = find(".builder-stage");
   const status = find(".builder-status");
   const publishButton = find("[data-publish]");
@@ -301,13 +303,22 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     }
   }
 
+  // The banner slide being edited: the one with the cursor, else an open one, else the first.
+  function heroSlide() {
+    if (selected !== "hero") return 0;
+    const rows = [...inspector.querySelectorAll('[data-cards="heroSlides"] .builder-item')], active = document.activeElement;
+    const at = rows.findIndex((row) => row.contains(active));
+    if (at >= 0) return rows[at].open ? at + 1 : 0;
+    return inspector.contains(active) && active.matches("input, textarea") ? 0 : rows.findIndex((row) => row.open) + 1;
+  }
+
   function queueFrame(focus) {
     if (focused) return;
     if (focus) frameFocus = focus;
     cancelAnimationFrame(frameRequest);
     frameRequest = requestAnimationFrame(() => {
       frame.contentWindow?.postMessage({
-        channel: previewChannel, type: "render", data: draft, pageId, lang, images, selected, focus: frameFocus,
+        channel: previewChannel, type: "render", data: draft, pageId, lang, images, selected, focus: frameFocus, slide: shownSlide = heroSlide(),
       }, location.origin);
       frameFocus = undefined;
     });
@@ -670,6 +681,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
           "The title is the button under the statistics. It opens a message form that shows this title and description, as does the button on the Partners page. Messages go to the partnership email under Sponsors & partners, or the site email."));
         if (!pageId && entry.id === "join") content.append(node("p", "search-help",
           "The home page shows this title and your social media accounts. The description and photo appear on the Contact page."));
+        if (entry.id === "hero") content.append(node("h3", "", t("First slide", "第一张幻灯片")));
         content.append(bilingual(feature, "title", "Title"), bilingual(feature, "body", "Description", true));
         if (entry.id !== "partners") content.append(photoField(feature));
         if (entry.id === "partners") {
@@ -685,8 +697,6 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
         }
       }
       if (entry.id !== "directory") siteFields(content, entry.id === "about" ? selected : entry.id);
-      if (pageId && entry.id === "events") content.append(collection(draft.events, "events", 60, t("Home banner slides", "首页横幅幻灯片")),
-        node("p", "search-help", t("The first two follow the main photo in Home's banner.", "前两项会在首页横幅的主图之后轮播。")));
       return;
     }
     content.append(bilingual(entry, "title", "Section title"), bilingual(entry, "body", "Introduction", true));
@@ -933,6 +943,7 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
 
   function cardEditor(key, { name, note, item, fields, max, fixed, ids }) {
     const box = node("section", "builder-cards");
+    box.dataset.cards = key;
     draw();
     return box;
 

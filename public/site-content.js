@@ -2,6 +2,7 @@
 // an editor changes it; changes are saved with the site under `cards` and `texts`.
 import { campusLinks, iconNames, socialIconNames } from "./student-resources.js";
 import { resourceGroups } from "./resource-groups.js";
+import { namedEvent } from "./event-calendar.js";
 import { stalls } from "./hub-places.js";
 import { signatureEvents } from "./signature-events.js";
 import { campusGroups, groupChats, guideFaq, helpLines, helpPlaces, newSteps, welcomeLetter } from "./resource-content.js";
@@ -44,12 +45,12 @@ const card = (name, zh, words, wordsZh, more) => ({ title: [name, zh], ...(words
 // has besides its title (numbers are the most parts or extra pictures one can hold). fixed: entries can be edited, but not added, moved or removed.
 export const cardLists = {
   heroGuide: {
-    section: ["hero"], name: ["Button under the others", "下方的快捷入口"], item: ["shortcut", "快捷入口"], max: 1,
+    section: ["hero"], name: ["First slide: button under the others", "第一张：下方的快捷入口"], item: ["shortcut", "快捷入口"], max: 1,
     fields: { title: ["Button text", "按钮文字"], icon: iconNames, link },
     items: () => [card("New Student Guide", "新生第一周指南", undefined, undefined, { icon: "book", link: "/first-week" })],
   },
   heroButtons: {
-    section: ["hero"], name: ["Buttons", "按钮"], item: ["button", "按钮"], max: 4,
+    section: ["hero"], name: ["First slide: buttons", "第一张：按钮"], item: ["button", "按钮"], max: 4,
     fields: { title: ["Button text", "按钮文字"], link },
     // The first two go away while their section on Home is hidden.
     items: (data) => {
@@ -57,6 +58,15 @@ export const cardLists = {
       return [!hidden("events") && card("Explore Events", "浏览活动", undefined, undefined, { link: "/events" }),
         !hidden("about") && card("About Us", "关于我们", undefined, undefined, { link: "/about" })].filter(Boolean);
     },
+  },
+  heroSlides: {
+    section: ["hero"], name: ["More slides", "更多幻灯片"], item: ["slide", "幻灯片"], max: 8,
+    note: ["They follow the first slide, in this order. Without a photo, a slide shows the first slide’s photo. Its button opens a pop-up with the same photo and text.", "按此顺序排在第一张之后。没有照片的幻灯片会显示第一张的照片。按钮会打开弹窗，展示同样的照片和文字。"],
+    fields: { title, action: ["Small text above the title", "标题上方小字"], body, image: ["Photo", "照片"], link: ["Link in the pop-up", "弹窗中的链接"] },
+    // Until they are edited, the first two of the older event cards, while Upcoming Events shows on Home.
+    items: (data) => data?.layout?.home?.some((block) => block.id === "events" && block.hidden) ? []
+      : (data?.events || []).filter(namedEvent).slice(0, 2).map(({ title, body, date, image, alt, link }) =>
+        ({ title: [...title], action: [...date || ["", ""]], body: [...body], image: image || "", alt: alt?.some(Boolean) ? [...alt] : [...title], link: link || "" })),
   },
   signature: {
     section: ["events"], name: ["Signature Events", "特色活动"], item: ["event", "活动"], max: 12,
@@ -206,8 +216,8 @@ export const cardLists = {
 // Texts that were removed from the site. Saved copies are still accepted.
 export const retiredTexts = ["sponsorLabel", "sponsorEmail"];
 export const siteTexts = {
-  heroSchool: ["hero", ["Small line above the title", "标题上方小字"], "University of Florida", "", { blank: true }],
-  heroDetails: ["hero", ["Button on event slides", "活动幻灯片按钮"], "View details", "查看详情"],
+  heroSchool: ["hero", ["First slide: small line above the title", "第一张：标题上方小字"], "University of Florida", "", { blank: true }],
+  heroDetails: ["hero", ["Button on the other slides", "其他幻灯片的按钮"], "View details", "查看详情"],
   postsTitle: ["posts", ["Posts heading", "文章标题"], "Posts", "最新文章"],
   signatureLabel: ["events", ["Small text above the heading", "标题上方小字"], "Campus life", "校园生活"],
   signatureLink: ["events", ["Link beside the heading", "标题旁的链接"], "Event updates", "活动动态"],
