@@ -153,6 +153,18 @@
 .guide #ask output.is-sent { color: #146440; }
 .guide #ask button:disabled { opacity: .6; cursor: default; }
 .guide .guide-trap { position: absolute; left: -9999px; }
+/* Desktop: a lower cover, so the letter starts on the first screen. The picture needs 22vw to stay whole. */
+@media (min-width: 721px) {
+  .guide { --tabs: 58px; }
+  .guide .campus-banner .campus-kicker { margin-top: 60px; font-size: 15px; }
+  .guide .campus-banner h1 { margin: 2px 0 4px; font-size: clamp(38px, 4.2vw, 76px); }
+  .guide .campus-banner h1:lang(zh) { font-size: clamp(42px, 4.6vw, 82px); }
+  .guide .campus-banner p { font-size: clamp(16px, 1.25vw, 21px); }
+  .guide .campus-scene img { height: 22vw; }
+  .guide #contents a { min-height: 52px; padding-block: 7px; font-size: clamp(15px, 1.15vw, 18px); }
+  .guide #contents:lang(zh) a { font-size: clamp(17px, 1.4vw, 21px); }
+  .guide #contents a:is(:hover, [aria-current]) { padding-top: 12px; }
+}
 @media (max-width: 940px) {
   .guide-questions { grid-template-columns: minmax(0, 1fr); }
   .guide #ask { position: relative; top: auto; }
