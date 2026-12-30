@@ -1,5 +1,5 @@
 import { annualTitle, contactLink, homeBlocks, homeSections, mapLink, partnerBackground, partnerContact, sponsorDefaults, partnerList, partnerStats, newSponsors, layoutFor, menuPages, pageUrl, sharedSection, rednoteUrl, socialName, withoutGatorConnect } from "./layout.js";
-import { aboutEventLink, aboutHtml, aboutPageFor, bindAbout } from "./organization-page.js";
+import { aboutHtml, aboutPageFor, bindAbout } from "./organization-page.js";
 import { boardHtml, closeBoard, glide, slideBoard } from "./chalk-board.js";
 import { resourceSections } from "./resource-sections.js";
 import { hubHtml } from "./hub-page.js";
@@ -7,7 +7,7 @@ import { openPartnerForm, partnerFields } from "./partner-form.js";
 import { bindThread, endKnot, posterFigure, wayBow } from "./partner-thread.js";
 import { cardIcon, studentIcon } from "./student-resources.js";
 import { cardsOf, resolveLink, textOf } from "./site-content.js";
-import { shuffleSignature, signatureHtml } from "./signature-events.js";
+import { shuffleSignature, signatureHtml, slideLink } from "./signature-events.js";
 import { searchSettings, siteName } from "./search-settings.js";
 import { namedEvent } from "./event-calendar.js";
 import { bindCalendar, calendarHtml, openViewer } from "./calendar-view.js";
@@ -575,10 +575,11 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     return `<span class="hero-line">${school}</span><span class="hero-line">${title.slice(school.length)}</span>`;
   }
 
-  // Where a slide's button leads: the link chosen for it, else the same event on the About page, else a pop-up.
+  // Where a slide's button leads: the link chosen for it, else the same event under Signature Events, else a pop-up.
   function slideButton(shown) {
     const label = `${words("heroDetails")} →`;
-    const to = data.cards?.heroSlides && shown.link || !layout.home.find((block) => block.id === "about")?.hidden && aboutEventLink(data, shown.title);
+    const chosen = data.cards?.heroSlides && shown.link || "";
+    const to = layout.home.find((block) => block.id === "events")?.hidden ? chosen : slideLink(cards("signature"), shown.title, chosen);
     return to ? linkTag(to, shown.title, 'class="btn"', label, "span") : `<button class="btn" id="more">${label}</button>`;
   }
 
@@ -613,6 +614,14 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
       };
     });
   }
+}
+
+// Brings the signature event in the address into view, for browsers that don't after a change of page.
+export function showEvent() {
+  const event = /^#signature-/.test(location.hash) && document.getElementById(location.hash.slice(1));
+  if (!event) return;
+  const { top } = event.getBoundingClientRect();
+  if (top < 0 || top > innerHeight * .6) event.scrollIntoView();
 }
 
 export function updateAnchor() {

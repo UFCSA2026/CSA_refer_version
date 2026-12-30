@@ -142,18 +142,6 @@ export function aboutPageFor(data) {
   return [...about.board, ...about.departments].every((entry, i) => entry === [...board, ...departments][i]) ? about : { ...about, board, departments };
 }
 
-// Every event on the About page has an address of its own, from its English name.
-export const eventAnchor = (entry) => "event-" + entry.title[0].toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-const festivals = [/spring festival|chinese new year|lunar new year|\bcny\b|春节|春晚|新年/i, /mid.?autumn|moon ?cake|中秋/i];
-// The About page's event a title speaks of: the same name, or the same festival.
-export function aboutEventLink(data, title) {
-  const about = aboutPageFor(data), events = [...about.major, ...about.other];
-  const same = (entry) => entry.title.some((part, i) => part.trim().toLowerCase() === title[i].trim().toLowerCase());
-  const festival = festivals.find((name) => name.test(title.join(" ")));
-  const found = events.find(same) || festival && events.find((entry) => festival.test(entry.title.join(" ")));
-  return found ? "/about#" + eventAnchor(found) : "";
-}
-
 // Plain text for Ask UFCSA.
 export function aboutText(data, index) {
   const about = aboutPageFor(data);
@@ -252,10 +240,10 @@ export function aboutHtml(data, { lang, marker, heading, tr, esc, photo, contact
     ${about.major.length || about.other.length ? `<section class="about-events" data-builder-section="about:events"><div class="about-wrap">
       <h2>${tr(about.eventsTitle)}</h2><div class="about-note">${paragraphs(about.eventsBody)}</div>
       ${about.major.length ? `<h3>${tr(about.majorTitle)}</h3>
-      <ul class="about-fan${about.major.length > 6 ? " is-wrapped" : ""}">${about.major.map((entry, i) => `<li id="${eventAnchor(entry)}" style="--turn:${i - middle};--drop:${(i - middle) ** 2}">
+      <ul class="about-fan${about.major.length > 6 ? " is-wrapped" : ""}">${about.major.map((entry, i) => `<li style="--turn:${i - middle};--drop:${(i - middle) ** 2}">
         <button type="button" aria-haspopup="dialog" data-about-event="major-${i}" data-builder-item="major-${i}"><span class="about-picture">${picture(entry)}</span><strong>${tr(entry.title)}</strong><span>${tr(entry.body)}</span></button></li>`).join("")}</ul>` : ""}
       ${about.other.length ? `<div class="about-other"><h3>${tr(about.otherTitle)}</h3>
-      <ul>${about.other.map((entry, i) => `<li id="${eventAnchor(entry)}"><button type="button" aria-haspopup="dialog" data-about-event="other-${i}" data-builder-item="other-${i}">
+      <ul>${about.other.map((entry, i) => `<li><button type="button" aria-haspopup="dialog" data-about-event="other-${i}" data-builder-item="other-${i}">
         <span class="about-picture">${picture(entry)}</span><strong>${tr(entry.title)}</strong><span>${tr(entry.body)}</span><b aria-hidden="true">→</b></button></li>`).join("")}</ul></div>` : ""}
     </div></section>` : ""}
   </div>`;

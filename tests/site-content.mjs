@@ -156,15 +156,19 @@ console.log("Editable boxes, buttons, labels and links passed.");
   const slides = cardsOf(site, "heroSlides");
   assert.deepEqual(slides.map(({ title }) => title), site.events.slice(0, 2).map(({ title }) => title));
   assert.equal((draw(site).main.match(/aria-label="Slide \d"/g) || []).length, 3);
-  // The galas' buttons lead to their own events on the About page, whatever the slides call them.
+  // The festivals' buttons lead to their own signature events, whatever the slides call them.
   const button = (title, link = "") => /<div class="actions">(.*?)<\/div>/s.exec(siteMarkup({ ...site, cards: { heroSlides: [{ ...slides[0], title, link }] } }, { lang: "zh", slide: 1 }).main)[1];
-  const aboutPage = draw(site, "about", "zh").main;
-  for (const [title, id] of [[["CNY Gala", "春晚"], "event-spring-festival-gala"], [["Mid-Autumn Festival", "中秋晚会"], "event-mid-autumn-gala"], [["River Tubing", "漂流"], "event-river-tubing"]]) {
-    assert(button(title).includes(`href="/zh/about#${id}"`), id);
-    assert.equal(aboutPage.split(`id="${id}"`).length, 2, id);
+  const eventsPage = draw(site, "events", "zh").main;
+  for (const [title, id] of [[["CNY Gala", "春晚"], "spring-festival-gala"], [["Mid-Autumn Gala", "中秋"], "mid-autumn-festival"], [["Top Ten Singers", "歌手"], "top-ten-singers"]]) {
+    assert(button(title).includes(`href="/zh/events#signature-${id}"`), id);
+    assert.equal(eventsPage.split(`id="signature-${id}"`).length, 2, id);
   }
-  assert(button(["Dumpling Night", "饺子之夜"]).includes('id="more"'), "no such event on the About page: a pop-up");
-  assert(button(["CNY Gala", "春晚"], "/events").includes('href="/zh/events"'), "a chosen link comes first");
+  assert(button(["Dumpling Night", "饺子之夜"]).includes('id="more"'), "no such signature event: a pop-up");
+  // A link to a whole page goes on to the slide's own event. Any other link stays as chosen.
+  for (const link of ["/events", "/about", "/about#event-spring-festival-gala", "/events#signature-renamed", "https://ufcsa.org/en/events"])
+    assert(button(["CNY Gala", "春晚"], link).includes('href="/zh/events#signature-spring-festival-gala"'), link);
+  for (const link of ["/resources", "/events#signature-orientation"]) assert(button(["CNY Gala", "春晚"], link).includes(`href="/zh${link}"`), link);
+  assert(button(["Join us", "加入我们"], "/about").includes('href="/zh/about"'));
   site.cards = { heroSlides: [{ title: ["Lantern Walk", "灯笼夜行"], action: ["", ""], body: ["Bring a lantern", "带上灯笼"], image: site.events[2].image, alt: ["", ""], link: "wechat" }] };
   assert(valid(site), describeProblem(site, problemAt(site)));
   const { main } = siteMarkup(site, { lang: "zh", slide: 1 });
