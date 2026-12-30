@@ -72,3 +72,6 @@ export const socialIconNames = {
   mail: iconNames.mail, phone: iconNames.phone, globe: iconNames.globe, link: iconNames.link,
 };
 export const cardIcon = (name) => socialIcons[name] || (icons[name] ? studentIcon(name) : "");
+
+// Chinese characters stand in practice squares (田字格), as in a school exercise book.
+export const squares = (html) => html.replace(/&[^;]+;|[\u4e00-\u9fff]/g, (letter) => letter.length > 1 ? letter : `<b>${letter}</b>`);

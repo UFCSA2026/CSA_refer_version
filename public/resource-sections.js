@@ -5,14 +5,12 @@ import { partnerList, socialName } from "./layout.js";
 import { aboutPageFor } from "./organization-page.js";
 import { resourceGroup } from "./resource-groups.js";
 import { pictureDeck } from "./signature-events.js";
-import { cardIcon, socialIconNames } from "./student-resources.js";
+import { cardIcon, socialIconNames, squares } from "./student-resources.js";
 
 // Links saved before the board point at the entries the page used to list.
 const groups = { mentor: "mentor", career: "career", sports: "activities" };
 const oldNames = (id, directory) => Object.keys(directory || {}).filter((key) => id === "campus" ? key === "resources" : groups[id] && resourceGroup(key, directory[key]) === groups[id]);
 
-// Chinese characters stand in practice squares (田字格), as in a school exercise book.
-const squares = (html) => html.replace(/&[^;]+;|[\u4e00-\u9fff]/g, (letter) => letter.length > 1 ? letter : `<b>${letter}</b>`);
 const arrow = '<span aria-hidden="true">→</span>';
 const drawings = ["mentor", "career", "sports"];
 
@@ -37,8 +35,9 @@ export function resourceSections(data, { zh, tr, esc, item, linkTag, photo, pict
       const guide = (part) => `href="/first-week?lang=${zh ? "zh" : "en"}${part}"`, more = { ...card, links: (card.links || []).filter((entry) => !entry.link.startsWith("/first-week")) };
       return `<div class="new-side">${heading(card)}${tr(card.body) ? `<p>${tr(card.body)}</p>` : ""}${ownLinks(more)}</div>
       <div class="new-guide">
-        <div class="campus-banner"><span class="campus-kicker">${words("guideLabel")}</span><h3>${words("guideTitle")}</h3><p>${words("guideIntro")}</p><a ${guide("")}>${cardIcon("book")}${words("guideOpen")}${arrow}</a></div>
-        <ol>${guideParts.map(([id, name]) => `<li><a ${guide("#" + id)}><b>${words(name)}</b>${arrow}</a></li>`).join("")}</ol>
+        <div class="campus-banner"><span class="campus-kicker">${words("guideLabel")}</span><h3>${words("guideTitle")}</h3><p>${words("guideIntro")}</p>
+          <div class="campus-scene"><img src="/first-week-campus.svg" alt="" width="1600" height="350"><a ${guide("")}>${cardIcon("book")}${words("guideOpen")}${arrow}</a></div></div>
+        <ol class="guide-tabs">${guideParts.map(([id, name]) => `<li><a ${guide("#" + id)}>${words(name)}</a></li>`).join("")}</ol>
       </div>`;
     },
 

@@ -1,5 +1,6 @@
 import { showNewStudentPreview } from "./new-student-preview.js";
-import { cardIcon } from "./student-resources.js";
+import { throwConfetti } from "./confetti.js";
+import { cardIcon, squares } from "./student-resources.js";
 import { cardsOf, guideParts, resolveLink, siteOnlyActions, textOf } from "./site-content.js";
 import { previewChannel, questionLimits } from "./layout.js";
 
@@ -26,7 +27,10 @@ function updateProgress() {
   const finished = tasks.filter(({ id }) => done.has(id)).length;
   $("progress").max = tasks.length || 1;
   $("progress").value = finished;
-  $("count").textContent = t(`${finished} of ${tasks.length} complete`, `已完成 ${finished} / ${tasks.length} 项`);
+  const all = tasks.length > 0 && finished === tasks.length;
+  $("checklist").classList.toggle("is-done", all);
+  $("count").textContent = all ? t("All done!", "全部完成！") : t(`${finished} of ${tasks.length} complete`, `已完成 ${finished} / ${tasks.length} 项`);
+  return all;
   $("storage-note").textContent = canSave
     ? t("Check off each task as you go. Your progress stays in this browser.", "完成一项，勾选一项。进度保存在当前浏览器。")
     : t("Storage is unavailable. Your checks will last until you leave this page.", "浏览器无法保存进度，离开此页后勾选将丢失。");
@@ -57,15 +61,23 @@ const words = (name) => t(...textOf(data, name));
 const esc = (value) => String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
 const lines = (text) => text.split(/\n+/).filter((line) => line.trim());
 
-// A letter: blank lines part the verses, **stars** make bold words, and lines that open with a quotation mark are questions.
-const letter = (text) => esc(text).trim().split(/\n\s*\n/).map((verse) => `<p>${verse.split("\n").map((line) => {
-  const words = line.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
-  return /^(?:“|&quot;)/.test(line) ? `<em>${words}</em>` : `<span>${words}</span>`;
-}).join("")}</p>`).join("") + '<img src="/csa.svg" alt="" width="62" height="62">';
+// The letter: blank lines part the paragraphs, **stars** make bold words, and lines that open with a quotation mark become notes.
+const letter = (text) => {
+  const bold = (line) => esc(line).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>"), asks = (line) => /^[“"]/.test(line);
+  const verses = text.trim().split(/\n\s*\n/).map((verse) => verse.split("\n").map((line) => line.trim()).filter(Boolean)).filter(({ length }) => length);
+  return verses.map((verse, index) => {
+    const said = verse.filter((line) => !asks(line)), notes = verse.filter(asks);
+    // Lines run on to fill the page; Chinese needs no space between them.
+    return (said.length ? `<p${index && index === verses.length - 1 ? ' class="letter-end"' : ""}>${bold(said.join(t(" ", "")))}</p>` : "")
+      + (notes.length ? `<ul class="letter-notes">${notes.map((line) => `<li>${bold(line)}</li>`).join("")}</ul>` : "");
+  }).join("");
+};
+// Each letter of the large words hops in on its own; screen readers get the whole line.
+const hopping = (text) => `<span class="sr-only">${esc(text)}</span>` + text.split(" ").map((word) => `<span aria-hidden="true">${[...word].map((letter) => `<b>${esc(letter)}</b>`).join("")}</span>`).join(" ");
 
 // Entries that open one at a time. One that is open stays open when the page is drawn again.
-function drawers(box, entries, group, mark, content) {
-  const open = box.querySelector("details[open]")?.dataset.entry;
+function drawers(box, entries, group, mark, content, first) {
+  const open = box.childElementCount ? box.querySelector("details[open]")?.dataset.entry : first;
   box.replaceChildren(...entries.map((entry, index) => {
     const row = document.createElement("details");
     row.name = group;
@@ -134,6 +146,8 @@ form.onsubmit = async (event) => {
   }
 };
 
+const heading = (id, name) => { $(id).innerHTML = `<span>${squares(esc(words(name)))}</span>`; };
+
 function render() {
   document.documentElement.lang = t("en", "zh-Hans");
   $("language").lang = t("zh-Hans", "en");
@@ -145,18 +159,21 @@ function render() {
   $("heading").textContent = words("guideTitle");
   document.title = $("heading").textContent + " | UFCSA";
   $("intro").textContent = words("guideIntro");
-  $("progress-title").textContent = words("guideList");
+  heading("progress-title", "guideList");
   $("contents").setAttribute("aria-label", t("On this page", "本页内容"));
   const shown = guideParts.filter(([id]) => id !== "letter" || words("newWelcome").trim());
-  $("contents").innerHTML = shown.map(([id, name]) => `<a href="#${id}">${esc(words(name))}</a>`).join("");
+  $("contents").firstElementChild.innerHTML = shown.map(([id, name]) => `<a href="#${id}">${esc(words(name))}</a>`).join("");
   $("letter").hidden = shown.length < guideParts.length;
   $("letter-title").textContent = words("guideLetter");
-  document.querySelector(".new-letter").innerHTML = letter(words("newWelcome"));
-  $("steps-title").textContent = words("newStepsTitle");
-  drawers($("steps").querySelector(".new-steps"), cardsOf(data, "newSteps"), "newSteps", "", points);
-  $("faq-title").textContent = words("guideFaqTitle");
+  const congrats = document.querySelector(".letter-congrats");
+  congrats.hidden = !words("guideCongrats").trim();
+  congrats.innerHTML = hopping(words("guideCongrats"));
+  document.querySelector(".letter-text").innerHTML = letter(words("newWelcome"));
+  heading("steps-title", "newStepsTitle");
+  drawers($("steps").querySelector(".new-steps"), cardsOf(data, "newSteps"), "newSteps", "", points, "0");
+  heading("faq-title", "guideFaqTitle");
   drawFaq();
-  $("ask-title").textContent = words("guideAskTitle");
+  heading("ask-title", "guideAskTitle");
   $("ask-intro").textContent = words("guideAskIntro");
   drawForm();
   $("tasks").replaceChildren(...tasks.map((task, index) => {
@@ -175,7 +192,7 @@ function render() {
         localStorage.setItem(key, JSON.stringify([...done]));
         canSave = true;
       } catch { canSave = false; }
-      updateProgress();
+      if (updateProgress() && input.checked && !isPreview) throwConfetti($("checklist"));
     };
     return row;
   }));
@@ -192,6 +209,23 @@ $("language").onclick = () => {
 };
 render();
 const go = () => document.getElementById(location.hash.slice(1))?.scrollIntoView();
+// Confetti the first time the letter's large words come into view.
+if (!isPreview) new IntersectionObserver(([entry], watch) => {
+  if (!entry.isIntersecting) return;
+  watch.disconnect();
+  $("letter").classList.add("is-read");
+  throwConfetti($("letter"));
+}, { rootMargin: "0px 0px -18% 0px" }).observe(document.querySelector(".letter-sheet .letter-stamp"));
+else $("letter").classList.add("is-read");
+// The tab of the part being read is marked.
+const spy = new IntersectionObserver((entries) => {
+  for (const { target, isIntersecting } of entries) {
+    const tab = $("contents").querySelector(`[href="#${target.id}"]`);
+    if (isIntersecting) tab?.setAttribute("aria-current", "true");
+    else tab?.removeAttribute("aria-current");
+  }
+}, { rootMargin: "-32% 0px -67% 0px" });
+for (const [id] of guideParts) spy.observe($(id));
 if (!isPreview) {
   // The parts are drawn after the browser has looked for the one in the address.
   if (location.hash) document.fonts.ready.then(go);
@@ -205,7 +239,7 @@ if (!isPreview) {
 if (isPreview) {
   const send = (message) => parent.postMessage({ ...message, channel: previewChannel }, location.origin);
   document.querySelector("main").dataset.builderSection = "guide";
-  for (const part of document.querySelectorAll(".campus-banner, #contents, #letter, #ask")) part.dataset.builderItem = "guide-texts";
+  for (const part of document.querySelectorAll(".guide-cover, #contents, #letter, #ask")) part.dataset.builderItem = "guide-texts";
   window.addEventListener("message", ({ data: message, origin, source }) => {
     if (origin !== location.origin || source !== parent || message?.channel !== previewChannel || message.type !== "render") return;
     data = message.data;

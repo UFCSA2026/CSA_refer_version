@@ -38,7 +38,8 @@ for (const [i, lang] of ["en", "zh"].entries()) {
   // New to UF is the cover of the guide, with a link to each of its parts. A board saved before Student Orgs and Help & Support gets both.
   assert.match(main, /<section class="resource is-new"[^]*?class="campus-banner"/);
   for (const [id] of guideParts) assert.ok(main.includes(`href="${path}#${id}"`), id);
-  assert.doesNotMatch(main, /class="new-letter"/);
+  assert.equal(main.split('class="guide-tabs"')[1].split("</ol>")[0].match(/<a /g).length, guideParts.length);
+  assert.doesNotMatch(main, /class="letter-text"/);
   // Each chat by name only, with one way to join; each club with a picture and accounts.
   const chats = main.split('id="groupchat"')[1].split("</section>")[0], orgs = main.split('id="orgs"')[1].split("</section>")[0];
   assert.equal(chats.match(/<li /g).length, cardDefaults(seed, "groupChats").length);
@@ -58,6 +59,7 @@ for (const [i, lang] of ["en", "zh"].entries()) {
 }
 assert.equal(resolveLink("/first-week#faq", { lang: "zh", data: seed }).href, "/first-week?lang=zh#faq");
 await read("/first-week.css", /text\/css/);
+assert.match(await read("/confetti.js", /javascript/), /prefers-reduced-motion/);
 assert.match(await read("/first-week-campus.svg", /image\/svg\+xml/), /<svg /);
 const script = await read("/first-week.js", /javascript/);
 assert.match(script, /student-resources\.js/);

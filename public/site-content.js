@@ -174,7 +174,7 @@ export const cardLists = {
   },
   newSteps: {
     section: ["guide"], name: ["Step by step", "入学步骤"], item: ["step", "步骤"], max: 14,
-    note: ["They open one at a time beside the welcome letter, numbered in this order. Each line of the text is its own point. The letter is under Buttons & labels.", "欢迎信旁边可展开的步骤，按此顺序编号。文字每行一条要点。欢迎信在“按钮与标签”里修改。"],
+    note: ["They open one at a time below the welcome letter, numbered in this order. Each line of the text is its own point. The letter is under Buttons & labels.", "欢迎信下方可展开的步骤，按此顺序编号。文字每行一条要点。欢迎信在“按钮与标签”里修改。"],
     fields: { title: ["Name", "名称"], body: ["Points, one per line", "要点（每行一条）"], links: 6 }, items: newSteps,
   },
   firstWeek: {
@@ -265,7 +265,8 @@ export const siteTexts = {
   guideTitle: ["guide", ["Title", "标题"], "First Week at UF", "新生第一周指南"],
   guideIntro: ["guide", ["Introduction", "简介"], "A welcome letter, every step from offer to first class, a checklist and answers to common questions.", "欢迎信、入学步骤、第一周清单和常见问题，都在这里。", { long: true }],
   guideLetter: ["guide", ["Name of the letter", "欢迎信的名称"], "Welcome letter", "欢迎信"],
-  newWelcome: ["guide", ["Welcome letter (**two stars** around bold words, lines that start with “ are blue)", "欢迎信（**两个星号** 之间加粗，以“开头的行显示为蓝色）"], ...welcomeLetter, { long: true }],
+  guideCongrats: ["guide", ["Large words on the letter", "欢迎信上的大字"], "You did it, Gator!", "金榜题名！", { blank: true }],
+  newWelcome: ["guide", ["Welcome letter (a blank line starts a new paragraph, **two stars** around bold words, lines that start with “ become notes)", "欢迎信（空一行另起一段，**两个星号** 之间加粗，以“开头的行显示为便签）"], ...welcomeLetter, { long: true }],
   newStepsTitle: ["guide", ["Heading over the steps", "步骤标题"], "Step by step", "一步一步来"],
   guideList: ["guide", ["Heading over the checklist", "清单标题"], "Your checklist", "我的清单"],
   guideFaqTitle: ["guide", ["Heading over the questions", "常见问题标题"], "Frequently asked questions", "常见问题"],
