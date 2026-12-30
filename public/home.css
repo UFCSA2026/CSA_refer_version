@@ -74,11 +74,13 @@ main:has(> #top) .post-feed h2::after { transform: scaleX(-1) rotate(1.5deg); }
 main:has(> #top) .event-gallery h2::after { width: 2.7em; transform: rotate(-2deg); }
 main:has(> #top) :is(.partner-showcase, #involve) h2::after { transform: scale(-1); }
 
-/* Upcoming events: a ticket, torn off along the holes. */
-main:has(> #top) .event-stage .event-item { --pad: clamp(14px, 1.5vw, 20px); --gap: clamp(18px, 3vw, 40px); --tear: calc(var(--pad) + (100% - 2 * var(--pad)) * .35 + var(--gap) / 2); padding: var(--pad); gap: var(--gap); border-radius: 10px; background: linear-gradient(#0000 0 50%, #0b2a6399 0) var(--tear) 0 / 1.5px 11px repeat-y, #fffdf7; }
-main:has(> #top) .event-stage .event-item::before, main:has(> #top) .event-stage .event-item::after { content: ""; position: absolute; left: var(--tear); width: 24px; height: 12px; margin-left: -11px; border: 1.5px solid var(--ink); background: var(--paper); }
-main:has(> #top) .event-stage .event-item::before { top: -1.5px; border-top: 0; border-radius: 0 0 12px 12px; }
-main:has(> #top) .event-stage .event-item::after { bottom: -1.5px; border-bottom: 0; border-radius: 12px 12px 0 0; }
+/* Upcoming events: a ticket, torn off along the holes. The paper is a layer of its own with the two half circles
+   really cut out, so whatever is behind the ticket, its shadow too, shows through them. */
+main:has(> #top) .event-stage .event-item { --pad: clamp(14px, 1.5vw, 20px); --gap: clamp(18px, 3vw, 40px); --tear: calc(var(--pad) + (100% - 2 * var(--pad)) * .35 + var(--gap) / 2); --hole: calc(var(--pad) + (100% - 3px - 2 * var(--pad)) * .35 + var(--gap) / 2 + 2px); --r: 12px; --one: var(--hole) 0; --two: var(--hole) 100%; padding: var(--pad); gap: var(--gap); border-color: #0000; border-radius: 10px; background: none; box-shadow: none; filter: drop-shadow(0 13px 11px #0b2a6338); }
+main:has(> #top) .event-stage .event-item::before, main:has(> #top) .event-stage .event-item::after { content: ""; position: absolute; z-index: -1; inset: -1.5px; pointer-events: none; }
+main:has(> #top) .event-stage .event-item::before { --cut: #0000 calc(var(--r) - .5px), #000 var(--r); border: 1.5px solid var(--ink); border-radius: 10px; background: linear-gradient(#0000 0 50%, #0b2a6399 0) var(--tear) 0 / 1.5px 11px repeat-y, #fffdf7;
+  -webkit-mask: radial-gradient(circle at var(--one), var(--cut)), radial-gradient(circle at var(--two), var(--cut)); -webkit-mask-composite: source-in; mask: radial-gradient(circle at var(--one), var(--cut)) intersect, radial-gradient(circle at var(--two), var(--cut)); }
+main:has(> #top) .event-stage .event-item::after { --ring: #0000 calc(var(--r) - .8px), var(--ink) calc(var(--r) - .3px) calc(var(--r) + .7px), #0000 calc(var(--r) + 1.2px); background: radial-gradient(circle at var(--one), var(--ring)), radial-gradient(circle at var(--two), var(--ring)); }
 main:has(> #top) .event-stage .calendar-cover { border-radius: 5px; }
 
 /* Posts: prints taped to the page, a little crooked until you point at one. */
@@ -125,10 +127,9 @@ main:has(> #top) .involve-card:nth-child(even) > svg { border-radius: 56% 44% 52
   main:has(> #top) .home-involve { padding-bottom: clamp(66px, 6.4vw, 98px); }
 }
 @media (max-width: 700px) {
-  main:has(> #top) .event-stage .event-item { --gap: clamp(10px, 2.57vw, 18px); background: #fffdf7; }
   /* The calendar button runs under the poster here, so the holes are at the sides. */
-  main:has(> #top) .event-stage .event-item::before, main:has(> #top) .event-stage .event-item::after { top: 50%; bottom: auto; left: -1.5px; width: 10px; height: 20px; margin: -10px 0 0; border: 1.5px solid var(--ink); border-left: 0; border-radius: 0 10px 10px 0; }
-  main:has(> #top) .event-stage .event-item::after { left: auto; right: -1.5px; border: 1.5px solid var(--ink); border-right: 0; border-radius: 10px 0 0 10px; }
+  main:has(> #top) .event-stage .event-item { --gap: clamp(10px, 2.57vw, 18px); --r: 10px; --one: 0 50%; --two: 100% 50%; }
+  main:has(> #top) .event-stage .event-item::before { background: #fffdf7; }
 }
 @media (prefers-reduced-motion: reduce) { main:has(> #top) :is(.post-feed-row > div, .post-feed-row > div::before, .involve-card) { transition: none; } }
 
