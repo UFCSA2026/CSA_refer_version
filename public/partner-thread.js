@@ -50,7 +50,7 @@ function route(page) {
   const edge = Math.max(9, Math.min(46, wrap.left * .55));
   // It hangs from his finger, makes one loop, and leaves to the right.
   const size = place(find(".poster-figure")).right - place(find(".poster-figure")).left;
-  const [across, low] = [size * .2, size * .27];
+  const [across, low] = [size * .2, size * .19];
   let d = `M${x} ${y}C${x - size * .02} ${y + low * .7} ${x + across * .4} ${y + low} ${x + across} ${y + low}${curl(size * .042)}`;
   x += across;
   y += low;
