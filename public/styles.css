@@ -2046,9 +2046,6 @@ main:has(> #top) > :is(.event-calendar, .partner-showcase, #join, #partners, #in
 .partner-logos { justify-content: space-around; min-width: min(86vw, 1260px); }
 .partner-logos button[data-partner] { margin-inline: 12px; width: clamp(180px, 16vw, 232px); height: clamp(96px, 8.4vw, 124px); }
 @keyframes logo-scroll { to { transform: translateX(-50%); } }
-.partner-window:is(:hover, :focus-within) .partner-track, .partner-showcase:has(dialog[open]) .partner-track {
-  animation-play-state: paused;
-}
 .partner-contact { margin-top: 18px; gap: 12px; }
 .partner-dialog { max-width: 480px; text-align: center; }
 .partner-dialog article { padding: 48px 26px 32px; }

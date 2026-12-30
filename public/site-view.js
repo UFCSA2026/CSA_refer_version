@@ -399,18 +399,18 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   // The More Partners row scrolls right to left by itself, and can be dragged with the
   // mouse, swiped on touch screens or scrolled sideways on a trackpad. Both runs of
   // logos are the same, so the position wraps without a jump.
-  function driveTrack(section, view, track, repeat, seconds) {
+  function driveTrack(view, track, repeat, seconds) {
     if (!view || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     track.classList.add("is-driven");
-    let offset = 0, last = 0, hover = false, holdUntil = 0, drag = null, moved = false;
+    let offset = 0, last = 0, drag = null, moved = false;
     const span = () => repeat.offsetLeft || track.scrollWidth / 2;
     const wrap = () => {
       const width = span();
       if (width > 0) offset = ((offset % width) - width) % width;
     };
     const paint = () => { track.style.transform = `translate3d(${offset}px, 0, 0)`; };
-    const stopped = () => hover || drag || performance.now() < holdUntil || view.matches(":focus-within") ||
-      section.querySelector("dialog[open]") || track.matches(":has(:focus-visible)");
+    // It never pauses for the mouse: only a drag moves it by hand, and the keyboard spreads it out.
+    const stopped = () => drag || track.matches(":has(:focus-visible)");
     function frame(time) {
       if (!view.isConnected) return;
       const step = last ? Math.min(time - last, 100) : 0;
@@ -423,8 +423,6 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
-    view.addEventListener("pointerenter", (event) => { if (event.pointerType === "mouse") hover = true; });
-    view.addEventListener("pointerleave", (event) => { if (event.pointerType === "mouse") hover = false; });
     view.addEventListener("pointerdown", (event) => {
       if (event.button !== 0) return;
       drag = { id: event.pointerId, x: event.clientX, from: offset };
@@ -447,8 +445,6 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
       if (!drag || event.pointerId !== drag.id) return;
       drag = null;
       view.classList.remove("is-dragging");
-      // On touch screens there is no hover, so wait a moment before moving again.
-      if (moved) holdUntil = performance.now() + (event.pointerType === "mouse" ? 0 : 2000);
     };
     view.addEventListener("pointerup", release);
     view.addEventListener("pointercancel", release);
@@ -468,7 +464,6 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
       offset -= sideways;
       wrap();
       paint();
-      holdUntil = performance.now() + 1200;
     }, { passive: false });
   }
 
@@ -490,7 +485,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
       repeat.append(...[...group.children].map(duplicate));
       track.append(repeat);
       track.style.animationDuration = group.children.length * 4 + "s";
-      driveTrack(section, section.querySelector(".partner-window"), track, repeat, group.children.length * 4);
+      driveTrack(section.querySelector(".partner-window"), track, repeat, group.children.length * 4);
     }
     section.addEventListener("click", event => {
       const button = event.target.closest("button[data-partner]");
