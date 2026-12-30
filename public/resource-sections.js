@@ -37,8 +37,9 @@ export function resourceSections(data, { zh, tr, esc, item, linkTag, photo, pict
       return `${head(more)}
       <div class="new-guide">
         <div class="campus-banner"><span class="campus-kicker">${words("guideLabel")}</span><h3>${words("guideTitle")}</h3><p>${words("guideIntro")}</p>
-          <div class="campus-scene"><img src="/first-week-campus.svg" alt="" width="1600" height="350"><a ${guide("")}>${cardIcon("book")}${words("guideOpen")}${arrow}</a></div></div>
+          <div class="campus-scene"><img src="/first-week-campus.svg" alt="" width="1600" height="350"></div></div>
         <ol class="guide-tabs">${guideParts.map(([id, name]) => `<li><a ${guide("#" + id)}>${words(name)}</a></li>`).join("")}</ol>
+        <a class="guide-open" ${guide("")}>${cardIcon("book")}${words("guideOpen")}${arrow}</a>
       </div>`;
     },
 
