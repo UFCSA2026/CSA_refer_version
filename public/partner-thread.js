@@ -119,30 +119,47 @@ export function bindThread(page, { lang, data, email, preview }) {
   let drawn = "";
   let shown = 0;
   let arrived = false;
+  let goal = 0;
+  let last = 0;
+  let first = true;
+  const paint = () => { for (const path of paths) path.style.strokeDashoffset = total - shown; };
+  // It runs along its path to the goal: from the finger at an even pace, later faster the further behind it is.
+  const run = (time) => {
+    if (!page.isConnected) return void (last = 0);
+    const step = last ? Math.min(time - last, 50) / 1000 : 0;
+    last = time;
+    const pace = first ? Math.max(700, goal / 2.2) : 500 + (goal - shown) * 2.5;
+    shown = Math.min(goal, shown + pace * step);
+    paint();
+    if (shown < goal) return void requestAnimationFrame(run);
+    first = false;
+    last = 0;
+  };
   // The thread is drawn as far down as the reader has come.
   const reveal = () => {
     if (!total) return;
     const limit = innerHeight * .82 - page.getBoundingClientRect().top;
-    let length = shown;
-    for (const [at, depth] of depths) { if (depth > limit) break; length = Math.max(length, at); }
-    if (length === shown && drawing.classList.contains("is-ready")) return;
-    shown = length;
-    for (const path of paths) path.style.strokeDashoffset = calm ? 0 : total - shown;
+    const from = goal;
+    for (const [at, depth] of depths) { if (depth > limit) break; goal = Math.max(goal, at); }
+    if (calm) { shown = goal = total; return paint(); }
+    // Scrolling on while the first stretch is still running hurries it along.
+    if (from && goal > from) first = false;
+    if (shown < goal && !last) { last = performance.now(); requestAnimationFrame(run); }
   };
   const draw = () => {
     if (!page.isConnected || !arrived) return;
     const d = route(page);
     if (d === drawn) return;
     drawn = d;
-    const share = total ? shown / total : 0;
+    const share = total ? [shown / total, goal / total] : [0, 0];
     for (const path of paths) path.setAttribute("d", d);
     total = d ? paths[0].getTotalLength() : 0;
     const steps = Math.max(1, Math.round(total / 60));
     depths = Array.from({ length: steps + 1 }, (_, i) => { const at = total * i / steps; return [at, paths[0].getPointAtLength(at).y]; });
-    shown = share * total;
+    [shown, goal] = share.map((part) => part * total);
     for (const path of paths) path.style.strokeDasharray = `${total} ${total}`;
+    paint();
     reveal();
-    requestAnimationFrame(() => drawing.classList.add("is-ready"));
   };
   let waiting = false;
   const onScroll = () => {

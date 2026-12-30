@@ -82,7 +82,6 @@
 .sponsor-page .partner-form-done h3 { margin: 0 0 8px; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .page-thread.is-ready path { transition: stroke-dashoffset 1s cubic-bezier(.3, .6, .3, 1); }
   .poster-figure { animation: figure-rise .8s cubic-bezier(.2, .9, .3, 1) backwards; }
   .sponsor-page .annual-logos button { transition: box-shadow .2s; }
   .sponsor-page .annual-logos button:is(:hover, :focus-visible) { animation: partner-swing 1.6s ease-in-out; }
