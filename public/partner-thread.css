@@ -5,18 +5,22 @@
 .sponsor-page :is(h1, h2, h3):not(dialog *) { font-family: "Board Slab", "Huiwen ZhengKai", Georgia, serif; letter-spacing: 0; color: var(--ink); text-wrap: balance; }
 .sponsor-page h2:not(dialog h2) { margin: 0; font-size: clamp(28px, 2.8vw, 44px); line-height: 1.15; text-align: center; }
 
-/* Two hands reach in from the sides of the screen. */
-.sponsor-hero { position: relative; }
-.sponsor-hero > .wrap { display: grid; justify-items: center; align-content: center; min-height: clamp(400px, 31vw, 580px); padding-block: clamp(30px, 3vw, 54px) clamp(74px, 7vw, 120px); box-sizing: border-box; text-align: center; }
-.sponsor-words { width: min(100%, 45vw); }
-.sponsor-page .sponsor-hero h1 { max-width: none; margin: 0 auto 14px; font-size: clamp(40px, 4.6vw, 76px); line-height: 1.05; }
-.sponsor-hero p { margin: 0 auto; max-width: 34em; color: #2c4568; font-size: clamp(17px, 1.25vw, 20px); line-height: 1.6; text-wrap: pretty; }
-.sponsor-hero .partner-contact { margin-top: 24px; gap: 12px; background: #b3202a; }
+/* A recruiting poster: rays behind the figure, who is cut off by the poster's lower edge. */
+.sponsor-hero { --figure: clamp(330px, 35vw, 540px); position: relative; border-bottom: 3px solid var(--ink); }
+.sponsor-hero::before { content: ""; position: absolute; z-index: -3; inset: 0; background: repeating-conic-gradient(from 3deg at 73% 62%, #fdeecb 0 6deg, #fff9ec 6deg 12deg); }
+.sponsor-hero > .wrap { display: grid; grid-template-columns: minmax(0, 1fr) var(--figure); align-items: center; gap: clamp(20px, 5vw, 64px); }
+.sponsor-words { padding-block: clamp(34px, 3.4vw, 60px); }
+.sponsor-hero .poster-line { max-width: none; margin: 0; color: var(--ink); font-family: "Board Slab", "Huiwen ZhengKai", Georgia, serif; font-weight: 700; font-size: clamp(56px, 8vw, 112px); line-height: .92; text-transform: uppercase; }
+.poster-line em { display: block; color: #c8202b; font-size: 1.62em; font-style: normal; line-height: .9; }
+.sponsor-hero .poster-line:lang(zh) { font-size: clamp(56px, 7.4vw, 112px); line-height: 1.02; }
+.poster-line:lang(zh) em { display: inline; font-size: 1.35em; }
+.sponsor-page .sponsor-hero h1 { max-width: none; margin: clamp(12px, 1.3vw, 22px) 0 0; font-size: clamp(27px, 2.9vw, 50px); line-height: 1.1; }
+.sponsor-hero p { max-width: 34em; margin: 12px 0 0; color: #2c4568; font-size: clamp(17px, 1.2vw, 20px); line-height: 1.6; text-wrap: pretty; }
+.sponsor-hero .partner-contact { margin-top: 22px; gap: 12px; background: #b3202a; }
 .sponsor-hero .partner-contact:is(:hover, :focus-visible) { background: var(--ink); }
-.thread-hand { position: absolute; bottom: clamp(84px, 9.4vw, 170px); width: clamp(150px, 25vw, 480px); height: auto; overflow: visible; }
-.thread-hand.is-left { left: 0; rotate: -6deg; }
-.thread-hand.is-right { right: 0; scale: -1 1; rotate: 6deg; }
-.sponsor-photo { width: min(100%, 640px); margin-top: 30px; aspect-ratio: 16 / 9; overflow: hidden; border: 2px solid var(--ink); border-radius: 14px; }
+.poster-figure { position: relative; z-index: -2; align-self: end; width: 100%; height: calc(var(--figure) * 1.18); margin-top: clamp(18px, 2vw, 34px); overflow: hidden; }
+.poster-figure :is(img, svg) { position: absolute; top: 0; left: 0; display: block; width: 100%; height: auto; }
+.sponsor-photo { width: min(100%, 460px); margin-top: 30px; aspect-ratio: 16 / 9; overflow: hidden; border: 2px solid var(--ink); border-radius: 14px; }
 .sponsor-photo img { width: 100%; height: 100%; object-fit: cover; }
 
 /* The numbers stand on the thread. */
@@ -83,21 +87,24 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .page-thread.is-ready path { transition: stroke-dashoffset 1s cubic-bezier(.3, .6, .3, 1); }
-  .thread-hand { animation: hand-in 1s cubic-bezier(.2, .8, .3, 1) backwards; }
+  .poster-figure { animation: figure-rise .8s cubic-bezier(.2, .9, .3, 1) backwards; }
   .sponsor-page .annual-logos button { transition: box-shadow .2s; }
   .sponsor-page .annual-logos button:is(:hover, :focus-visible) { animation: partner-swing 1.6s ease-in-out; }
   .way-bow { transition: scale .35s cubic-bezier(.3, 1.7, .5, 1), opacity .12s; }
   .knot-tassel { transform-origin: 0 112px; animation: tassel-sway 3.6s ease-in-out infinite alternate; }
 }
-@keyframes hand-in { from { translate: calc(var(--from, -1) * 60%) 0; opacity: 0; } }
-.thread-hand.is-right { --from: 1; }
+@keyframes figure-rise { from { clip-path: inset(0 0 100% 0); transform: translateY(100%); } to { clip-path: inset(0); } }
 @keyframes partner-swing { 20% { transform: rotate(2.6deg); } 45% { transform: rotate(-2deg); } 70% { transform: rotate(1deg); } }
 @keyframes tassel-sway { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
 
 @media (max-width: 760px) {
-  .sponsor-hero > .wrap { min-height: 0; padding-block: 34px 200px; }
-  .sponsor-words { width: 100%; }
-  .thread-hand { width: 43vw; bottom: 74px; }
+  .sponsor-hero { --figure: min(84vw, 380px); }
+  .sponsor-hero::before { background: repeating-conic-gradient(from 3deg at 50% 78%, #fdeecb 0 6deg, #fff9ec 6deg 12deg); }
+  .sponsor-hero > .wrap { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .sponsor-words { padding-block: 30px 8px; }
+  .sponsor-hero .poster-line { font-size: 16vw; }
+  .sponsor-hero .poster-line:lang(zh) { font-size: 15.4vw; }
+  .poster-figure { width: var(--figure); margin-inline: auto; }
   .sponsor-page .annual-logos { gap: 66px 18px; }
   .sponsor-page .annual-logos button[data-partner] { flex: 0 0 calc(50% - 9px); }
   .sponsor-page .annual-logos .partner-wordmark { font-size: 16px; }

@@ -1,4 +1,4 @@
-// One red silk thread runs down the whole Partners page: from hand to hand, under the numbers,
+// One red silk thread runs down the whole Partners page: from the poster figure's finger, under the numbers,
 // past every partner, beside the ways to partner, and into a Chinese knot at the end.
 import { bindPartnerFields } from "./partner-form.js";
 
@@ -6,21 +6,11 @@ const ink = "#0b2a63";
 const red = "#d02a35";
 const dark = "#94161f";
 
-// A hand reaching out, with the thread wound around its finger. The second one is the same drawing, mirrored.
-const hand = (side, sleeve, cuff) => `<svg class="thread-hand is-${side}" viewBox="0 0 330 190" aria-hidden="true" focusable="false">
-  <g fill="#fff" stroke="${ink}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">
-    <path d="M104 62C128 57 146 47 168 48c18 1 30 9 48 13 24 5 52 8 76 12 13 2 14 17 1 18-24 2-46 0-68-1 12 5 15 17 5 22 7 6 6 17-4 20 3 8-3 15-13 15-8 5-22 5-36 2-24-5-46-9-73-10Z"/>
-    <path d="M225 90c-12-2-21-1-30 3M230 112c-10 1-20 0-29-3M226 132c-9 1-17 0-25-3M213 147c-6 0-11-1-16-3" fill="none"/>
-    <path d="M136 84c15-9 33-9 49 0 12 7 25 10 35 17 8 6 4 16-7 15-15-1-28-6-41-7-11-1-21 3-31 8" />
-    <path d="M208 100c5 1 9 4 10 8M280 76c6 1 10 3 12 7" fill="none" stroke-width="1.6"/>
-    <path d="M168 60c8 1 14 4 20 7M246 71c2 5 2 10 0 15" fill="none" stroke-width="1.5" opacity=".55"/>
-    <path d="M-40 40L82 46c8 26 8 66-2 98L-40 156Z" fill="${sleeve}"/>
-    <path d="M82 40l25 6c8 30 7 68-3 98l-25 6c9-34 11-76 3-110Z" fill="${cuff}"/>
-    <path d="M10 60c18 22 16 52-2 78M42 52c14 24 13 62-2 88" fill="none" stroke-width="1.6" opacity=".5"/>
-  </g>
-  <g fill="none" stroke-linecap="round"><path d="M259 69c6 7 6 18 1 25M266 70c6 7 6 18 1 24M273 71c6 6 6 17 1 23" stroke="${dark}" stroke-width="4.4"/><path d="M259 69c6 7 6 18 1 25M266 70c6 7 6 18 1 24M273 71c6 6 6 17 1 23" stroke="${red}" stroke-width="2.8"/></g>
-  <circle class="thread-point" cx="270" cy="95" r="1" fill="none"/></svg>`;
-export const threadHands = () => hand("left", "#1f4f96", "#f1c04d") + hand("right", "#e2692f", "#fff3d6");
+// The poster figure points at the reader, with the thread tied around his finger.
+export const posterFigure = () => `<div class="poster-figure"><img src="/partner-poster.webp" width="807" height="1087" alt="">
+  <svg viewBox="0 0 807 1087" aria-hidden="true" focusable="false"><g fill="none" stroke-linecap="round">${[[dark, 11], [red, 7]].map(([color, width]) =>
+    `<path d="M243 540C232 580 250 616 288 618 322 618 342 590 334 556M236 560C232 600 256 632 292 631 328 630 348 600 342 572" stroke="${color}" stroke-width="${width}"/>`).join("")}</g>
+  <circle class="thread-point" cx="292" cy="630" r="1" fill="none"/></svg></div>`;
 
 // A pan chang (盘长) knot: four cords each way, woven over and under.
 export function endKnot() {
@@ -53,23 +43,23 @@ function route(page) {
   };
   const find = (name) => page.querySelector(name);
   const width = box.width;
-  const [from, to] = [...page.querySelectorAll(".thread-point")].map(place);
-  if (!from || !to) return "";
+  const start = page.querySelector(".thread-point");
+  if (!start) return "";
+  let { x, y } = place(start);
   const wrap = place(find(".partner-stats"));
   const edge = Math.max(9, Math.min(46, wrap.left * .55));
-  let [x, y] = [to.x, to.y];
-  const mid = (from.x + to.x) / 2;
-  const button = place(find(".partner-contact"));
-  const turn = Math.min(18, width * .028);
-  // Between the hands it hangs below the button.
-  const dip = Math.max((from.y + to.y) / 2 + Math.min(60, width * .05), button.bottom + turn * 2 + 12);
-  let d = `M${from.x} ${from.y}C${from.x + 14} ${dip} ${mid - (mid - from.x) * .5} ${dip} ${mid} ${dip}${curl(turn)}C${mid + (to.x - mid) * .5} ${dip} ${to.x - 14} ${dip} ${to.x} ${to.y}`;
+  // It hangs from his finger, makes one loop, and leaves to the right.
+  const size = place(find(".poster-figure")).right - place(find(".poster-figure")).left;
+  const [across, low] = [size * .2, size * .27];
+  let d = `M${x} ${y}C${x - size * .02} ${y + low * .7} ${x + across * .4} ${y + low} ${x + across} ${y + low}${curl(size * .042)}`;
+  x += across;
+  y += low;
   // Rounds one side of the page and comes back level, `level` from the top.
   const swing = (side, level, hanging) => {
     const out = side < 0 ? edge : width - edge;
     const start = side < 0 ? wrap.left : wrap.right;
     const bend = Math.min(70, (level - y) / 2);
-    d += hanging ? `C${x} ${y + (level - y) * .4} ${out} ${y + (level - y) * .3} ${out} ${level - bend}` : `C${out} ${y} ${out} ${y + bend * .3} ${out} ${y + bend}V${level - bend}`;
+    d += hanging ? `C${x + (out - x) * .55} ${y} ${out} ${y - 10} ${out} ${level - bend}` : `C${out} ${y} ${out} ${y + bend * .3} ${out} ${y + bend}V${level - bend}`;
     d += `C${out} ${level - bend * .3} ${out} ${level} ${start} ${level}`;
     [x, y] = [start, level];
   };
@@ -164,9 +154,9 @@ export function bindThread(page, { lang, data, email, preview }) {
   addEventListener("scroll", onScroll, { passive: true });
   new ResizeObserver(draw).observe(page);
   document.fonts?.ready.then(draw);
-  // The thread is tied on once the hands have come in.
-  const hands = [...page.querySelectorAll(".thread-hand")].flatMap((hand) => hand.getAnimations());
-  Promise.allSettled(hands.map((move) => move.finished)).then(() => { arrived = true; draw(); });
+  // The thread is tied on once the figure has risen into place.
+  const rising = page.querySelector(".poster-figure").getAnimations();
+  Promise.allSettled(rising.map((move) => move.finished)).then(() => { arrived = true; draw(); });
 
   // Chosen ways are written above the message.
   const form = page.querySelector(".partner-fields");

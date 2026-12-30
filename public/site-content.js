@@ -225,6 +225,7 @@ export const siteTexts = {
   formScan: ["partners", ["Message form: under the QR code", "留言表单：二维码下方文字"], "Scan to add us, or search for UF_CSA", "扫码添加好友，或搜索微信号 UF_CSA"],
   formSent: ["partners", ["Message form: after sending", "留言表单：发送后标题"], "Message sent", "留言已发送"],
   formThanks: ["partners", ["Message form: thank-you text", "留言表单：致谢文字"], "Thank you. We’ll reply to the email address you gave us.", "谢谢您的来信，我们会回复到您填写的邮箱。", { long: true }],
+  sponsorPoster: ["sponsor", ["Large poster words", "海报大字"], "We want you", "我们需要你"],
   sponsorWaysTitle: ["sponsor", ["Heading over the boxes", "合作方式标题"], "Ways to partner with UFCSA", "如何与我们合作"],
   sponsorTick: ["sponsor", ["Text under the heading", "标题下方文字"], "Pick the ones you like. We’ll add them to your message.", "选出感兴趣的合作方式，会自动写进留言里。"],
   annualEmpty: ["partnerRows", ["Message without annual partners", "暂无年度合作伙伴时的提示"], "Become an annual partner of UFCSA’s student programs.", "成为年度合作伙伴，支持佛大学生会的学生活动。"],

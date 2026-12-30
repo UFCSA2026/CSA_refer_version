@@ -4,7 +4,7 @@ import { boardHtml, closeBoard, glide, slideBoard } from "./chalk-board.js";
 import { resourceSections } from "./resource-sections.js";
 import { hubHtml } from "./hub-page.js";
 import { openPartnerForm, partnerFields } from "./partner-form.js";
-import { bindThread, endKnot, threadHands, wayBow } from "./partner-thread.js";
+import { bindThread, endKnot, posterFigure, wayBow } from "./partner-thread.js";
 import { cardIcon, studentIcon } from "./student-resources.js";
 import { cardsOf, resolveLink, textOf } from "./site-content.js";
 import { shuffleSignature, signatureHtml } from "./signature-events.js";
@@ -348,10 +348,12 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
   function sponsorPage(cover, marker, stats) {
     const contact = `<button type="button" class="btn partner-contact" aria-haspopup="dialog" data-partner-form>${tr(sponsors.action)} <span aria-hidden="true">↗</span></button>`;
     const ways = cards("sponsorWays");
+    // The last word of the poster line stands large and red.
+    const poster = words("sponsorPoster").replace(/([A-Za-z’']+|[\u4e00-\u9fff])([!！.。]?)$/, "<em>$1$2</em>");
     return `<section id="partners" class="sponsor-page" ${marker}>
       <div class="sponsor-hero">
-        <div class="wrap"><div class="sponsor-words"><h1>${tr(cover.title)}</h1><p>${tr(cover.body)}</p>${contact}</div>
-        ${cover.image ? `<div class="sponsor-photo">${photo(cover, true)}</div>` : ""}</div>${threadHands()}
+        <div class="wrap"><div class="sponsor-words"><p class="poster-line" data-builder-item="sponsor-texts">${poster}</p><h1>${tr(cover.title)}</h1><p>${tr(cover.body)}</p>${contact}
+        ${cover.image ? `<div class="sponsor-photo">${photo(cover, true)}</div>` : ""}</div>${posterFigure()}</div>
       </div>
       ${stats}
       ${sponsorSection("")}

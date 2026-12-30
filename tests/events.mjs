@@ -237,10 +237,11 @@ assert.doesNotMatch(home, /Explore UFCSA|id="programs"/);
 // The home page has no sponsor button; the Partners page keeps its own.
 assert.doesNotMatch(home, /partner-contact|Become a sponsor/);
 assert.match(await markup("/en/sponsor"), /partner-contact[^>]*data-partner-form>Become a sponsor/);
-// The Partners page: no default cover photo, two hands for the thread, a knot at its end, and a box for every way to partner.
+// The Partners page: no default cover photo, the poster figure holding the thread, a knot at its end, and a box for every way to partner.
 const sponsorMarkup = await markup("/en/sponsor");
 assert.doesNotMatch(sponsorMarkup, /partner-cover/);
-assert.equal(sponsorMarkup.match(/class="thread-point"/g).length, 2);
+assert.equal(sponsorMarkup.match(/class="thread-point"/g).length, 1);
+assert.match(sponsorMarkup, /We want <em>you<\/em><\/p><h1>Partner with us<\/h1>/);
 assert.match(sponsorMarkup, /class="end-knot"/);
 assert.doesNotMatch(sponsorMarkup, /sponsor-kicker|Email us/);
 for (const field of ["name", "organization", "email", "type", "message"]) assert.match(sponsorMarkup, new RegExp(`<(input|select|textarea) name="${field}"[^>]*required`));
