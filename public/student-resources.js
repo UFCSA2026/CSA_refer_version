@@ -46,9 +46,9 @@ const socialIcons = {
       <path d="M23.7 15c0-3.3-3.1-6-6.9-6s-6.8 2.7-6.8 6 3 5.9 6.8 5.9c1 0 2-.2 2.9-.5l2.7 1.6-.7-2.6a5.7 5.7 0 0 0 2-4.4Z"/>
       <g fill="var(--blue)"><circle cx="6" cy="7" r="1.1"/><circle cx="12" cy="7" r="1.1"/><circle cx="14.5" cy="13.5" r=".9"/><circle cx="19.3" cy="13.5" r=".9"/></g>
     </svg>`,
-  official: `<svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <circle cx="12" cy="12" r="10.5"/>
-      <path fill="var(--blue)" d="M5 12a4 4 0 0 1 4-4h2v2H9a2 2 0 1 0 2 2 4 4 0 1 1 4 4h-2v-2h2a2 2 0 1 0-2-2 4 4 0 0 1-8 0Z"/>
+  official: `<svg width="23" height="23" viewBox="0 0 36 36" aria-hidden="true">
+      <rect width="36" height="36" rx="5" fill="#3d83e7"/>
+      <path fill="white" d="M9.4 11c0-.7.6-1 1.2-.7l3.6 1.8c2 1 3.2 3 3.2 5.3v6.9c0 .7-.6 1-1.2.8l-3.5-1.7c-2-1-3.3-3-3.3-5.3ZM26.8 11c0-.7-.6-1-1.2-.7L22 12.1c-2 1-3.2 3-3.2 5.3v6.9c0 .7.6 1 1.2.8l3.5-1.7c2-1 3.3-3 3.3-5.3Z"/>
     </svg>`,
   rednote: `<svg width="23" height="23" viewBox="0 0 36 36" aria-hidden="true">
       <rect width="36" height="36" rx="9" fill="#ff2442"/>
