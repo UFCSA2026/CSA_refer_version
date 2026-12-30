@@ -53,7 +53,7 @@ main:has(> #top) .home-social svg [fill="var(--blue)"] { fill: #fffdf6; }
 main:has(> #top) .home-social strong { align-self: end; font-size: 18px; }
 main:has(> #top) .home-social strong:last-child { grid-row: 1 / 3; align-self: center; }
 main:has(> #top) .home-social small { align-self: start; color: #41557a; font-size: 15px; overflow-wrap: anywhere; }
-main:has(> #top) .home-social :is(a, button):is(:hover, :focus-visible) { background: #fff; translate: 0 -5px; box-shadow: 0 5px 0 var(--crayon), 0 22px 26px -12px #000a; }
+main:has(> #top) .home-social :is(a, button):is(:hover, :focus-visible) { translate: 0 -5px; }
 
 /* Get involved: coloured paper, each with its picture as a badge on the upper edge. */
 main:has(> #top) .involve-cards { gap: 46px clamp(14px, 1.7vw, 24px); margin-top: 58px; }
@@ -78,3 +78,82 @@ main:has(> #top) .involve-cards :is(a, button):hover > span > span { translate: 
   main:has(> #top) .home-social strong, main:has(> #top) .home-social strong:last-child { grid-row: auto; font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { main:has(> #top) :is(.post-card, .post-card img, .home-social li > *, .involve-card, .involve-card *) { transition: none; } }
+
+/* Made by hand: every section has its own piece of paper. */
+/* The page starts at a torn edge under the banner. */
+main:has(> #top) > #top { overflow: hidden; }
+main:has(> #top) > #top .wrap.controls { position: relative; z-index: 1; margin-bottom: 30px; }
+main:has(> #top) > #top::before { content: ""; position: absolute; z-index: 1; inset: auto 0 -1px; height: 34px; background: url("/art/torn-paper.svg") 50% 100% / 1200px 34px repeat-x; pointer-events: none; }
+/* No two crayon lines are quite the same. */
+main:has(> #top) .post-feed h2::after { transform: scaleX(-1) rotate(1.5deg); }
+main:has(> #top) .event-gallery h2::after { width: 2.7em; transform: rotate(-2deg); }
+main:has(> #top) :is(.partner-showcase, #involve) h2::after { transform: scale(-1); }
+
+/* Upcoming events: a ticket, torn off along the holes. */
+main:has(> #top) .event-stage .event-item { --pad: clamp(14px, 1.5vw, 20px); --gap: clamp(18px, 3vw, 40px); --tear: calc(var(--pad) + (100% - 2 * var(--pad)) * .35 + var(--gap) / 2); padding: var(--pad); gap: var(--gap); border-radius: 10px; background: linear-gradient(#0000 0 50%, #0b2a6399 0) var(--tear) 0 / 1.5px 11px repeat-y, #fffdf7; }
+main:has(> #top) .event-stage .event-item::before, main:has(> #top) .event-stage .event-item::after { content: ""; position: absolute; left: var(--tear); width: 24px; height: 12px; margin-left: -11px; border: 1.5px solid var(--ink); background: var(--paper); }
+main:has(> #top) .event-stage .event-item::before { top: -1.5px; border-top: 0; border-radius: 0 0 12px 12px; }
+main:has(> #top) .event-stage .event-item::after { bottom: -1.5px; border-bottom: 0; border-radius: 12px 12px 0 0; }
+main:has(> #top) .event-stage .calendar-cover { border-radius: 5px; }
+
+/* Posts: prints taped to the page, a little crooked until you point at one. */
+main:has(> #top) .post-feed-row { padding-top: 24px; }
+main:has(> #top) .post-feed-row > div { position: relative; rotate: -1deg; transition: rotate .35s var(--lift); }
+main:has(> #top) .post-feed-row > div:nth-child(3n + 2) { rotate: .8deg; }
+main:has(> #top) .post-feed-row > div:nth-child(3n) { rotate: -.4deg; }
+main:has(> #top) .post-feed-row > div:is(:hover, :focus-within) { rotate: 0deg; }
+main:has(> #top) .post-feed-row > div::before { content: ""; position: absolute; z-index: 2; top: -13px; left: 50%; width: 92px; height: 27px; margin-left: -46px; rotate: -3deg; background: repeating-linear-gradient(90deg, #fff6 0 7px, #0000 7px 14px), #f3b56bcc; clip-path: polygon(0 0, 100% 0, 97% 17%, 100% 34%, 97% 50%, 100% 67%, 97% 84%, 100% 100%, 0 100%, 3% 84%, 0 67%, 3% 50%, 0 34%, 3% 17%); pointer-events: none; transition: translate .3s var(--lift); }
+main:has(> #top) .post-feed-row > div:nth-child(3n + 2)::before { left: 38%; rotate: 4deg; background-color: #9cc7e8cc; }
+main:has(> #top) .post-feed-row > div:nth-child(3n)::before { left: 60%; rotate: 2deg; background-color: #f1a596cc; }
+main:has(> #top) .post-feed-row > div:hover::before { translate: 0 -5px; }
+main:has(> #top) .post-feed .post-feed-row .post-card { border-width: 1px; border-color: #0b2a6340; border-radius: 4px; background: #fffefa; }
+main:has(> #top) .post-card-image { margin: 11px 11px 0; border: 0; border-radius: 2px; }
+main:has(> #top) .post-card-pin { top: 20px; left: 20px; }
+
+/* Annual partners: a row of small shops, each under its awning. */
+main:has(> #top) .annual-logos button[data-partner] { position: relative; padding-top: 14px; border-radius: 5px; background-color: #fffefa; }
+main:has(> #top) .annual-logos button[data-partner]::before { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 28px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='52' height='28' viewBox='0 0 52 28' preserveAspectRatio='none'%3E%3Cg stroke='%230b2a63' stroke-width='1.5'%3E%3Cpath fill='%23d8452b' d='M0-2h26v17a13 11 0 0 1-26 0z'/%3E%3Cpath fill='%23fffdf6' d='M26-2h26v17a13 11 0 0 1-26 0z'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 52px 28px round no-repeat; background-repeat: round no-repeat; border-top: 1.5px solid var(--ink); margin-top: -1.5px; pointer-events: none; }
+main:has(> #top) .annual-logos button[data-partner]:nth-child(4n + 2)::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='52' height='28' viewBox='0 0 52 28' preserveAspectRatio='none'%3E%3Cg stroke='%230b2a63' stroke-width='1.5'%3E%3Cpath fill='%232f7d5b' d='M0-2h26v17a13 11 0 0 1-26 0z'/%3E%3Cpath fill='%23fffdf6' d='M26-2h26v17a13 11 0 0 1-26 0z'/%3E%3C/g%3E%3C/svg%3E"); }
+main:has(> #top) .annual-logos button[data-partner]:nth-child(4n + 3)::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='52' height='28' viewBox='0 0 52 28' preserveAspectRatio='none'%3E%3Cg stroke='%230b2a63' stroke-width='1.5'%3E%3Cpath fill='%232f69b3' d='M0-2h26v17a13 11 0 0 1-26 0z'/%3E%3Cpath fill='%23fffdf6' d='M26-2h26v17a13 11 0 0 1-26 0z'/%3E%3C/g%3E%3C/svg%3E"); }
+main:has(> #top) .annual-logos button[data-partner]:nth-child(4n)::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='52' height='28' viewBox='0 0 52 28' preserveAspectRatio='none'%3E%3Cg stroke='%230b2a63' stroke-width='1.5'%3E%3Cpath fill='%23e79a2b' d='M0-2h26v17a13 11 0 0 1-26 0z'/%3E%3Cpath fill='%23fffdf6' d='M26-2h26v17a13 11 0 0 1-26 0z'/%3E%3C/g%3E%3C/svg%3E"); }
+main:has(> #top) .annual-logos .partner-logo { padding-top: 24px; }
+/* The other partners: boxes drawn with an unsteady hand. */
+main:has(> #top) .partner-logos button[data-partner] { border-radius: 18px 5px 14px 7px / 6px 16px 7px 13px; box-shadow: none; }
+
+/* The numbers: one circled in crayon. */
+main:has(> #top) .partner-stats dd { position: relative; justify-self: center; align-self: center; }
+main:has(> #top) .partner-stats div:nth-child(2) dd::before { content: ""; position: absolute; z-index: -1; inset: -.26em -.42em -.24em; background: url("/art/crayon-ring.svg") 50% / 100% 100% no-repeat; }
+main:has(> #top) .partner-stats { isolation: isolate; }
+main:has(> #top) .partner-stats div { gap: 14px; }
+
+/* Join our community: red envelopes. The seal on the flap is the app. */
+main:has(> #top) .home-social li > *:is(*, :hover, :focus-visible) { grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; gap: 2px; position: relative; overflow: hidden; min-height: 188px; padding: 24px 14px 20px; border-radius: 7px; background: radial-gradient(circle at 50% -70px, #0000 126px, #f0c36a 127px 128.5px, #0000 129.5px), radial-gradient(circle at 50% -70px, #a91f1c 127px, #0000 128px), #c5302a; color: #fff8e8; text-align: center; box-shadow: 0 16px 24px -12px #000b; }
+main:has(> #top) .home-social li > *::after { content: ""; position: absolute; inset: 7px; border: 1px solid #f0c36a73; border-radius: 4px; pointer-events: none; }
+main:has(> #top) .home-social .social-icon { grid-row: auto; display: grid; place-items: center; position: relative; z-index: 1; width: 66px; height: 66px; margin-bottom: 14px; border: 2px solid #f0c36a; border-radius: 50%; background: #fffdf6; color: var(--ink); transition: rotate .4s var(--lift), scale .4s var(--lift); }
+main:has(> #top) .home-social svg { width: 36px; height: 36px; }
+main:has(> #top) .home-social strong, main:has(> #top) .home-social strong:last-child { grid-row: auto; align-self: auto; font-size: 18px; }
+main:has(> #top) .home-social small { color: #ffe9c4; }
+main:has(> #top) .home-social :is(a, button):is(:hover, :focus-visible) { box-shadow: 0 24px 28px -12px #000c; }
+main:has(> #top) .home-social :is(a, button):hover .social-icon { rotate: -8deg; scale: 1.07; }
+
+/* Get involved: notes with a turned corner, put down one by one. */
+main:has(> #top) .involve-card { border-radius: 4px; padding-bottom: 30px; }
+main:has(> #top) .involve-card::after { content: ""; position: absolute; right: -1.5px; bottom: -1.5px; width: 31px; height: 31px; background: linear-gradient(135deg, #fffdf6 calc(50% - 1.5px), var(--ink) calc(50% - 1.5px) 50%, var(--paper-page) 50%); border: solid var(--ink); border-width: 1.5px 0 0 1.5px; border-radius: 4px 0 0; }
+main:has(> #top) { --paper-page: #fcfaf5; }
+main:has(> #top) .involve-card > svg { border-radius: 47% 53% 44% 56% / 55% 46% 54% 45%; }
+main:has(> #top) .involve-card:nth-child(even) > svg { border-radius: 56% 44% 52% 48% / 45% 57% 43% 55%; }
+@media (min-width: 921px) {
+  main:has(> #top) .involve-card { rotate: -.8deg; transition: translate .3s var(--lift), rotate .35s var(--lift), box-shadow .3s; }
+  main:has(> #top) .involve-card:nth-child(even) { rotate: .7deg; margin-block: 14px -14px; }
+  main:has(> #top) .involve-cards :is(a, button):is(:hover, :focus-visible) { rotate: 0deg; }
+  main:has(> #top) .home-involve { padding-bottom: clamp(66px, 6.4vw, 98px); }
+}
+@media (max-width: 700px) {
+  main:has(> #top) .event-stage .event-item { --gap: clamp(10px, 2.57vw, 18px); background: #fffdf7; }
+  /* The calendar button runs under the poster here, so the holes are at the sides. */
+  main:has(> #top) .event-stage .event-item::before, main:has(> #top) .event-stage .event-item::after { top: 50%; bottom: auto; left: -1.5px; width: 10px; height: 20px; margin: -10px 0 0; border: 1.5px solid var(--ink); border-left: 0; border-radius: 0 10px 10px 0; }
+  main:has(> #top) .event-stage .event-item::after { left: auto; right: -1.5px; border: 1.5px solid var(--ink); border-right: 0; border-radius: 10px 0 0 10px; }
+  main:has(> #top) .home-social li > *:is(*, :hover, :focus-visible) { min-height: 176px; padding: 20px 8px 16px; background: radial-gradient(circle at 50% -84px, #0000 134px, #f0c36a 135px 136.5px, #0000 137.5px), radial-gradient(circle at 50% -84px, #a91f1c 135px, #0000 136px), #c5302a; }
+  main:has(> #top) .home-social .social-icon { width: 58px; height: 58px; margin-bottom: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { main:has(> #top) :is(.post-feed-row > div, .post-feed-row > div::before, .involve-card, .social-icon) { transition: none; } }
