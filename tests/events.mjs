@@ -237,6 +237,12 @@ assert.doesNotMatch(home, /Explore UFCSA|id="programs"/);
 // The home page has no sponsor button; the Partners page keeps its own.
 assert.doesNotMatch(home, /partner-contact|Become a sponsor/);
 assert.match(await markup("/en/sponsor"), /partner-contact[^>]*data-partner-form>Become a sponsor/);
+// The Partners page: no default cover photo, two hands for the thread, a knot at its end, and a box for every way to partner.
+const sponsorMarkup = await markup("/en/sponsor");
+assert.doesNotMatch(sponsorMarkup, /partner-cover/);
+assert.equal(sponsorMarkup.match(/class="thread-point"/g).length, 2);
+assert.match(sponsorMarkup, /class="end-knot"/);
+assert.match(sponsorMarkup, /class="way-pick" aria-label="Brand visibility"/);
 for (const id of ["wechat", "wechat-official", "rednote"]) assert(home.includes(`data-open="${id}"`));
 {
   // The menu: Student Hub in the middle, Contact only reachable from links.

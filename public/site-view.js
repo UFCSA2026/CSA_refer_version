@@ -4,6 +4,7 @@ import { boardHtml, closeBoard, glide, slideBoard } from "./chalk-board.js";
 import { resourceSections } from "./resource-sections.js";
 import { hubHtml } from "./hub-page.js";
 import { openPartnerForm } from "./partner-form.js";
+import { bindThread, endKnot, threadHands, wayBow } from "./partner-thread.js";
 import { cardIcon, studentIcon } from "./student-resources.js";
 import { cardsOf, resolveLink, textOf } from "./site-content.js";
 import { shuffleSignature, signatureHtml } from "./signature-events.js";
@@ -251,6 +252,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     if (about) bindAbout(about, data, { lang, tr, esc, photo, images });
     const showcase = main.querySelector(".sponsor-page, .partner-showcase");
     if (showcase) bindPartners(showcase);
+    if (showcase?.matches(".sponsor-page")) bindThread(showcase, lang);
     main.querySelectorAll("button[data-event]").forEach((button) => {
       button.onclick = () => detail(eventLists.get(button.dataset.collection)[Number(button.dataset.event)]);
     });
@@ -345,21 +347,23 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
 
   function sponsorPage(cover, marker, stats) {
     const contact = `<button type="button" class="btn partner-contact" aria-haspopup="dialog" data-partner-form>${tr(sponsors.action)} <span aria-hidden="true">↗</span></button>`;
+    const ways = cards("sponsorWays");
     return `<section id="partners" class="sponsor-page" ${marker}>
-      <div class="sponsor-hero${cover.image ? "" : " sponsor-portrait"}">
-        ${photo(cover.image ? cover : { image: "/partner-cover.jpg" }, true)}
-        <div class="wrap"><div class="sponsor-kicker">${words("sponsorLabel")} · ${tr(page.title)}</div>
+      <div class="sponsor-hero">
+        <div class="wrap"><div class="sponsor-words"><div class="sponsor-kicker">${words("sponsorLabel")} · ${tr(page.title)}</div>
         <h1>${tr(cover.title)}</h1><p>${tr(cover.body)}</p>${contact}</div>
+        ${cover.image ? `<div class="sponsor-photo">${photo(cover, true)}</div>` : ""}</div>${threadHands()}
       </div>
       ${stats}
       ${sponsorSection("")}
       <div class="sponsor-ways"><div class="wrap">
         <h2 data-builder-item="sponsor-texts">${words("sponsorWaysTitle")}</h2>
-        <div class="sponsor-options">${cards("sponsorWays").map((way, i) => `<article ${item("sponsorWays", i)}>
-          ${cardIcon(way.icon)}
-          <h3>${tr(way.title)}</h3>${tr(way.body) ? `<p>${tr(way.body)}</p>` : ""}</article>`).join("")}</div>
-        <div class="sponsor-invite"><p>${tr(sponsors.contact)}</p>
-          <a class="btn" href="mailto:${esc(sponsors.email || data.email)}?subject=UFCSA%20Partnership">${words("sponsorEmail")} ↗</a>
+        <p class="ways-hint" data-builder-item="sponsor-texts">${words("sponsorTick")}</p>
+        <div class="way-rows">${ways.map((way, i) => `<article ${item("sponsorWays", i)}>
+          <input type="checkbox" class="way-pick" aria-label="${tr(way.title)}">${wayBow()}
+          <h3>${tr(way.title)}</h3>${tr(way.body) ? `<p>${tr(way.body)}</p>` : ""}${cardIcon(way.icon)}</article>`).join("")}</div>
+        <div class="sponsor-invite">${endKnot()}<div><p>${tr(sponsors.contact)}</p>
+          <a class="btn" href="mailto:${esc(sponsors.email || data.email)}?subject=UFCSA%20Partnership">${words("sponsorEmail")} ↗</a></div>
         </div>
       </div></div>
     </section>`;

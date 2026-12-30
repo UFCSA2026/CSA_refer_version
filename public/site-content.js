@@ -225,6 +225,7 @@ export const siteTexts = {
   formThanks: ["partners", ["Message form: thank-you text", "留言表单：致谢文字"], "Thank you. We’ll reply to the email address you gave us.", "谢谢您的来信，我们会回复到您填写的邮箱。", { long: true }],
   sponsorLabel: ["sponsor", ["Small text above the title", "标题上方小字"], "UFCSA", "UFCSA"],
   sponsorWaysTitle: ["sponsor", ["Heading over the boxes", "合作方式标题"], "Ways to partner with UFCSA", "如何与我们合作"],
+  sponsorTick: ["sponsor", ["Text under the heading", "标题下方文字"], "Pick the ones you like. We’ll add them to your email.", "选出感兴趣的合作方式，会自动写进邮件里。"],
   sponsorEmail: ["sponsor", ["Email button", "邮件按钮"], "Email us", "邮件联系"],
   annualEmpty: ["partnerRows", ["Message without annual partners", "暂无年度合作伙伴时的提示"], "Become an annual partner of UFCSA’s student programs.", "成为年度合作伙伴，支持佛大学生会的学生活动。"],
   moreEmpty: ["partnerRows", ["Message without more partners", "暂无更多合作伙伴时的提示"], "We welcome partnerships with local businesses and campus organizations.", "欢迎本地商家和校园组织与我们合作。"],
