@@ -40,20 +40,8 @@ main:has(> #top) .partner-stats dd { margin: 0; color: var(--ink); font: 700 cla
 main:has(> #top) .partner-stats dt { color: #2c4568; font-size: clamp(13.5px, 1.25vw, 18px); }
 main:has(> #top) .home-partners { padding-bottom: clamp(50px, 5.4vw, 84px); }
 
-/* Join our community: cream tickets on navy, above rows of sea waves. */
-main:has(> #top) #join { position: relative; isolation: isolate; overflow: hidden; }
-main:has(> #top) #join::before { content: ""; position: absolute; z-index: -1; inset: auto 0 0; height: 144px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='36' fill='none' stroke='%23a9c9f2' stroke-width='1.3'%3E%3Ccircle cx='36' cy='36' r='35'/%3E%3Ccircle cx='36' cy='36' r='25'/%3E%3Ccircle cx='36' cy='36' r='15'/%3E%3C/svg%3E") 50% 100% / 72px 36px; opacity: .3; mask: linear-gradient(#0000, #000); -webkit-mask: linear-gradient(#0000, #000); }
 main:has(> #top) #join h2:not(dialog h2) { color: #fff; }
 main:has(> #top) :is(.home-social, .home-involve) { padding-block: clamp(50px, 5.4vw, 84px); }
-main:has(> #top) .home-social li > * { box-sizing: border-box; grid-template-columns: auto minmax(0, 1fr); align-items: center; justify-items: start; gap: 2px 16px; min-height: 104px; padding: 18px 20px; border: 0; border-radius: 12px; background: #fffdf6; color: var(--ink); text-align: left; box-shadow: 0 14px 22px -12px #0009; transition: translate .3s var(--lift), box-shadow .3s; }
-main:has(> #top) .home-social .social-icon { grid-row: 1 / 3; }
-main:has(> #top) .home-social svg { width: 40px; height: 40px; margin: 0; }
-/* These icons cut their shapes out in the colour behind them. */
-main:has(> #top) .home-social svg [fill="var(--blue)"] { fill: #fffdf6; }
-main:has(> #top) .home-social strong { align-self: end; font-size: 18px; }
-main:has(> #top) .home-social strong:last-child { grid-row: 1 / 3; align-self: center; }
-main:has(> #top) .home-social small { align-self: start; color: #41557a; font-size: 15px; overflow-wrap: anywhere; }
-main:has(> #top) .home-social :is(a, button):is(:hover, :focus-visible) { translate: 0 -5px; }
 
 /* Get involved: coloured paper, each with its picture as a badge on the upper edge. */
 main:has(> #top) .involve-cards { gap: 46px clamp(14px, 1.7vw, 24px); margin-top: 58px; }
@@ -73,11 +61,8 @@ main:has(> #top) .involve-cards :is(a, button):hover > span > span { translate: 
   main:has(> #top) .intro h1:lang(en) { max-width: 100%; font-size: clamp(30px, 9.9vw, 60px); }
   main:has(> #top) .event-gallery-layout { padding-bottom: 6px; }
   main:has(> #top) .partner-showcase .partner-wordmark { font-size: 16px; }
-  main:has(> #top) .home-social li > * { grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: center; gap: 3px; min-height: 138px; padding: 14px 8px; text-align: center; }
-  main:has(> #top) .home-social .social-icon { grid-row: auto; margin-bottom: 5px; }
-  main:has(> #top) .home-social strong, main:has(> #top) .home-social strong:last-child { grid-row: auto; font-size: 16px; }
 }
-@media (prefers-reduced-motion: reduce) { main:has(> #top) :is(.post-card, .post-card img, .home-social li > *, .involve-card, .involve-card *) { transition: none; } }
+@media (prefers-reduced-motion: reduce) { main:has(> #top) :is(.post-card, .post-card img, .involve-card, .involve-card *) { transition: none; } }
 
 /* Made by hand: every section has its own piece of paper. */
 /* The page starts at a torn edge under the banner. */
@@ -126,15 +111,6 @@ main:has(> #top) .partner-stats div:nth-child(2) dd::before { content: ""; posit
 main:has(> #top) .partner-stats { isolation: isolate; }
 main:has(> #top) .partner-stats div { gap: 14px; }
 
-/* Join our community: red envelopes. The seal on the flap is the app. */
-main:has(> #top) .home-social li > *:is(*, :hover, :focus-visible) { grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; gap: 2px; position: relative; overflow: hidden; min-height: 188px; padding: 24px 14px 20px; border-radius: 7px; background: radial-gradient(circle at 50% -70px, #0000 126px, #f0c36a 127px 128.5px, #0000 129.5px), radial-gradient(circle at 50% -70px, #a91f1c 127px, #0000 128px), #c5302a; color: #fff8e8; text-align: center; box-shadow: 0 16px 24px -12px #000b; }
-main:has(> #top) .home-social li > *::after { content: ""; position: absolute; inset: 7px; border: 1px solid #f0c36a73; border-radius: 4px; pointer-events: none; }
-main:has(> #top) .home-social .social-icon { grid-row: auto; display: grid; place-items: center; position: relative; z-index: 1; width: 66px; height: 66px; margin-bottom: 14px; border: 2px solid #f0c36a; border-radius: 50%; background: #fffdf6; color: var(--ink); transition: rotate .4s var(--lift), scale .4s var(--lift); }
-main:has(> #top) .home-social svg { width: 36px; height: 36px; }
-main:has(> #top) .home-social strong, main:has(> #top) .home-social strong:last-child { grid-row: auto; align-self: auto; font-size: 18px; }
-main:has(> #top) .home-social small { color: #ffe9c4; }
-main:has(> #top) .home-social :is(a, button):is(:hover, :focus-visible) { box-shadow: 0 24px 28px -12px #000c; }
-main:has(> #top) .home-social :is(a, button):hover .social-icon { rotate: -8deg; scale: 1.07; }
 
 /* Get involved: notes with a turned corner, put down one by one. */
 main:has(> #top) .involve-card { border-radius: 4px; padding-bottom: 30px; }
@@ -153,7 +129,46 @@ main:has(> #top) .involve-card:nth-child(even) > svg { border-radius: 56% 44% 52
   /* The calendar button runs under the poster here, so the holes are at the sides. */
   main:has(> #top) .event-stage .event-item::before, main:has(> #top) .event-stage .event-item::after { top: 50%; bottom: auto; left: -1.5px; width: 10px; height: 20px; margin: -10px 0 0; border: 1.5px solid var(--ink); border-left: 0; border-radius: 0 10px 10px 0; }
   main:has(> #top) .event-stage .event-item::after { left: auto; right: -1.5px; border: 1.5px solid var(--ink); border-right: 0; border-radius: 10px 0 0 10px; }
-  main:has(> #top) .home-social li > *:is(*, :hover, :focus-visible) { min-height: 176px; padding: 20px 8px 16px; background: radial-gradient(circle at 50% -84px, #0000 134px, #f0c36a 135px 136.5px, #0000 137.5px), radial-gradient(circle at 50% -84px, #a91f1c 135px, #0000 136px), #c5302a; }
-  main:has(> #top) .home-social .social-icon { width: 58px; height: 58px; margin-bottom: 12px; }
 }
-@media (prefers-reduced-motion: reduce) { main:has(> #top) :is(.post-feed-row > div, .post-feed-row > div::before, .involve-card, .social-icon) { transition: none; } }
+@media (prefers-reduced-motion: reduce) { main:has(> #top) :is(.post-feed-row > div, .post-feed-row > div::before, .involve-card) { transition: none; } }
+
+/* Join our community: a hand of mahjong tiles on the green table, one for each app. */
+main:has(> #top) #join { position: relative; isolation: isolate; overflow: hidden; background: radial-gradient(90% 130% at 68% 18%, #21755a, #0f4d3b 78%); }
+main:has(> #top) #join::before { content: ""; position: absolute; z-index: -1; inset: 0; background: repeating-linear-gradient(45deg, #ffffff09 0 1px, #0000 1px 4px), repeating-linear-gradient(-45deg, #0000000d 0 1px, #0000 1px 4px); }
+main:has(> #top) .home-social { --face: #fffaec; padding-bottom: clamp(56px, 5.4vw, 84px); }
+main:has(> #top) .home-social ul { --rack: 26px; position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 34px clamp(6px, .7vw, 11px); width: fit-content; max-width: 100%; margin: 52px auto 0; padding-bottom: var(--rack); }
+/* The wooden rack the tiles stand in. */
+main:has(> #top) .home-social ul::after { content: ""; position: absolute; z-index: 1; inset: auto -26px 0; height: calc(var(--rack) + 12px); border-radius: 5px; background: linear-gradient(#e3a563 0 5px, #0000 5px), repeating-linear-gradient(91deg, #0000 0 37px, #6b38161f 37px 39px, #0000 39px 90px), linear-gradient(#b87436, #8a4f20); box-shadow: 0 15px 20px -7px #0008; pointer-events: none; }
+main:has(> #top) .home-social li { flex: 0 0 clamp(138px, 13.6vw, 186px); }
+main:has(> #top) .home-social li:nth-child(4n + 3) { translate: 0 -9px; }
+main:has(> #top) .home-social li > *:is(*, :hover, :focus-visible) { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; height: auto; aspect-ratio: 4 / 5.1; padding: 10px 8px 26px; border: 0; border-radius: 13px; background: linear-gradient(115deg, #fffef8, var(--face) 55%, #f3e9d0); color: var(--ink); text-align: center; box-shadow: inset 0 0 0 1.5px #fff, inset -4px -4px 9px #b59a6433, 0 -5px 0 #e2d5b5, 0 -6px 0 #cdbd96, 0 -15px 0 #2aa273, 0 -16.5px 0 #12664a, 14px 12px 20px -8px #0007; transition: translate .35s var(--lift), rotate .35s var(--lift); }
+main:has(> #top) .home-social :is(a, button):is(:hover, :focus-visible) { translate: 0 -16px; rotate: -1.5deg; }
+main:has(> #top) .home-social li:nth-child(even) :is(a, button):is(:hover, :focus-visible) { rotate: 1.5deg; }
+main:has(> #top) .home-social :is(a, button):focus-visible { outline: 3px solid #ffd27a; outline-offset: 5px; }
+/* Red, green and blue, as on the real tiles. */
+main:has(> #top) .home-social .social-icon { display: grid; place-items: center; margin-bottom: 14px; color: #c42f28; filter: drop-shadow(0 1px 0 #fff); }
+main:has(> #top) .home-social li:nth-child(3n + 2) .social-icon { color: #14784f; }
+main:has(> #top) .home-social li:nth-child(3n) .social-icon { color: #1f4e9c; }
+main:has(> #top) .home-social svg { width: clamp(58px, 5.6vw, 76px); height: clamp(58px, 5.6vw, 76px); margin: 0; }
+/* These icons cut their shapes out in the colour behind them. */
+main:has(> #top) .home-social svg [fill="var(--blue)"] { fill: var(--face); }
+main:has(> #top) .home-social strong { font-family: var(--slab); font-size: clamp(15.5px, 1.3vw, 18px); line-height: 1.2; }
+main:has(> #top) .home-social strong:lang(zh) { font-size: clamp(18px, 1.6vw, 22px); }
+main:has(> #top) .home-social small { margin-top: 4px; color: #4b5b78; font-size: 14px; overflow-wrap: anywhere; }
+@media (min-width: 1000px) {
+  main:has(> #top) .home-social { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: clamp(36px, 5vw, 84px); }
+  main:has(> #top) .home-social ul { margin-top: 16px; max-width: 800px; }
+  main:has(> #top) #join .home-social h2:not(dialog h2) { overflow-wrap: normal; font-size: clamp(35px, 3.65vw, 60px); line-height: 1.08; text-align: left; text-wrap: balance; }
+  main:has(> #top) #join .home-social h2:not(dialog h2)::after { margin: .16em 0 0; }
+}
+@media (max-width: 680px) {
+  /* Two rows of two: too tall for the rack, so they lie on the table. */
+  main:has(> #top) .home-social ul { gap: 36px 14px; width: auto; max-width: 370px; margin-top: 46px; padding: 0; }
+  main:has(> #top) .home-social ul::after { display: none; }
+  main:has(> #top) .home-social li { flex-basis: calc(50% - 7px); max-width: 178px; }
+  main:has(> #top) .home-social li:nth-child(4n + 3) { translate: none; }
+  main:has(> #top) .home-social li:nth-child(odd) { rotate: -1.5deg; }
+  main:has(> #top) .home-social li:nth-child(4n) { rotate: 1.2deg; }
+  main:has(> #top) .home-social li > *:is(*, :hover, :focus-visible) { padding-bottom: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .home-social li > *:is(*, :hover, :focus-visible) { transition: none; } }
