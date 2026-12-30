@@ -1,5 +1,5 @@
 import { annualTitle, contactLink, homeBlocks, homeSections, mapLink, partnerBackground, partnerContact, sponsorDefaults, partnerList, partnerStats, newSponsors, layoutFor, menuPages, pageUrl, sharedSection, rednoteUrl, socialName, withoutGatorConnect } from "./layout.js";
-import { aboutHtml, aboutPageFor, bindAbout } from "./organization-page.js";
+import { aboutEventLink, aboutHtml, aboutPageFor, bindAbout } from "./organization-page.js";
 import { boardHtml, closeBoard, glide, slideBoard } from "./chalk-board.js";
 import { resourceSections } from "./resource-sections.js";
 import { hubHtml } from "./hub-page.js";
@@ -565,8 +565,6 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     const dialog = $("dialog");
     dialog.innerHTML = `<button aria-label="${t("Close", "关闭")}">×</button>${photo(event)}<article><small>${tr(event.date)}</small><h2>${tr(event.title)}</h2><p>${tr(event.body)}</p>${event.link && resolveLink(event.link, { lang, data }) ? linkTag(event.link, event.title, 'class="btn"', `${words("eventButton")} <span class="arrow" aria-hidden="true">→</span>`) : ""}</article>`;
     dialog.querySelector("button").onclick = () => dialog.close();
-    // A link to a QR code or form opens it in place of this pop-up.
-    dialog.querySelector("[data-open]")?.addEventListener("click", (event) => { dialog.close(); $("main").onclick?.(event); });
     if (!dialog.open) dialog.showModal();
   }
 
@@ -575,6 +573,13 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     const school = "佛罗里达大学";
     if (!zh || !title.startsWith(school) || title.length === school.length) return title;
     return `<span class="hero-line">${school}</span><span class="hero-line">${title.slice(school.length)}</span>`;
+  }
+
+  // Where a slide's button leads: the link chosen for it, else the same event on the About page, else a pop-up.
+  function slideButton(shown) {
+    const label = `${words("heroDetails")} →`;
+    const to = data.cards?.heroSlides && shown.link || !layout.home.find((block) => block.id === "about")?.hidden && aboutEventLink(data, shown.title);
+    return to ? linkTag(to, shown.title, 'class="btn"', label, "span") : `<button class="btn" id="more">${label}</button>`;
   }
 
   function hero(slide) {
@@ -586,7 +591,7 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     const guide = slide ? "" : cards("heroGuide").map((guide, i) => linkTag(guide.link, guide.title, `${item("heroGuide", i)} class="guide-shortcut"`,
         `${cardIcon(guide.icon)}${tr(guide.title)} <span aria-hidden="true">→</span>`)).join("");
     return `${photo(shown, true) || photo(data.hero, true)}<div class="wrap intro">${lead.trim() ? `<div class="label${slide ? "" : " hero-school"}">${lead}</div>` : ""}
-      <h1>${heroTitle(tr(shown.title))}</h1><p>${tr(shown.body)}</p><div class="actions">${slide ? `<button class="btn" id="more">${words("heroDetails")} →</button>` : actions}</div>${guide}</div>
+      <h1>${heroTitle(tr(shown.title))}</h1><p>${tr(shown.body)}</p><div class="actions">${slide ? slideButton(shown) : actions}</div>${guide}</div>
       ${slides.length > 1 ? `<div class="wrap controls">${slides.map((_, i) => `<button aria-label="${t("Slide", "幻灯片")} ${i + 1}" class="${i === slide ? "on" : ""}"></button>`).join("")}<button aria-label="${t("Previous", "上一张")}">←</button><button aria-label="${t("Next", "下一张")}">→</button></div>` : ""}`;
   }
 
@@ -596,7 +601,8 @@ export function siteMarkup(data, { lang, page, missing, admin, images = {}, sele
     // A click in the editor's preview opens this slide's fields.
     if (slide) root.dataset.builderItem = "heroSlides-" + (slide - 1);
     else delete root.dataset.builderItem;
-    if (slide) $("#more").onclick = () => detail(slides[slide]);
+    const more = root.querySelector("#more");
+    if (more) more.onclick = () => detail(slides[slide]);
     root.querySelectorAll(".controls button").forEach((button, i) => {
       button.onclick = () => {
         const next = i < slides.length ? i : (slide + (i === slides.length ? -1 : 1) + slides.length) % slides.length;

@@ -2654,6 +2654,10 @@ dialog.partner-form-dialog > button.partner-close {
 .about-fan li:is(:hover, :focus-within) { transform: translateY(-14px) rotateY(calc(var(--turn) * -7deg)) scale(1.05); z-index: 2; }
 .about-fan button { display: block; width: 100%; height: 100%; padding: 9px 9px 18px; text-align: left; background: white; border: 0; border-radius: 6px; box-shadow: 0 2px 4px #09285a1c, 0 16px 30px -16px #09285a73; }
 .about-fan .about-picture { aspect-ratio: 4 / 5; border-radius: 3px; }
+/* The event a link leads to, such as a banner slide's button on Home. */
+:is(.about-fan, .about-other) li { scroll-margin: 150px 7vw 0; }
+:is(.about-fan, .about-other) li:target button { outline: 3px solid var(--orange); outline-offset: 5px; }
+.about-fan:not(.is-wrapped) li:target { z-index: 1; }
 .about-fan strong { display: block; font-size: 19px; line-height: 1.25; margin: 14px 6px 5px; }
 .about-fan button > span:last-child { display: block; margin: 0 16px 0 6px; font-size: 14px; font-weight: 400; line-height: 1.5; }
 .about-fan.is-wrapped { flex-wrap: wrap; gap: 20px; }
