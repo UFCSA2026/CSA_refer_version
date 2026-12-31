@@ -63,6 +63,65 @@ test("missing evidence and disabled preview do not return a model answer", async
 });
 
 
+const claude = { ...env, ANTHROPIC_API_KEY: " test-claude ", CLAUDE_MODEL: "test-claude-model" };
+const claudeAnswer = (answer, sourceIds, stop_reason = "end_turn") => Response.json({ stop_reason, content: [
+  { type: "thinking", thinking: "" }, { type: "text", text: JSON.stringify({ answer, sourceIds }) },
+] });
+const chat = (body, headers = {}) => {
+  const text = JSON.stringify(body);
+  return new Request("https://ufcsa.org/api/ask-ufcsa", { method: "POST", body: text,
+    headers: { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(text), ...headers } });
+};
+
+test("Claude answers every question from the whole site, posts, answered questions and the hub", async () => {
+  const more = {
+    posts: [{ slug: "gala", title: "春晚招募", english: { title: "Perform at the Gala" }, publishAt: Date.UTC(2026, 11, 20, 18), body: "<style>p{}</style><p>Auditions &amp; sign-up at Room 2365</p>" }],
+    questions: [{ title: ["Is parking free?", "停车免费吗？"], body: ["After 4:30 PM.", "下午四点半以后。"] }],
+    votes: { "food-fest": [7, 2] },
+    hub: {
+      news: [{ title: ["Office moved", "办公室搬家"], body: ["To Suite 300.", "搬到 300 室。"] }],
+      items: [{ kind: "vote", state: "open", title: ["Best poster", "最佳海报"], body: ["", ""], total: 12, options: [{ id: "a", title: ["Blue", "蓝"] }], tally: { a: 9 }, picks: ["a"] },
+        { kind: "raffle", state: "open", title: ["Raffle", "抽奖"], body: ["", ""], total: 3, prizes: [{ name: ["Mug", "杯子"], count: 2 }], winners: [{ author: "Secret Winner", code: "XYZ" }] }],
+      eats: [{ name: ["Yummy House", "好味"], cuisine: "cantonese", level: "dinein", address: "3102 SW 34th St", total: 2, taste: 4.5, service: 4, place: 3.5, mine: { body: "private note" } }],
+    },
+  };
+  const result = await askUfcsa(chat({ question: "When is the next event?", lang: "en", history: [
+    { question: "Hi", answer: "Hello!" }, { question: "no answer" }, "junk",
+  ] }), claude, async () => site, async (url, options) => {
+    assert.equal(url, "https://api.anthropic.com/v1/messages");
+    assert.equal(options.headers["x-api-key"], "test-claude");
+    const body = JSON.parse(options.body);
+    assert.equal(body.model, "test-claude-model");
+    assert.deepEqual(body.messages.map(({ role }) => role), ["user", "assistant", "user"]);
+    assert.match(body.messages.at(-1).content, /^\[Gainesville time \d{4}-\d\d-\d\d \d\d:\d\d, site language English\]\nWhen is the next event\?$/);
+    const [, shared, member] = body.system.map(({ text }) => text);
+    for (const part of ["Perform at the Gala", "Auditions & sign-up at Room 2365", "Is parking free?", "After 4:30 PM.", "7 / 2", "Media Department", "Skills:", "Badminton Club", "SEVIS", "Room 2335"])
+      assert.ok(shared.includes(part), part);
+    for (const part of ["Office moved", "Blue: 9 votes", "Prize: Mug × 2", "Yummy House / 好味", "taste 4.5"]) {
+      assert.ok(member.includes(part), part);
+      assert.ok(!shared.includes(part), "the shared part holds no hub content: " + part);
+    }
+    assert.ok(!/Secret Winner|XYZ|private note/.test(options.body), "names, codes and members' own entries stay out");
+    const id = /<record id="(\d+)" page="Contact">/.exec(shared)[1];
+    return claudeAnswer("Board Game Night!", [id, id, "unknown"]);
+  }, async () => more);
+  assert.deepEqual(await result.json(), { answer: "Board Game Night!", links: [{ href: "/en/contact", label: "Contact" }] });
+});
+
+test("Claude may answer without a source, and a failure falls back to the site's own answers", async () => {
+  const hello = await askUfcsa(chat({ question: "你好", lang: "zh" }), claude, async () => site, async () => claudeAnswer("你好呀！", []));
+  assert.deepEqual(await hello.json(), { answer: "你好呀！", links: [] });
+  for (const broken of [
+    () => Response.json({ error: { type: "authentication_error" } }, { status: 401 }),
+    () => claudeAnswer("cut", [], "schema_enforcement_failed"), () => claudeAnswer(" ", []),
+    () => { throw new TypeError("network"); },
+  ]) {
+    const result = await askUfcsa(chat({ question: "How do I join UFCSA?", lang: "en" }), { ...claude, GEMINI_API_KEY: "" }, async () => site, async () => broken());
+    assert.equal(result.status, 200);
+    assert.equal((await result.json()).links[0].href, "/en/contact");
+  }
+});
+
 test("common questions answer from the site without calling Gemini", async () => {
   for (const [question, lang, path] of [
     ["我怎么加入CSA呢？", "zh", "/zh/contact"],

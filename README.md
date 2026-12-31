@@ -166,8 +166,10 @@ Chinese text uses 汇文正楷 (Huiwen ZhengKai), split into small chunks so pag
 
 ## Ask UFCSA
 
-The chat launcher appears on public pages. Common questions use published website content directly. If no Gemini model or key is configured, other questions direct visitors to Contact.
+The chat launcher appears on public pages. With a Claude API key, Claude answers every question from what the website publishes at that moment: the text of every page, departments, clubs, partners, all events, the First Week guide, published posts, answered questions and Dream Event votes. For a signed-in student it also reads the Student Hub's news, votes, surveys, raffles and Gator Eats ratings. It never reads the forum, member posts, comments, drafts, names of raffle winners or the handbook. `sourcesFor` in `ask-ufcsa.js` builds these records, and the instructions above `askClaude` set how the gator talks.
 
-For local Gemini testing, set `GEMINI_MODEL` to the team's Gemini API model ID and `GEMINI_API_KEY` in the ignored `.dev.vars` file. On a deployed Worker, configure the model as an environment variable and the API key as a Worker secret.
+**Turn it on:** create a key at platform.claude.com, then in Cloudflare open **Workers & Pages → web2026version2 → Settings → Variables and Secrets → Add**, choose the type **Secret**, name it `ANTHROPIC_API_KEY`, paste the key and press **Deploy**. Never put the key in the repository. The model is `CLAUDE_MODEL` in `wrangler.jsonc`. Set a monthly spending limit for the key in the Claude Console, because anyone who visits the site can ask.
 
-`node --test tests/ask-ufcsa.mjs` verifies the endpoint with a simulated Gemini response. Use a real local or preview request to verify the chosen model and credentials.
+If Claude can't answer, the reason appears in the Worker's logs (`Ask UFCSA: Claude returned HTTP 401 authentication_error` means a wrong key), and the site falls back to its built-in answers to common questions. Without a Claude key, the earlier Gemini setup (`GEMINI_API_KEY` and `GEMINI_MODEL`) still works. Without either, other questions direct visitors to Contact. For local testing, put the key in the ignored `.dev.vars` file.
+
+`node --test tests/ask-ufcsa.mjs` checks the endpoint with simulated Claude and Gemini responses. Use a real request to verify the key and the model.
