@@ -313,6 +313,25 @@ async function postPage(request, env, slug) {
   return new Response(html, { status: post ? 200 : 404, headers });
 }
 
+// What Ask UFCSA reads besides the site document. The hub checks the visitor's own sign-in, so only students get its content.
+async function askExtras(request, env) {
+  const load = (path, headers) => env.CMS.getByName("ufcsa").fetch(new Request(new URL(path, request.url), { headers }))
+    .then((response) => response.ok ? response.json() : null).catch(() => null);
+  const Authorization = request.headers.get("authorization");
+  const hub = (query) => Authorization ? load("/api/hub?" + query, { Authorization }) : null;
+  const [questions, dreams, posts, home, eats, ...items] = await Promise.all([
+    load("/api/questions"), load("/api/dreams"),
+    env.DB.prepare("SELECT slug, title, subtitle, summary, english, body, publish_at FROM ufcsa_posts WHERE status='published' AND publish_at<=? ORDER BY publish_at DESC LIMIT 30").bind(Date.now()).all().catch(() => null),
+    hub("view=home"), hub("view=eats"), ...["vote", "raffle", "survey"].map((kind) => hub("view=items&kind=" + kind)),
+  ]);
+  return {
+    questions: questions?.items, votes: dreams?.votes,
+    posts: posts?.results.map(({ english, publish_at: publishAt, ...post }) => ({ ...post, english: JSON.parse(english || "{}"), publishAt })),
+    // Only what the board publishes: member posts and comments stay out.
+    ...(home && { hub: { news: home.news, items: items.flatMap((list) => list?.items || []), eats: eats?.items } }),
+  };
+}
+
 // The first-week guide, with the checklist and wording from the website editor.
 async function guidePage(request, env, published) {
   const page = await env.ASSETS.fetch(new Request(new URL("/first-week", request.url), { method: request.method }));
@@ -343,7 +362,7 @@ export default {
         const site = await env.CMS.getByName("ufcsa").fetch(new Request(new URL("/api/site?event-media=1", url)));
         if (!site.ok) throw new Error("Published site unavailable");
         return (await site.json()).data;
-      });
+      }, undefined, () => askExtras(request, env));
     }
     if (!pathname.startsWith("/api/") && !pathname.startsWith("/media/")) {
       if (request.method !== "GET" && request.method !== "HEAD") return env.ASSETS.fetch(request);

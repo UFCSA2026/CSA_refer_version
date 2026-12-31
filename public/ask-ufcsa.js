@@ -1,4 +1,5 @@
 import { textOf } from "./site-content.js";
+import { sessionKey } from "./members.js";
 
 let transcript = [];
 let greeted = false;
@@ -142,7 +143,10 @@ export function mountAskUfcsa(root, lang, data) {
     event.preventDefault();
     const question = input.value.trim();
     if (!question || send.disabled) return;
-    const previousQuestion = transcript.findLast((message) => message.user)?.answer;
+    // Finished questions with their answers, so a follow-up makes sense.
+    const history = transcript.flatMap((message, i) => message.user && transcript[i + 1]?.links ? [{ question: message.answer, answer: transcript[i + 1].answer }] : []).slice(-6);
+    const previousQuestion = history.at(-1)?.question;
+    const token = sessionStorage.getItem(sessionKey);
     appendMessage({ answer: question, user: true });
     input.value = "";
     send.disabled = true;
@@ -152,8 +156,8 @@ export function mountAskUfcsa(root, lang, data) {
     try {
       const response = await fetch("/api/ask-ufcsa", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question, previousQuestion, lang }),
+        headers: { "Content-Type": "application/json", ...(token && { Authorization: "Bearer " + token }) },
+        body: JSON.stringify({ question, previousQuestion, history, lang }),
       });
       if (response.status === 429) {
         appendMessage({ answer: t("Too many questions. Try again in a minute.", "提问太频繁，请一分钟后再试。") });
