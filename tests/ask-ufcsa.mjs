@@ -134,10 +134,10 @@ test("opening the address says whether Claude is connected, and why not", async 
 test("student advice reaches Claude, and its button opens the page it names", async () => {
   const result = await askUfcsa(chat({ question: "Which Quest class is easy?", lang: "en" }), claude, async () => site, async (_, options) => {
     const shared = JSON.parse(options.body).system[1].text;
-    for (const part of ["Oxford Manor", "免费的接机服务", "DIG1627", "Holiday Inn"]) assert.ok(shared.includes(part), part);
-    return claudeAnswer("Try DIG1627.", [/<record id="(\d+)" page="Quest 1 courses">/.exec(shared)[1]]);
+    for (const part of ["Oxford Manor", "free airport pickup", "DIG1627", "Holiday Inn"]) assert.ok(shared.includes(part), part);
+    return claudeAnswer("Try DIG1627.", [/<record id="(\d+)" page="Fall 2027 Quest 1 classes">/.exec(shared)[1]]);
   });
-  assert.deepEqual((await result.json()).links, [{ href: "https://quest.ufl.edu/students/quest-courses/fall-2027-quest-1-courses/", label: "Quest 1 courses" }]);
+  assert.deepEqual((await result.json()).links, [{ href: "https://quest.ufl.edu/students/quest-courses/fall-2027-quest-1-courses/", label: "Fall 2027 Quest 1 classes" }]);
 });
 
 test("every suggested question has an answer without a model", async () => {
