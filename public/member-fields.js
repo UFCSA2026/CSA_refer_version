@@ -81,8 +81,11 @@ export function forumByline(profile = {}, settings = {}, alias) {
   const zh = real ? publicName(profile.chinese) || en : en;
   const year = /^\d{4}$/.test(profile.year) ? profile.year.slice(-2) : "";
   const degree = classNames.get(profile.degree);
+  // For the big screen: "Jamie L." and "林＊＊" instead of a real name.
+  const short = (name) => /\p{Script=Han}/u.test(name) ? [...name][0] + "＊＊" : name.split(/\s+/).map((part, i) => i ? [...part][0].toUpperCase() + "." : part).slice(0, 2).join(" ");
   return [en, zh].map((author, index) => ({
     author,
+    ...(real && author !== alias && { screen: short(author) }),
     classLabel: [year, degree?.[index]].filter(Boolean).join(" "),
   }));
 }

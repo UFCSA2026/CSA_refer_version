@@ -139,7 +139,7 @@ async function nickname(author, topic, zh) {
 }
 
 // Turns rows into what a reader may see: nicknames instead of author IDs, with files and hearts.
-// `storage` is only given for the dashboard, and adds the writer's Student Hub name.
+// `storage` is only given for those who manage members, and adds the writer's Student Hub name so they can find the account to mute.
 async function present(rows, { db, storage, me, zh }) {
   if (!rows.length) return [];
   const ids = JSON.stringify(rows.map((row) => row.id));
@@ -170,7 +170,7 @@ async function moderate(request, storage, env, credentials, initialize, body) {
     const params = new URL(request.url).searchParams, before = Number(params.get("before") ?? Number.MAX_SAFE_INTEGER);
     if (!validId(before)) return invalid();
     const { results } = await env.DB.prepare("SELECT * FROM ufcsa_forum WHERE id<? ORDER BY id DESC LIMIT 21").bind(before).all();
-    const items = await present(results.slice(0, 20), { db: env.DB, storage, me: "", zh: params.get("lang") === "zh" });
+    const items = await present(results.slice(0, 20), { db: env.DB, ...(access.students && { storage }), me: "", zh: params.get("lang") === "zh" });
     return reply({ items, before: results.length > 20 ? items.at(-1).id : null });
   }
   if (!access.publish) return reply({ error: "publish" }, 403);

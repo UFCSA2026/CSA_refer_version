@@ -6,6 +6,7 @@ import { profileData, forumByline, publicName, lockedFields, profileComplete, st
 import { nameAllowed } from "./forum-words.js";
 import { Buffer } from "node:buffer";
 import { scrypt, timingSafeEqual } from "node:crypto";
+import { countGuess, forgetGuesses, guessedTooOften } from "./privacy.js";
 import managers from "./managers.json";
 
 const encoder = new TextEncoder();
@@ -153,7 +154,7 @@ async function saveByline(tx, record) {
 }
 
 export async function initializeBylines(storage) {
-  if (await storage.get("bylines-v2")) return;
+  if (await storage.get("bylines-v3")) return;
   for (const prefix of ["account:", "member:"]) {
     let after;
     do {
@@ -164,7 +165,7 @@ export async function initializeBylines(storage) {
       });
     } while (after);
   }
-  await storage.put("bylines-v2", true);
+  await storage.put("bylines-v3", true);
 }
 
 // A random forum identity follows the account across password and profile changes.
@@ -182,20 +183,24 @@ export async function forumMember(storage, credentials, writing) {
   });
 }
 
-async function login(db, credentials) {
+async function login(db, credentials, request) {
   const user = normalize(credentials.username);
   const portal = credentials.portal === "admin" ? "admin" : "student";
   const { password } = credentials;
   if (!hasPassword(password)) return reply(null, 401);
 
   if (!validEmail(user) && !owner(user)) return reply(null, 401);
+  if (guessedTooOften(request, user)) return reply({ error: "limit" }, 429);
   const account = await findAccount(db, user);
   const actual =
     owner(user) && !account.record.salt
       ? await digest(password)
       : await passwordHash(password, account?.record.salt ?? "ufcsa-unused-account-salt");
-  if (!account?.verified || account.record.disabled || !matches(account.record.hash, actual))
+  if (!account?.verified || account.record.disabled || !matches(account.record.hash, actual)) {
+    countGuess(request, user);
     return reply(null, 401);
+  }
+  forgetGuesses(request, user);
   const { token, record } = await sessionFor(user, account.record.hash, portal);
   return db.transaction(async (tx) => {
     let current = await findAccount(tx, user);
@@ -396,7 +401,7 @@ export async function handleAuth(request, path, db, env, ctx) {
     case "/api/check-in/verify":
       return finishCheckIn(db, email, payload.code);
     case "/api/login":
-      return login(db, payload);
+      return login(db, payload, request);
     case "/api/signup":
       return startChallenge(db, env, ctx, email, "verify");
     case "/api/verify-email":
@@ -490,6 +495,12 @@ async function confirm(db, user, password) {
   const a = await findAccount(db, user);
   if (owner(user) && !a.record.salt) return matches(managers[user], await digest(password));
   return a && matches(a.record.hash, await passwordHash(password, a.record.salt));
+}
+// Wrong current passwords count like wrong sign-ins.
+async function confirmed(request, db, user, password) {
+  const ok = !guessedTooOften(request, user) && await confirm(db, user, password);
+  if (!ok) countGuess(request, user);
+  return ok;
 }
 const fail = (error, status = 400) => reply({ error }, status);
 
@@ -588,6 +599,26 @@ async function correctDetails(tx, actor, target, account, changes) {
   return reply(true);
 }
 
+// A member deletes their own account, with everything it posted. Admins and board members hold positions others
+// depend on, and a muted member could come back unmuted, so those ask UFCSA.
+async function deleteOwn(request, db, credentials, body) {
+  const { user, portal } = credentials;
+  if (portal !== "student") return fail("denied", 403);
+  if (!(await confirmed(request, db, user, body.current))) return fail("current", 403);
+  return db.transaction(async (tx) => {
+    if (!(await checkSession(tx, credentials, false))) return fail("denied", 403);
+    const { key, record } = await findAccount(tx, user);
+    if (owner(user) || record.role === "admin" || record.pendingAdmin || record.membership === "board" || record.muted) return fail("ask", 403);
+    if (record.forumId) await queueSync(tx, "erase", { member: record.forumId, all: true });
+    const leftovers = ["draft:", "avatar:", "banner:", "verify:", "request:", "check-in-code:", "check-in-registration:"].map((prefix) => prefix + user);
+    await tx.delete([key, ...leftovers, ...(record.forumId ? ["byline:" + record.forumId] : []), ...(record.forumPhoto ? ["forum-photo:" + record.forumPhoto] : [])]);
+    await tx.delete(invalidate(user));
+    await queueSync(tx, "profile", user);
+    await logActivity(tx, "member", "Deleted their own account");
+    return reply(true);
+  });
+}
+
 export async function accountRequest(request, db, credentials, path) {
   const user = credentials.user;
   if (path === "/api/management") {
@@ -597,7 +628,7 @@ export async function accountRequest(request, db, credentials, path) {
     if (request.method !== "POST") return fail("method", 405);
     const body = await request.json().catch(() => null);
     if (!body || typeof body.action !== "string") return fail("invalid");
-    if (body.action === "role" && !(await confirm(db, user, body.current))) return fail("current", 403);
+    if (body.action === "role" && !(await confirmed(request, db, user, body.current))) return fail("current", 403);
     return db.transaction(async tx => {
       const live = await checkSession(tx, credentials);
       if (!live?.students) return fail("denied", 403);
@@ -682,6 +713,7 @@ export async function accountRequest(request, db, credentials, path) {
   if (request.method !== "POST") return fail("method", 405);
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") return fail("invalid");
+  if (path === "/api/me" && body.action === "delete-account") return deleteOwn(request, db, credentials, body);
   const target = normalize(body.email);
   let password;
   if (privileged || path === "/api/password") {
@@ -690,7 +722,7 @@ export async function accountRequest(request, db, credentials, path) {
       (["membership", "correct-details"].includes(body.action) ||
         (body.action === "member-access" && [undefined, "cancel"].includes(body.adminChange)) ||
         body.action === "cancel-setup");
-    if (!membershipEdit && !(await confirm(db, user, body.current))) return fail("current", 403);
+    if (!membershipEdit && !(await confirmed(request, db, user, body.current))) return fail("current", 403);
     if (privileged && (!validEmail(target) || (target === user && !membershipEdit))) return fail("target");
     if (privileged && ["create", "change-password", "enroll"].includes(body.action) && !access.admins)
       return fail("denied", 403);
@@ -822,7 +854,10 @@ export async function accountRequest(request, db, credentials, path) {
         if (body.action === "delete") {
           if (seatChanged(account.record, null) && !live.publish) return fail("publish", 403);
           await syncSeat(tx, user, target, account.record, null);
-          if (account.record.forumId) await tx.delete("byline:" + account.record.forumId);
+          if (account.record.forumId) {
+            await tx.delete("byline:" + account.record.forumId);
+            await queueSync(tx, "erase", { member: account.record.forumId });
+          }
           if (account.record.forumPhoto) await tx.delete("forum-photo:" + account.record.forumPhoto);
           await tx.delete([account.key, "draft:" + target, "avatar:" + target, "banner:" + target]);
         } else if (body.action === "enroll") {

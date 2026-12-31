@@ -432,7 +432,7 @@ export function mountForum(root, lang, me, login) {
         <small>${t(`Choose up to ${forumFiles} at once. One can be a video of up to 15 seconds.`, `可一次选择多张，最多 ${forumFiles} 张，其中可含一个 15 秒以内的视频。`)}</small>
         <input type="file" multiple hidden accept="${[...forumImages, ...forumVideos].join(",")}"></div>
       <div class="forum-author">${t("Posting as", "发帖身份")} <b></b></div>
-      <p>${t("Every signed-in member can see this, but not who wrote it. You get one nickname in each discussion. UFCSA can see your Student Hub name if a post breaks the rules.", "所有登录会员都能看到内容，但看不到是谁写的。每个帖子里，系统会给你一个固定昵称。如内容违规，学联管理员可以查看你在学生中心的名称。")}</p>
+      <p>${t("Every signed-in member can see this, but not who wrote it. You get one nickname in each discussion. Only UFCSA’s account managers can see your Student Hub name, if a post breaks the rules.", "所有登录会员都能看到内容，但看不到是谁写的。每个帖子里，系统会给你一个固定昵称。如内容违规，只有学联账号管理员可以查看你在学生中心的名称。")}</p>
       <div class="actions"><button class="btn">${topic ? t("Reply", "回复") : t("Publish post", "发布帖子")}</button>
       <button type="button" class="forum-cancel">${t("Cancel", "取消")}</button></div><div role="status"></div><div role="alert"></div>
     </form>`;

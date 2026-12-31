@@ -206,6 +206,7 @@ function bind(form, t, fn) {
         ),
         denied: t("Sign in again to continue.", "请重新登录。"),
         publish: t("This changes the About page, which needs permission to publish the website.", "此操作会更改“关于我们”页面，需要网站发布权限。"),
+        ask: t("Board members, admins and muted members can’t delete their account here. Email UFCSA and we’ll help.", "理事会成员、管理员和被禁言的用户无法在此删除账号，请发邮件联系学联处理。"),
         limit: t("Wait a minute before trying again.", "请稍等一分钟。"),
         image: t(
           "Choose a smaller JPG, PNG or WebP.",
@@ -322,7 +323,12 @@ export function profile(root, me, t) {
  <button class="btn">${t("Save profile", "保存资料")}</button> <output></output>
  </form>
  ${me.role === "student" ? '<form id="forum-settings" class="sheet"></form>' : ""}
- <details class="sheet" id="security"><summary>${t("Change password", "修改密码")}</summary><form id="password">${current(t) + passwords(t)}<button class="btn">${t("Update and sign out", "更新并退出")}</button> <output></output></form></details></section>`;
+ <details class="sheet" id="security"><summary>${t("Change password", "修改密码")}</summary><form id="password">${current(t) + passwords(t)}<button class="btn">${t("Update and sign out", "更新并退出")}</button> <output></output></form></details>
+ ${me.role === "student" ? `<details class="sheet" id="your-data"><summary>${t("Your data and privacy", "你的数据与隐私")}</summary>
+ <ul><li>${t("Your email, real name and profile can only be seen by the UFCSA managers who look after accounts. The Student Hub shows the name you chose above.", "你的邮箱、真实姓名和资料只有负责管理账号的学联成员能看到。学生中心显示的是你在上面选择的名字。")}</li>
+ <li>${t("Forum posts are anonymous to readers. Only those managers can look up the Student Hub name behind a post, to deal with abuse.", "论坛帖子对读者匿名。只有账号管理员在处理违规内容时，才能查看发帖人在学生中心的名字。")}</li>
+ <li>${t("Contact details in buddy, carpool and market posts are encrypted, shown only to the two sides, and deleted after the post ends.", "找搭子、拼车和跳蚤市场里的联系方式会加密保存，只有双方可见，并在帖子到期后删除。")}</li></ul>
+ <form id="delete-account"><h3>${t("Delete my account", "删除我的账号")}</h3><p>${t("This erases your profile and everything you posted in the Student Hub and forum, including the replies under your posts. It can’t be undone.", "这会删除你的个人资料，以及你在学生中心和论坛发布的全部内容，包括你帖子下的回复，且无法恢复。")}</p>${current(t)}<button class="btn">${t("Delete my account", "删除我的账号")}</button> <output></output></form></details>` : ""}</section>`;
   root.querySelector("#exit").onclick = logout;
   if (me.role === "student") forumSettings(root.querySelector("#forum-settings"), me, t);
   const form = root.querySelector("#personal"),
@@ -380,6 +386,13 @@ export function profile(root, me, t) {
       await api("me", { ...(me.role === "admin" ? values : memberValues(values, p)), ...images });
       location.reload();
     });
+  const leave = root.querySelector("#delete-account");
+  if (leave) bind(leave, t, async (values) => {
+    if (!confirm(t("Delete your account and everything you posted? This can’t be undone.", "确定删除账号和你发布的全部内容？此操作无法恢复。"))) return false;
+    await api("me", { action: "delete-account", ...values });
+    sessionStorage.removeItem(sessionKey);
+    location.replace("/account");
+  });
   bind(root.querySelector("#password"), t, async (values) => {
     await api("password", values);
     sessionStorage.removeItem(sessionKey);

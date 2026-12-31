@@ -6,6 +6,7 @@ import { improper } from "./forum-words.js";
 import { fillEats, plainName } from "./hub-eats.js";
 import { logActivity } from "./editor-activity.js";
 import { queueSync } from "./editor-sync.js";
+import { seal, sealColumn, unseal } from "./privacy.js";
 
 // The Student Hub: member boards, restaurant ratings and games, and what the board runs there
 // (announcements, raffles, votes, surveys). Like the forum it lives in D1, apart from site drafts.
@@ -36,6 +37,8 @@ export async function prepareHub(db, storage) {
   ].map((sql) => db.prepare(sql)));
   await clearOld(db, ufLocalMinute(new Date()).slice(0, 10));
   await fillEats(db);
+  await sealColumn(db, storage, "ufcsa_hub_posts", "contact");
+  await sealColumn(db, storage, "ufcsa_hub_joins", "note");
 }
 
 // Contact details don't stay around: old posts go a week after their last day.
@@ -68,9 +71,11 @@ const standing = "(COALESCE(SUM(r.taste+r.service+r.place),0)/3.0+7)/(COUNT(r.id
 const weekOf = (day) => addDays(day, -((new Date(day + "T00:00Z").getUTCDay() + 6) % 7));
 const stateOf = (item, now) => item.status !== "open" || (item.closes && item.closes <= now) ? "closed" : item.opens && item.opens > now ? "soon" : "open";
 
-async function namesFor(storage, ids, zh) {
+// On the big screen, which anyone can open, a real name is shortened and the class stays out.
+async function namesFor(storage, ids, zh, screen = false) {
   const names = new Map(), keys = [...new Set(ids)].map((id) => "byline:" + id);
   for (let i = 0; i < keys.length; i += 128) for (const [key, lines] of await storage.get(keys.slice(i, i + 128))) names.set(key.slice(7), lines[+zh]);
+  if (screen) return (id) => ({ author: names.get(id)?.screen || names.get(id)?.author || forumAlias(id), classLabel: "" });
   return (id) => ({ author: names.get(id)?.author || forumAlias(id), classLabel: names.get(id)?.classLabel || "" });
 }
 
@@ -153,16 +158,16 @@ async function memberView(view, params, { storage, db, now, zh, me }) {
     const joins = me && rows.length ? (await db.prepare(`SELECT * FROM ufcsa_hub_joins WHERE post IN (${rows.map(() => "?").join()}) AND (member=? OR post IN (SELECT id FROM ufcsa_hub_posts WHERE author=?)) ORDER BY created`)
       .bind(...rows.map((row) => row.id), me, me).all()).results : [];
     const named = await namesFor(storage, [...rows.map((row) => row.author), ...joins.map((join) => join.member)], zh);
-    const items = rows.map((row) => {
+    const items = await Promise.all(rows.map(async (row) => {
       const inside = joins.some((join) => join.post === row.id && join.member === me), isMine = mine.includes(row.id);
       return {
         id: row.id, category: row.category, title: row.title, body: row.body, created: row.created, expires: row.expires, closed: Boolean(row.closed),
         seats: row.seats, joined: row.joined, ...JSON.parse(row.data), ...named(row.author), mine: isMine, inside,
         // Contact details are only for the two sides of a match.
-        ...((inside || isMine) && { contact: row.contact }),
-        ...(isMine && { people: joins.filter((join) => join.post === row.id).map((join) => ({ ...named(join.member), note: join.note })) }),
+        ...((inside || isMine) && { contact: await unseal(storage, row.contact) }),
+        ...(isMine && { people: await Promise.all(joins.filter((join) => join.post === row.id).map(async (join) => ({ ...named(join.member), note: await unseal(storage, join.note) }))) }),
       };
-    });
+    }));
     return reply({ items, before: results.length > page ? rows.at(-1).id : null });
   }
   if (view === "items" || view === "show") {
@@ -172,13 +177,13 @@ async function memberView(view, params, { storage, db, now, zh, me }) {
       ? await db.prepare("SELECT * FROM ufcsa_hub_items WHERE id=? AND status<>'draft' AND kind IN ('raffle','vote')").bind(id).all()
       : await db.prepare("SELECT * FROM ufcsa_hub_items WHERE kind=? AND status<>'draft' ORDER BY status='open' DESC, pinned DESC, created DESC LIMIT 30").bind(kind).all();
     if (view === "show" && !results.length) return missing();
-    const items = await itemsFor(results, { storage, db, now, zh, me });
+    const items = await itemsFor(results, { storage, db, now, zh, me, screen: view === "show" });
     if (view === "items") return reply({ now, items });
     const [item] = items;
     if (item.kind === "raffle") {
       // The big screen rolls through some of the names in the hat.
       const entrants = (await db.prepare("SELECT member FROM ufcsa_hub_entries WHERE item=? ORDER BY random() LIMIT 100").bind(id).all()).results.map((row) => row.member);
-      const named = await namesFor(storage, entrants, zh);
+      const named = await namesFor(storage, entrants, zh, true);
       item.names = entrants.map((entrant) => named(entrant).author);
     }
     return reply({ now, item });
@@ -202,7 +207,7 @@ async function memberView(view, params, { storage, db, now, zh, me }) {
 }
 
 // Public details of raffles, votes and surveys, with this member's own part in them.
-async function itemsFor(rows, { storage, db, now, zh, me }) {
+async function itemsFor(rows, { storage, db, now, zh, me, screen }) {
   if (!rows.length) return [];
   const ids = rows.map((row) => row.id), marks = ids.map(() => "?").join();
   const [totals, mine, tallies] = await db.batch([
@@ -211,7 +216,7 @@ async function itemsFor(rows, { storage, db, now, zh, me }) {
     db.prepare(`SELECT e.item, j.value AS pick, COUNT(*) AS total FROM ufcsa_hub_entries e JOIN ufcsa_hub_items i ON i.id=e.item AND i.kind='vote', json_each(e.data) j WHERE e.item IN (${marks}) GROUP BY e.item, j.value`).bind(...ids),
   ]);
   const drawn = (row) => JSON.parse(row.winners).filter((winner) => winner.prize >= 0);
-  const winners = rows.flatMap(drawn), named = await namesFor(storage, winners.map((winner) => winner.member), zh);
+  const winners = rows.flatMap(drawn), named = await namesFor(storage, winners.map((winner) => winner.member), zh, screen);
   return rows.map((row) => {
     const { policy, ...data } = JSON.parse(row.data), entry = me && mine.results.find((item) => item.item === row.id), state = stateOf(row, now);
     const item = { id: row.id, kind: row.kind, state, pinned: Boolean(row.pinned), opens: row.opens, closes: row.closes, ...data, total: totals.results.find((total) => total.item === row.id)?.total || 0, entered: Boolean(entry) };
@@ -246,7 +251,7 @@ const listed = (rows, name, id) => rows.some((row) => row.id !== id && JSON.pars
 
 /* What members do. */
 const actions = {
-  async post(body, { db, now, me }) {
+  async post(body, { storage, db, now, me }) {
     const { kind, category } = body, today = now.slice(0, 10);
     if (!own(boards, kind)) return invalid("kind");
     if (!own(boards[kind].categories, category)) return invalid("category");
@@ -277,7 +282,7 @@ const actions = {
     await clearOld(db, today);
     const row = await db.prepare(`INSERT INTO ufcsa_hub_posts (kind,category,author,created,expires,title,body,contact,seats,data)
       SELECT ?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM ufcsa_hub_posts WHERE author=? AND kind=? AND closed=0 AND expires>=?)<5 RETURNING id`)
-      .bind(kind, category, me, Date.now(), data.day || addDays(today, 30), title, content, contact, seats, JSON.stringify(data), me, kind, today).first();
+      .bind(kind, category, me, Date.now(), data.day || addDays(today, 30), title, content, await seal(storage, contact), seats, JSON.stringify(data), me, kind, today).first();
     return row ? reply(row, 201) : reply({ error: "full" }, 409);
   },
   async delete(body, { db, me }) {
@@ -290,14 +295,14 @@ const actions = {
     const { meta } = await db.prepare("UPDATE ufcsa_hub_posts SET closed=? WHERE id=? AND author=?").bind(+body.closed, body.id, me).run();
     return meta.changes ? reply({ closed: body.closed }) : missing();
   },
-  async join(body, { db, now, me }) {
+  async join(body, { storage, db, now, me }) {
     const note = text(body.note, postLimits.note, true);
     if (!validId(body.id)) return invalid();
     if (note === null) return invalid("note");
     // The seat count and the new name go in together, so the last seat can't be taken twice.
     const row = await db.prepare(`INSERT INTO ufcsa_hub_joins (post,member,created,note) SELECT id,?,?,? FROM ufcsa_hub_posts p
       WHERE id=? AND author<>? AND closed=0 AND expires>=? AND (SELECT COUNT(*) FROM ufcsa_hub_joins WHERE post=p.id)<p.seats
-      ON CONFLICT DO UPDATE SET note=excluded.note RETURNING post`).bind(me, Date.now(), note, body.id, me, now.slice(0, 10)).first();
+      ON CONFLICT DO UPDATE SET note=excluded.note RETURNING post`).bind(me, Date.now(), await seal(storage, note), body.id, me, now.slice(0, 10)).first();
     return row ? reply({ joined: true }) : reply({ error: "full" }, 409);
   },
   async leave(body, { db, me }) {

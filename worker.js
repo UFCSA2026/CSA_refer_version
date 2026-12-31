@@ -9,6 +9,7 @@ import { posts, preparePosts } from "./posts.js";
 import { postRequestLimit } from "./public/post-policy.js";
 import { queueSync, initializeSync, runSync, syncStatus } from "./editor-sync.js";
 import { logActivity } from "./editor-activity.js";
+import { secured } from "./privacy.js";
 import { DurableObject } from "cloudflare:workers";
 import model from "./public/content.json";
 import { problemAt, valid } from "./public/schema.js";
@@ -142,7 +143,7 @@ export class SiteEditor extends DurableObject {
     if (path === "/api/questions") {
       const site = (await db.get("site")) ?? { data: model };
       return questions(request, db, this.env, site.data, () => {
-        this.questionsReady ??= prepareQuestions(this.env.DB).catch((error) => {
+        this.questionsReady ??= prepareQuestions(this.env.DB, db).catch((error) => {
           this.questionsReady = null;
           throw error;
         });
@@ -165,6 +166,7 @@ export class SiteEditor extends DurableObject {
         "archived-version",
         "sync-initialized",
         "synced-version",
+        "profiles-sealed",
       ]);
       const site = state.get("site") ?? { version: 0, data: model };
       if (!state.has("archive-started")) {
@@ -178,6 +180,14 @@ export class SiteEditor extends DurableObject {
         await db.transaction(async (tx) =>
           initializeSync(tx, (await tx.get("site")) ?? { version: 0, data: model }),
         );
+      }
+      // The database copies of profiles made before they were encrypted are written again, once.
+      if (!state.has("profiles-sealed")) {
+        await db.transaction(async (tx) => {
+          if (await tx.get("profiles-sealed")) return;
+          await tx.put("profiles-sealed", true);
+          await queueSync(tx, "scan", { index: 1 });
+        });
       }
       // Older publications still contain the original Instagram handle. Leave
       // custom URLs and stored version history untouched.
@@ -355,85 +365,89 @@ async function guidePage(request, env, published) {
 
 export default {
   async fetch(request, env) {
-    const url = new URL(request.url);
-    const { pathname } = url;
-    if (pathname === "/api/ask-ufcsa") {
-      return askUfcsa(request, env, async () => {
-        const site = await env.CMS.getByName("ufcsa").fetch(new Request(new URL("/api/site?event-media=1", url)));
-        if (!site.ok) throw new Error("Published site unavailable");
-        return (await site.json()).data;
-      }, undefined, () => askExtras(request, env));
-    }
-    if (!pathname.startsWith("/api/") && !pathname.startsWith("/media/")) {
-      if (request.method !== "GET" && request.method !== "HEAD") return env.ASSETS.fetch(request);
-      const searchOrigin = env.EDITOR_ORIGIN || url.origin;
-      const published = async () => {
-        const content = await env.CMS.getByName("ufcsa").fetch(new Request(new URL("/api/site?event-media=1", url)));
-        if (!content.ok) throw new Error("Could not load published content");
-        return content.json();
-      };
-      if (pathname === "/sitemap.xml") {
-        try {
-          return sitemap(request, searchOrigin, (await published()).data);
-        } catch {
-          return new Response(null, { status: 503 });
-        }
-      }
-      if (pathname === "/robots.txt") return robots(request, searchOrigin);
-      const article = /^\/(?:(en|zh)\/)?posts\/([a-z0-9-]{1,80})\/?$/.exec(pathname);
-      if (article) return postPage(request, env, article[2]);
-      if (pathname === "/first-week") return guidePage(request, env, published);
-      const excluded = excludedPage(pathname) || url.searchParams.has("builder-preview");
-      const route = excluded ? null : publicPage(pathname);
-      if (!route)
-        return pageResponse(request, env.ASSETS, { searchOrigin, route, excluded });
-      try {
-        // The home page carries its post list so the Posts row doesn't appear after loading.
-        const posts = route.slug ? undefined : env.CMS.getByName("ufcsa").fetch(new Request(new URL("/api/posts?limit=12", url)))
-          .then((response) => (response.ok ? response.json() : null)).catch(() => null);
-        return await pageResponse(request, env.ASSETS, { searchOrigin, site: published(), route, excluded, posts });
-      } catch (error) {
-        console.error("Public search response failed:", error.message);
-        return env.ASSETS.fetch(request);
-      }
-    }
-    if (request.method === "POST" || request.method === "PUT") {
-      const size = Number(request.headers.get("content-length") ?? -1);
-      const limit =
-        ["/api/forum", "/api/partner-message", "/api/questions"].includes(pathname) ? 20000 : pathname === "/api/posts" ? postRequestLimit : pathname === "/api/hub" ? 120000 : pathname === "/api/me"
-          ? 230000
-          : pathname === "/api/forum-media"
-            ? request.headers.get("content-type")?.startsWith("video/") ? forumVideoLimit : forumImageLimit
-          : pathname === "/api/handbook" ? handbookLimit
-          : pathname === "/api/media"
-            ? request.headers.get("content-type")?.startsWith("video/")
-              ? videoSizeLimit
-              : mediaSizeLimit
-            : pathname === "/api/site" || pathname === "/api/draft"
-              ? siteSizeLimit
-              : 4096;
-      if (!Number.isSafeInteger(size) || size < 0 || size > limit) return reply(null, 413);
-    }
-    if (pathname.startsWith("/api/forum-media/")) return forumFile(request, env, pathname.slice(17));
-    // Hearts and pictures come in quick succession, and a dorm can share one address, so each account counts by itself.
-    const account = () => (request.headers.get("authorization") || "").split(".").slice(0, -1).join(".").slice(0, 280) + ":";
-    if (request.method === "POST" && pathname === "/api/forum-media") {
-      const { success } = await env.AUTH_LIMIT.limit({ key: "forum-media:" + account() + (request.headers.get("CF-Connecting-IP") || "local") });
-      if (!success) return reply({ error: "limit" }, 429);
-    }
-    if (
-      request.method === "POST" &&
-      (isAuthRoute(pathname) || ["/api/password", "/api/management", "/api/accounts", "/api/board", "/api/me", "/api/forum", "/api/hub", "/api/dreams", "/api/partner-message", "/api/questions"].includes(pathname))
-    ) {
-      if (request.headers.get("content-type")?.split(";")[0].trim() !== "application/json")
-        return reply(null, 415);
-      const ip = request.headers.get("CF-Connecting-IP") || "local";
-      const { success } = await env.AUTH_LIMIT.limit({
-        // A whole event may vote from one campus address, so the hub counts each account there by itself.
-        key: (pathname === "/api/hub" ? "hub:" + account() : pathname === "/api/dreams" ? "dreams:" + account() : pathname === "/api/forum" ? "forum:" + account() : pathname === "/api/partner-message" ? "partner:" : pathname === "/api/questions" ? "questions:" + account() : isAuthRoute(pathname) ? "ip:" : "management:") + ip,
-      });
-      if (!success) return reply({ error: "limit" }, 429);
-    }
-    return env.CMS.getByName("ufcsa").fetch(request);
+    return secured(await answer(request, env));
   },
 };
+
+async function answer(request, env) {
+  const url = new URL(request.url);
+  const { pathname } = url;
+  if (pathname === "/api/ask-ufcsa") {
+    return askUfcsa(request, env, async () => {
+      const site = await env.CMS.getByName("ufcsa").fetch(new Request(new URL("/api/site?event-media=1", url)));
+      if (!site.ok) throw new Error("Published site unavailable");
+      return (await site.json()).data;
+    }, undefined, () => askExtras(request, env));
+  }
+  if (!pathname.startsWith("/api/") && !pathname.startsWith("/media/")) {
+    if (request.method !== "GET" && request.method !== "HEAD") return env.ASSETS.fetch(request);
+    const searchOrigin = env.EDITOR_ORIGIN || url.origin;
+    const published = async () => {
+      const content = await env.CMS.getByName("ufcsa").fetch(new Request(new URL("/api/site?event-media=1", url)));
+      if (!content.ok) throw new Error("Could not load published content");
+      return content.json();
+    };
+    if (pathname === "/sitemap.xml") {
+      try {
+        return sitemap(request, searchOrigin, (await published()).data);
+      } catch {
+        return new Response(null, { status: 503 });
+      }
+    }
+    if (pathname === "/robots.txt") return robots(request, searchOrigin);
+    const article = /^\/(?:(en|zh)\/)?posts\/([a-z0-9-]{1,80})\/?$/.exec(pathname);
+    if (article) return postPage(request, env, article[2]);
+    if (pathname === "/first-week") return guidePage(request, env, published);
+    const excluded = excludedPage(pathname) || url.searchParams.has("builder-preview");
+    const route = excluded ? null : publicPage(pathname);
+    if (!route)
+      return pageResponse(request, env.ASSETS, { searchOrigin, route, excluded });
+    try {
+      // The home page carries its post list so the Posts row doesn't appear after loading.
+      const posts = route.slug ? undefined : env.CMS.getByName("ufcsa").fetch(new Request(new URL("/api/posts?limit=12", url)))
+        .then((response) => (response.ok ? response.json() : null)).catch(() => null);
+      return await pageResponse(request, env.ASSETS, { searchOrigin, site: published(), route, excluded, posts });
+    } catch (error) {
+      console.error("Public search response failed:", error.message);
+      return env.ASSETS.fetch(request);
+    }
+  }
+  if (request.method === "POST" || request.method === "PUT") {
+    const size = Number(request.headers.get("content-length") ?? -1);
+    const limit =
+      ["/api/forum", "/api/partner-message", "/api/questions"].includes(pathname) ? 20000 : pathname === "/api/posts" ? postRequestLimit : pathname === "/api/hub" ? 120000 : pathname === "/api/me"
+        ? 230000
+        : pathname === "/api/forum-media"
+          ? request.headers.get("content-type")?.startsWith("video/") ? forumVideoLimit : forumImageLimit
+        : pathname === "/api/handbook" ? handbookLimit
+        : pathname === "/api/media"
+          ? request.headers.get("content-type")?.startsWith("video/")
+            ? videoSizeLimit
+            : mediaSizeLimit
+          : pathname === "/api/site" || pathname === "/api/draft"
+            ? siteSizeLimit
+            : 4096;
+    if (!Number.isSafeInteger(size) || size < 0 || size > limit) return reply(null, 413);
+  }
+  if (pathname.startsWith("/api/forum-media/")) return forumFile(request, env, pathname.slice(17));
+  // Hearts and pictures come in quick succession, and a dorm can share one address, so each account counts by itself.
+  const account = () => (request.headers.get("authorization") || "").split(".").slice(0, -1).join(".").slice(0, 280) + ":";
+  if (request.method === "POST" && pathname === "/api/forum-media") {
+    const { success } = await env.AUTH_LIMIT.limit({ key: "forum-media:" + account() + (request.headers.get("CF-Connecting-IP") || "local") });
+    if (!success) return reply({ error: "limit" }, 429);
+  }
+  if (
+    request.method === "POST" &&
+    (isAuthRoute(pathname) || ["/api/password", "/api/management", "/api/accounts", "/api/board", "/api/me", "/api/forum", "/api/hub", "/api/dreams", "/api/partner-message", "/api/questions"].includes(pathname))
+  ) {
+    if (request.headers.get("content-type")?.split(";")[0].trim() !== "application/json")
+      return reply(null, 415);
+    const ip = request.headers.get("CF-Connecting-IP") || "local";
+    const { success } = await env.AUTH_LIMIT.limit({
+      // A whole event may vote from one campus address, so the hub counts each account there by itself.
+      key: (pathname === "/api/hub" ? "hub:" + account() : pathname === "/api/dreams" ? "dreams:" + account() : pathname === "/api/forum" ? "forum:" + account() : pathname === "/api/partner-message" ? "partner:" : pathname === "/api/questions" ? "questions:" + account() : isAuthRoute(pathname) ? "ip:" : "management:") + ip,
+    });
+    if (!success) return reply({ error: "limit" }, 429);
+  }
+  return env.CMS.getByName("ufcsa").fetch(request);
+}
