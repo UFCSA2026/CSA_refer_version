@@ -107,7 +107,7 @@ const aboutPage = (value) => fields(value, {
   boardTitle: pair,
   board: (items) => arrayOf(items, aboutLimits.board, (entry) => fields(entry, { title: pair, name: line(100), ...photo }, { position: (key) => Object.hasOwn(boardPositions, key) })),
   departmentsTitle: pair,
-  departments: (items) => arrayOf(items, aboutLimits.departments, (entry) => fields(entry, { title: pair, body: optionalPair }, photo)),
+  departments: (items) => arrayOf(items, aboutLimits.departments, (entry) => fields(entry, { title: pair, body: optionalPair }, { ...photo, details: optionalPair })),
   clubsTitle: pair, clubsBody: optionalPair, clubs: aboutItems("clubs"),
   eventsTitle: pair, eventsBody: optionalPair,
   majorTitle: pair, major: aboutItems("major"), otherTitle: pair, other: aboutItems("other"),

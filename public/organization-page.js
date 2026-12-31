@@ -78,16 +78,16 @@ export const newAboutPage = () => ({
   board: Object.keys(boardPositions).map(seat),
   departmentsTitle: ["Our four departments", "四大部门"],
   departments: [
-    { title: ["Event Department", "活动部"], body: [
+    { title: ["Event Department", "活动部"], body: ["Plans and runs our events, from the first idea to the last chair put away.", "负责活动的策划与执行，从最初的创意到散场收尾。"], details: [
       "The Event Department plans and runs UFCSA's events, including the new student welcome, Top Ten Singers, the Spring Festival Gala, team bonding and new events on the way. With each carefully designed event, we bring different cultures to campus, help everyone find a place to belong and build a community full of energy and warmth.\nSkills: Project Management, Event Planning, Creative Ideation, Team Leadership",
       "活动部负责策划和组织CSA的各类活动，包括新生见面会、十佳歌手、春节联欢晚会、团建和即将来临的新活动等。我们用一场场精心设计的活动，将多元文化带入校园，让每个人都能在这里找到归属感，营造一个充满活力与温度的团体。\nSkills: Project Management, Event Planning, Creative Ideation, Team Leadership"], image: "", alt: ["", ""] },
-    { title: ["Tech Department", "技术部"], body: [
+    { title: ["Tech Department", "技术部"], body: ["Builds and looks after this website and the tools behind our events.", "开发并维护学联网站，为各项活动提供技术支持。"], details: [
       "The Tech Department is UFCSA's technical support team. We are rebuilding and managing our official website with new features and interactive elements, and we set up and support the equipment at large events. No experience needed: if you're interested, you can join! We often work on projects together and learn by doing. You'll gain real development experience, build a strong portfolio and add solid projects to your résumé, while helping every UFCSA event run better.\nSkills: Web Development, UI/UX Design, AI Programming, Technical Support, Troubleshooting",
       "技术部是CSA的技术支持团队，负责重新开发和管理我们的官方网站，加入更多创新功能和互动元素。同时负责大型活动的IT设备调试和技术支持。无需经验，只要你感兴趣就可以加入！我们内部经常一起做项目，在实践中学习成长。你将积累真实的开发经验，打造出色的作品集，为你的简历增添有力的项目经历。用专业的技术手段，让CSA的每一次活动都更加精彩。\nSkills: Web Development, UI/UX Design, AI Programming, Technical Support, Troubleshooting"], image: "", alt: ["", ""] },
-    { title: ["Media Department", "宣传部"], body: [
+    { title: ["Media Department", "宣传部"], body: ["Tells our story through photography, video, design and social media.", "用摄影、视频、设计和社交媒体记录并分享学联的故事。"], details: [
       "The Media Department is our largest department. Its two branches grow UFCSA's reach: one runs our social media and WeChat articles, and the other makes posters and videos for large events and covers them with photography and filming. As the face of UFCSA, we show our events and culture in many forms, so more people get to know us and join in.\nSkills: Social Media Marketing & Management, Photography, Graphic Design, Video Production",
       "宣传部是我们最大的部门，分为两个分支，负责提升CSA的影响力。一个分支负责社交媒体运营和微信推文制作，一个分支负责大型活动的宣传海报、视频以及现场摄影摄像。我们以多样化的形式展示CSA的精彩活动和文化魅力，作为CSA的形象大使，让更多人了解并参与我们的组织。\nSkills: Social Media Marketing & Management, Photography, Graphic Design, Video Production"], image: "", alt: ["", ""] },
-    { title: ["PR Department", "外联部"], body: [
+    { title: ["PR Department", "外联部"], body: ["Connects UFCSA with sponsors, local businesses and other organizations.", "联络赞助商、本地商家与其他组织，拓展对外合作。"], details: [
       "The PR Department handles outreach and partnerships, building the bridge between UFCSA and the wider community. We look for sponsors such as restaurants, supermarkets and banks, work with other campus organizations on joint events, and bring in outside resources such as online course platforms. It suits students who want to build a network across many organizations. You'll sharpen your business communication and grow UFCSA's reach.\nSkills: Business Development, Partnership Management, Negotiation, Networking",
       "外联部主要负责对外联系和合作，为CSA搭建与外界沟通的桥梁。我们积极寻找企业赞助（餐厅、超市、银行等），与其他校内组织沟通活动协作，并引入外部资源（网课平台等校外合作）。适合想要在多个组织建立network的同学，在这里你将提升商务沟通能力，扩大组织的社会影响力。\nSkills: Business Development, Partnership Management, Negotiation, Networking"], image: "", alt: ["", ""] },
   ],
@@ -140,13 +140,6 @@ export const newAboutPage = () => ({
 
 // The Chinese names these two departments had before. The English names stayed the same.
 const renamed = { "Media Department": ["媒体部", "宣传部"], "Media Department Lead": ["媒体部部长", "宣传部部长"], "PR Department": ["公关部", "外联部"], "PR Department Lead": ["公关部部长", "外联部部长"] };
-// The one-line department texts from before the full introductions.
-const earlierBodies = {
-  "Event Department": ["Plans and runs our events, from the first idea to the last chair put away.", "负责活动的策划与执行，从最初的创意到散场收尾。"],
-  "Tech Department": ["Builds and looks after this website and the tools behind our events.", "开发并维护学联网站，为各项活动提供技术支持。"],
-  "Media Department": ["Tells our story through photography, video, design and social media.", "用摄影、视频、设计和社交媒体记录并分享学联的故事。"],
-  "PR Department": ["Connects UFCSA with sponsors, local businesses and other organizations.", "联络赞助商、本地商家与其他组织，拓展对外合作。"],
-};
 const upToDate = (entry) => {
   const [before, after] = renamed[entry.title[0]] || [];
   return before && entry.title[1] === before ? { ...entry, title: [entry.title[0], after] } : entry;
@@ -155,12 +148,13 @@ const upToDate = (entry) => {
 export function aboutPageFor(data) {
   const about = data.aboutPage;
   if (!about) return newAboutPage();
+  // Pages saved before departments had introductions get them, also for a department an editor renamed.
   const { departments: latest } = newAboutPage();
-  // An introduction an editor wrote stays, in either language.
   const introduced = (entry) => {
-    const [name, old] = Object.entries(earlierBodies).find(([, old]) => entry.body.some((text, i) => text === old[i])) || [];
-    const now = latest.find(({ title }) => title[0] === name)?.body;
-    return now ? { ...entry, body: entry.body.map((text, i) => text === old[i] ? now[i] : text) } : entry;
+    const now = latest.find(({ title, body, details }) => title[0] === entry.title[0] || entry.body.some((text, i) => text && (text === body[i] || text === details[i])));
+    if (!now) return entry;
+    const body = entry.body.map((text, i) => text === now.details[i] ? now.body[i] : text);
+    return entry.details && body.every((text, i) => text === entry.body[i]) ? entry : { ...entry, body, details: entry.details || now.details };
   };
   const board = about.board.map(upToDate), departments = about.departments.map((entry) => introduced(upToDate(entry)));
   return [...about.board, ...about.departments].every((entry, i) => entry === [...board, ...departments][i]) ? about : { ...about, board, departments };
@@ -252,7 +246,8 @@ export function aboutHtml(data, { lang, marker, heading, tr, esc, photo, contact
       <h2>${tr(about.departmentsTitle)}</h2>
       <ul class="about-screen">${about.departments.map((entry, i) => `<li data-builder-item="departments-${i}">
         <div class="about-picture">${picture(entry)}</div>
-        <div><h3>${tr(entry.title)}</h3>${paragraphs(entry.body).replace(/<p>(Skills|技能)\s*[:：]\s*(.*?)<\/p>/, '<p class="about-skills"><b>$1</b>$2</p>')}</div></li>`).join("")}</ul>
+        <div><h3>${tr(entry.title)}</h3>${paragraphs(entry.body)}
+        ${tr(entry.details) ? `<button type="button" class="about-more" aria-haspopup="dialog" aria-label="${tr(textOf(data, "aboutMore"))}: ${tr(entry.title)}" data-about-event="departments-${i}">${tr(textOf(data, "aboutMore"))} <span aria-hidden="true">→</span></button>` : ""}</div></li>`).join("")}</ul>
       ${joinLink ? `<a class="btn about-join" href="${esc(joinLink)}" target="_blank" rel="noopener">${tr(about.joinAction || newAboutPage().joinAction)} <span aria-hidden="true">→</span></a>` : ""}
     </div></section>` : ""}
     ${about.clubs.length ? `<section class="about-wrap about-clubs" data-builder-section="about:clubs">
@@ -291,7 +286,7 @@ export function bindAbout(root, data, { lang, tr, esc, photo, images = {} }) {
       ${photo(entry)}
       <div><h2 id="about-event-name">${tr(entry.title)}</h2>
       ${tr(entry.when) ? `<p class="about-when">${tr(entry.when)}</p>` : ""}
-      ${text.split(/\n+/).filter((line) => line.trim()).map((line) => `<p>${line}</p>`).join("")}
+      ${text.split(/\n+/).filter((line) => line.trim()).map((line) => `<p>${line}</p>`).join("").replace(/<p>(Skills|技能)\s*[:：]\s*(.*?)<\/p>/, '<p class="about-skills"><b>$1</b>$2</p>')}
       ${/^https:\/\//i.test(entry.link || "") ? `<a class="btn" href="${esc(entry.link)}" target="_blank" rel="noopener noreferrer">${tr(textOf(data, "aboutMore"))} <span aria-hidden="true">↗</span></a>` : ""}</div>`;
     dialog.querySelector("button").onclick = () => dialog.close();
     dialog.onclick = (event) => { if (event.target === dialog) dialog.close(); };
