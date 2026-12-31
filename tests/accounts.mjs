@@ -275,9 +275,11 @@ const hidden = [email, "小林", account.english, account.major];
 const forumStaysAnonymous = async () => {
   for (const lang of ["en", "zh"]) {
     const json = JSON.stringify([await call(thread + "&lang=" + lang, undefined, outsideUser.token), await call(board + "&lang=" + lang, undefined, outsideUser.token)]);
-    for (const secret of [...hidden, web.webName, nickname.author, "27 "]) assert(!json.includes(secret), secret);
+    for (const secret of [...hidden, web.webName, nickname.author]) assert(!json.includes(secret), secret);
   }
-  assert.equal((await call(thread, undefined, outsideUser.token)).topic.author, publicView.author);
+  const { topic } = await call(thread, undefined, outsideUser.token);
+  // The class is the one thing readers see.
+  assert.deepEqual([topic.author, topic.classLabel.slice(0, 3)], [publicView.author, "27 "]);
 };
 await call("me", web, second.token);
 assert.equal((await named()).author, web.webName);

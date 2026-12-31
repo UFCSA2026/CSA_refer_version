@@ -250,7 +250,7 @@ export function mountForum(root, lang, me, login) {
     const node = document.createElement(kind === "nested" ? "div" : "article");
     const link = kind === "post", inThread = kind === "comment" || kind === "nested";
     if (kind === "nested") node.className = "forum-nested";
-    node.innerHTML = `<div class="byline"><div class="forum-author"><b dir="auto"></b></div><time></time></div>
+    node.innerHTML = `<div class="byline"><div class="forum-author"><b dir="auto"></b><span class="class-tag"></span></div><time></time></div>
       ${item.title ? `<h3>${link ? `<a href="${url(section, item.id)}"></a>` : ""}</h3>` : ""}
       ${item.answers ? `<p class="forum-answers" dir="auto"></p>` : ""}
       ${item.body ? `<p dir="auto"></p>` : ""}<div class="post-actions">
@@ -259,6 +259,7 @@ export function mountForum(root, lang, me, login) {
       ${inThread && !me?.muted ? `<button type="button" class="forum-answer">${icon("message")}${t("Reply", "回复")}</button>` : ""}
       ${item.mine ? `<button type="button" class="forum-delete">${t("Delete", "删除")}</button>` : ""}</div>`;
     node.querySelector("b").textContent = item.author + (item.mine ? t(" (you)", "（我）") : "");
+    node.querySelector(".class-tag").textContent = item.classLabel;
     node.querySelector(".forum-author").prepend(forumFace(item.author));
     const time = node.querySelector("time");
     time.textContent = date.format(item.created);
@@ -432,7 +433,7 @@ export function mountForum(root, lang, me, login) {
         <small>${t(`Choose up to ${forumFiles} at once. One can be a video of up to 15 seconds.`, `可一次选择多张，最多 ${forumFiles} 张，其中可含一个 15 秒以内的视频。`)}</small>
         <input type="file" multiple hidden accept="${[...forumImages, ...forumVideos].join(",")}"></div>
       <div class="forum-author">${t("Posting as", "发帖身份")} <b></b></div>
-      <p>${t("Every signed-in member can see this, but not who wrote it. You get one nickname in each discussion. Only UFCSA’s account managers can see your Student Hub name, if a post breaks the rules.", "所有登录会员都能看到内容，但看不到是谁写的。每个帖子里，系统会给你一个固定昵称。如内容违规，只有学联账号管理员可以查看你在学生中心的名称。")}</p>
+      <p>${t("Every signed-in member can see this and your class, such as “27 undergrad”, but not who wrote it. You get one nickname in each discussion. Only UFCSA’s account managers can see your Student Hub name, if a post breaks the rules.", "所有登录会员都能看到内容和你的年级（如“27 本”），但看不到是谁写的。每个帖子里，系统会给你一个固定昵称。如内容违规，只有学联账号管理员可以查看你在学生中心的名称。")}</p>
       <div class="actions"><button class="btn">${topic ? t("Reply", "回复") : t("Publish post", "发布帖子")}</button>
       <button type="button" class="forum-cancel">${t("Cancel", "取消")}</button></div><div role="status"></div><div role="alert"></div>
     </form>`;

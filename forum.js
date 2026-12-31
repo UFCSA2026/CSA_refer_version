@@ -139,21 +139,21 @@ async function nickname(author, topic, zh) {
 }
 
 // Turns rows into what a reader may see: nicknames instead of author IDs, with files and hearts.
-// `storage` is only given for those who manage members, and adds the writer's Student Hub name so they can find the account to mute.
-async function present(rows, { db, storage, me, zh }) {
+// The writer's class, such as "27 undergrad", is the one thing shown about them. `names` adds the Student Hub name, for those who manage members, so they can find the account to mute.
+async function present(rows, { db, storage, names: named, me, zh }) {
   if (!rows.length) return [];
   const ids = JSON.stringify(rows.map((row) => row.id));
   const [files, hearts] = await db.batch([
     db.prepare("SELECT post, id, type, width, height FROM ufcsa_forum_files WHERE post IN (SELECT value FROM json_each(?)) ORDER BY post, place").bind(ids),
     db.prepare("SELECT post, COUNT(*) AS total, MAX(member=?) AS mine FROM ufcsa_forum_hearts WHERE post IN (SELECT value FROM json_each(?)) GROUP BY post").bind(me || "", ids),
   ]);
-  const authors = storage ? [...new Set(rows.map((row) => row.author))].map((id) => "byline:" + id) : [], names = new Map();
+  const authors = [...new Set(rows.map((row) => row.author))].map((id) => "byline:" + id), names = new Map();
   for (let i = 0; i < authors.length; i += 128) for (const [key, lines] of await storage.get(authors.slice(i, i + 128))) names.set(key.slice(7), lines[+zh]);
   const liked = new Map(hearts.results.map((row) => [row.post, row]));
   return Promise.all(rows.map(async ({ id, parent, branch, section, created, title, body, replies = 0, author, answered }) => ({
     id, parent, branch, section, created, title, body, replies,
-    author: await nickname(author, parent ?? id, zh), mine: me === author,
-    ...(storage && { member: names.get(author)?.author || forumAlias(author), classLabel: names.get(author)?.classLabel || "" }),
+    author: await nickname(author, parent ?? id, zh), mine: me === author, classLabel: names.get(author)?.classLabel || "",
+    ...(named && { member: names.get(author)?.author || forumAlias(author) }),
     ...(answered && { answers: await nickname(answered, parent ?? id, zh) }),
     hearts: liked.get(id)?.total || 0, hearted: Boolean(liked.get(id)?.mine),
     files: files.results.filter((file) => file.post === id).map(({ post, ...file }) => file),
@@ -170,7 +170,7 @@ async function moderate(request, storage, env, credentials, initialize, body) {
     const params = new URL(request.url).searchParams, before = Number(params.get("before") ?? Number.MAX_SAFE_INTEGER);
     if (!validId(before)) return invalid();
     const { results } = await env.DB.prepare("SELECT * FROM ufcsa_forum WHERE id<? ORDER BY id DESC LIMIT 21").bind(before).all();
-    const items = await present(results.slice(0, 20), { db: env.DB, ...(access.students && { storage }), me: "", zh: params.get("lang") === "zh" });
+    const items = await present(results.slice(0, 20), { db: env.DB, storage, names: access.students, me: "", zh: params.get("lang") === "zh" });
     return reply({ items, before: results.length > 20 ? items.at(-1).id : null });
   }
   if (!access.publish) return reply({ error: "publish" }, 403);
@@ -203,7 +203,7 @@ export async function forum(request, storage, env, initialize) {
     if (!sectionValid(section) || !validId(before) || (params.has("thread") && !validId(thread)) ||
         (params.has("branch") && (!validId(branch) || !thread)) || !Number.isSafeInteger(after) || after < 0) return invalid();
     await initialize();
-    const shown = (rows) => present(rows, { db, me: member.id, zh });
+    const shown = (rows) => present(rows, { db, storage, me: member.id, zh });
     // Everything under one comment, oldest first.
     if (branch) {
       const { results } = await db.prepare(`SELECT p.*, t.author AS answered FROM ufcsa_forum p LEFT JOIN ufcsa_forum t ON t.id=p.target

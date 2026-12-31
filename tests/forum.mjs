@@ -104,7 +104,9 @@ assert.deepEqual(shown.files, [[two, "image/png"], [clip, "video/mp4"], [one, "i
 assert.deepEqual([shown.hearts, shown.hearted, shown.mine], [0, false, false]);
 // Nobody can tell who wrote something, not even that two posts have one writer.
 assert.match(shown.author, /^Anonymous Gator [0-9A-F]{4}$/);
-assert.deepEqual(["member", "classLabel", "photo"].filter((key) => key in shown), []);
+assert.deepEqual(["member", "photo"].filter((key) => key in shown), []);
+assert.equal(shown.classLabel, "27 undergrad");
+assert.equal((await open(ben, "&lang=zh")).topic.classLabel, "27 本");
 assert.equal((await open(ben, "&lang=zh")).topic.author, shown.author.replace("Anonymous Gator", "匿名鳄鱼"));
 const another = await send({ title: "Another one", body: "x" });
 assert.notEqual((await call(board, undefined, ben.token)).items.find((item) => item.id === another.id).author, shown.author, "another discussion, another nickname");

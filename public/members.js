@@ -256,7 +256,7 @@ function forumSettings(form, me, t) {
   const settings = me.forumSettings || { mode: "web", webName: "" };
   const fallback = settings.alias || "Gator …";
   form.innerHTML = `<h3>${t("Student Hub name", "学生中心显示名称")}</h3>
-    <p>${t("Your name and class appear when you post on a board, add a restaurant, win a raffle or make the game ranking. The Anonymous Forum never shows them. Your email stays private.", "发布搭子、拼车和市集信息、推荐餐厅、中奖或登上游戏排行榜时，会显示你选择的名字和年级。匿名论坛不会显示。邮箱不会公开。")}</p>
+    <p>${t("Your name and class appear when you post on a board, add a restaurant, win a raffle or make the game ranking. The Anonymous Forum only shows your class, such as “27 undergrad”. Your email stays private.", "发布搭子、拼车和市集信息、推荐餐厅、中奖或登上游戏排行榜时，会显示你选择的名字和年级。匿名论坛只显示年级，例如“27 本”。邮箱不会公开。")}</p>
     <fieldset><legend>${t("Display name", "显示名称")}</legend>
       <div class="name-modes">
         <label><input type="radio" name="mode" value="web">${t("Web name", "网名")}</label>
@@ -326,7 +326,7 @@ export function profile(root, me, t) {
  <details class="sheet" id="security"><summary>${t("Change password", "修改密码")}</summary><form id="password">${current(t) + passwords(t)}<button class="btn">${t("Update and sign out", "更新并退出")}</button> <output></output></form></details>
  ${me.role === "student" ? `<details class="sheet" id="your-data"><summary>${t("Your data and privacy", "你的数据与隐私")}</summary>
  <ul><li>${t("Your email, real name and profile can only be seen by the UFCSA managers who look after accounts. The Student Hub shows the name you chose above.", "你的邮箱、真实姓名和资料只有负责管理账号的学联成员能看到。学生中心显示的是你在上面选择的名字。")}</li>
- <li>${t("Forum posts are anonymous to readers. Only those managers can look up the Student Hub name behind a post, to deal with abuse.", "论坛帖子对读者匿名。只有账号管理员在处理违规内容时，才能查看发帖人在学生中心的名字。")}</li>
+ <li>${t("Forum posts show your class, such as “27 undergrad”, but not your name. Only those managers can look up the Student Hub name behind a post, to deal with abuse.", "论坛帖子会显示你的年级（如“27 本”），但不显示名字。只有账号管理员在处理违规内容时，才能查看发帖人在学生中心的名字。")}</li>
  <li>${t("Contact details in buddy, carpool and market posts are encrypted, shown only to the two sides, and deleted after the post ends.", "找搭子、拼车和跳蚤市场里的联系方式会加密保存，只有双方可见，并在帖子到期后删除。")}</li></ul>
  <form id="delete-account"><h3>${t("Delete my account", "删除我的账号")}</h3><p>${t("This erases your profile and everything you posted in the Student Hub and forum, including the replies under your posts. It can’t be undone.", "这会删除你的个人资料，以及你在学生中心和论坛发布的全部内容，包括你帖子下的回复，且无法恢复。")}</p>${current(t)}<button class="btn">${t("Delete my account", "删除我的账号")}</button> <output></output></form></details>` : ""}</section>`;
   root.querySelector("#exit").onclick = logout;
