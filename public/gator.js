@@ -228,7 +228,7 @@ const joints = {
 };
 const rest = Object.fromEntries(Object.entries(joints).map(([name, [value]]) => [name, value]));
 // Holding something: the near arm bends and the fist closes with the thumb up.
-const holding = { gripL: .3, palmL: -1.45, curlL: 1.25, outL: .54, frontL: .12, bendL: .2, wristL: 0 };
+const holding = { gripL: .3, palmL: -.61, curlL: .5, outL: .88, frontL: .51, bendL: .07, wristL: -.07 };
 
 // Slow, never quite repeating drift.
 const drift = (t, seed) => (sin(t + seed) + sin(t * 1.71 + seed * 2.3) + sin(t * .53 + seed * 5.1)) / 3;
@@ -409,8 +409,9 @@ async function build() {
     mask = picks.face.item.paint || 0;
     tall = max(...Object.values(picks).map((pick) => pick.item.tall || 0));
     // The whole hand turns to tilt what it holds, so the fingers always stay closed around it.
-    const { twist = 0, tilt = -.18, lean = 0, lift = 0, pose: own } = carried;
-    held = hold && { ...holding, palmL: holding.palmL - tilt, wristL: lean, outL: holding.outL + lift, bendL: holding.bendL - lift * .4, frontL: holding.frontL + lift * .5, ...grips[hold].pose, ...own };
+    // It holds things out to its side, clear of the head.
+    const { twist = 0, tilt = 0 } = carried;
+    held = hold && { ...holding, palmL: holding.palmL - tilt, ...grips[hold].pose };
     grip = hold && { ...grips[hold], twist };
     if (!moves) still();
   }
@@ -548,7 +549,11 @@ async function build() {
       if (t > length) { action = null; pose.spin = 0; } else Object.assign(goal, act(t));
     }
     // Whatever it holds stays upright, and wide clothes keep the arms a little further out.
-    if (held) for (const name in held) goal[name] = mix(held[name], goal[name], action === "dance" || action === "jump" ? .3 : .12);
+    if (held) {
+      for (const name in held) goal[name] = mix(held[name], goal[name], action === "dance" || action === "jump" ? .2 : action ? .05 : .08);
+      // The long snout never swings over that hand.
+      goal.headYaw = min(goal.headYaw, .3);
+    }
     goal.outL += .1 * wide; goal.outR += .1 * wide;
     // Jumps and turns follow their curve; if one is cut short it glides back.
     const follow = action ? 1 : 1 - exp(-passed * 12);

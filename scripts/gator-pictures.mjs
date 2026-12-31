@@ -15,7 +15,7 @@ const halves = await Promise.all(pages.map(async (page, turn) => { await page.go
   gator.canvas.style.cssText = "width:300px;height:300px";
   gator.enter(host, false, true);
   // Where each kind of item sits in a 1000 × 1000 picture of the stage: left, top, size, turned.
-  const views = { looks: [212, 105, 850, -.12], skin: [270, 230, 460, -.3], face: [305, 270, 390, 0], hat: [230, 60, 540, -.2], eyes: [305, 270, 390, -.15], top: [265, 505, 460, -.15], neck: [330, 505, 340, 0], back: [120, 270, 690, 2.6], hand: [425, 400, 470, .2], glove: [370, 180, 620, 0], bag: [425, 490, 470, .2], tall: [395, 40, 700, 0] };
+  const views = { looks: [212, 105, 850, -.12], skin: [270, 230, 460, -.3], face: [305, 270, 390, 0], hat: [230, 60, 540, -.2], eyes: [305, 270, 390, -.15], top: [265, 505, 460, -.15], neck: [330, 505, 340, 0], back: [120, 270, 690, 2.6], hand: [470, 360, 480, .2], glove: [370, 180, 620, 0], bag: [470, 450, 500, .2], tall: [380, 40, 620, 0] };
   const size = 104, sheet = document.createElement("canvas"), names = pictures();
   sheet.width = pictureColumns * size;
   sheet.height = Math.ceil(names.length / pictureColumns) * size;

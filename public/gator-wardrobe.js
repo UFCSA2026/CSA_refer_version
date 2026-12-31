@@ -365,7 +365,7 @@ const gripSizes = { thin: .02, mid: .04, cup: .092 };
 export const grips = {
   ...Object.fromEntries(Object.entries(gripSizes).map(([name, r]) => [name, { meshes: ["fist " + name, "claws " + name], frame: around1(r) }])),
   // Resting on an open palm that faces up.
-  palm: { frame: [1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, .02, .055, 1], pose: { palmL: -.1, curlL: 1.36, gripL: .5, outL: .3, frontL: .1, bendL: -.05, wristL: 0 } },
+  palm: { frame: [1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, .02, .055, 1], pose: { palmL: .88, curlL: .87, gripL: .5, outL: .85, frontL: .33, bendL: .03, wristL: -.5 } },
   // The hand is inside, with the forearm up.
   glove: { meshes: [], frame: [-1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, .1, 0, 1], pose: { palmL: 0, curlL: .3, outL: 1.95, frontL: .3, bendL: .12, wristL: 0 } },
 };
@@ -875,11 +875,11 @@ export const wardrobe = {
   },
   hand: {
     none: { name: ["Nothing", "空手"] },
-    sword: { name: ["Jian sword", "长剑"], colours: [["#dfe5ee", red], ["#bfe6f5", blue], ["#ffe3a3", ink]], tilt: -.42, layers: [["blade", "held", metal, 0], ["hilt", "held", cloth, 1], ["hiltGold", "held", metal, gold], ["swordTassel", "held", cloth, 1]] },
+    sword: { name: ["Jian sword", "长剑"], colours: [["#dfe5ee", red], ["#bfe6f5", blue], ["#ffe3a3", ink]], layers: [["blade", "held", metal, 0], ["hilt", "held", cloth, 1], ["hiltGold", "held", metal, gold], ["swordTassel", "held", cloth, 1]] },
     fan: { name: ["Folding fan", "折扇"], colours: [["#fbf6e6", "#2a2620"], [red, gold], ["#cfe6df", "#2f6a62"]], twist: 1.25, layers: [["fanFace", "held", fanPaint, 0], ["fanRibs", "held", wood, 1]] },
-    umbrella: { name: ["Oil-paper umbrella", "油纸伞"], colours: [["#c9302c", gold], ["#3d7fb0", snow], ["#f7b9c8", "#d9577d"], ["#e9d8a6", "#7a4a26"]], tall: 2, lift: .3, tilt: -.2, lean: .34, layers: [["umbrellaTop", "held", umbrellaPaint, 0], ["umbrellaPole", "held", wood, brown]] },
+    umbrella: { name: ["Oil-paper umbrella", "油纸伞"], colours: [["#c9302c", gold], ["#3d7fb0", snow], ["#f7b9c8", "#d9577d"], ["#e9d8a6", "#7a4a26"]], tall: 2, layers: [["umbrellaTop", "held", umbrellaPaint, 0], ["umbrellaPole", "held", wood, brown]] },
     lantern: { name: ["Lantern", "灯笼"], colours: [["#ff4a2a", gold], ["#ffb347", red], ["#ff9fc0", gold]], layers: [["lanternPole", "held", wood, brown], ["lantern", "held", glow, 0], ["lanternGold", "held", cloth, 1]] },
-    boba: { name: ["Bubble tea", "珍珠奶茶"], colours: [["#d8a877", orange], ["#b9d99a", pink], ["#d9b4e8", "#5a3aa8"]], grip: "cup", tilt: -.1, layers: [["straw", "held", glossy, 1], ["cup", "held", milkTea, 0], ["cupLid", "held", lensed, "#eaf4ff"]] },
+    boba: { name: ["Bubble tea", "珍珠奶茶"], colours: [["#d8a877", orange], ["#b9d99a", pink], ["#d9b4e8", "#5a3aa8"]], grip: "cup", layers: [["straw", "held", glossy, 1], ["cup", "held", milkTea, 0], ["cupLid", "held", lensed, "#eaf4ff"]] },
     tanghulu: { name: ["Tanghulu", "冰糖葫芦"], colours: [["#d3161f", "#d9b36c"], ["#7bbf4a", "#d9b36c"], ["#f28a1b", "#d9b36c"]], layers: [["berryStick", "held", wood, 1], ["berries", "held", glossy, 0]] },
     envelope: { name: ["Red envelope", "红包"], colours: [["#d3161f", gold], ["#ff5b3a", gold]], twist: 1.2, layers: [["envelope", "held", cloth, 0], ["envelopeGold", "held", metal, 1]] },
     dumpling: { name: ["Dumpling", "饺子"], colours: [["#fbf1da", "#8e2a1c"], ["#cfe6b8", "#2a2620"]], twist: 1.1, layers: [["chopsticks", "held", wood, 1], ["dumpling", "held", cloth, 0]] },
@@ -887,13 +887,13 @@ export const wardrobe = {
     trophy: { name: ["Trophy", "奖杯"], colours: [[gold, brown], ["#dfe5ee", ink]], grip: "mid", twist: 1.2, layers: [["trophyCup", "held", metal, 0], ["trophyBase", "held", wood, 1]] },
     foam: { name: ["Foam finger", "应援手指"], colours: [[orange, blue], [blue, orange]], grip: "glove", layers: [["foam", "held", foamPaint, 0]] },
     pennant: { name: ["Pennant", "三角旗"], colours: [[orange, snow], [blue, orange], [red, gold]], twist: 1, layers: [["pennant", "held", pennantPaint, 0], ["pennantPole", "held", wood, brown]] },
-    balloon: { name: ["Balloon", "气球"], colours: [[red, snow], [orange, snow], [blue, snow], [pink, snow], [gold, snow]], tall: 2, lift: .2, tilt: -.36, lean: .12, layers: [["balloonString", "held", cloth, "#8b8f99"], ["balloon", "held", glossy, 0]] },
+    balloon: { name: ["Balloon", "气球"], colours: [[red, snow], [orange, snow], [blue, snow], [pink, snow], [gold, snow]], tall: 2, layers: [["balloonString", "held", cloth, "#8b8f99"], ["balloon", "held", glossy, 0]] },
     bouquet: { name: ["Bouquet", "花束"], colours: [["#e8315f", "#ffd0df"], [gold, snow], ["#b69be8", snow]], grip: "mid", layers: [["bouquetWrap", "held", cloth, "#f1e2c4"], ["bouquetStems", "held", cloth, leaf], ["bouquetTie", "held", cloth, 0], ["rosesA", "held", cloth, 0], ["rosesB", "held", cloth, 1]] },
     brush: { name: ["Calligraphy brush", "毛笔"], colours: [["#a9743c", ink], ["#2f6a62", ink]], layers: [["brush", "held", wood, 0], ["brushTip", "held", fur, 1]] },
     wand: { name: ["Star wand", "魔法棒"], colours: [[gold, pink], ["#9fe8ff", "#8a62c4"]], twist: 1.2, layers: [["wandStick", "held", glossy, 1], ["wandStar", "held", glow, 0]] },
-    laser: { name: ["Neon blade", "霓虹光剑"], colours: [["#27e6ff", "#27e6ff"], ["#ff3fb4", "#ff3fb4"], ["#7dff6b", "#7dff6b"]], grip: "mid", tilt: -.42, layers: [["laserHilt", "held", metal, "#aab3c4"], ["laser", "held", neon, 0]] },
+    laser: { name: ["Neon blade", "霓虹光剑"], colours: [["#27e6ff", "#27e6ff"], ["#ff3fb4", "#ff3fb4"], ["#7dff6b", "#7dff6b"]], grip: "mid", layers: [["laserHilt", "held", metal, "#aab3c4"], ["laser", "held", neon, 0]] },
     lightstick: { name: ["Light stick", "应援棒"], colours: [["#ffb3dc", gold], ["#9fe8ff", snow], ["#ffe07a", orange]], grip: "mid", twist: 1.2, layers: [["glowHandle", "held", glossy, snow], ["glowStar", "held", neon, 1], ["glowBall", "held", lensed, 0]] },
-    coconut: { name: ["Coconut drink", "椰子水"], colours: [["#8a5a34", "#ff5f7e"], ["#79b84a", orange]], grip: "palm", layers: [["coconut", "held", wood, 0], ["coconutIn", "held", glossy, snow], ["drinkStraw", "held", glossy, 1], ["drinkParasol", "held", stripes, 1]] },
+    coconut: { name: ["Coconut drink", "椰子水"], colours: [["#8a5a34", "#ff5f7e"], ["#79b84a", orange]], grip: "palm", twist: 1.2, layers: [["coconut", "held", wood, 0], ["coconutIn", "held", glossy, snow], ["drinkStraw", "held", glossy, 1], ["drinkParasol", "held", stripes, 1]] },
     icecream: { name: ["Ice cream", "冰淇淋"], colours: [["#ffb1c6", "#fff3d6"], ["#a8e0c4", "#7a4a26"], ["#c9b6ea", "#ffb1c6"]], grip: "mid", layers: [["iceCone", "held", waffle, "#dda35a"], ["scoopA", "held", glossy, 0], ["scoopB", "held", glossy, 1]] },
     racket: { name: ["Tennis racket", "网球拍"], colours: [[orange, snow], [blue, snow], [ink, "#c8f04a"]], twist: 1.2, layers: [["racketGrip", "held", cloth, ink], ["racketRim", "held", glossy, 0], ["racketNet", "held", netPaint, 1]] },
     cash: { name: ["Fan of cash", "一把钞票"], colours: [["#5da06c", "#e9f3dc"], ["#d8434b", "#ffe9df"], ["#e0b13a", "#fff6d8"]], twist: 1.25, layers: [["cash", "held", cashPaint, 0]] },
@@ -909,7 +909,7 @@ export const wardrobe = {
     flask: { name: ["Flask", "锥形瓶"], colours: [["#38e08a", "#e6f6ff"], ["#c06bff", "#e6f6ff"], ["#ff9a3c", "#e6f6ff"]], grip: "palm", layers: [["potion", "held", neon, 0], ["flask", "held", lensed, 1]] },
     wrench: { name: ["Wrench", "扳手"], colours: [["#c9d0dc", ink], [gold, ink]], twist: 1.2, layers: [["wrench", "held", metal, 0]] },
     gavel: { name: ["Gavel", "法槌"], colours: [["#7a4526", gold], ["#3a2a24", "#dfe5ee"]], twist: 1.2, layers: [["gavelGrip", "held", wood, 0], ["gavelHead", "held", wood, 0], ["gavelBands", "held", metal, 1]] },
-    plane: { name: ["Model plane", "飞机模型"], colours: [["#ffffff", blue], ["#ffffff", orange], [gold, red]], twist: 1.2, layers: [["planePole", "held", metal, "#aab3c4"], ["planeBody", "held", glossy, 0], ["planeWings", "held", glossy, 1], ["planeGlass", "held", glossy, "#1d2a44"]] },
+    plane: { name: ["Model plane", "飞机模型"], colours: [["#ffffff", blue], ["#ffffff", orange], [gold, red]], twist: .4, layers: [["planePole", "held", metal, "#aab3c4"], ["planeBody", "held", glossy, 0], ["planeWings", "held", glossy, 1], ["planeGlass", "held", glossy, "#1d2a44"]] },
     clipboard: { name: ["Clipboard", "病历夹"], colours: [["#a9743c", "#3fa7a0"], ["#5b8fd6", "#e0457b"]], twist: 1.2, layers: [["clipBoard", "held", wood, 0], ["clipPaper", "held", notes, 1], ["clipMetal", "held", metal, "#dfe5ee"]] },
     plans: { name: ["Blueprints", "建筑图纸"], colours: [["#1f5fb8", "#ffffff"], ["#fbfaf5", "#23407a"]], grip: "mid", twist: 1.2, layers: [["plansRoll", "held", cloth, 0], ["plansSheet", "held", plans, 0]] },
     palette: { name: ["Paint palette", "调色盘"], colours: [["#c9965a", red], ["#f4efe4", blue]], twist: 1.2, layers: [["palette", "held", paints, 0], ["paletteBrush", "held", wood, brown], ["paletteTip", "held", cloth, 1]] },
@@ -917,7 +917,7 @@ export const wardrobe = {
     briefcase: { name: ["Briefcase", "公文包"], colours: [["#7a4526", gold], [ink, "#dfe5ee"], [navy, gold]], twist: 1.2, layers: [["caseBody", "held", glossy, 0], ["bagStrap", "held", cloth, 0], ["caseTrim", "held", metal, 1]] },
     firstaid: { name: ["First-aid kit", "急救箱"], colours: [["#ffffff", red], [red, "#ffffff"]], twist: 1.2, layers: [["caseBody", "held", glossy, 0], ["bagStrap", "held", glossy, 1], ["kitCross", "held", glossy, 1]] },
     sunflower: { name: ["Sunflower", "向日葵"], colours: [["#ffc21a", "#5a3418"], ["#ff8a3c", "#4a2412"]], twist: 1.2, layers: [["flowerStem", "held", cloth, leaf], ["sunPetals", "held", cloth, 0], ["sunHeart", "held", fur, 1]] },
-    book: { name: ["Textbook", "课本"], colours: [[blue, snow], [red, snow], ["#2f7a62", snow]], grip: "palm", layers: [["bookBoard", "held", bookPaint, 0], ["bookPages", "held", cloth, 1]] },
+    book: { name: ["Textbook", "课本"], colours: [[blue, snow], [red, snow], ["#2f7a62", snow]], grip: "palm", twist: .4, layers: [["bookBoard", "held", bookPaint, 0], ["bookPages", "held", cloth, 1]] },
   },
   // Backdrops are drawn by hub.css.
   scene: {

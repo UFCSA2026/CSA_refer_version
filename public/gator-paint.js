@@ -175,15 +175,13 @@ void main() {
   else if (skin == 37) {
     vec3 c = floor(p * 95.); float s = fract(sin(dot(c, vec3(127.1, 311.7, 74.7))) * 437.58); colour *= .7 + .5 * s; colour += step(.965, s) * (main1 * 1.6 + .25); gloss = .45; shimmer = .3;
   } else if (skin == 42 || skin == 56) {
-    // Panels with lit seams, and a small screen on the chest.
+    // Panels with lit seams.
     colour *= .88 + .12 * step(.5, fract((p.x + p.y) * 22.));
     if (skin == 42) {
       float seam = min(abs(a.x - .2 - .35 * abs(p.y - .82)), abs(p.y - .6)); if (p.z < 0.) seam = min(abs(a.x - .12), abs(p.y - .6));
       lamp = p.y > .52 ? line(seam, .0075) : line(abs(abs(turnY.x) - 1.25), .02);
       if (p.z > 0. && p.y > .56) {
-        colour = mix(colour, colour * .35, line(p.x, .004));
-        vec2 uv = vec2(p.x / .22 + .5, (p.y - .72) / .19); if (uv.x > 0. && uv.x < 1. && uv.y > 0. && uv.y < 1.) lamp = max(lamp, texture2D(logo, uv).a * (.72 + .28 * step(.4, fract(p.y * 70.))));
-        lamp = max(lamp, step(abs(p.x - .29), .03) * step(abs(p.y - .7), .035) * step(.45, fract(p.y * 60.)));
+        vec2 uv = vec2(p.x / .22 + .5, (p.y - .72) / .19); if (uv.x > .05 && uv.x < .95 && uv.y > .07 && uv.y < .97) lamp = max(lamp, texture2D(logo, uv).a * (.72 + .28 * step(.4, fract(p.y * 70.))));
       }
     } else lamp = line(p.y + .26, .008) + line(p.y + .3, .008) + line(p.z, .007) * step(0., p.x) * step(-.26, p.y);
     colour = mix(colour, main2, lamp); gloss = .22;
