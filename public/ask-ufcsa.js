@@ -128,6 +128,7 @@ export function mountAskUfcsa(root, lang, data) {
       const list = make("span", "ask-links");
       links.forEach((source, i) => {
         const link = Object.assign(make("a", "", source.label), { href: source.href });
+        if (link.host !== location.host) Object.assign(link, { target: "_blank", rel: "noopener" });
         link.style.animationDelay = wait + i * 90 + "ms";
         list.append(link);
       });
