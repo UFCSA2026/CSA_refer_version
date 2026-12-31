@@ -512,7 +512,7 @@ function greet() {
   sessionStorage.setItem(seen, "1");
   // The Student Hub asks for itself, and an event opened by its link stays in front.
   if (main.querySelector(".hub") || document.querySelector("dialog[open]")) return;
-  signIn(undefined, { intro: t("Welcome! Sign in or sign up, or close this to look around.", "欢迎！请登录或注册，也可以关闭窗口先逛逛。") });
+  signIn(undefined, { intro: t("Welcome! Sign in or sign up.", "欢迎！请登录或注册。") });
 }
 
 function studentDialog(icon, onLogin, { mode, intro, onClose } = {}) {
