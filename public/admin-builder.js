@@ -787,7 +787,9 @@ export async function mountBuilder(root, { site, token, lang, signOut, access, e
     }
     if (part === "about:departments") container.append(bilingual(about, "departmentsTitle", t("Heading", "标题")),
       list("departments", t("Department", "部门"), () => ({ title: ["New department", "新部门"], body: ["", ""] }),
-        (item, rename) => [bilingual(item, "title", t("Name", "名称"), false, undefined, rename), bilingual(item, "body", t("Description", "简介"), true), photoField(item)]));
+        (item, rename) => [bilingual(item, "title", t("Name", "名称"), false, undefined, rename), bilingual(item, "body", t("Description. A line that starts with “Skills:” is set apart.", "简介（以“Skills:”或“技能：”开头的一行会单独显示）"), true), photoField(item)]),
+      bilingual(about, "joinAction", t("Button text", "按钮文字"), false, newAboutPage().joinAction),
+      field(t("Button link. Leave it empty to hide the button.", "按钮链接，留空则不显示按钮"), about.joinLink ?? newAboutPage().joinLink, (value) => { about.joinLink = value.trim(); }, { type: "url", placeholder: "https://" }));
     if (part === "clubs") container.append(withPhoto("clubs", t("Club", "社团"), ["New club", "新社团"]));
     if (part === "about:clubs") container.append(bilingual(about, "clubsTitle", t("Heading", "标题")), bilingual(about, "clubsBody", t("Introduction", "简介"), true),
       withPhoto("clubs", t("Club", "社团"), ["New club", "新社团"]),
