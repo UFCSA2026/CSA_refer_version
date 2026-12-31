@@ -1,6 +1,6 @@
 // The Student Hub's stage and dressing room. Whatever is picked goes onto the 3D mascot right away, here and in the corner.
 import { loadGator, savedLook, saveLook } from "./gator.js";
-import { choice, looks, pictureColumns, pictures, plainLook, slots, tidyLook, wardrobe } from "./gator-wardrobe.js";
+import { choice, pictureColumns, pictures, plainLook, sets, slots, tidyLook, wardrobe } from "./gator-wardrobe.js";
 import { icon } from "./hub-art.js";
 import { sceneArt } from "./hub-scenes.js";
 import { el } from "./hub-ui.js";
@@ -9,6 +9,14 @@ const lines = {
   wuxia: ["The road is long, but the sword is sharp.", "路见不平，拔刀相助！"], wanderer: ["Rain or shine, I walk alone.", "一蓑烟雨任平生。"], emperor: ["Rise, my dear classmates.", "众同学平身！"],
   opera: ["Let the show begin!", "好戏开场咯！"], newyear: ["Happy New Year!", "恭喜发财，红包拿来！"], scholar: ["Cum laude, of course.", "金榜题名！"], gameday: ["It’s great to be a Florida Gator!", "Go Gators！冲！"],
   idol: ["This one’s for the back row!", "后排的朋友，让我听到你们的声音！"], boba: ["Less ice, 50% sugar, please.", "少冰五分糖，谢谢！"], spring: ["The flowers are out. Shall we?", "春天来啦，去踏青吧！"],
+  cyber: ["System online. Homework: not found.", "系统上线，未检测到作业。"], superidol: ["I love you all, Gainesville!", "甘村的朋友们，我爱你们！"], beach: ["The beach is only two hours away!", "去海边只要两小时！"], swim: ["Cannonball!", "我要跳啦，小心水花！"],
+  sport: ["Pass me the ball!", "把球传给我！"], angel: ["I’ll watch over your finals.", "期末考试，我来保佑你。"], money: ["Dinner is on me tonight.", "今晚全场由我买单！"], queen: ["You may approach the throne.", "平身，本宫今日心情不错。"],
+  ballet: ["One, two, three, and turn!", "一二三，转圈圈！"], sweet: ["Sweet as a strawberry!", "今天也是甜甜的！"], magical: ["In the name of the Swamp!", "代表沼泽消灭你！"], qipao: ["Shall we take a stroll?", "陪我去园子里走走？"], panda: ["Is it bamboo time yet?", "到吃竹子的时间了吗？"],
+  cs: ["It works on my machine!", "在我电脑上明明能跑！"], econ: ["Buy low, sell high.", "低买高卖，稳住别慌。"], doctor: ["Get some sleep. Doctor’s orders!", "多喝热水，早点睡觉！"], nurse: ["This won’t hurt a bit!", "放轻松，一点都不疼！"],
+  engineer: ["Measure twice, build once.", "先量两遍，再动手！"], architect: ["Less is more.", "少即是多。"], chemist: ["Oops… it was supposed to be blue.", "咦……它本来应该是蓝色的。"], law: ["Order! Order in the court!", "肃静！肃静！"],
+  pilot: ["This is your captain speaking.", "各位旅客，这里是机长广播。"], professor: ["Yes, this will be on the exam.", "这道题，考试要考。"], art: ["It’s not a mess, it’s art.", "这不是乱，这是艺术。"], agriculture: ["Fresh from the field!", "刚从地里摘的，新鲜！"],
+  dj: ["Hands up, Gainesville!", "甘村的朋友，把手举起来！"], photo: ["Say cheese!", "三、二、一，茄子！"],
+  cowboy: ["Howdy, partner!", "嘿，伙计！欢迎来到西部！"], amish: ["Many hands make light work.", "人多力量大，一起动手吧！"],
   pirate: ["All aboard!", "出海咯！"], wizard: ["I foresee… an A.", "我预见到……你会拿 A。"], chef: ["Dumplings are ready!", "饺子出锅咯！"], classic: ["Classic never goes out of style.", "经典永不过时。"],
 };
 const cheers = [["How do I look?", "好看吗？"], ["Ooh, I like this one!", "哇，这个我喜欢！"], ["Is this my color?", "这个颜色衬我吗？"], ["Fits perfectly!", "尺寸刚刚好！"], ["Take a picture of me!", "快给我拍一张！"]];
@@ -112,7 +120,7 @@ export async function mountDresser(root, lang, tips = []) {
   function randomLook() {
     const next = {};
     for (const [slot] of slots) {
-      const keys = Object.keys(wardrobe[slot]), key = Math.random() < { skin: .55, face: .6, neck: .5, back: .5, friend: .4, eyes: .4 }[slot] ? keys[0] : pick(keys);
+      const keys = Object.keys(wardrobe[slot]), key = Math.random() < { skin: .55, face: .6, neck: .5, back: .5, eyes: .4 }[slot] ? keys[0] : pick(keys);
       next[slot] = key + "." + Math.floor(Math.random() * (wardrobe[slot][key].colours?.length || 1));
     }
     return next;
@@ -139,7 +147,7 @@ export async function mountDresser(root, lang, tips = []) {
   }
 
   /* The dressing room: a tab for each part, pictures of the items and their colours. */
-  const order = pictures(), tabs = [["looks", ["Outfits", "整套"]], ...slots];
+  const order = pictures(), tabs = [["looks", ["Outfits", "整套"]], ["majors", ["Majors", "专业"]], ...slots];
   let tab = "looks";
   const tabList = el("div", { class: "hub-tabs", role: "tablist", "aria-label": t("Parts to dress", "换装部位") }), items = el("div", { class: "hub-items", role: "tabpanel", id: "hub-items" }), colours = el("div", { class: "hub-colours" });
   const tool = (name, label, onclick, words = true) => { const node = el("button", { type: "button", class: "hub-tool", onclick, "aria-label": label, title: label }); node.innerHTML = icon(name) + (words ? label : ""); return node; };
@@ -181,22 +189,22 @@ export async function mountDresser(root, lang, tips = []) {
       // Only the tab strip scrolls, never the page.
       if (on && fresh) tabList.scrollTo({ left: button.offsetLeft - tabList.clientWidth / 2 + button.offsetWidth / 2, behavior: "smooth" });
     }
-    const all = tab === "looks" ? looks : wardrobe[tab], current = tab === "looks" ? Object.keys(looks).find((key) => asLink(tidyLook(looks[key].wear)) === asLink(look)) : choice(tab, look[tab]).key;
+    const set = sets[tab], all = set || wardrobe[tab], current = set ? Object.keys(set).find((key) => asLink(tidyLook(set[key].wear)) === asLink(look)) : choice(tab, look[tab]).key;
     if (items.dataset.tab !== tab) {
       items.dataset.tab = tab;
       items.scrollLeft = 0;
       items.replaceChildren(...Object.entries(all).map(([key, { name }]) => el("button", {
         type: "button", "data-item": key,
-        onclick: () => tab === "looks" ? wear(looks[key].wear, { words: lines[key], trick: "twirl" })
+        onclick: () => set ? wear(set[key].wear, { words: lines[key], trick: "twirl" })
           : wear({ ...look, [tab]: key }, { words: key !== "none" && Math.random() < .3 && pick(cheers), trick: tab === "hand" || tab === "top" ? "twirl" : "" }),
       }, thumb(tab, key), el("span", {}, t(...name)))));
     }
     for (const button of items.children) button.setAttribute("aria-pressed", String(button.dataset.item === current));
-    const picked = tab === "looks" ? null : choice(tab, look[tab]), dyes = picked?.item.colours || [];
+    const picked = set ? null : choice(tab, look[tab]), dyes = picked?.item.colours || [];
     colours.replaceChildren(...(dyes.length > 1 ? [el("span", {}, t("Color", "颜色")), ...dyes.map(([one, two], i) => el("button", {
       type: "button", "aria-pressed": String(i === picked.colour), "aria-label": t(`Color ${i + 1}`, `颜色 ${i + 1}`), style: `--one:${one};--two:${two || one}`,
       onclick: () => wear({ ...look, [tab]: picked.key + "." + i }),
-    }))] : [el("span", {}, tab === "looks" ? t("Pick an outfit, then change any part of it.", "先选一套，再随意混搭。") : t("Drag the gator to turn it around.", "拖动小鳄鱼可以转圈看。"))]));
+    }))] : [el("span", {}, set ? t("Pick an outfit, then change any part of it.", "先选一套，再随意混搭。") : t("Drag the gator to turn it around.", "拖动小鳄鱼可以转圈看。"))]));
   }
   draw();
   // A look that came with a link is shown, and only kept once something is changed or it is worn as an outfit.

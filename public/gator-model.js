@@ -171,14 +171,19 @@ const sleeve = (x, y, z) => cut(stick(x, y, z, 0, .02, 0, 0, -.2, 0, .12, .146),
 // One continuous arm, palm forwards: it bends smoothly at the elbow, wrist and knuckles when it is drawn.
 const fingers = [[-.066, -.562, -.097, -.612, -.108, -.655], [0, -.575, 0, -.635, 0, -.684], [.06, -.565, .086, -.617, .094, -.662]];
 const thumb = [.062, -.475, .012, .112, -.522, .035, .13, -.566, .05];
-function limb(x, y, z) {
+// The arm down to the palm, which the closed hands in the wardrobe share.
+function wrist(x, y, z) {
   let d = stick(x, y, z, 0, 0, 0, 0, -.27, 0, .098, .088);
   d = join(d, stick(x, y, z, 0, -.27, 0, 0, -.42, 0, .088, .07), .03);
   if (y > -.3) return d;
   // Palm with its pads, then fingers with knuckles.
   d = join(d, egg(x, y, z, 0, -.51, 0, .102, .092, .062), .05);
   d = join(d, egg(x, y, z, .045, -.485, .035, .042, .05, .032), .025);
-  d = join(d, egg(x, y, z, -.045, -.49, .032, .036, .055, .03), .025);
+  return join(d, egg(x, y, z, -.045, -.49, .032, .036, .055, .03), .025);
+}
+function limb(x, y, z) {
+  const d = wrist(x, y, z);
+  if (y > -.3) return d;
   let hand = 9;
   for (const [ax, ay, bx, by, cx, cy] of fingers) {
     let f = join(stick(x, y, z, ax, ay, 0, bx, by, .004, .039, .037), stick(x, y, z, bx, by, .004, cx, cy, .014, .037, .034), .008);
@@ -218,7 +223,7 @@ function tail(x, y, z) {
 }
 
 // Shared with the wardrobe in gator-wardrobe.js.
-export { ball, block, clamp, cut, ease, egg, join, mix, shirt, skull, stick };
+export { ball, block, clamp, cut, ease, egg, join, mix, shirt, skull, stick, wrist };
 export const neck = [0, 1.13, 0];
 export const headCentre = [0, 1.5, .03];
 const headAbove = (x, y, z) => face(x, y - headCentre[1], z - headCentre[2]);
