@@ -6,7 +6,8 @@ import { problemAt, valid } from "../public/schema.js";
 import { describeProblem } from "../public/schema-message.js";
 import { cardDefaults, cardLists, cardsOf, resolveLink, siteTexts, textOf, validLink } from "../public/site-content.js";
 import { earlierWords } from "../public/hub-places.js";
-import { newAboutPage } from "../public/organization-page.js";
+import { newPartner } from "../public/layout.js";
+import { aboutPageFor, newAboutPage } from "../public/organization-page.js";
 import { siteMarkup } from "../public/site-view.js";
 
 const seed = JSON.parse(await readFile(new URL("../public/content.json", import.meta.url), "utf8"));
@@ -42,6 +43,32 @@ for (const key of Object.keys(cardLists)) for (const pair of pairs(cardDefaults(
     assert(main.includes('class="org-list"') && main.includes('class="help-lines"'));
     assert.equal(main.match(/class="board-button"/g).length, 6);
   }
+}
+
+{
+  // The clubs' own introductions reach a page saved before them, once.
+  const site = structuredClone(seed), before = newAboutPage();
+  before.clubs = [{ title: ["EFGH Band", "EFGH 乐队"], body: ["Old", "旧"], image: "https://example.com/band.jpg", alt: ["", ""] },
+    { title: ["A Cappella Group", "阿卡贝拉合唱团"], body: ["Old", "旧"], image: "", alt: ["", ""], socials: [{ icon: "instagram", name: "@wrong", link: "https://www.instagram.com/wrong/" }, { icon: "rednote", name: "Cing", link: "" }] },
+    { title: ["Badminton Club", "羽毛球社"], body: ["Kept", "保留"], image: "", alt: ["", ""] }];
+  site.aboutPage = before;
+  const { clubs } = site.aboutPage = aboutPageFor(site);
+  assert.deepEqual([clubs[0].image, clubs[0].title[0], clubs[2].body[0], clubs.length], ["https://example.com/band.jpg", "EFGH · UF Chinese Band", "Kept", 7]);
+  assert.deepEqual(clubs[1].socials.map(({ name }) => name), ["@cingacappella", "Cing"]);
+  assert(valid(site), describeProblem(site, problemAt(site)));
+  clubs.splice(clubs.findIndex(({ title }) => title[0].includes("CCSA")), 1);
+  assert.equal(aboutPageFor(site), site.aboutPage, "a club the board removes stays removed");
+  const plain = clubs[1];
+  assert.deepEqual([plain.image, plain.photos], ["", undefined], "a club without a picture is not given one");
+  const { main } = draw(site, "resources");
+  assert(main.includes("https://www.instagram.com/cingacappella/") && !main.includes("instagram.com/wrong") && !main.includes("whxlx"));
+  assert(main.split("WeChat, through UFCSA").length > 3, "clubs with an account still show UFCSA's WeChat");
+  // A partner that is also a club shows once: its own picture, the club's text.
+  site.sponsors = { ...site.sponsors, partners: [newPartner({ title: ["Cing", "嗣音 A Cappella"], image: "https://example.com/cing.png", types: ["organizations"] })] };
+  site.sponsors.partners[0].title[0] = "UF A Cappella";
+  const both = draw(site, "resources").main;
+  assert.equal(both.split("Cing A Cappella Club</h3>").length, 2);
+  assert(both.includes("https://example.com/cing.png") && !both.includes("UF A Cappella</h3>"));
 }
 
 {

@@ -2,7 +2,7 @@
 // Most have a layout of their own; the rest have a drawing beside their text, or their icon on a sheet from an exercise book.
 import { cardsOf, guideParts, textOf } from "./site-content.js";
 import { partnerList, socialName } from "./layout.js";
-import { aboutPageFor } from "./organization-page.js";
+import { aboutPageFor, clubKinds } from "./organization-page.js";
 import { resourceGroup } from "./resource-groups.js";
 import { pictureDeck } from "./signature-events.js";
 import { cardIcon, socialIconNames, squares } from "./student-resources.js";
@@ -57,6 +57,8 @@ export function resourceSections(data, { zh, tr, esc, item, linkTag, photo, pict
     orgs: (card) => {
       const clubs = aboutPageFor(data).clubs, named = new Set(clubs.flatMap(({ title }) => title));
       const others = partnerList(data.sponsors || {}).filter((entry) => entry.types?.includes("organizations") && !entry.title.some((name) => named.has(name)));
+      // A partner that is also a club keeps its own picture and shows the club's text. The club's entry then only shows if it has pictures.
+      const twin = (one, list) => list.find((entry) => clubKinds.some((kind) => kind.test(one.title[0]) && kind.test(entry.title[0])));
       const about = (entry, socials) => `<div class="org-words"><h3>${tr(entry.title)}</h3>${paragraphs(entry.body)}${socials}</div>`;
       const account = (icon, platform, name, link) => {
         const inside = `<i>${cardIcon(icon)}</i><span><small>${tr(platform)}</small>${esc(name)}</span>`;
@@ -67,14 +69,25 @@ export function resourceSections(data, { zh, tr, esc, item, linkTag, photo, pict
       const through = accounts(words("orgsThrough"), cardsOf(data, "social").filter(({ icon }) => icon === "instagram" || icon === "wechat")
         .map((entry) => `<li>${linkTag(entry.link, entry.title, "", `<i>${cardIcon(entry.icon)}</i><span><small>${tr(entry.title)}</small>${tr(entry.body)}</span>`)}</li>`));
       const drawn = (inside, look = "") => `<div class="sig-pictures"><div class="sig-deck"><div class="sig-card${look}" style="--p:0">${inside}</div></div></div>`;
+      const logo = (entry) => { const image = entry.image && photo({ ...entry, alt: entry.title }); return image && drawn(image, entry.background === "black" ? " is-logo is-dark" : " is-logo"); };
+      // Clubs with an account of their own are still reached on WeChat through UFCSA.
+      const ufcsaWechat = cardsOf(data, "social").filter(({ icon }) => icon === "wechat").slice(0, 1)
+        .map((entry) => `<li>${linkTag(entry.link, entry.title, "", `<i>${cardIcon("wechat")}</i><span><small>${t("WeChat, through UFCSA", "微信，联系学联")}</small>${tr(entry.body)}</span>`)}</li>`);
+      const reach = (club) => {
+        const socials = (club.socials || []).filter(({ name, link }) => name.trim() || link);
+        return socials.length ? accounts(words("orgsFollow"), socials.map(({ icon, name, link }) => account(icon, socialIconNames[icon], name || link.replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, ""), link))
+          .concat(socials.some(({ icon }) => icon === "wechat") ? [] : ufcsaWechat)) : through;
+      };
       return `${head(card)}<div class="org-list">${clubs.map((club, i) => {
-        const shown = pictures(club), socials = (club.socials || []).filter(({ name, link }) => name.trim() || link);
+        const shown = pictures(club);
+        if (!shown.length && twin(club, others)) return "";
         return `<article class="org" ${item("clubs", i)}>${pictureDeck(shown, { name: tr(club.title), index: i, list: "clubs", photo, t }) || drawn(sketch(club.title[0]), " is-drawn")}
-          ${about(club, socials.length ? accounts(words("orgsFollow"), socials.map(({ icon, name, link }) => account(icon, socialIconNames[icon], name || link.replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, ""), link))) : through)}</article>`;
+          ${about(club, reach(club))}</article>`;
       }).join("")}${others.map((entry) => {
+        const club = twin(entry, clubs);
         const social = [...entry.social ? [["link", socialName(entry.social), entry.social]] : [], ...entry.link ? [["globe", socialIconNames.globe, entry.link]] : []];
-        return `<article class="org">${entry.image && photo({ ...entry, alt: entry.title }) ? drawn(photo({ ...entry, alt: entry.title }), entry.background === "black" ? " is-logo is-dark" : " is-logo") : drawn(sketch(entry.title[0]), " is-drawn")}
-          ${about(entry, accounts(words("orgsFollow"), social.map(([icon, platform, link]) => account(icon, platform, link.replace(/^https:\/\/(www\.)?/, "").replace(/[/?].*$/, (path) => icon === "link" ? path.replace(/\?.*$/, "").replace(/\/$/, "") : ""), link))))}</article>`;
+        return `<article class="org">${logo(entry) || drawn(sketch(entry.title[0]), " is-drawn")}
+          ${club ? about(club, reach(club)) : about(entry, accounts(words("orgsFollow"), social.map(([icon, platform, link]) => account(icon, platform, link.replace(/^https:\/\/(www\.)?/, "").replace(/[/?].*$/, (path) => icon === "link" ? path.replace(/\?.*$/, "").replace(/\/$/, "") : ""), link))))}</article>`;
       }).join("")}</div>
         <p class="org-end">${linkTag("email", ["Join or start a club", "加入或创办社团"], 'class="resource-button" data-builder-item="campus-texts"', `<span>${words("orgsAction")}</span>${arrow}`)}</p>`;
     },

@@ -45,7 +45,7 @@ export function sourcesFor(data, lang, now, more = {}) {
     add(page("about"), aboutText(data, index).full);
     const about = aboutPageFor(data);
     for (const [kind, items] of [["Department", about.departments], ["Club", about.clubs]])
-      for (const entry of items) add(page("about"), [kind, copy(entry.title, index), long(entry.body, index), long(entry.details, index)].filter(Boolean).join(" · "));
+      for (const entry of items) add(page("about"), [kind, copy(entry.title, index), long(entry.body, index), long(entry.details, index), ...(entry.socials || []).map(({ name, link }) => [name, link].filter(Boolean).join(" "))].filter(Boolean).join(" · "));
   }
   if (visible("join")) add(page("contact"), long(data.join?.body, index));
   add(page("contact"), "Official contact email: " + text(data.email));
