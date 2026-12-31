@@ -29,6 +29,7 @@ for (const [lang, index, unnamed] of [["en", 0, "To be announced"], ["zh", 1, "�
   assert(order.every((at, i) => at > (order[i - 1] ?? 0)), lang);
   assert(html.includes("1985") && html.includes("2014"));
   assert.equal(html.split('data-about-event="departments-').length - 1, 4, "each department opens its introduction");
+  assert.equal(html.split("/art/department-").length - 1, 4, "a placeholder picture stands in for each missing photo");
   assert(html.includes('about-join" href="https://forms.gle/AGWM2Vo57nWd8RD26" target="_blank"') && html.includes(["Join UFCSA", "加入学生会"][index]));
   for (const list of ["board", "departments", "clubs", "major", "other"])
     for (const item of about[list]) assert(html.includes(item.title[index].replaceAll("&", "&amp;")), item.title[index]);
