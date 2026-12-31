@@ -13,6 +13,8 @@ const remarks = {
   shy: [["You can ask me anything!", "什么都可以问我哦！"]],
   yawn: [["So quiet… come say hi!", "好安静呀…来聊聊天吧！"]],
 };
+// Questions a visitor can send with one tap before writing one.
+const starters = [["What’s the next event?", "下一个活动是什么？"], ["How do I join?", "怎么加入学生会？"], ["I’m new to UF", "我是新生"], ["What clubs are there?", "有哪些社团？"]];
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 export function mountAskUfcsa(root, lang, data) {
@@ -30,17 +32,19 @@ export function mountAskUfcsa(root, lang, data) {
     </button>
     <section class="ask-panel" id="ask-ufcsa-panel" aria-labelledby="ask-ufcsa-title" hidden>
       <div class="ask-heading">
+        <span class="ask-face" aria-hidden="true"></span>
         <div><h2 id="ask-ufcsa-title">Ask UFCSA</h2>
         <p data-text="askAbout"></p></div>
         <button class="ask-close" type="button" aria-label="${t("Close chat", "关闭对话")}">×</button>
       </div>
       <div class="ask-thread" role="log" aria-label="${t("Conversation", "对话记录")}">
-        <p class="ask-message" data-text="askWelcome"></p>
+        <div class="ask-row"><span class="ask-face" aria-hidden="true"></span><p class="ask-message" data-text="askWelcome"></p></div>
+        <div class="ask-starters">${starters.map((words) => `<button type="button">${t(...words)}</button>`).join("")}</div>
       </div>
       <form class="ask-form">
         <input aria-label="${t("Your question", "你的问题")}" name="question"
           placeholder="${t("Type a question…", "输入你的问题…")}" maxlength="500" required>
-        <button type="submit">${t("Send", "发送")}</button>
+        <button type="submit" aria-label="${t("Send", "发送")}"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M21 3 3 10.5l7 3.200L21 3Zm0 0-7.300 18-3.700-7.300"/></svg></button>
       </form>
     </section>`;
   for (const place of widget.querySelectorAll("[data-text]")) place.textContent = t(...textOf(data, place.dataset.text));
@@ -52,6 +56,7 @@ export function mountAskUfcsa(root, lang, data) {
   const form = widget.querySelector("form");
   const input = form.elements.question;
   const send = form.querySelector("button");
+  const suggestions = widget.querySelector(".ask-starters");
   const mascot = launcher.querySelector("img");
   mascot.addEventListener("error", () => { mascot.hidden = true; }, { once: true });
 
@@ -97,31 +102,67 @@ export function mountAskUfcsa(root, lang, data) {
     say(greeting);
   });
 
-  function scrollToLatest() {
-    thread.scrollTop = thread.scrollHeight;
+  const make = (tag, className, text = "") => Object.assign(document.createElement(tag), { className, textContent: text });
+  function scrollToLatest(smooth) {
+    thread.scrollTo({ top: thread.scrollHeight, behavior: smooth && moving ? "smooth" : "auto" });
   }
-  function renderMessage({ answer, links = [], user = false }) {
-    const bubble = document.createElement("div");
-    bubble.className = user ? "ask-message ask-user" : "ask-message";
-    bubble.textContent = answer;
-    for (const source of links) {
-      const link = document.createElement("a");
-      link.href = source.href;
-      link.textContent = source.label;
-      bubble.append(link);
+  // A new bubble pops in from its own side, and an answer then appears word by word.
+  function renderMessage({ answer, links = [], user = false }, fresh) {
+    const row = make("div", "ask-row" + (user ? " is-user" : "") + (fresh ? " is-new" : ""));
+    const bubble = make("div", user ? "ask-message ask-user" : "ask-message");
+    const words = make("span", "ask-words", answer);
+    bubble.append(words);
+    if (!user) row.append(Object.assign(make("span", "ask-face"), { ariaHidden: "true" }));
+    let wait = 0;
+    if (fresh && !user && moving) {
+      const parts = answer.match(/\p{Script=Han}|[^\s\p{Script=Han}]+|\s+/gu) || [];
+      const step = Math.min(34, 1500 / parts.length);
+      words.replaceChildren(...parts.map((part, i) => {
+        const word = make("span", "ask-word", part);
+        word.style.animationDelay = 160 + i * step + "ms";
+        return word;
+      }));
+      wait = 260 + parts.length * step;
     }
-    thread.append(bubble);
-    return bubble;
+    if (links.length) {
+      const list = make("span", "ask-links");
+      links.forEach((source, i) => {
+        const link = Object.assign(make("a", "", source.label), { href: source.href });
+        link.style.animationDelay = wait + i * 90 + "ms";
+        list.append(link);
+      });
+      bubble.append(list);
+    }
+    row.append(bubble);
+    thread.append(row);
+    // Once it has played, reopening the chat doesn't play it again.
+    if (fresh) setTimeout(() => row.classList.remove("is-new"), wait + 900);
+    return row;
   }
   function appendMessage(message) {
     transcript.push(message);
     transcript = transcript.slice(-20);
-    return renderMessage(message);
+    return renderMessage(message, true);
   }
-  transcript.forEach(renderMessage);
+  // Three dots while the gator thinks, and a word about why when that takes a while.
+  function renderPending() {
+    const row = make("div", "ask-row is-new"), bubble = make("div", "ask-message ask-typing"), dots = make("span", "ask-dots");
+    dots.ariaHidden = "true";
+    dots.append(make("i", ""), make("i", ""), make("i", ""));
+    bubble.append(dots, make("span", "ask-wait", t("Looking through UFCSA’s website…", "正在翻看学生会官网…")));
+    row.append(Object.assign(make("span", "ask-face"), { ariaHidden: "true" }), bubble);
+    thread.append(row);
+    return row;
+  }
+  suggestions.hidden = Boolean(transcript.length);
+  transcript.forEach((message) => renderMessage(message));
 
+  let closing;
   function setOpen(open) {
-    panel.hidden = !open;
+    clearTimeout(closing);
+    panel.classList.toggle("is-closing", !open);
+    if (open) panel.hidden = false;
+    else closing = setTimeout(() => { panel.hidden = true; panel.classList.remove("is-closing"); }, moving ? 170 : 0);
     launcher.setAttribute("aria-expanded", String(open));
     say();
     if (open) {
@@ -133,12 +174,20 @@ export function mountAskUfcsa(root, lang, data) {
       launcher.focus();
     }
   }
-  launcher.addEventListener("click", () => setOpen(panel.hidden));
+  launcher.addEventListener("click", () => setOpen(launcher.getAttribute("aria-expanded") !== "true"));
   close.addEventListener("click", () => setOpen(false));
   panel.addEventListener("keydown", (event) => {
     if (event.key === "Escape") setOpen(false);
   });
 
+  suggestions.addEventListener("click", (event) => {
+    if (event.target.tagName !== "BUTTON" || send.disabled) return;
+    input.value = event.target.textContent;
+    form.requestSubmit();
+    input.focus();
+  });
+  const ready = () => { form.classList.toggle("is-ready", Boolean(input.value.trim())); };
+  input.addEventListener("input", ready);
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const question = input.value.trim();
@@ -147,11 +196,13 @@ export function mountAskUfcsa(root, lang, data) {
     const history = transcript.flatMap((message, i) => message.user && transcript[i + 1]?.links ? [{ question: message.answer, answer: transcript[i + 1].answer }] : []).slice(-6);
     const previousQuestion = history.at(-1)?.question;
     const token = sessionStorage.getItem(sessionKey);
+    suggestions.hidden = true;
     appendMessage({ answer: question, user: true });
     input.value = "";
+    ready();
     send.disabled = true;
-    const pending = renderMessage({ answer: t("Checking UFCSA’s website…", "正在查找 UFCSA 官网资料…") });
-    scrollToLatest();
+    const pending = renderPending();
+    scrollToLatest(true);
     act("think");
     try {
       const response = await fetch("/api/ask-ufcsa", {
@@ -159,20 +210,22 @@ export function mountAskUfcsa(root, lang, data) {
         headers: { "Content-Type": "application/json", ...(token && { Authorization: "Bearer " + token }) },
         body: JSON.stringify({ question, previousQuestion, history, lang }),
       });
+      const message = response.ok && await response.json();
+      pending.remove();
       if (response.status === 429) {
         appendMessage({ answer: t("Too many questions. Try again in a minute.", "提问太频繁，请一分钟后再试。") });
       } else {
         if (!response.ok) throw new Error("Ask UFCSA unavailable");
-        appendMessage(await response.json());
+        appendMessage(message);
       }
       act("talk");
     } catch {
       gator?.rest();
+      pending.remove();
       appendMessage({ answer: t("Ask UFCSA is temporarily unavailable. Please try again.", "Ask UFCSA 暂时不可用，请稍后再试。") });
     } finally {
-      pending.remove();
       send.disabled = false;
-      scrollToLatest();
+      scrollToLatest(true);
     }
   });
 }

@@ -122,6 +122,30 @@ test("Claude may answer without a source, and a failure falls back to the site's
   }
 });
 
+test("opening the address says whether Claude is connected, and why not", async () => {
+  const check = async (settings, model) => (await askUfcsa(new Request("https://ufcsa.org/api/ask-ufcsa"), settings, () => assert.fail("loaded site"), model)).json();
+  assert.equal((await check(env)).claude, "off");
+  assert.deepEqual(await check(claude, async () => claudeAnswer("Hi!", [])), { claude: "working" });
+  const failed = await check(claude, async () => Response.json({ error: { type: "invalid_request_error", message: "Your credit balance is too low" } }, { status: 400 }));
+  assert.equal(failed.reason, "Claude returned HTTP 400 invalid_request_error: Your credit balance is too low");
+  assert.ok(!JSON.stringify(failed).includes("test-claude"));
+});
+
+test("every suggested question has an answer without a model", async () => {
+  const chatWindow = await readFile(new URL("../public/ask-ufcsa.js", import.meta.url), "utf8");
+  const starters = JSON.parse(/const starters = (\[\[.+\]\]);/.exec(chatWindow)[1]);
+  assert.equal(starters.length, 4);
+  for (const pair of starters) for (const [i, question] of pair.entries()) {
+    const { answer } = await (await askUfcsa(request(question, i ? "zh" : "en"), { ...env, GEMINI_API_KEY: "" }, async () => site)).json();
+    assert.doesNotMatch(answer, /can’t answer|暂时无法|does not currently|目前没有/, question);
+  }
+});
+
+test("built-in event answers read as short lines", async () => {
+  const result = await askUfcsa(request("hi, what is the next event", "en"), { ...env, GEMINI_API_KEY: "" }, async () => ({ ...site, layout: undefined }));
+  assert.match((await result.json()).answer, /^[^·\n]+\n\w{3}, \w{3} \d+, \d{4} · .+\n.+/);
+});
+
 test("common questions answer from the site without calling Gemini", async () => {
   for (const [question, lang, path] of [
     ["我怎么加入CSA呢？", "zh", "/zh/contact"],
