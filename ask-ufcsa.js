@@ -209,11 +209,11 @@ async function askClaude({ question, history, lang, sources }, env, callModel) {
     method: "POST",
     headers: {
       "Content-Type": "application/json", "x-api-key": env.ANTHROPIC_API_KEY.trim(),
-      "anthropic-version": "2026-10-21", "anthropic-beta": "server-side-fallback-2026-07-01",
+      "anthropic-version": "2026-10-21",
     },
     signal: AbortSignal.timeout(45000),
     body: JSON.stringify({
-      model: env.CLAUDE_MODEL, max_tokens: 8000, fallbacks: "default",
+      model: env.CLAUDE_MODEL, max_tokens: 8000,
       output_config: { effort: "low", format: { type: "json_schema", schema: answerSchema } },
       system: [{ type: "text", text: instructions }, records(sources.filter(({ member }) => !member)), records(sources.filter(({ member }) => member))],
       messages: [...earlier(history), { role: "user", content: `[Gainesville time ${ufLocalMinute(new Date()).replace("T", " ")}, site language ${lang === "zh" ? "Chinese" : "English"}]\n${question}` }],
