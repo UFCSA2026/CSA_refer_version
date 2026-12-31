@@ -6,7 +6,8 @@ import { globSync, readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { ufLocalMinute } from "../public/event-calendar.js";
 import { heartsEachMonth, itemKinds, postLimits, scoreLimit } from "../public/hub-fields.js";
-import { choice, looks, plainLook, slots, tidyLook, wardrobe, wear } from "../public/gator-wardrobe.js";
+import { choice, grips, plainLook, sets, slots, tidyLook, wardrobe, wear } from "../public/gator-wardrobe.js";
+import { sceneArt } from "../public/hub-scenes.js";
 import { parts, sculpt } from "../public/gator-model.js";
 
 /* Animations have names of their own: a second one with the same name silently replaces the first on every page that loads both. */
@@ -24,9 +25,17 @@ for (const [slot] of slots) for (const [key, item] of Object.entries(wardrobe[sl
     used.add(mesh);
   }
 }
+for (const { meshes = [] } of Object.values(grips)) for (const mesh of meshes) { assert(wear[mesh], mesh); used.add(mesh); }
 assert.deepEqual(Object.keys(wear).filter((mesh) => !used.has(mesh) || parts[mesh]), [], "every shape is worn, under a name of its own");
 for (const mesh of ["crown", "longGown", "blade"]) assert(sculpt(wear[mesh]).index.length > 900);
-for (const { name, wear: pieces } of Object.values(looks)) {
+// Every backdrop is drawn, every held item has a hand that fits, and every outfit has something to say.
+for (const scene of Object.keys(wardrobe.scene)) if (scene !== "moon") { const art = sceneArt(scene); assert(art.includes("<svg") && !/undefined|NaN/.test(art), "backdrop " + scene); }
+for (const [key, item] of Object.entries(wardrobe.hand)) assert(!item.grip || grips[item.grip], key + " is held");
+const spoken = readFileSync("public/hub-dresser.js", "utf8"), outfits = Object.values(sets).flatMap(Object.entries);
+assert.equal(new Set(outfits.map(([key]) => key)).size, outfits.length, "every outfit has a key of its own");
+for (const [key] of outfits) assert(new RegExp("\\b" + key + ": \\[\"").test(spoken), key + " says something");
+assert.equal(wardrobe.friend, undefined);
+for (const { name, wear: pieces } of outfits.map(([, outfit]) => outfit)) {
   assert(name.every(Boolean));
   for (const [slot, value] of Object.entries(pieces)) assert.equal(tidyLook(pieces)[slot], value, slot + " " + value);
 }

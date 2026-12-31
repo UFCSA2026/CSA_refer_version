@@ -140,6 +140,7 @@ void main() {
       float nose = inside(length((p - vec3(0., -.03, .95)) * vec3(1., 1.25, 1.)) - .085); on = max(on, nose); paint = mix(paint, vec3(.85, .18, .25), nose);
       on *= 1. - (1. - smoothstep(.017, .029, length((a - vec3(.086, .04, .884)) * vec3(.9, 1.2, .8))));
     }
+    if (mask == 7) { float patches; vec2 q = (a.xy - vec2(.215, .235)); q = vec2(q.x * .82 - q.y * .57, q.x * .57 + q.y * .82); patches = inside(length(q / vec2(.17, .215)) * .2 - .2) * step(-.02, p.z) * step(p.z, .42); float nose = inside(length((p - vec3(0., .0, .9)) * vec3(.9, 1.2, 1.)) - .1); paint = mix(pale, dark, max(patches, nose * step(0., p.z))); on = smoothstep(-.12, -.1, p.z); }
     on *= step(lip(p.z) + .02, p.y) * step(edge, p.y + .2);
     colour = mix(colour, paint, on); scaly *= 1. - .8 * on;
     // Fine ridges across the roof of the mouth.
@@ -189,9 +190,9 @@ void main() {
     colour = mix(white, navy, band(-.3, -.153, p.y));
     colour = mix(colour, red, band(-.13, -.1, p.y));
     gloss = .02;
-  } else if (skin == 9) {
+  } else if (skin == 9 || skin == 14) {
     // A paler palm with soft pads.
-    float palm = smoothstep(.25, .75, n.z) * smoothstep(.4, .46, -p.y);
+    float palm = skin == 14 ? 0. : smoothstep(.25, .75, n.z) * smoothstep(.4, .46, -p.y);
     colour = mix(green, green * .9 + cream * .24, palm);
     scaly = (1. - palm) * mix(1., .55, smoothstep(.5, .6, -p.y)); fine = 21.;
   } else if (skin == 10) {
@@ -227,7 +228,7 @@ const joints = {
 };
 const rest = Object.fromEntries(Object.entries(joints).map(([name, [value]]) => [name, value]));
 // Holding something: the near arm bends and the fist closes with the thumb up.
-const holding = { gripL: 1.15, palmL: -1.45, curlL: 1.25, outL: .42, frontL: .12, bendL: .1, wristL: 0 };
+const holding = { gripL: .3, palmL: -1.45, curlL: 1.25, outL: .54, frontL: .12, bendL: .2, wristL: 0 };
 
 // Slow, never quite repeating drift.
 const drift = (t, seed) => (sin(t + seed) + sin(t * 1.71 + seed * 2.3) + sin(t * .53 + seed * 5.1)) / 3;
@@ -378,22 +379,24 @@ async function build() {
   const pose = { ...rest, y: 0, spin: 0, breath: 0, blink: 0 }, speed = Object.fromEntries(Object.keys(rest).map((name) => [name, 0]));
   let moves = false, action, started = 0, last = 0, clock = random() * 60, frame, lost = false;
   let blinkAt = 1.5, glanceAt = 0, glance = [0, 0], gaze = [0, 0], gazeUntil = 0;
-  let worn = [], tones, tee = true, bare = false, mask = 0, wide = 0, tall = 0, held = null, turnHeld = [0, 0, 0], friend = false, onStage = false, turned = 0, asked = 0;
+  let worn = [], tones, tee = true, bare = false, mask = 0, wide = 0, tall = 0, held = null, grip = null, onStage = false, turned = 0, asked = 0;
   const swing = [0, 0];
 
   // Puts on a look: { slot: "piece" or "piece.colour" }. Resolves once everything is there.
   async function dress(look) {
     const mine = ++asked;
-    const { choice, wardrobe } = await import("./gator-wardrobe.js");
+    const { choice, grips, wardrobe } = await import("./gator-wardrobe.js");
     const picks = Object.fromEntries(Object.keys(wardrobe).map((slot) => [slot, choice(slot, look[slot])]));
     const layers = Object.values(picks).flatMap(({ item, colour }) => (item.layers || []).map(([mesh, frame, finish, tint]) => {
       const colours = item.colours?.[colour] || ["#ffffff", "#ffffff"];
       return { mesh, frame, finish, main: paintOf(typeof tint === "string" ? tint : colours[tint]), second: paintOf(colours[1]) };
     }));
+    const carried = picks.hand.item, hold = carried.layers && (carried.grip || "thin");
+    const needs = [...layers.map(({ mesh }) => mesh), ...(grips[hold]?.meshes || [])];
     if (layers.length) {
       wearPaint ||= import("./gator-paint.js").then(({ wearShader }) => compile(wearShader(setup, lighting)));
       wearPaint = await wearPaint;
-      if (layers.some(({ mesh }) => !meshes[mesh])) await order([...new Set(layers.map(({ mesh }) => mesh))]);
+      if (needs.some((name) => !meshes[name])) await order([...new Set(needs)]);
     }
     if (mine !== asked) return;
     // See-through pieces are drawn last.
@@ -402,13 +405,13 @@ async function build() {
     const { item, colour } = picks.top;
     tee = item.tee && colour ? item.colours[colour].map(paintOf) : Boolean(item.tee);
     bare = !item.layers;
-    wide = item.wide || 0;
+    wide = max(...Object.values(picks).map((pick) => pick.item.wide || 0));
     mask = picks.face.item.paint || 0;
     tall = max(...Object.values(picks).map((pick) => pick.item.tall || 0));
-    const { twist = 0, tilt = -.18, lean = 0, lift = 0, layers: carried } = picks.hand.item;
-    held = carried && { ...holding, outL: holding.outL + lift, bendL: holding.bendL - lift * .4, frontL: holding.frontL + lift * .5 };
-    turnHeld = [twist, tilt, lean];
-    friend = Boolean(picks.friend.item.layers);
+    // The whole hand turns to tilt what it holds, so the fingers always stay closed around it.
+    const { twist = 0, tilt = -.18, lean = 0, lift = 0, pose: own } = carried;
+    held = hold && { ...holding, palmL: holding.palmL - tilt, wristL: lean, outL: holding.outL + lift, bendL: holding.bendL - lift * .4, frontL: holding.frontL + lift * .5, ...grips[hold].pose, ...own };
+    grip = hold && { ...grips[hold], twist };
     if (!moves) still();
   }
   const still = () => { Object.assign(pose, rest, actions.wave[1](1.55), { tail: 0, blink: 0, jaw: .13 }, held); draw(); };
@@ -471,8 +474,6 @@ async function build() {
     const under = 1 - p.y * 1.4;
     gl.depthMask(false);
     part("shadow", chain(ground, move(p.shift * .5, 0, .02), scale(under, 1, under)));
-    const beside = friend && onStage && chain(move(-1.12, abs(sin(clock * 2.6)) * .035, .28), turnY(.42), turnZ(.05 * sin(clock * 2.6)), scale(1.12, 1.12, 1.12));
-    if (beside) part("shadow", chain(move(-1.12, 0, .28), scale(.55, 1, .5)));
     gl.depthMask(true);
     const flex = [p.lean, p.pitch, p.twist, p.shift], step = [p.crouch, p.liftL, p.liftR, p.breath];
     for (const name of ["body", "feet", "claws", ...(tee ? ["shirt"] : [])]) part(name, root, flex, step);
@@ -489,9 +490,11 @@ async function build() {
       part("lid", chain(eye, turnZ(-side * .24), turnX(-2.75 * (1 - lids) + .1)));
       const s = side < 0 ? "R" : "L";
       const arm = chain(spine(1), scale(side, 1, 1), move(.31, .985 + p.breath * .5, 0), turnX(-p["front" + s]), turnZ(p["out" + s]));
-      const bend = [p["bend" + s], p["curl" + s], p["wrist" + s], p["palm" + s]], grip = [p["grip" + s], 0, 0, 0];
-      arms.push([arm, bend, grip]);
-      for (const name of [...(tee ? ["sleeve"] : []), "arm", "hand", "nails"]) part(name, arm, bend, grip);
+      const bend = [p["bend" + s], p["curl" + s], p["wrist" + s], p["palm" + s]], close = [p["grip" + s], 0, 0, 0], closed = side > 0 && grip?.meshes;
+      arms.push([arm, bend, close]);
+      for (const name of [...(tee ? ["sleeve"] : []), "arm", ...(closed ? [] : ["hand", "nails"])]) part(name, arm, bend, close);
+      // A hand closed around something is a shape of its own; inside a foam finger none shows.
+      if (closed) closed.forEach((name, i) => mesh(name, skinPaint, i ? 3 : 14, 2, arm, bend, spare));
     }
     part("tail", chain(spine(.44), move(0, .42, -.17), scale(.88, .92, .86)), [clamp(p.tail, -.25, 1.2), clamp(p.tip, -.7, .8), p.tailUp, 0]);
     if (!worn.length) return;
@@ -499,14 +502,13 @@ async function build() {
     // Everything it wears, each piece carried by the part of the body it sits on.
     use(wearPaint);
     const back = chain(spine(.95), move(0, p.breath * .5, 0));
-    const fist = () => chain(arms[1][0], move(0, -.25, 0), turnZ(p.bendL), turnX(-p.curlL), turnY(p.palmL), move(0, -.18, 0), turnZ(p.wristL), move(0, -.128, .058), turnZ(-PI / 2), turnZ(turnHeld[2]), turnX(turnHeld[1]), turnY(turnHeld[0]));
+    const fist = () => chain(arms[1][0], move(0, -.25, 0), turnZ(p.bendL), turnX(-p.curlL), turnY(p.palmL), move(0, -.18, 0), turnZ(p.wristL), move(0, -.13, 0), grip.frame, turnY(grip.twist));
     const wing = (side) => chain(back, scale(side * 1.3, 1.3, 1.3), move(.05, .74, -.29), turnY(.34 + .24 * sin(clock * (action ? 9 : 2.4))), turnZ(.05 * sin(clock * 2.4 - .6)));
     const frames = {
       head: () => [[head]], body: () => [[root, 1, flex, step]], arms: () => arms.map(([arm, bend, grip]) => [arm, 2, bend, grip]),
       back: () => [[back]], cape: () => [[back, 4, [.05 + swing[0], swing[1], 0, 0], [clock, 0, 0, 0]]], wings: () => [[wing(1)], [wing(-1)]], held: () => [[fist()]],
       propeller: () => [[chain(head, move(0, 0, -.1), turnY(clock * (action ? 24 : 7)), move(0, 0, .1))]],
       fire: () => [[chain(back, move(0, .53, 0), scale(1, (action ? 1.35 : .85) + .16 * sin(clock * 31) + .1 * sin(clock * 47), 1), move(0, -.53, 0))]],
-      friend: () => beside ? [[beside]] : [], paw: () => beside ? [[chain(beside, move(-.16, .3, .07), turnX(.35 + .45 * sin(clock * 4)))]] : [],
     };
     for (const { mesh: name, frame, finish, main, second } of worn) {
       gl.uniform3fv(wearPaint.uniform.main1, main);
