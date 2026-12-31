@@ -1225,6 +1225,10 @@ dialog.student-login:has(.registration) { width: min(92vw, 760px); }
 .signin h2:focus { outline: none; }
 .registration .pair + .btn { margin-top: 14px; }
 .auth-intro { margin: 0 0 14px; padding: 12px 14px; border-radius: 10px; background: #eef4fd; font-weight: 700; }
+.auth-find { margin: 14px 0; padding: 14px 16px; border: 2px solid #f2b632; border-radius: 10px; background: #fff6d8; color: #14264c; }
+.auth-find strong { display: block; font-size: 17px; line-height: 1.4; }
+.auth-find p { margin: 6px 0 0; font-size: 15px; line-height: 1.5; }
+.auth-find a { text-decoration: underline; }
 .password-field { position: relative; display: block; }
 .password-field input { padding-right: 52px; }
 .password-field button { position: absolute; right: 4px; bottom: 0; display: grid; place-items: center; width: 44px; height: 46px; padding: 0; background: none; color: #465e7c; }
