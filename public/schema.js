@@ -111,7 +111,7 @@ const aboutPage = (value) => fields(value, {
   clubsTitle: pair, clubsBody: optionalPair, clubs: aboutItems("clubs"),
   eventsTitle: pair, eventsBody: optionalPair,
   majorTitle: pair, major: aboutItems("major"), otherTitle: pair, other: aboutItems("other"),
-}, { lead: optionalPair, clubsAction: pair });
+}, { lead: optionalPair, clubsAction: pair, joinAction: pair, joinLink: optionalLink });
 const eventFields = { title: pair, body: optionalPair, date: optionalPair, image, link: optionalLink };
 const event = (value) => fields(value, eventFields, { alt: optionalPair });
 const resource = (value) => fields(value, { title: pair, body: optionalPair, link: validLink });
