@@ -1,12 +1,12 @@
 // The Student Hub: a painted campus with the mascot, where every landmark is a feature, and a dashboard
 // of everything new (?view=board). ?stall= in the address opens a feature.
 import { groupEvents, schedule, ufLocalMinute } from "./event-calendar.js";
-import { boards, cuisines, heartsEachMonth, itemLimits, postLimits, resultPolicies, say } from "./hub-fields.js";
+import { boards, itemLimits, postLimits, resultPolicies, say } from "./hub-fields.js";
 import { art } from "./hub-art.js";
 import { gatorConnect } from "./layout.js";
 import { ridge } from "./hub-campus.js";
 import { boardUrl, hubUrl, placesOf, stallUrl } from "./hub-page.js";
-import { busy, dayText, el, errorText, field, minuteText, read, send, showError, shuffled, timeText } from "./hub-ui.js";
+import { busy, dayText, el, errorText, field, minuteText, read, send, showError, timeText } from "./hub-ui.js";
 
 // `me` returns the signed-in student, if any. Without `login` this is a preview in the editor: nothing is loaded.
 export function mountHub(main, { lang, me, login, calendar, data }) {
@@ -105,7 +105,18 @@ export function mountHub(main, { lang, me, login, calendar, data }) {
 
   /* The next event, and what is new at every landmark. The mascot tells some of it too. */
   let home;
-  const drawBoard = async () => { if (pageNow() === "board") await import("./hub-board.js").then(({ board }) => { if (pageNow() === "board") board(root.querySelector(".hub-board"), { lang, t, tr, stalls, home, upcoming: groupEvents(calendar?.items || []).upcoming }); }).catch(() => {}); };
+  // The one mascot, with its backdrop and buttons, stands on the bridge or beside the dashboard. A mark keeps its place on the bridge.
+  const stage = [".hub-scene", ".hub-spot", ".hub-controls"].map((part) => root.querySelector(part)), marks = stage.map((part) => { const mark = document.createComment(""); part.before(mark); return mark; });
+  const drawBoard = async () => {
+    if (pageNow() !== "board") return pageNow() || marks.forEach((mark, i) => mark.after(stage[i]));
+    await import("./hub-board.js").then(({ board, boardParts }) => {
+      if (pageNow() !== "board") return;
+      const host = root.querySelector(".hub-board");
+      board(host, { lang, t, tr, stalls, home, upcoming: groupEvents(calendar?.items || []).upcoming });
+      const [, side] = boardParts(host);
+      if (!side.contains(stage[1])) side.append(...stage);
+    }).catch(() => {});
+  };
   const tips = [];
   const fetchHome = async () => (home = await read("home", { lang }));
   async function notices() {
@@ -122,7 +133,7 @@ export function mountHub(main, { lang, me, login, calendar, data }) {
     if (!root.isConnected) return;
     drawBoard();
     const { counts, latest, news } = home, lines = {
-      ...latest, news: news[0] && tr(news[0].title), games: latest.games && t("This week’s best score: ", "本周最高分：") + latest.games, eats: latest.eats && t("This month’s favorite: ", "本月人气：") + tr(latest.eats),
+      ...latest, news: news[0] && tr(news[0].title), games: latest.games && t("This week’s best score: ", "本周最高分：") + latest.games, eats: latest.eats && t("Top rated: ", "评分最高：") + tr(latest.eats),
       carpool: latest.carpool && `${latest.carpool.from} → ${latest.carpool.to}, ${dayText(latest.carpool.day, zh)}`,
       ...Object.fromEntries(["vote", "raffle", "survey"].map((key) => [key, latest[key] && tr(latest[key])])),
     }, totals = { ...counts, news: news.length };
@@ -133,7 +144,8 @@ export function mountHub(main, { lang, me, login, calendar, data }) {
       count.textContent = total;
       count.title = key === "news" ? t(total + " new", total + " 条") : t(total + " open", total + " 个进行中");
     }
-    tips.splice(0, Infinity, ...Object.entries(lines).filter(([, words]) => words));
+    // The mascot only passes on what the board publishes, never what members write.
+    tips.splice(0, Infinity, ...["news", "vote", "raffle", "survey", "games"].filter((key) => lines[key]).map((key) => [key, lines[key]]));
   }
 
   const kinds = {
@@ -145,7 +157,7 @@ export function mountHub(main, { lang, me, login, calendar, data }) {
         : empty(t("No announcements right now.", "暂时没有公告。"));
     },
     buddy: (here) => board("buddy", here), carpool: (here) => board("carpool", here), market: (here) => board("market", here),
-    raffle: raffles, vote: votes, survey: surveys, eats,
+    raffle: raffles, vote: votes, survey: surveys, eats: async (here) => (await import("./hub-eats.js")).eats(here),
   };
   const empty = (words) => el("p", { class: "hub-empty" }, words);
   const who = ({ author, classLabel }) => el("span", { class: "hub-who" }, el("b", { dir: "auto" }, author), classLabel && el("small", {}, classLabel));
@@ -291,48 +303,6 @@ export function mountHub(main, { lang, me, login, calendar, data }) {
       return el("article", { class: "hub-card hub-survey", "data-item": item.id }, top(item, t(item.total === 1 ? "1 reply" : item.total + " replies", item.total + " 份回答")), !item.entered && open && el("p", { class: "hub-facts" }, el("span", {}, t("The board sees answers without names.", "理事会看到的答案不带姓名。"))),
         item.entered ? el("div", { class: "hub-actions" }, el("span", { class: "hub-in" }, t("✓ Sent. Thank you!", "✓ 已提交，谢谢！")), open && again) : open && (me() ? form : askLogin(t("Log in to answer", "登录后作答"))));
     });
-  }
-
-  /* Restaurants. Everybody has three hearts a month. */
-  async function eats(here) {
-    const { items, left } = await read("eats", { lang }), filter = Object.hasOwn(cuisines, params().get("type") || "") ? params().get("type") : "", form = el("div"), status = el("output", {});
-    const shown = items.filter((item) => !filter || item.cuisine === filter), used = Object.keys(cuisines).filter((key) => items.some((item) => item.cuisine === key));
-    const name = (item) => tr(item.name), run = (button, work) => busy(button, async () => { try { await work(); here.reload(); } catch (error) { status.textContent = error.message === "full" ? t(`You’ve used all ${heartsEachMonth} hearts this month. Take one back to move it.`, `本月 ${heartsEachMonth} 颗心已用完，可以先收回一颗。`) : errorText(error, t); } });
-    const compose = () => {
-      const node = el("form", { class: "hub-form" }, field(t("Name in English", "英文名"), "en", { maxlength: 60 }), field(t("Name in Chinese", "中文名"), "zh", { maxlength: 60 }), field(t("Cuisine", "菜系"), "cuisine", { options: Object.entries(cuisines).map(([key, pair]) => [key, t(...pair)]) }),
-        field(t("Price", "价位"), "price", { options: [1, 2, 3, 4].map((n) => [n, "$".repeat(n)]), value: 2 }), field(t("Order this", "推荐菜"), "dish", { maxlength: 80 }), field(t("Address", "地址"), "address", { maxlength: 120 }),
-        el("div", { class: "hub-actions" }, el("button", { class: "btn" }, t("Add it", "添加")), el("button", { type: "button", class: "hub-quiet", onclick: () => form.replaceChildren() }, t("Cancel", "取消")), el("output", {})));
-      node.onsubmit = (event) => {
-        event.preventDefault();
-        const data = Object.fromEntries(new FormData(node));
-        busy(node.querySelector(".btn"), async () => {
-          try { await send("eat", { ...data, name: [data.en, data.zh], price: Number(data.price) }); here.reload(); } catch (error) {
-            showError(node, error, t, { taken: t("That one is already on the list.", "这家已经在榜上了。"), full: t("You can add up to five places.", "每人最多添加五家。") }[error.message] || (error.result?.field === "name" && t("Give it a name in English or Chinese.", "请填写英文名或中文名。")));
-          }
-        });
-      };
-      return node;
-    };
-    // Can't decide? It flips through the list and stops somewhere, more often at places with more hearts.
-    const answer = el("strong", { "aria-live": "polite" }, "?"), decide = el("button", { type: "button", class: "btn", disabled: !shown.length, onclick: () => busy(decide, async () => {
-      const bag = shown.flatMap((item) => new Array(1 + Math.min(item.recent, 4)).fill(item)), final = bag[Math.floor(Math.random() * bag.length)], calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-      answer.setAttribute("aria-live", "off");
-      for (let i = 0; !calm && i < 16 && here.fresh(); i++) { answer.textContent = name(shuffled(shown)[0]); await new Promise((done) => setTimeout(done, 40 + i * i * .9)); }
-      answer.setAttribute("aria-live", "polite");
-      answer.textContent = `${name(final)}${t("!", "！")}`;
-    }) }, t("Decide for me", "帮我决定"));
-    return [
-      el("div", { class: "hub-decide" }, el("span", {}, t("What should I eat today?", "今天吃什么？")), answer, decide),
-      el("div", { class: "hub-bar" }, el("div", { class: "hub-chips" }, [["", ["All", "全部"]], ...used.map((key) => [key, cuisines[key]])].map(([key, pair]) => el("a", { href: stallUrl(lang, "eats", key && "&type=" + key), "aria-current": key === filter && "true" }, t(...pair)))),
-        me() ? el("button", { type: "button", class: "btn", disabled: me().muted, onclick: () => { form.replaceChildren(form.firstChild ? "" : compose()); form.querySelector("input")?.focus(); } }, t("＋ Add a place", "＋ 添加餐厅")) : askLogin(t("Log in to vote", "登录后投票"))),
-      form, me() && el("p", { class: "hub-facts" }, el("span", {}, t(`${left} of ${heartsEachMonth} hearts left this month`, `本月还剩 ${left} / ${heartsEachMonth} 颗心`)), status),
-      shown.length ? el("ol", { class: "hub-ranks" }, shown.map((item) => el("li", {},
-        el("div", {}, el("h3", {}, name(item), el("small", {}, item.name[+!zh] !== name(item) ? item.name[+!zh] : "")), el("p", { class: "hub-facts" }, el("span", {}, t(...cuisines[item.cuisine])), el("span", {}, "$".repeat(item.price)), item.dish && el("span", {}, t("Try: ", "推荐：") + item.dish),
-          el("a", { href: "https://www.google.com/maps/search/?" + new URLSearchParams({ api: 1, query: `${item.name[0] || item.name[1]} ${item.address || "Gainesville FL"}` }), target: "_blank", rel: "noopener" }, t("Map ↗", "地图 ↗")),
-          item.mine && el("button", { type: "button", class: "hub-plain", onclick: (event) => confirm(t("Remove this place and its hearts?", "删除这家餐厅和它的投票？")) && run(event.currentTarget, () => send("uneat", { id: item.id })) }, t("Remove", "删除")))),
-        el("button", { type: "button", class: "hub-heart", "aria-pressed": String(item.hearted), "aria-label": t(`Heart ${name(item)}`, `给${name(item)}投票`), title: t(`${item.total} hearts in all`, `累计 ${item.total} 颗心`), onclick: (event) => me() ? run(event.currentTarget, () => send("heart", { id: item.id, on: !item.hearted })) : login() }, el("span", { "aria-hidden": "true" }, item.hearted ? "♥" : "♡"), item.recent))))
-        : empty(t("The list is empty. Add your favorite place!", "榜单还是空的，推荐一家你爱吃的吧！")),
-    ];
   }
 
   const query = params();

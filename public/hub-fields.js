@@ -15,11 +15,17 @@ export const boards = {
 };
 export const postLimits = { title: 80, body: 800, contact: 100, note: 100, place: 80, price: 30 };
 
+// Saved with each restaurant: add to these, but keep the keys.
 export const cuisines = {
-  sichuan: ["Sichuan & Hunan", "川湘菜"], cantonese: ["Cantonese & dim sum", "粤菜早茶"], northern: ["Northern & noodles", "北方面食"], hotpot: ["Hot pot & BBQ", "火锅烧烤"],
-  japanese: ["Japanese", "日料"], korean: ["Korean", "韩餐"], southeast: ["Southeast Asian", "东南亚菜"], american: ["American & Western", "美式西餐"], tea: ["Tea & dessert", "奶茶甜品"], other: ["Other", "其他"],
+  chinese: ["Chinese", "中餐"], sichuan: ["Sichuan & Hunan", "川湘菜"], cantonese: ["Cantonese & dim sum", "粤菜早茶"], northern: ["Northern & noodles", "北方面食"], hotpot: ["Hot pot & BBQ", "火锅烧烤"],
+  japanese: ["Japanese", "日料"], korean: ["Korean", "韩餐"], southeast: ["Southeast Asian", "东南亚菜"],
+  indian: ["Indian", "印度菜"], mediterranean: ["Mediterranean", "地中海菜"], latin: ["Mexican & Latin", "墨西哥与拉美菜"], italian: ["Italian & pizza", "意餐披萨"],
+  american: ["American", "美式西餐"], steak: ["Steak & BBQ", "牛排烤肉"], breakfast: ["Breakfast & brunch", "早餐早午餐"], tea: ["Tea, coffee & dessert", "奶茶咖啡甜品"], other: ["Other", "其他"],
 };
-export const heartsEachMonth = 3;
+export const levels = { takeout: ["Takeout", "外带"], dinein: ["Dine-in", "堂食"], finedining: ["Fine dining", "高级餐厅"] };
+// What students rate from 1 to 5.
+export const ratings = { taste: ["Taste", "味道"], service: ["Service", "服务"], place: ["Environment", "环境"] };
+export const eatLimits = { name: 60, dish: 80, address: 120, comment: 500, each: 5, total: 600 };
 
 // Made by the board in the dashboard.
 export const itemKinds = {
