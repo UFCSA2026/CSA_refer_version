@@ -106,9 +106,11 @@ export const newAboutPage = () => ({
     { ...item("Cing A Cappella Club", "嗣音阿卡贝拉人声乐团", "No instruments and no backing track, only harmony and beatboxing. Founded in 2016, Cing brings together sopranos, altos, tenors, basses and beatboxers. We meet regularly to learn music theory, sound engineering and music production. Everyone who loves music is welcome.",
       "无乐器、无伴奏，只用和声与 B-box 完成的纯人声合唱。嗣音成立于 2016 年，汇聚男女高、中、低音和 B-boxer，定期一起学习乐理、音响技术和音乐制作。欢迎每一位热爱音乐的朋友。"),
       socials: [instagram("cingacappella")] },
-    item("Chinese Music Club", "民乐社", "Traditional Chinese instruments, played together an ocean away from home.", "在大洋彼岸，用传统乐器奏响熟悉的乡音。"),
+    { ...item("UF Chinese Ensemble (ICE)", "ICE 民乐社", "ICE, the Instrumental Chinese Ensemble, has shared Chinese music and culture at UF since 2016. We play traditional Chinese instruments and bring their sound to the stage.",
+      "ICE 民乐社（Instrumental Chinese Ensemble）成立于 2016 年。我们在佛大演奏民族乐器，用音乐弘扬传统文化。"), socials: [instagram("uf.ice")] },
     item("Board Game & Murder Mystery Group", "桌游剧本杀群", "Gather a table, pick a game or a script, and see who cracks the case first.", "凑一桌人，选一款桌游或一个剧本，看看谁先找到真相。"),
-    { ...item("Basketball Club", "篮球社", "Find a team, find a court and play.", "找到队友，找到球场，一起上场。"), socials: [instagram("ufcsacb")] },
+    { ...item("UFCSA Basketball Team", "UFCSA 篮球队", "A team of Chinese students in Gainesville who love the game. We play together, travel to tournaments every year, and make friends with players from all over.",
+      "一支由甘村华人学生组成的篮球队。平时一起打球，每年奔赴各地参加比赛，以球会友，结识来自各地的球友。"), socials: [instagram("ufcsacb")] },
     { ...item("Gainesville Chinese Soccer Club", "甘城华人足球社", "Community and sportsmanship on the field. We play casual pickup games at Maguire Field on Saturdays and travel to an East Coast tournament every year.",
       "以球会友，重在参与和体育精神。每周六在 Maguire Field 踢友谊赛，每年还会组队参加美东地区的比赛。"), socials: [instagram("gnvchinesesoccer")] },
     item("Badminton Club", "羽毛球社", "Singles or doubles, first-timers and regulars alike.", "单打双打都可以，新手和老将都欢迎。"),
@@ -148,19 +150,32 @@ export const newAboutPage = () => ({
 });
 
 // The clubs that sent their own introduction and account, by a word in the English name.
-export const clubKinds = [/efgh|\bband\b/i, /meteor|\bdance/i, /cappella/i, /basketball/i, /soccer|football/i, /christian|ccsa/i];
+export const clubKinds = [/efgh|\bband\b/i, /meteor|\bdance/i, /cappella/i, /chinese music|ensemble/i, /basketball/i, /soccer|football/i, /christian|ccsa/i];
 const kindOf = (entry) => clubKinds.findIndex((words) => words.test(entry.title[0]));
+const firstTexts = [
+  ["Traditional Chinese instruments, played together an ocean away from home.", "在大洋彼岸，用传统乐器奏响熟悉的乡音。"],
+  ["Find a team, find a court and play.", "找到队友，找到球场，一起上场。"],
+];
+// The club's Instagram, then the other accounts the board added.
+const withOwn = (now, club) => [...now.socials, ...(club.socials || []).filter(({ icon, link }) => icon !== "instagram" && !now.socials.some((entry) => entry.link === link))].slice(0, aboutLimits.clubSocials);
 // A page saved before then gets them once and keeps its pictures and other accounts. After that the editors' version stays.
 function introduceClubs(clubs) {
   const latest = newAboutPage().clubs, told = latest.filter((club) => kindOf(club) >= 0);
-  if (!clubs.length || clubs.some((club) => told.some(({ body, title }) => title[0] !== "Basketball Club" && body.some((text, i) => text === club.body[i])))) return clubs;
+  if (!clubs.length) return clubs;
+  if (clubs.some((club) => told.some(({ body }) => body.some((text, i) => text === club.body[i])))) {
+    // These two sent theirs later. A text the board has rewritten stays.
+    const later = clubs.map((club) => {
+      const now = firstTexts.some((body) => body.every((text, i) => text === club.body[i])) && told.find((entry) => kindOf(entry) === kindOf(club));
+      return now ? { ...club, title: now.title, body: now.body, socials: withOwn(now, club) } : club;
+    });
+    return later.every((club, i) => club === clubs[i]) ? clubs : later;
+  }
   const known = new Set();
   const updated = clubs.map((club) => {
     const kind = kindOf(club), now = kind >= 0 && !known.has(kind) && told.find((entry) => kindOf(entry) === kind);
     if (!now) return club;
     known.add(kind);
-    const own = (club.socials || []).filter(({ icon, link }) => icon !== "instagram" && !now.socials?.some((entry) => entry.link === link));
-    return { ...club, ...(now.title[0] !== "Basketball Club" && { title: now.title, body: now.body }), ...((now.socials || club.socials) && { socials: now.socials ? [...now.socials, ...own].slice(0, aboutLimits.clubSocials) : club.socials }) };
+    return { ...club, title: now.title, body: now.body, ...((now.socials || club.socials) && { socials: now.socials ? withOwn(now, club) : club.socials }) };
   });
   return [...updated, ...told.filter((club) => !known.has(kindOf(club)))].slice(0, Math.max(clubs.length, aboutLimits.clubs));
 }
