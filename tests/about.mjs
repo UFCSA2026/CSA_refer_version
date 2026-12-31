@@ -28,7 +28,7 @@ for (const [lang, index, unnamed] of [["en", 0, "To be announced"], ["zh", 1, "�
   const order = ["story", "board", "departments", "clubs", "events"].map((id) => html.indexOf(`about-${id}"`));
   assert(order.every((at, i) => at > (order[i - 1] ?? 0)), lang);
   assert(html.includes("1985") && html.includes("2014"));
-  assert.equal(html.split('class="about-skills"').length - 1, 4, "each department lists its skills");
+  assert.equal(html.split('data-about-event="departments-').length - 1, 4, "each department opens its introduction");
   assert(html.includes('about-join" href="https://forms.gle/AGWM2Vo57nWd8RD26" target="_blank"') && html.includes(["Join UFCSA", "加入学生会"][index]));
   for (const list of ["board", "departments", "clubs", "major", "other"])
     for (const item of about[list]) assert(html.includes(item.title[index].replaceAll("&", "&amp;")), item.title[index]);
@@ -87,10 +87,16 @@ console.log("About page layout, translations, placeholders and validation passed
   const names = { "宣传部": "媒体部", "外联部": "公关部", "宣传部部长": "媒体部部长", "外联部部长": "公关部部长" };
   for (const entry of [...old.aboutPage.board, ...old.aboutPage.departments]) entry.title[1] = names[entry.title[1]] || entry.title[1];
   old.aboutPage.departments[1].title = ["Tech Department", "网站部"];
-  old.aboutPage.departments[0].body = ["Plans and runs our events, from the first idea to the last chair put away.", "自己写的简介"];
+  const [first, , third] = old.aboutPage.departments;
+  delete first.details;
+  first.body = ["Own words", "自己写的简介"];
+  third.body = third.details;
+  old.aboutPage.departments[3].details = ["", ""];
   delete old.aboutPage.joinLink;
   const shown = aboutPageFor(old);
-  assert.deepEqual(shown.departments[0].body, [newAboutPage().departments[0].body[0], "自己写的简介"], "an old default gets the full introduction, an editor's text stays");
+  assert.deepEqual([shown.departments[0].body, shown.departments[0].details], [["Own words", "自己写的简介"], newAboutPage().departments[0].details]);
+  assert.deepEqual(shown.departments[2].body, newAboutPage().departments[2].body, "the panel keeps its short text");
+  assert.deepEqual(shown.departments[3].details, ["", ""], "an emptied introduction stays empty");
   assert.deepEqual(shown.departments.map((entry) => entry.title), [["Event Department", "活动部"], ["Tech Department", "网站部"], ["Media Department", "宣传部"], ["PR Department", "外联部"]]);
   assert.deepEqual(shown.board.filter((entry) => ["media-lead", "pr-lead"].includes(entry.position)).map((entry) => entry.title), [["Media Department Lead", "宣传部部长"], ["PR Department Lead", "外联部部长"]]);
   console.log("Department names passed.");

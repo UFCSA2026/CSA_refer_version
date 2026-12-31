@@ -2624,20 +2624,20 @@ dialog.partner-form-dialog > button.partner-close {
 /* The departments stand as a folding screen. The panel you point at opens flat. */
 .about-departments { background: linear-gradient(#fffefb, #f3efe3 78%, #ebe5d5 78%, #f3efe3); }
 .about-screen { display: flex; flex-wrap: wrap; justify-content: center; margin-top: 30px !important; perspective: 1500px; }
-.about-departments .about-wrap { width: min(90%, 1200px); }
-.about-screen li { flex: 1 1 230px; max-width: 310px; display: flex; flex-direction: column; margin-inline: -5px; position: relative; background: white; border: 7px solid #2d4a78; transition: transform .5s cubic-bezier(.2, .8, .3, 1), filter .5s; }
-.about-screen li:nth-child(odd) { transform: rotateY(9deg); }
-.about-screen li:nth-child(even) { transform: rotateY(-9deg); filter: brightness(.965); }
+.about-screen li { flex: 0 1 230px; display: flex; flex-direction: column; margin-inline: -5px; position: relative; background: white; border: 7px solid #2d4a78; transition: transform .5s cubic-bezier(.2, .8, .3, 1), filter .5s; }
+.about-screen li:nth-child(odd) { transform: rotateY(17deg); }
+.about-screen li:nth-child(even) { transform: rotateY(-17deg); filter: brightness(.965); }
 .about-screen li:hover { transform: translateZ(46px) rotateY(0deg); filter: none; z-index: 1; }
 .about-screen li::before, .about-screen li::after { content: ""; position: absolute; top: 100%; width: 9px; height: 18px; margin-top: 7px; background: #2d4a78; }
 .about-screen li::before { left: 6px; }
 .about-screen li::after { right: 6px; }
-.about-screen .about-picture { aspect-ratio: 5 / 3; border-bottom: 4px solid #2d4a78; }
-.about-screen li > div:last-child { flex: 1; display: flex; flex-direction: column; padding: 18px 18px 20px; }
+.about-screen .about-picture { aspect-ratio: 1; border-bottom: 4px solid #2d4a78; }
+.about-screen li > div:last-child { flex: 1; display: flex; flex-direction: column; padding: 16px 16px 14px; }
 .about-screen p { font-size: 15px; line-height: 1.65; margin-top: 6px; }
-/* Skills line up along the bottom of the screen. */
-.about-screen .about-skills { margin-top: auto; padding-top: 14px; font-size: 14px; line-height: 1.5; }
-.about-skills b { display: block; padding-top: 10px; border-top: 1px solid #c9d3e2; color: #bb400d; }
+.about-more { align-self: flex-start; margin-top: auto; padding: 14px 0 8px; font-size: 15px; font-weight: 700; color: #bb400d; text-align: left; }
+.about-more:hover { text-decoration: underline; text-underline-offset: 5px; }
+.about-dialog .about-skills { margin-top: 20px; padding-top: 16px; border-top: 1px solid #c9d3e2; }
+.about-skills b { display: block; color: #bb400d; }
 .about-departments .about-join { display: table; margin: 44px auto 0; }
 
 .about-club { display: grid; grid-template-columns: 252px minmax(0, 300px); justify-content: space-between; align-items: center; gap: 40px; max-width: 700px; margin: 0 auto; padding: 0; }
@@ -2709,9 +2709,9 @@ dialog.about-dialog { width: min(92%, 520px); max-height: min(86dvh, 760px); ove
 }
 @media (max-width: 520px) {
   .about-screen { display: grid; gap: 16px; perspective: 900px; }
-  .about-screen li:nth-child(n):nth-child(n) { margin: 0; transform: none; border-width: 5px; }
+  .about-screen li:nth-child(n):nth-child(n) { display: grid; grid-template-columns: 40% minmax(0, 1fr); margin: 0; transform: none; border-width: 5px; }
   .about-screen li::before, .about-screen li::after { content: none; }
-  .about-screen .about-picture { aspect-ratio: 2; }
+  .about-screen .about-picture { aspect-ratio: auto; min-height: 140px; border: 0; border-right: 4px solid #2d4a78; }
   .about-departments .about-join { margin-top: 26px; }
 }
 
