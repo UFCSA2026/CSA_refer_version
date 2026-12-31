@@ -3,6 +3,7 @@ import { bindBoardWall, boardWallHtml } from "./board-wall.js";
 import { openViewer } from "./calendar-view.js";
 // The About page. Sites use these defaults until someone edits the page in the website editor.
 const item = (en, zh, enBody = "", zhBody = "", image = "") => ({ title: [en, zh], body: [enBody, zhBody], image, alt: ["", ""] });
+const instagram = (name) => ({ icon: "instagram", name: "@" + name, link: `https://www.instagram.com/${name}/` });
 const event = (en, zh, enBody, zhBody, enDetails = "", zhDetails = "") => ({ ...item(en, zh, enBody, zhBody), when: ["", ""], details: [enDetails, zhDetails], link: "" });
 
 // The parts of the About page, each with its own row in the website editor.
@@ -97,15 +98,23 @@ export const newAboutPage = () => ({
   clubsBody: ["Whatever you love doing, there are people here who love it too.", "无论你热爱什么，这里都有志同道合的伙伴。"],
   clubsAction: ["Ask about joining a club", "咨询加入社团"],
   clubs: [
-    item("EFGH Band", "EFGH 乐队", "Our Chinese band. Guitars, drums and vocals, with songs you already know by heart.", "学联的中文乐队。吉他、鼓点与人声，把熟悉的旋律带上佛大的舞台。"),
-    item("Dance Club", "舞蹈社", "Learn the choreography, rehearse together and step into the lights.", "一起学舞、一起排练，再一起站到聚光灯下。"),
-    item("A Cappella Group", "阿卡贝拉合唱团", "No instruments, only voices finding their way into harmony.", "没有伴奏，只用人声，唱出层层叠叠的和声。"),
+    { ...item("EFGH · UF Chinese Band", "EFGH · UF 中文乐队", "EFGH is short for “Escape from Grey House”: a band of music lovers who arrange songs, rehearse, perform and try out new styles together. Singers, guitarists, bassists, keyboard players, drummers and anyone with another instrument are welcome. If you love music and want to play with fun people, come and join.",
+      "EFGH 取自“Escape from Grey House”，是一支由热爱音乐的小伙伴组成的乐队。我们一起排歌、演出，尝试不同的音乐风格。主唱、吉他、贝斯、键盘、鼓手，或是会其他乐器的你，只要喜欢音乐、想和一群有趣的人玩乐队，都欢迎加入！") },
+    { ...item("Meteor.S Dance Crew", "Meteor.S 舞团", "UF’s K-pop dance crew, dancing together since 2016. We perform K-pop, modern and traditional Chinese dance, and hold a workshop every Friday at 7:15 in the Reitz Union Dance Studio.",
+      "佛大 K-pop 舞团，成立于 2016 年。我们跳 K-pop、现代舞，也跳中国传统舞。每周五 7:15 在 Reitz Union 舞蹈室开设舞蹈工作坊。"),
+      socials: [instagram("meteor.s_"), { icon: "link", name: "linktr.ee/meteor.sdancecrew", link: "https://linktr.ee/meteor.sdancecrew" }] },
+    { ...item("Cing A Cappella Club", "嗣音阿卡贝拉人声乐团", "No instruments and no backing track, only harmony and beatboxing. Founded in 2016, Cing brings together sopranos, altos, tenors, basses and beatboxers. We meet regularly to learn music theory, sound engineering and music production. Everyone who loves music is welcome.",
+      "无乐器、无伴奏，只用和声与 B-box 完成的纯人声合唱。嗣音成立于 2016 年，汇聚男女高、中、低音和 B-boxer，定期一起学习乐理、音响技术和音乐制作。欢迎每一位热爱音乐的朋友。"),
+      socials: [instagram("cingacappella")] },
     item("Chinese Music Club", "民乐社", "Traditional Chinese instruments, played together an ocean away from home.", "在大洋彼岸，用传统乐器奏响熟悉的乡音。"),
     item("Board Game & Murder Mystery Group", "桌游剧本杀群", "Gather a table, pick a game or a script, and see who cracks the case first.", "凑一桌人，选一款桌游或一个剧本，看看谁先找到真相。"),
-    item("Basketball Club", "篮球社", "Find a team, find a court and play.", "找到队友，找到球场，一起上场。"),
-    item("Soccer Club", "足球社", "Ninety minutes on the grass is the quickest way to make friends.", "绿茵场上跑一场，是认识朋友最快的方式。"),
+    { ...item("Basketball Club", "篮球社", "Find a team, find a court and play.", "找到队友，找到球场，一起上场。"), socials: [instagram("ufcsacb")] },
+    { ...item("Gainesville Chinese Soccer Club", "甘城华人足球社", "Community and sportsmanship on the field. We play casual pickup games at Maguire Field on Saturdays and travel to an East Coast tournament every year.",
+      "以球会友，重在参与和体育精神。每周六在 Maguire Field 踢友谊赛，每年还会组队参加美东地区的比赛。"), socials: [instagram("gnvchinesesoccer")] },
     item("Badminton Club", "羽毛球社", "Singles or doubles, first-timers and regulars alike.", "单打双打都可以，新手和老将都欢迎。"),
     item("Esports Club", "电竞社", "Queue up with teammates who live down the road, not across the map.", "和身边的同学组队开黑，从线上打到线下。"),
+    { ...item("Chinese Christian Student Association (UF CCSA)", "华人基督徒学生会（UF CCSA）", "A Gainesville community built on friends, shared meals and faith. Members follow Jesus together and hope to be salt and light on campus.",
+      "甘村的信仰社群，以友谊、聚餐和信仰相聚。大家一起跟随耶稣，愿在校园里作盐作光。"), socials: [instagram("ufccsa")] },
   ],
   eventsTitle: ["A year with UFCSA", "年度活动"],
   eventsBody: ["Every year we plan a full calendar of campus events, because studying abroad is about more than class. They are a place to show who you are, make friends and share what you love.",
@@ -138,6 +147,24 @@ export const newAboutPage = () => ({
   ],
 });
 
+// The clubs that sent their own introduction and account, by a word in the English name.
+export const clubKinds = [/efgh|\bband\b/i, /meteor|\bdance/i, /cappella/i, /basketball/i, /soccer|football/i, /christian|ccsa/i];
+const kindOf = (entry) => clubKinds.findIndex((words) => words.test(entry.title[0]));
+// A page saved before then gets them once and keeps its pictures and other accounts. After that the editors' version stays.
+function introduceClubs(clubs) {
+  const latest = newAboutPage().clubs, told = latest.filter((club) => kindOf(club) >= 0);
+  if (!clubs.length || clubs.some((club) => told.some(({ body, title }) => title[0] !== "Basketball Club" && body.some((text, i) => text === club.body[i])))) return clubs;
+  const known = new Set();
+  const updated = clubs.map((club) => {
+    const kind = kindOf(club), now = kind >= 0 && !known.has(kind) && told.find((entry) => kindOf(entry) === kind);
+    if (!now) return club;
+    known.add(kind);
+    const own = (club.socials || []).filter(({ icon, link }) => icon !== "instagram" && !now.socials?.some((entry) => entry.link === link));
+    return { ...club, ...(now.title[0] !== "Basketball Club" && { title: now.title, body: now.body }), ...((now.socials || club.socials) && { socials: now.socials ? [...now.socials, ...own].slice(0, aboutLimits.clubSocials) : club.socials }) };
+  });
+  return [...updated, ...told.filter((club) => !known.has(kindOf(club)))].slice(0, Math.max(clubs.length, aboutLimits.clubs));
+}
+
 // The Chinese names these two departments had before. The English names stayed the same.
 const renamed = { "Media Department": ["媒体部", "宣传部"], "Media Department Lead": ["媒体部部长", "宣传部部长"], "PR Department": ["公关部", "外联部"], "PR Department Lead": ["公关部部长", "外联部部长"] };
 const upToDate = (entry) => {
@@ -157,7 +184,8 @@ export function aboutPageFor(data) {
     return entry.details && body.every((text, i) => text === entry.body[i]) ? entry : { ...entry, body, details: entry.details || now.details };
   };
   const board = about.board.map(upToDate), departments = about.departments.map((entry) => introduced(upToDate(entry)));
-  return [...about.board, ...about.departments].every((entry, i) => entry === [...board, ...departments][i]) ? about : { ...about, board, departments };
+  const clubs = introduceClubs(about.clubs);
+  return clubs === about.clubs && [...about.board, ...about.departments].every((entry, i) => entry === [...board, ...departments][i]) ? about : { ...about, board, departments, clubs };
 }
 
 // Plain text for Ask UFCSA.
