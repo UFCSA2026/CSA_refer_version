@@ -1,13 +1,13 @@
-import { boards, catchLimit, cuisines, heartsEachMonth, itemKinds, itemLimits, postLimits, questionTypes, resultPolicies } from "./public/hub-fields.js";
+import { boards, cuisines, heartsEachMonth, itemKinds, itemLimits, postLimits, questionTypes, resultPolicies, scoreLimit } from "./public/hub-fields.js";
 import { ufLocalMinute, validDay, validTime } from "./public/event-calendar.js";
 import { mediaId } from "./public/layout.js";
 import { checkSession, forumAlias, forumMember, initializeBylines, reply, sessionCredentials } from "./editor-auth.js";
 import { logActivity } from "./editor-activity.js";
 import { queueSync } from "./editor-sync.js";
-import { riddle } from "./hub-riddles.js";
 
 // The Student Hub: member boards, restaurant votes and games, and what the board runs there
-// (announcements, raffles, votes, surveys, stamps). Like the forum it lives in D1, apart from site drafts.
+// (announcements, raffles, votes, surveys). Like the forum it lives in D1, apart from site drafts.
+// The tables may still hold event stamps and scores of games the hub had before.
 export async function prepareHub(db, storage) {
   await initializeBylines(storage);
   await db.batch([
@@ -115,18 +115,19 @@ async function memberView(view, params, { storage, db, now, zh, me }) {
   const today = now.slice(0, 10);
   if (view === "home") {
     const live = "status='open' AND opens<=? AND (closes='' OR closes>?)";
-    const [news, items, counts, latestItems, latestPosts, favorite] = await db.batch([
+    const [news, items, counts, latestItems, latestPosts, favorite, best] = await db.batch([
       db.prepare("SELECT * FROM ufcsa_hub_items WHERE kind='news' AND status='open' AND opens<=? AND (closes='' OR closes>?) ORDER BY pinned DESC, created DESC LIMIT 20").bind(now, now),
       db.prepare("SELECT kind, COUNT(*) AS total FROM ufcsa_hub_items WHERE kind<>'news' AND status='open' AND opens<=? AND (closes='' OR closes>?) GROUP BY kind").bind(now, now),
       db.prepare("SELECT kind, COUNT(*) AS total FROM ufcsa_hub_posts WHERE closed=0 AND expires>=? GROUP BY kind").bind(today),
       db.prepare(`SELECT kind, data FROM ufcsa_hub_items WHERE id IN (SELECT MAX(id) FROM ufcsa_hub_items WHERE kind IN ('vote','raffle','survey') AND ${live} GROUP BY kind)`).bind(now, now),
       db.prepare("SELECT kind, title, data FROM ufcsa_hub_posts WHERE id IN (SELECT MAX(id) FROM ufcsa_hub_posts WHERE closed=0 AND expires>=? GROUP BY kind)").bind(today),
       db.prepare("SELECT e.data FROM ufcsa_hub_eats e JOIN ufcsa_hub_hearts h ON h.eat=e.id AND h.month=? GROUP BY e.id ORDER BY COUNT(*) DESC, e.created LIMIT 1").bind(now.slice(0, 7)),
+      db.prepare("SELECT MAX(score) AS score FROM ufcsa_hub_scores WHERE game='newyear' AND period=?").bind(weekOf(today)),
     ]);
     // The forum keeps its own table, which may not exist before its first visit.
     const topic = await db.prepare("SELECT title FROM ufcsa_forum WHERE parent IS NULL ORDER BY id DESC LIMIT 1").first().catch(() => null);
     // One line for each tile on the hub's front page.
-    const latest = { games: riddle(today, zh).question, ...(topic && { forum: topic.title }), ...(favorite.results[0] && { eats: JSON.parse(favorite.results[0].data).name }) };
+    const latest = { ...(best.results[0].score && { games: best.results[0].score }), ...(topic && { forum: topic.title }), ...(favorite.results[0] && { eats: JSON.parse(favorite.results[0].data).name }) };
     for (const row of latestItems.results) latest[row.kind] = JSON.parse(row.data).title;
     for (const row of latestPosts.results) { const { from, to, day } = JSON.parse(row.data); latest[row.kind] = from ? { from, to, day } : row.title; }
     return reply({
@@ -185,28 +186,17 @@ async function memberView(view, params, { storage, db, now, zh, me }) {
     });
   }
   if (view === "games") {
-    const puzzle = riddle(today, zh), month = today.slice(0, 7), week = weekOf(today);
-    const [solved, solvers, catchers, best, stamps, days] = await db.batch([
-      db.prepare("SELECT 1 FROM ufcsa_hub_scores WHERE game='riddle' AND period=? AND member=?").bind(today, me),
-      db.prepare("SELECT member, COUNT(*) AS score FROM ufcsa_hub_scores WHERE game='riddle' AND period BETWEEN ? AND ? GROUP BY member ORDER BY score DESC, MAX(created) LIMIT 10").bind(month + "-01", month + "-31"),
-      db.prepare("SELECT member, score FROM ufcsa_hub_scores WHERE game='catch' AND period=? ORDER BY score DESC, created LIMIT 10").bind(week),
-      db.prepare("SELECT MAX(score) AS score FROM ufcsa_hub_scores WHERE game='catch' AND member=?").bind(me),
-      db.prepare("SELECT i.id, i.data, i.status, i.opens, i.closes, e.created AS got FROM ufcsa_hub_items i LEFT JOIN ufcsa_hub_entries e ON e.item=i.id AND e.member=? WHERE i.kind='stamp' AND i.status<>'draft' ORDER BY i.created DESC LIMIT 60").bind(me),
-      db.prepare("SELECT COUNT(*) AS total FROM ufcsa_hub_scores WHERE game='riddle' AND member=?").bind(me),
+    const [ranking, best] = await db.batch([
+      db.prepare("SELECT member, score FROM ufcsa_hub_scores WHERE game='newyear' AND period=? ORDER BY score DESC, created LIMIT 10").bind(weekOf(today)),
+      db.prepare("SELECT MAX(score) AS score FROM ufcsa_hub_scores WHERE game='newyear' AND member=?").bind(me),
     ]);
-    const named = await namesFor(storage, [...solvers.results, ...catchers.results].map((row) => row.member), zh);
-    const ranked = ({ results }) => results.map((row) => ({ ...named(row.member), score: row.score, me: Boolean(me) && row.member === me }));
-    const done = Boolean(solved.results.length);
-    return reply({
-      riddle: { question: puzzle.question, size: puzzle.size, solved: done, ...(done && { answer: puzzle.answer }), days: days.results[0].total },
-      solvers: ranked(solvers), catchers: ranked(catchers), best: best.results[0].score || 0,
-      stamps: stamps.results.map((row) => ({ id: row.id, title: JSON.parse(row.data).title, icon: JSON.parse(row.data).icon, got: row.got, state: stateOf(row, now) })),
-    });
+    const named = await namesFor(storage, ranking.results.map((row) => row.member), zh);
+    return reply({ ranking: ranking.results.map((row) => ({ ...named(row.member), score: row.score, me: Boolean(me) && row.member === me })), best: best.results[0].score || 0 });
   }
   return invalid("view");
 }
 
-// Public details of raffles, votes, surveys and stamps, with this member's own part in them.
+// Public details of raffles, votes and surveys, with this member's own part in them.
 async function itemsFor(rows, { storage, db, now, zh, me }) {
   if (!rows.length) return [];
   const ids = rows.map((row) => row.id), marks = ids.map(() => "?").join();
@@ -324,14 +314,6 @@ const actions = {
     await enterItem(item, JSON.stringify(answers), context);
     return reply({ answered: true });
   },
-  async stamp(body, { db, now, me }) {
-    const code = text(body.code, 20, true);
-    if (code === null) return invalid("code");
-    const row = await db.prepare("SELECT * FROM ufcsa_hub_items WHERE kind='stamp' AND code=?").bind(code.toUpperCase()).first();
-    if (!row || stateOf(row, now) !== "open") return missing();
-    await db.prepare("INSERT OR IGNORE INTO ufcsa_hub_entries (item,member,created,data) VALUES (?,?,?,'1')").bind(row.id, me, Date.now()).run();
-    return reply({ id: row.id, title: JSON.parse(row.data).title });
-  },
   async eat(body, { db, me }) {
     const name = pair(body.name, 60, true), dish = text(body.dish, 80), address = text(body.address, 120);
     if (!name) return invalid("name");
@@ -363,15 +345,9 @@ const actions = {
     }
     return reply({ hearted: body.on });
   },
-  async riddle(body, { db, now, me }) {
-    const today = now.slice(0, 10), puzzle = riddle(today, body.lang === "zh");
-    if (!puzzle.solves(body.guess)) return reply({ solved: false });
-    await db.prepare("INSERT OR IGNORE INTO ufcsa_hub_scores (game,period,member,score,created) VALUES ('riddle',?,?,1,?)").bind(today, me, Date.now()).run();
-    return reply({ solved: true, answer: puzzle.answer });
-  },
   async score(body, { db, now, me }) {
-    if (!whole(body.score, 1, catchLimit)) return invalid("score");
-    await db.prepare(`INSERT INTO ufcsa_hub_scores (game,period,member,score,created) VALUES ('catch',?,?,?,?)
+    if (!whole(body.score, 1, scoreLimit)) return invalid("score");
+    await db.prepare(`INSERT INTO ufcsa_hub_scores (game,period,member,score,created) VALUES ('newyear',?,?,?,?)
       ON CONFLICT DO UPDATE SET score=excluded.score, created=excluded.created WHERE excluded.score>score`).bind(weekOf(now.slice(0, 10)), me, body.score, Date.now()).run();
     return reply({ saved: true });
   },
@@ -390,8 +366,8 @@ const enterItem = (item, data, { db, me }) => db.prepare(`INSERT INTO ufcsa_hub_
 /* What the board sees and runs, from the dashboard. */
 async function managerView(view, params, { storage, db, now, zh }) {
   if (view === "manage") {
-    const { results } = await db.prepare("SELECT i.*, (SELECT COUNT(*) FROM ufcsa_hub_entries e WHERE e.item=i.id) AS total FROM ufcsa_hub_items i ORDER BY pinned DESC, created DESC LIMIT 300").all();
-    return reply({ now, items: results.map((row) => ({ id: row.id, kind: row.kind, status: row.status, state: row.status === "draft" ? "draft" : stateOf(row, now), pinned: Boolean(row.pinned), opens: row.opens, closes: row.closes, code: row.code, created: row.created, updated: row.updated, total: row.total, data: JSON.parse(row.data) })) });
+    const { results } = await db.prepare("SELECT i.*, (SELECT COUNT(*) FROM ufcsa_hub_entries e WHERE e.item=i.id) AS total FROM ufcsa_hub_items i WHERE kind<>'stamp' ORDER BY pinned DESC, created DESC LIMIT 300").all();
+    return reply({ now, items: results.map((row) => ({ id: row.id, kind: row.kind, status: row.status, state: row.status === "draft" ? "draft" : stateOf(row, now), pinned: Boolean(row.pinned), opens: row.opens, closes: row.closes, created: row.created, updated: row.updated, total: row.total, data: JSON.parse(row.data) })) });
   }
   if (view === "results") {
     const id = Number(params.get("id"));
@@ -406,7 +382,7 @@ async function managerView(view, params, { storage, db, now, zh }) {
     }
     // Survey answers are handed over without names, in an order that doesn't give them away.
     if (row.kind === "survey") answer.answers = results.map((entry) => entry.data).sort().map((entry) => JSON.parse(entry));
-    if (row.kind === "raffle" || row.kind === "stamp") {
+    if (row.kind === "raffle") {
       const winners = JSON.parse(row.winners).filter((winner) => winner.prize >= 0), named = await namesFor(storage, results.map((entry) => entry.member).concat(winners.map((winner) => winner.member)), zh);
       answer.people = results.map((entry) => ({ ...named(entry.member), created: entry.created }));
       answer.winners = winners.map(({ prize, member, code }) => ({ prize, code, ...named(member) }));
@@ -438,9 +414,6 @@ function cleanItem(kind, input = {}) {
   if (kind === "news") {
     data.link = text(input.link, 500);
     if (data.link === null || !linkOk(data.link)) return "link";
-  }
-  if (kind === "stamp") {
-    data.icon = text(input.icon, 8) || "🐊";
   }
   if (kind === "raffle") {
     if (!Array.isArray(input.prizes) || !input.prizes.length || input.prizes.length > itemLimits.prizes) return "prizes";
@@ -482,7 +455,7 @@ async function manage(body, { storage, db, now, credentials, access }) {
     await log("Removed from Student Hub", body.target === "eat" ? "Restaurant" : "Member post");
     return reply({ deleted: true });
   }
-  const row = body.id === undefined ? null : validId(body.id) && await db.prepare("SELECT * FROM ufcsa_hub_items WHERE id=?").bind(body.id).first();
+  const row = body.id === undefined ? null : validId(body.id) && await db.prepare("SELECT * FROM ufcsa_hub_items WHERE id=? AND kind<>'stamp'").bind(body.id).first();
   if (row === null ? body.action !== "save" : !row) return missing();
   // Drafts are open to every editor. Anything visitors can see needs publish rights, as for posts.
   if (!access.publish && !(body.action === "save" && (body.status ?? "draft") === "draft" && (!row || row.status === "draft")) &&
@@ -497,28 +470,18 @@ async function manage(body, { storage, db, now, credentials, access }) {
     if (row && row.updated !== body.updated) return reply({ error: "stale" }, 409);
     const data = cleanItem(kind, body.data);
     if (typeof data === "string") return invalid(data);
-    let code = null;
-    if (kind === "stamp") {
-      code = text(body.code, 20, true)?.toUpperCase();
-      if (!code || !/^[\p{L}\p{N}-]{3,20}$/u.test(code)) return invalid("code");
-    }
     if (row && row.kind === "survey" && row.status !== "draft" && JSON.stringify(JSON.parse(row.data).questions) !== JSON.stringify(data.questions) &&
         await db.prepare("SELECT 1 FROM ufcsa_hub_entries WHERE item=? LIMIT 1").bind(row.id).first()) return reply({ error: "answered" }, 409);
     if (row && JSON.parse(row.winners).length && JSON.stringify(JSON.parse(row.data).prizes) !== JSON.stringify(data.prizes)) return reply({ error: "drawn" }, 409);
     const image = status !== "draft" && await publishImages(storage, credentials, data);
     if (image) return image;
     const updated = Math.max(Date.now(), (row?.updated ?? 0) + 1);
-    try {
-      const saved = row
-        ? await db.prepare("UPDATE ufcsa_hub_items SET status=?, opens=?, closes=?, code=?, data=?, updated=? WHERE id=? AND updated=? RETURNING id").bind(status, opens, closes, code, JSON.stringify(data), updated, row.id, row.updated).first()
-        : await db.prepare("INSERT INTO ufcsa_hub_items (kind,status,opens,closes,created,updated,author,code,data) VALUES (?,?,?,?,?,?,?,?,?) RETURNING id").bind(kind, status, opens, closes, Date.now(), updated, credentials.user, code, JSON.stringify(data)).first();
-      if (!saved) return reply({ error: "stale" }, 409);
-      await log((row ? "Edited " : "Created ") + itemKinds[kind][0].toLowerCase(), nameOf(data));
-      return reply({ ...saved, updated }, row ? 200 : 201);
-    } catch (error) {
-      if (/UNIQUE/i.test(error.message)) return reply({ error: "code-taken" }, 409);
-      throw error;
-    }
+    const saved = row
+      ? await db.prepare("UPDATE ufcsa_hub_items SET status=?, opens=?, closes=?, data=?, updated=? WHERE id=? AND updated=? RETURNING id").bind(status, opens, closes, JSON.stringify(data), updated, row.id, row.updated).first()
+      : await db.prepare("INSERT INTO ufcsa_hub_items (kind,status,opens,closes,created,updated,author,data) VALUES (?,?,?,?,?,?,?,?) RETURNING id").bind(kind, status, opens, closes, Date.now(), updated, credentials.user, JSON.stringify(data)).first();
+    if (!saved) return reply({ error: "stale" }, 409);
+    await log((row ? "Edited " : "Created ") + itemKinds[kind][0].toLowerCase(), nameOf(data));
+    return reply({ ...saved, updated }, row ? 200 : 201);
   }
   const data = JSON.parse(row.data), label = itemKinds[row.kind][0].toLowerCase();
   if (body.action === "status") {

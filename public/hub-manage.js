@@ -1,4 +1,4 @@
-// Dashboard → Student Hub: create and run announcements, raffles, votes, surveys and stamps, and look after what members post.
+// Dashboard → Student Hub: one tab each for announcements, surveys, votes and raffles, and one to look after what members post.
 import { boards, cuisines, itemKinds, itemLimits, questionTypes, resultPolicies, say } from "./hub-fields.js";
 import { mediaId } from "./layout.js";
 import { qrSvg } from "./hub-qr.js";
@@ -6,58 +6,53 @@ import { api } from "./members.js";
 import { forumSections } from "./forum-sections.js";
 import { busy, el, errorText, field, minuteText, read, send, showError } from "./hub-ui.js";
 
-const marks = { news: "📣", raffle: "🎁", vote: "🏆", survey: "📝", stamp: "🐊" };
+const marks = { news: "📣", raffle: "🎁", vote: "🏆", survey: "📝" };
 const fresh = () => crypto.randomUUID().replace(/-/g, "").slice(0, 10);
 
-export async function mountHubDesk(root, { access, t, zh }) {
-  const lang = zh ? "zh" : "en", tr = (pair) => say(pair, zh), desk = el("div", { class: "hub-desk" }), body = el("div", { class: "hub-body" }), top = el("div", { class: "hub-chips" });
-  let tab = "news", items = [], now = "";
-  desk.append(el("p", {}, t("What you open here appears on the Student Hub page right away. Drafts are only visible to editors.", "在这里发布的内容会立即出现在学生中心页面，草稿只有编辑可见。"), " ", el("a", { class: "hub-more", href: `/${lang}/forum`, target: "_blank" }, t("Open the Student Hub ↗", "打开学生中心 ↗"))), top, body);
+export async function mountHubDesk(root, { tab, access, t, zh }) {
+  const lang = zh ? "zh" : "en", tr = (pair) => say(pair, zh), desk = el("div", { class: "hub-desk" }), body = el("div", { class: "hub-body" });
+  let items = [], now = "";
+  desk.append(el("p", {}, tab !== "posts" && t("What you open here appears on the Student Hub page right away. Drafts are only visible to editors.", "在这里发布的内容会立即出现在学生中心页面，草稿只有编辑可见。"), " ", el("a", { class: "hub-more", href: `/${lang}/forum`, target: "_blank" }, t("Open the Student Hub ↗", "打开学生中心 ↗"))), body);
   root.replaceChildren(desk);
-  const tabs = [...Object.entries(itemKinds).map(([key, name]) => [key, t(name[0] + "s", name[1])]), ["posts", t("Member posts", "用户发布")]];
   const load = async () => { ({ items, now } = await read("manage", { lang })); };
-  const show = () => {
-    top.replaceChildren(...tabs.map(([key, name]) => el("a", { href: "#hub", "aria-current": key === tab && "true", onclick: (event) => { event.preventDefault(); tab = key; show(); } }, `${marks[key] || "🧹"} ${name}`)));
-    if (tab === "posts") return moderation();
-    list();
-  };
+  const show = () => tab === "posts" ? moderation() : list();
   const refresh = async () => { await load(); show(); };
   const words = (error) => ({
     publish: t("Your role can save drafts. Ask someone who can publish to open this.", "您的角色只能保存草稿，请让有发布权限的成员开放。"), answered: t("People have already answered, so the questions can’t change. Close this survey and make a new one.", "已有人作答，题目不能再改。请结束后新建一份问卷。"),
-    drawn: t("A winner has been drawn for every prize of this kind, or prizes can’t change after a draw.", "该奖品已全部抽出，或抽奖后不能再修改奖品。"), "code-taken": t("Another stamp already uses this code.", "这个口令已被其他印章使用。"), empty: t("Nobody is left in the hat.", "没有可抽的参与者了。"),
+    drawn: t("A winner has been drawn for every prize of this kind, or prizes can’t change after a draw.", "该奖品已全部抽出，或抽奖后不能再修改奖品。"), empty: t("Nobody is left in the hat.", "没有可抽的参与者了。"),
     open: t("Close entries before drawing.", "请先截止报名，再开奖。"), "image-unavailable": t("One of the pictures is missing. Choose it again.", "有图片无法使用，请重新选择。"),
   })[error.message] || errorText(error, t);
 
   function list() {
     const mine = items.filter((item) => item.kind === tab), name = t(...itemKinds[tab]);
     body.replaceChildren(el("div", { class: "hub-actions" }, el("button", { type: "button", class: "btn", onclick: () => edit() }, t(`＋ New ${name.toLowerCase()}`, `＋ 新建${name}`))),
-      mine.length ? el("div", { class: "hub-desk-list" }, mine.map(row)) : el("p", { class: "hub-empty" }, { news: t("No announcements yet.", "还没有公告。"), raffle: t("No raffles yet. Create one, let people enter, close it, then draw the winners on the big screen.", "还没有抽奖。新建后让大家报名，截止后在大屏幕上开奖。"), vote: t("No votes yet. Great for singing contests, photo contests and talent shows.", "还没有评选。适合歌手大赛、摄影比赛、才艺表演。"), survey: t("No surveys yet.", "还没有问卷。"), stamp: t("No stamps yet. Show a code at each event and members collect it in their passport.", "还没有印章。活动现场公布口令，大家就能集章。") }[tab]));
+      mine.length ? el("div", { class: "hub-desk-list" }, mine.map(row)) : el("p", { class: "hub-empty" }, { news: t("No announcements yet.", "还没有公告。"), raffle: t("No raffles yet. Create one, let people enter, close it, then draw the winners on the big screen.", "还没有抽奖。新建后让大家报名，截止后在大屏幕上开奖。"), vote: t("No votes yet. Great for singing contests, photo contests and talent shows.", "还没有评选。适合歌手大赛、摄影比赛、才艺表演。"), survey: t("No surveys yet.", "还没有问卷。") }[tab]));
   }
   function row(item) {
     const status = el("output", {}), detail = el("div", { hidden: true }), live = item.status === "open";
     const act = (label, work, more = {}) => el("button", { type: "button", class: "hub-quiet" + (more.danger ? " is-danger" : ""), "aria-expanded": more.panel && "false", onclick: (event) => { if (!more.sure || confirm(more.sure)) busy(event.currentTarget, async () => { status.textContent = ""; try { await work(); } catch (error) { status.textContent = words(error); } }); } }, label);
     const change = (action, extra) => async () => { await send(action, { id: item.id, ...extra }); await refresh(); };
     const panel = (build) => async () => { if (!detail.hidden) { detail.hidden = true; return; } detail.replaceChildren(...[await build()].flat()); detail.hidden = false; };
-    const count = { raffle: t(`${item.total} entries`, `${item.total} 人报名`), vote: t(`${item.total} voters`, `${item.total} 人投票`), survey: t(`${item.total} replies`, `${item.total} 份回答`), stamp: t(`${item.total} collected`, `${item.total} 人已集`) }[item.kind];
+    const count = { raffle: t(`${item.total} entries`, `${item.total} 人报名`), vote: t(`${item.total} voters`, `${item.total} 人投票`), survey: t(`${item.total} replies`, `${item.total} 份回答`) }[item.kind];
     const times = [item.opens && item.kind !== "news" && t("Opens ", "开始 ") + minuteText(item.opens, zh), item.kind === "news" && item.opens > now && t("Appears ", "发布 ") + minuteText(item.opens, zh), item.closes && t("Closes ", "截止 ") + minuteText(item.closes, zh)].filter(Boolean).join(" · ");
     const may = access.publish, state = { draft: t("Draft", "草稿"), soon: t("Scheduled", "定时"), open: item.kind === "news" ? t("Published", "已发布") : t("Open", "进行中"), closed: item.kind === "news" ? t("Hidden", "已下架") : t("Closed", "已结束") }[item.state];
     return el("article", { class: "hub-desk-item" },
       el("div", { class: "hub-card-top" }, el("span", { class: "hub-kind is-" + item.state }, state), el("span", {}, [item.pinned && "📌", count, times].filter(Boolean).join(" · "))),
-      el("h3", {}, tr(item.data.title)), item.code && el("p", {}, t("Code: ", "口令："), el("code", {}, item.code)),
+      el("h3", {}, tr(item.data.title)),
       el("div", { class: "hub-actions" },
         may && item.state !== "open" && act(item.kind === "news" ? t("Publish", "发布") : item.state === "closed" ? t("Reopen", "重新开放") : t("Open now", "立即开放"), change("status", { status: "open" })),
         may && live && item.state !== "closed" && act(item.kind === "news" ? t("Take down", "下架") : item.kind === "raffle" ? t("Close entries", "截止报名") : t("Close", "结束"), change("status", { status: "closed" })),
         (may || item.status === "draft") && act(t("Edit", "编辑"), async () => edit(item)),
         may && act(item.pinned ? t("Unpin", "取消置顶") : t("Pin", "置顶"), change("pin", { pinned: !item.pinned })),
         item.kind === "raffle" && item.status !== "draft" && act(t("Draw winners", "开奖"), panel(() => draw(item, status)), { panel: true }),
-        ["vote", "survey", "stamp"].includes(item.kind) && act(item.kind === "stamp" ? t("Who has it", "集章名单") : t("Results", "结果"), panel(() => results(item)), { panel: true }),
+        ["vote", "survey"].includes(item.kind) && act(t("Results", "结果"), panel(() => results(item)), { panel: true }),
         item.status !== "draft" && ["raffle", "vote"].includes(item.kind) && el("a", { class: "hub-more", href: `/${lang}/forum?show=${item.id}`, target: "_blank" }, t("Big screen ↗", "大屏幕 ↗")),
         item.status !== "draft" && item.kind !== "news" && act(t("QR code", "二维码"), panel(() => code(item)), { panel: true }),
         (may || item.status === "draft") && act(t("Delete", "删除"), change("discard"), { danger: true, sure: t("Delete this and everything people sent for it? This can’t be undone.", "删除此项及所有参与记录？此操作无法撤销。") }), status),
       detail);
   }
   const code = (item) => {
-    const link = `${location.origin}/${lang}/forum?stall=` + (item.kind === "stamp" ? `games&stamp=${encodeURIComponent(item.code)}` : `${item.kind}&item=${item.id}`);
+    const link = `${location.origin}/${lang}/forum?stall=${item.kind}&item=${item.id}`;
     return [qrSvg(link, t("QR code for this", "二维码")), el("p", { class: "hub-facts" }, link)];
   };
 
@@ -72,12 +67,11 @@ export async function mountHubDesk(root, { access, t, zh }) {
   const bars = (rows) => { const most = Math.max(1, ...rows.map(([, total]) => total)); return el("table", { class: "hub-table" }, el("tbody", {}, rows.map(([label, total]) => el("tr", {}, el("td", {}, label), el("td", { style: "width:55%" }, el("span", { class: "hub-meter", style: `--share:${total / most}` }, el("b", {}, total))))))); };
   const people = (rows) => el("table", { class: "hub-table" }, el("tbody", {}, rows.map((person) => el("tr", {}, el("td", { dir: "auto" }, person.author), el("td", {}, person.classLabel), el("td", {}, new Date(person.created).toLocaleString(zh ? "zh-CN" : "en-US"))))));
   async function results(item) {
-    const { data, tally, answers, people: list } = await read("results", { id: item.id, lang });
+    const { data, tally, answers } = await read("results", { id: item.id, lang });
     if (item.kind === "vote") {
       const rows = data.options.map((option) => [tr(option.title), tally[option.id] || 0]).sort((a, b) => b[1] - a[1]);
       return [bars(rows), csv("votes", [[t("Option", "选项"), t("Votes", "票数")], ...rows])];
     }
-    if (item.kind === "stamp") return list.length ? [people(list), csv("stamps", [[t("Name", "姓名"), t("Class", "年级")], ...list.map((person) => [person.author, person.classLabel])])] : el("p", {}, t("Nobody yet.", "还没有人。"));
     if (!answers.length) return el("p", {}, t("No replies yet.", "还没有回答。"));
     const text = (question, answer) => answer === null || answer === undefined || answer === "" ? "" : question.type === "one" ? tr(question.choices[answer]) : question.type === "many" ? answer.map((pick) => tr(question.choices[pick])).join("; ") : String(answer);
     return [...data.questions.map((question, i) => {
@@ -117,10 +111,6 @@ export async function mountHubDesk(root, { access, t, zh }) {
     if (kind === "news") {
       extra.push(field(t("Link (optional)", "链接（选填）"), "link", { value: data.link || "", maxlength: 500, placeholder: "https://… or /en/events" }));
       collect = (form) => ({ link: form.elements.link.value });
-    }
-    if (kind === "stamp") {
-      extra.push(field(t("Code shown at the event", "现场公布的口令"), "code", { value: item?.code || "", required: true, maxlength: 20, placeholder: "GALA2026" }), field(t("Stamp picture (emoji)", "印章图案（表情符号）"), "icon", { value: data.icon || "🐊", maxlength: 8 }));
-      collect = (form) => ({ icon: form.elements.icon.value });
     }
     if (kind === "raffle") {
       const make = (prize = { name: ["", ""], count: 1 }) => rowOf(both(t("Prize", "奖品"), "name", prize.name, { maxlength: itemLimits.option }), field(t("How many", "数量"), "count", { type: "number", min: 1, max: 100, value: prize.count }));
@@ -171,10 +161,10 @@ export async function mountHubDesk(root, { access, t, zh }) {
     const save = (status, label, main) => el("button", { type: "button", class: main ? "btn" : "hub-quiet", onclick: (event) => busy(event.currentTarget, async () => {
       if (!form.reportValidity()) return;
       try {
-        await send("save", { id: item?.id, updated: item?.updated, kind, status, opens: form.elements.opens.value, closes: form.elements.closes.value, code: form.elements.code?.value, data: { title: pairOf(form, "title"), body: pairOf(form, "body"), ...collect(form) } });
+        await send("save", { id: item?.id, updated: item?.updated, kind, status, opens: form.elements.opens.value, closes: form.elements.closes.value, data: { title: pairOf(form, "title"), body: pairOf(form, "body"), ...collect(form) } });
         await refresh();
       } catch (error) {
-        showError(form, error, t, error.message !== "invalid" ? words(error) : { title: t("Add a title in English or Chinese.", "请填写英文或中文标题。"), prizes: t("Each prize needs a name and a number.", "每个奖品都需要名称和数量。"), options: t("Add at least two options, each with a name.", "至少添加两个选项，并填写名称。"), max: t("Picks per person can’t be more than the number of options.", "可选数量不能超过选项数。"), questions: t("Each question needs a title, and at least two choices to pick from.", "每题都需要题目，选择题至少两个选项。"), closes: t("The closing time must be after the opening time.", "截止时间必须晚于开始时间。"), code: t("Use 3 to 20 letters or numbers for the code.", "口令请使用 3 到 20 个字母或数字。"), link: t("Use a full https:// link, or a page on this site such as /en/events.", "请填写完整的 https:// 链接，或本站页面，如 /zh/events。") }[error.result?.field]);
+        showError(form, error, t, error.message !== "invalid" ? words(error) : { title: t("Add a title in English or Chinese.", "请填写英文或中文标题。"), prizes: t("Each prize needs a name and a number.", "每个奖品都需要名称和数量。"), options: t("Add at least two options, each with a name.", "至少添加两个选项，并填写名称。"), max: t("Picks per person can’t be more than the number of options.", "可选数量不能超过选项数。"), questions: t("Each question needs a title, and at least two choices to pick from.", "每题都需要题目，选择题至少两个选项。"), closes: t("The closing time must be after the opening time.", "截止时间必须晚于开始时间。"), link: t("Use a full https:// link, or a page on this site such as /en/events.", "请填写完整的 https:// 链接，或本站页面，如 /zh/events。") }[error.result?.field]);
       }
     }) }, label);
     const status = item?.status || "draft", form = el("form", { class: "hub-form", onsubmit: (event) => event.preventDefault() },
@@ -189,7 +179,6 @@ export async function mountHubDesk(root, { access, t, zh }) {
   async function moderation() {
     body.replaceChildren(el("p", {}, t("Loading…", "加载中…")));
     const { posts, eats } = await read("moderate", { lang }).catch((error) => ({ posts: null, eats: words(error) }));
-    if (tab !== "posts") return;
     if (!posts) return body.replaceChildren(el("p", {}, eats));
     const talk = el("section", { class: "hub-desk-list" });
     // Every board of the forum together, newest first, comments included.
@@ -200,7 +189,7 @@ export async function mountHubDesk(root, { access, t, zh }) {
       talk.append(...page.items.map((item) => {
         const board = forumSections.find(([key]) => key === item.section);
         return el("article", { class: "hub-desk-item" },
-          el("div", { class: "hub-card-top" }, el("span", { class: "hub-kind" }, `${t(board[1], board[2])} · ${item.parent ? t("Comment", "评论") : t("Post", "帖子")}`), el("span", { dir: "auto" }, item.author), el("time", {}, new Date(item.created).toLocaleString(zh ? "zh-CN" : "en-US", { dateStyle: "medium", timeStyle: "short" }))),
+          el("div", { class: "hub-card-top" }, el("span", { class: "hub-kind" }, `${t(board[1], board[2])} · ${item.parent ? t("Comment", "评论") : t("Post", "帖子")}`), el("span", { dir: "auto" }, `${item.author} · ${item.member}`), el("time", {}, new Date(item.created).toLocaleString(zh ? "zh-CN" : "en-US", { dateStyle: "medium", timeStyle: "short" }))),
           item.title && el("h3", { dir: "auto" }, item.title), item.body && el("p", { dir: "auto" }, item.body),
           item.files.length > 0 && el("div", { class: "hub-desk-files" }, item.files.map((file) => { const src = "/api/forum-media/" + file.id; return file.type.startsWith("video/") ? el("video", { src: src + "#t=0.05", controls: true, playsinline: true, preload: "metadata" }) : el("a", { href: src, target: "_blank" }, el("img", { src, alt: t("Picture in this post", "帖子图片"), loading: "lazy" })); })),
           el("div", { class: "hub-actions" }, access.publish && el("button", { type: "button", class: "hub-quiet is-danger", onclick: (event) => confirm(item.parent ? t("Remove this comment and any replies to it for everyone?", "确定删除这条评论及其回复？所有人都将看不到。") : t("Remove this post and all its comments for everyone?", "确定删除此帖及其所有评论？所有人都将看不到。")) && busy(event.currentTarget, async () => { try { await api("forum", { action: "moderate", id: item.id }); moderation(); } catch (error) { alert(words(error)); } }) }, t("Remove", "删除"))));
@@ -209,12 +198,12 @@ export async function mountHubDesk(root, { access, t, zh }) {
     };
     const remove = (target, id) => access.publish && el("button", { type: "button", class: "hub-quiet is-danger", onclick: (event) => confirm(t("Remove this for everyone?", "确定删除？所有人都将看不到。")) && busy(event.currentTarget, async () => { await send("moderate", { target, id }).catch((error) => alert(words(error))); moderation(); }) }, t("Remove", "删除"));
     const kinds = { buddy: t("Buddies", "找搭子"), carpool: t("Carpool", "拼车"), market: t("Market", "跳蚤市场") };
-    body.replaceChildren(el("p", {}, t("The latest from the forum, the boards and the restaurant list. To mute someone, use People.", "论坛、各版块的最新发布和餐厅榜单。如需禁言，请前往“人员”。")),
-      el("h3", {}, t("Forum", "论坛")), talk, el("h3", {}, t("Boards and restaurants", "版块与餐厅")),
+    body.replaceChildren(el("p", {}, t("The latest from the Anonymous Forum, the boards and the restaurant list. To mute someone, use People. Forum readers only see the nickname. The name beside it is shown here only, so please keep it private.", "匿名论坛、各版块的最新发布和餐厅榜单。如需禁言，请前往“人员”。论坛里只显示匿名昵称，旁边的名称仅在此处可见，请勿外传。")),
+      el("h3", {}, t("Anonymous Forum", "匿名论坛")), talk, el("h3", {}, t("Boards and restaurants", "版块与餐厅")),
       posts.length + eats.length ? el("div", { class: "hub-desk-list" }, posts.map((post) => el("article", { class: "hub-desk-item" }, el("div", { class: "hub-card-top" }, el("span", { class: "hub-kind" }, `${kinds[post.kind]} · ${t(...boards[post.kind].categories[post.category])}`), el("span", { dir: "auto" }, post.author)), el("h3", { dir: "auto" }, post.kind === "carpool" ? `${post.from} → ${post.to}` : post.title), post.body && el("p", { dir: "auto" }, post.body), el("div", { class: "hub-actions" }, remove("post", post.id)))),
         eats.map((eat) => el("article", { class: "hub-desk-item" }, el("div", { class: "hub-card-top" }, el("span", { class: "hub-kind" }, t("Restaurant", "餐厅") + " · " + t(...cuisines[eat.cuisine])), el("span", { dir: "auto" }, eat.author)), el("h3", {}, tr(eat.name)), el("div", { class: "hub-actions" }, remove("eat", eat.id))))) : el("p", { class: "hub-empty" }, t("Nothing posted yet.", "还没有内容。")));
     forum();
   }
-  await load();
+  if (tab !== "posts") await load();
   show();
 }

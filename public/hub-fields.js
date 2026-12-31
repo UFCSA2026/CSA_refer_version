@@ -23,12 +23,12 @@ export const heartsEachMonth = 3;
 
 // Made by the board in the dashboard.
 export const itemKinds = {
-  news: ["Announcement", "公告"], raffle: ["Raffle", "抽奖"], vote: ["Competition vote", "评选投票"], survey: ["Survey", "问卷"], stamp: ["Event stamp", "活动印章"],
+  news: ["Announcement", "公告"], raffle: ["Raffle", "抽奖"], vote: ["Competition vote", "评选投票"], survey: ["Survey", "问卷"],
 };
 export const questionTypes = { one: ["Pick one", "单选"], many: ["Pick any", "多选"], stars: ["1–5 stars", "1–5 星"], text: ["Written answer", "文字回答"] };
 export const resultPolicies = { live: ["Everyone, live", "所有人可见，实时更新"], voted: ["People who voted", "投票后可见"], closed: ["After voting closes", "投票结束后公布"] };
 export const itemLimits = { title: 120, body: 2000, option: 100, detail: 400, options: 40, questions: 20, choices: 12, prizes: 12, answer: 600 };
-export const catchLimit = 500;
+export const scoreLimit = 500;
 
 // A pair of [English, Chinese] text; either may stand in for the other.
 export const say = (pair, zh) => pair?.[+zh]?.trim() || pair?.[+!zh]?.trim() || "";

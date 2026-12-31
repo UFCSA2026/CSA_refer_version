@@ -91,16 +91,6 @@ export async function forumFile(request, env, id) {
   return object ? new Response(object.body, { status, headers }) : reply(null, 404);
 }
 
-// The profile photo of a member who chose to show it on the forum.
-export async function forumPhoto(request, storage, id) {
-  if (request.method !== "GET" && request.method !== "HEAD") return reply(null, 405);
-  const image = fileId(id) && await storage.get("forum-photo:" + id);
-  if (!image) return reply(null, 404);
-  return new Response(request.method === "HEAD" ? null : Buffer.from(image.slice(image.indexOf(",") + 1), "base64"), { headers: {
-    "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex",
-  } });
-}
-
 async function upload(request, env, member) {
   const { DB: db, PRIVATE_STORAGE: bucket } = env;
   const params = new URL(request.url).searchParams;
@@ -141,7 +131,15 @@ async function upload(request, env, member) {
   return reply({ id }, 201);
 }
 
-// Turns rows into what a reader may see: names instead of author IDs, with files and hearts.
+// The forum is anonymous. A writer has one nickname through a discussion, so people can follow who answers whom, and another in the
+// next one. It is made from the whole random author ID, which never leaves the server, so nobody can work out who it is.
+async function nickname(author, topic, zh) {
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`forum:${topic}:${author}`)));
+  return (zh ? "匿名鳄鱼 " : "Anonymous Gator ") + [...hash.slice(0, 2)].map((byte) => byte.toString(16).padStart(2, "0")).join("").toUpperCase();
+}
+
+// Turns rows into what a reader may see: nicknames instead of author IDs, with files and hearts.
+// `storage` is only given for the dashboard, and adds the writer's Student Hub name.
 async function present(rows, { db, storage, me, zh }) {
   if (!rows.length) return [];
   const ids = JSON.stringify(rows.map((row) => row.id));
@@ -149,16 +147,17 @@ async function present(rows, { db, storage, me, zh }) {
     db.prepare("SELECT post, id, type, width, height FROM ufcsa_forum_files WHERE post IN (SELECT value FROM json_each(?)) ORDER BY post, place").bind(ids),
     db.prepare("SELECT post, COUNT(*) AS total, MAX(member=?) AS mine FROM ufcsa_forum_hearts WHERE post IN (SELECT value FROM json_each(?)) GROUP BY post").bind(me || "", ids),
   ]);
-  const authors = [...new Set(rows.flatMap((row) => [row.author, row.answered]).filter(Boolean))].map((id) => "byline:" + id), names = new Map();
+  const authors = storage ? [...new Set(rows.map((row) => row.author))].map((id) => "byline:" + id) : [], names = new Map();
   for (let i = 0; i < authors.length; i += 128) for (const [key, lines] of await storage.get(authors.slice(i, i + 128))) names.set(key.slice(7), lines[+zh]);
   const liked = new Map(hearts.results.map((row) => [row.post, row]));
-  return rows.map(({ id, parent, branch, section, created, title, body, replies = 0, author, answered }) => ({
+  return Promise.all(rows.map(async ({ id, parent, branch, section, created, title, body, replies = 0, author, answered }) => ({
     id, parent, branch, section, created, title, body, replies,
-    author: names.get(author)?.author || forumAlias(author), classLabel: names.get(author)?.classLabel || "", photo: names.get(author)?.photo, mine: me === author,
-    ...(answered && { answers: names.get(answered)?.author || forumAlias(answered) }),
+    author: await nickname(author, parent ?? id, zh), mine: me === author,
+    ...(storage && { member: names.get(author)?.author || forumAlias(author), classLabel: names.get(author)?.classLabel || "" }),
+    ...(answered && { answers: await nickname(answered, parent ?? id, zh) }),
     hearts: liked.get(id)?.total || 0, hearted: Boolean(liked.get(id)?.mine),
     files: files.results.filter((file) => file.post === id).map(({ post, ...file }) => file),
-  }));
+  })));
 }
 
 // For the dashboard: the latest posts and comments of every board, and removing one.
@@ -204,7 +203,7 @@ export async function forum(request, storage, env, initialize) {
     if (!sectionValid(section) || !validId(before) || (params.has("thread") && !validId(thread)) ||
         (params.has("branch") && (!validId(branch) || !thread)) || !Number.isSafeInteger(after) || after < 0) return invalid();
     await initialize();
-    const shown = (rows) => present(rows, { db, storage, me: member.id, zh });
+    const shown = (rows) => present(rows, { db, me: member.id, zh });
     // Everything under one comment, oldest first.
     if (branch) {
       const { results } = await db.prepare(`SELECT p.*, t.author AS answered FROM ufcsa_forum p LEFT JOIN ufcsa_forum t ON t.id=p.target

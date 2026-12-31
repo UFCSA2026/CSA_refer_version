@@ -1,184 +1,187 @@
-// The games stall: the daily riddle, a catching game, fortune sticks, event stamps, and tools for hosts.
+// The games stall: Red Envelope Rain, a Chinese New Year game. In the last minute before midnight the visitor's own
+// dressed-up mascot catches red envelopes, gold ingots and 福 while firecrackers fall in between.
 import { loadGator } from "./gator.js";
-import { catchLimit } from "./hub-fields.js";
-import { busy, el, errorText, field, read, send, shuffled } from "./hub-ui.js";
+import { scoreLimit } from "./hub-fields.js";
+import { el, errorText, read, send } from "./hub-ui.js";
 
-const fortunes = [
-  ["上上签", "Great luck", "长风破浪会有时，直挂云帆济沧海。", "The wind is behind you. Start the big thing today."], ["上上签", "Great luck", "好雨知时节，当春乃发生。", "Good news arrives right when you need it."],
-  ["上签", "Good luck", "山重水复疑无路，柳暗花明又一村。", "That stuck problem set has a way out. Try another angle."], ["上签", "Good luck", "海内存知己，天涯若比邻。", "Text an old friend. They were thinking of you too."],
-  ["上签", "Good luck", "春风得意马蹄疾，一日看尽长安花。", "Your hard work is about to pay off."], ["上签", "Good luck", "莫愁前路无知己，天下谁人不识君。", "Say hi to someone new this week."],
-  ["中签", "Fair luck", "欲穷千里目，更上一层楼。", "One more floor of Marston, one more page. Keep going."], ["中签", "Fair luck", "纸上得来终觉浅，绝知此事要躬行。", "Go to office hours. Really."],
-  ["中签", "Fair luck", "采菊东篱下，悠然见南山。", "Take a slow walk around Lake Alice."], ["中签", "Fair luck", "劝君更尽一杯酒，西出阳关无故人。", "Boba counts. Share one with a friend."],
-  ["小签", "Take it easy", "谁知盘中餐，粒粒皆辛苦。", "Eat a proper meal before you study."], ["小签", "Take it easy", "留得青山在，不怕没柴烧。", "Sleep first. The assignment can wait until morning."],
-];
+const round = 60, lastCall = 10, prizes = { envelope: 1, ingot: 3, fu: 5 };
+const serif = '"Huiwen ZhengKai", "Kaiti SC", KaiTi, serif';
+const blessings = [["May all go as you wish", "万事如意"], ["May you prosper", "财源滚滚"], ["Good luck all year", "大吉大利"], ["Straight A’s this year", "学业进步"], ["Health and happiness", "身体健康"]];
+const canvasOf = (width, height, draw) => { const canvas = el("canvas", { width, height }); draw(canvas.getContext("2d"), width, height); return canvas; };
+const plate = (ink, x, y, w, h, r, fill) => { ink.beginPath(); ink.roundRect(x, y, w, h, r); ink.fillStyle = fill; ink.fill(); };
 
-export async function games(here) {
-  const { lang, zh, t, tr, me, params, askLogin, reload } = here, data = await read("games", { lang });
-  const box = (key, mark, title, ...children) => el("section", { class: "hub-card hub-game hub-game-" + key }, el("h3", {}, el("span", { "aria-hidden": "true" }, mark), title), ...children);
-  const ranks = (title, rows, unit) => rows.length > 0 && el("details", {}, el("summary", {}, title), el("ol", {}, rows.map((row) => el("li", { class: row.me ? "is-me" : "" }, el("b", { dir: "auto" }, row.author), el("span", {}, row.score + unit)))));
-
-  /* Riddle */
-  const note = el("output", {}), { riddle } = data;
-  const guess = el("form", { class: "hub-guess" }, el("input", { name: "guess", maxlength: 60, required: true, autocomplete: "off", "aria-label": t("Your answer", "你的谜底"), placeholder: riddle.size ? `${riddle.size} 个字` : t("Your answer", "你的谜底") }), el("button", { class: "btn" }, t("Guess", "猜！")));
-  guess.onsubmit = (event) => {
-    event.preventDefault();
-    busy(guess.querySelector("button"), async () => {
-      try {
-        const { solved, answer } = await send("riddle", { lang, guess: guess.elements.guess.value });
-        if (!solved) { note.textContent = shuffled([t("Not quite. Try again!", "不对哦，再想想！"), t("Close? Maybe. Correct? No.", "差一点点，再猜猜！"), t("The lantern stays lit. One more guess!", "灯笼还亮着，再来！")])[0]; guess.elements.guess.select(); return; }
-        guess.replaceWith(el("p", { class: "hub-in" }, t(`✓ Yes! It’s “${answer}”.`, `✓ 猜对啦！谜底是“${answer}”。`)));
-        note.textContent = t("A new riddle hangs up at midnight.", "明天零点换新灯谜。");
-        loadGator().then((gator) => gator?.play("dance"));
-      } catch (error) { note.textContent = errorText(error, t); }
-    });
-  };
-  const riddleBox = box("riddle", "🏮", t("Riddle of the day", "今日灯谜"), el("p", { class: "hub-puzzle" }, riddle.question),
-    riddle.solved ? el("p", { class: "hub-in" }, t(`✓ Solved: “${riddle.answer}”. Come back tomorrow!`, `✓ 已猜中：“${riddle.answer}”。明天再来！`)) : me() ? guess : askLogin(t("Log in to answer", "登录后猜谜")), note,
-    riddle.days > 0 && el("p", { class: "hub-facts" }, t(`You’ve solved ${riddle.days} so far.`, `你已猜中 ${riddle.days} 道。`)), ranks(t("This month’s best guessers", "本月猜谜榜"), data.solvers, t(" solved", " 道")));
-
-  /* Fortune sticks */
-  const slip = el("div", { class: "hub-slip", "aria-live": "polite" }, el("p", {}, t("Think of a question, then shake.", "心里默念一个问题，再摇一摇。")));
-  const tube = el("div", { class: "hub-tube", "aria-hidden": "true" }, Array.from({ length: 7 }, () => el("i")), el("b", { lang: "zh-Hans" }, "签"));
-  const shake = el("button", { type: "button", class: "btn", onclick: () => busy(shake, async () => {
-    tube.classList.add("is-shaking");
-    await new Promise((done) => setTimeout(done, 1100));
-    tube.classList.remove("is-shaking");
-    const [rank, rankEn, poem, meaning] = fortunes[Math.floor(Math.random() * fortunes.length)];
-    slip.replaceChildren(el("strong", {}, t(rankEn, rank)), el("p", { lang: "zh-Hans" }, poem), !zh && el("p", {}, meaning));
-  }) }, t("Shake the sticks", "摇签"));
-  const fortuneBox = box("fortune", "🎋", t("Fortune sticks", "求签"), el("div", { class: "hub-draw" }, tube, slip), shake);
-
-  /* Stamps */
-  const stampNote = el("output", {}), stampForm = el("form", { class: "hub-guess" }, el("input", { name: "code", maxlength: 20, required: true, autocomplete: "off", autocapitalize: "characters", value: params().get("stamp") || "", "aria-label": t("Event code", "活动口令"), placeholder: t("Event code", "活动口令") }), el("button", { class: "btn" }, t("Stamp it", "盖章")));
-  stampForm.onsubmit = (event) => {
-    event.preventDefault();
-    busy(stampForm.querySelector("button"), async () => {
-      try { await send("stamp", { code: stampForm.elements.code.value }); history.replaceState(null, "", location.pathname + "?stall=games"); reload(); } catch (error) { stampNote.textContent = error.message === "missing" ? t("That code isn’t open right now.", "口令不正确，或活动已结束。") : errorText(error, t); }
-    });
-  };
-  const got = data.stamps.filter((stamp) => stamp.got).length;
-  const stampBox = box("stamps", "📖", t("Event passport", "集章护照"), el("p", { class: "hub-facts" }, t("Get a code at each event and collect the stamps.", "每次参加活动，用现场口令盖一个章。"), got > 0 && el("b", {}, t(` ${got} collected`, ` 已集 ${got} 枚`))),
-    data.stamps.length > 0 && el("ul", { class: "hub-stamps" }, data.stamps.map((stamp) => el("li", { class: stamp.got ? "is-got" : "", title: tr(stamp.title) }, el("span", { "aria-hidden": "true" }, stamp.got ? stamp.icon : "?"), el("small", {}, tr(stamp.title), !stamp.got && el("span", { class: "hub-hidden" }, t(" (not collected)", "（未集）")))))),
-    me() ? stampForm : askLogin(t("Log in to collect", "登录后集章")), stampNote);
-
-  return [catcher(here, data, box, ranks), riddleBox, fortuneBox, stampBox, wheel(here, box), teams(here, box)];
+/* What falls, drawn once at twice its size. */
+function falling() {
+  const envelope = canvasOf(108, 148, (ink) => {
+    plate(ink, 6, 6, 96, 136, 10, "#d8232a");
+    ink.strokeStyle = "#f2c14e"; ink.lineWidth = 3; ink.beginPath(); ink.roundRect(12, 12, 84, 124, 7); ink.stroke();
+    ink.fillStyle = "#b5161f"; ink.beginPath(); ink.moveTo(7, 14); ink.quadraticCurveTo(54, 78, 101, 14); ink.lineTo(98, 7); ink.lineTo(10, 7); ink.fill();
+    ink.beginPath(); ink.moveTo(8, 15); ink.quadraticCurveTo(54, 78, 100, 15); ink.stroke();
+    ink.fillStyle = "#f7cf5f"; ink.beginPath(); ink.arc(54, 58, 21, 0, 7); ink.fill();
+    ink.fillStyle = "#b5161f"; ink.font = `700 27px ${serif}`; ink.textAlign = "center"; ink.textBaseline = "middle"; ink.fillText("吉", 54, 59);
+  });
+  const ingot = canvasOf(156, 104, (ink) => {
+    const gold = ink.createLinearGradient(0, 14, 0, 98); gold.addColorStop(0, "#ffe79a"); gold.addColorStop(.55, "#f3b73a"); gold.addColorStop(1, "#c98415");
+    ink.fillStyle = gold; ink.strokeStyle = "#a9690c"; ink.lineWidth = 3;
+    ink.beginPath(); ink.moveTo(6, 26); ink.quadraticCurveTo(78, 62, 150, 26); ink.quadraticCurveTo(146, 92, 112, 98); ink.lineTo(44, 98); ink.quadraticCurveTo(10, 92, 6, 26); ink.fill(); ink.stroke();
+    ink.beginPath(); ink.ellipse(78, 38, 40, 28, 0, 0, 7); ink.fill(); ink.stroke();
+    ink.fillStyle = "#fff6d3"; ink.beginPath(); ink.ellipse(66, 27, 14, 6, -.4, 0, 7); ink.fill();
+  });
+  const fu = canvasOf(148, 148, (ink) => {
+    ink.translate(74, 74); ink.rotate(Math.PI / 4);
+    plate(ink, -50, -50, 100, 100, 6, "#f6c64b"); plate(ink, -44, -44, 88, 88, 4, "#d8232a");
+    ink.rotate(-Math.PI / 4); ink.fillStyle = "#ffe08a"; ink.font = `700 66px ${serif}`; ink.textAlign = "center"; ink.textBaseline = "middle"; ink.fillText("福", 0, 3);
+  });
+  // A lit string of firecrackers. Dark blue, so that nobody takes it for an envelope.
+  const cracker = canvasOf(112, 170, (ink) => {
+    ink.strokeStyle = "#f3e3c0"; ink.lineWidth = 5; ink.beginPath(); ink.moveTo(56, 34); ink.lineTo(56, 158); ink.stroke();
+    for (let i = 0; i < 4; i++) for (const side of [-1, 1]) {
+      ink.save(); ink.translate(56, 58 + i * 28); ink.rotate(side * .5);
+      plate(ink, side < 0 ? -44 : 4, -10, 40, 20, 5, "#1c2f5c"); plate(ink, side < 0 ? -44 : 36, -10, 8, 20, 3, "#f2c14e"); ink.restore();
+    }
+    const spark = ink.createRadialGradient(56, 26, 2, 56, 26, 26); spark.addColorStop(0, "#fff"); spark.addColorStop(.35, "#ffe066"); spark.addColorStop(1, "#ff8a1f00");
+    ink.fillStyle = spark; ink.beginPath(); ink.arc(56, 26, 26, 0, 7); ink.fill();
+    ink.strokeStyle = "#fff3b0"; ink.lineWidth = 3; ink.beginPath();
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; ink.moveTo(56 + Math.cos(a) * 9, 26 + Math.sin(a) * 9); ink.lineTo(56 + Math.cos(a) * 23, 26 + Math.sin(a) * 23); } ink.stroke();
+  });
+  return { envelope, ingot, fu, cracker };
 }
 
-/* Catch the snacks. The visitor's own dressed-up mascot does the catching. */
-function catcher({ t, me, askLogin, reload, fresh }, data, box, ranks) {
-  const width = 640, height = 400, canvas = el("canvas", { width, height, tabindex: 0, "aria-label": t("Catching game. Move with the arrow keys or your finger.", "接零食小游戏，用方向键或手指移动。") }), ink = canvas.getContext("2d");
-  const good = ["🥟", "🧋", "🍊", "🥮", "🍡", "🥠"], note = el("output", {}), start = el("button", { type: "button", class: "btn" }, t("Play", "开始"));
-  let sprite, x = width / 2, aim = x, things = [], score = 0, lives = 3, clock = 0, last = 0, next = 0, running = false, keys = 0, flash = 0;
-  const lead = () => 1 + clock / 28;
-  function draw() {
-    const sky = ink.createLinearGradient(0, 0, 0, height);
-    sky.addColorStop(0, "#bfe2ee"); sky.addColorStop(1, "#fbe9da");
-    ink.fillStyle = sky; ink.fillRect(0, 0, width, height);
-    ink.fillStyle = "#1f6f73"; ink.fillRect(0, height - 25, width, 25);
-    if (sprite) ink.drawImage(sprite, x - 96, height - 206, 192, 192);
-    else { ink.font = "76px sans-serif"; ink.textAlign = "center"; ink.fillText("🐊", x, height - 42); }
-    ink.font = "34px sans-serif"; ink.textAlign = "center";
-    for (const thing of things) ink.fillText(thing.face, thing.x, thing.y);
-    ink.font = 'bold 22px "Huiwen ZhengKai", Arial, sans-serif'; ink.fillStyle = flash > 0 ? "#d93d22" : "#1b2b4b";
-    ink.textAlign = "left"; ink.fillText(t("Score ", "得分 ") + score, 16, 32);
-    ink.textAlign = "right"; ink.fillText("❤️".repeat(Math.max(0, lives)), width - 14, 32);
+/* An old street on New Year's Eve: the moon, two rows of roofs, lanterns on a string and snow on the ground. */
+const street = (width, height) => canvasOf(width, height, (ink) => {
+  const sky = ink.createLinearGradient(0, 0, 0, height); sky.addColorStop(0, "#4a0f1c"); sky.addColorStop(.5, "#97251f"); sky.addColorStop(1, "#e0713c");
+  ink.fillStyle = sky; ink.fillRect(0, 0, width, height);
+  ink.fillStyle = "#ffe6b0"; for (let i = 0; i < 46; i++) ink.fillRect((i * 397) % width, (i * 173) % (height * .45), 2, 2);
+  ink.globalAlpha = .16; ink.beginPath(); ink.arc(width * .76, height * .3, height * .2, 0, 7); ink.fill(); ink.globalAlpha = 1;
+  ink.beginPath(); ink.arc(width * .76, height * .3, height * .14, 0, 7); ink.fillStyle = "#ffdf9c"; ink.fill();
+  const roofs = (base, size, colour, window, shift) => {
+    for (let x = -shift, i = 0; x < width + size; x += size * 1.16, i++) {
+      const y = base - (i % 3) * size * .13, half = size * .62;
+      ink.fillStyle = colour; ink.fillRect(x - size * .42, y, size * .84, height);
+      ink.beginPath(); ink.moveTo(x - half, y + 5); ink.quadraticCurveTo(x - size * .3, y - 3, x - size * .2, y - size * .3); ink.lineTo(x + size * .2, y - size * .3); ink.quadraticCurveTo(x + size * .3, y - 3, x + half, y + 5); ink.lineTo(x + half * .8, y + 14); ink.lineTo(x - half * .8, y + 14); ink.fill();
+      ink.fillStyle = window; for (const at of [-.24, .06]) ink.fillRect(x + size * at, y + size * .2, size * .18, size * .22);
+    }
+  };
+  roofs(height * .7, 120, "#6d1a20", "#f6a94577", 30); roofs(height * .8, 170, "#3c0f1a", "#ffc65c", 90);
+  const ground = height * .92; ink.fillStyle = "#fbe9d2"; ink.beginPath(); ink.moveTo(0, ground + 8); ink.quadraticCurveTo(width * .3, ground - 14, width * .6, ground + 4); ink.quadraticCurveTo(width * .82, ground + 14, width, ground - 4); ink.lineTo(width, height); ink.lineTo(0, height); ink.fill();
+  ink.strokeStyle = "#2c0a12"; ink.lineWidth = 3; ink.beginPath(); ink.moveTo(0, 58); ink.quadraticCurveTo(width / 2, 118, width, 58); ink.stroke();
+  const count = Math.round(width / 130);
+  for (let i = 0; i < count; i++) {
+    const part = (i + .5) / count, x = width * part, y = 58 + 4 * 30 * part * (1 - part);
+    ink.fillStyle = "#f2c14e"; ink.fillRect(x - 9, y, 18, 6); ink.fillRect(x - 9, y + 38, 18, 6); ink.fillRect(x - 1, y + 44, 2, 18);
+    ink.fillStyle = "#e5312b"; ink.beginPath(); ink.ellipse(x, y + 22, 24, 18, 0, 0, 7); ink.fill();
+    ink.strokeStyle = "#ffb03a"; ink.lineWidth = 1.5; for (const wide of [8, 17]) { ink.beginPath(); ink.ellipse(x, y + 22, wide, 18, 0, 0, 7); ink.stroke(); }
   }
+});
+
+export async function games({ lang, t, me, askLogin, fresh }) {
+  const load = () => read("games", { lang }), data = await load();
+  const tall = matchMedia("(max-width: 720px)").matches, width = tall ? 540 : 960, height = tall ? 680 : 560;
+  const canvas = el("canvas", { width, height, tabindex: 0, "aria-label": t("Red Envelope Rain. Move with the left and right arrow keys, or with your finger or mouse.", "抢红包小游戏，用左右方向键、手指或鼠标移动。") }), ink = canvas.getContext("2d");
+  const note = el("output", {}), start = el("button", { type: "button", class: "btn" }, t("Start", "开始抢红包")), best = el("p", { class: "hub-facts" }), board = el("div", { class: "hub-game-ranks" });
+  let backdrop, pictures, sprite, x = width / 2, aim = x, things = [], sparks = [], words = [], score = 0, lives = 3, clock = 0, last = 0, next = 0, running = false, keys = 0, hurt = 0;
+  const floor = height * .95, left = () => Math.max(0, round - clock);
+  // The corner assistant steps aside during a round, as it would cover part of the game on a phone.
+  const playing = (on) => { running = on; document.documentElement.classList.toggle("is-playing", on); };
+  // The characters are drawn in the site's own font, once it has arrived.
+  const paint = () => { backdrop = street(width, height); pictures = falling(); };
+  function label(text, at, y, size, colour, align = "left") {
+    ink.font = `700 ${size}px ${serif}`; ink.textAlign = align; ink.textBaseline = "alphabetic"; ink.lineJoin = "round";
+    ink.lineWidth = size / 5; ink.strokeStyle = "#3c0f1acc"; ink.strokeText(text, at, y); ink.fillStyle = colour; ink.fillText(text, at, y);
+  }
+  function draw() {
+    ink.drawImage(backdrop, 0, 0);
+    if (sprite) ink.drawImage(sprite, x - 110, floor - 214, 220, 220);
+    else { ink.font = "92px sans-serif"; ink.textAlign = "center"; ink.fillText("🐊", x, floor - 8); }
+    for (const { kind, x, y, turn } of things) { const picture = pictures[kind]; ink.save(); ink.translate(x, y); ink.rotate(turn); ink.drawImage(picture, -picture.width / 4, -picture.height / 4, picture.width / 2, picture.height / 2); ink.restore(); }
+    for (const { x, y, life, colour } of sparks) { ink.globalAlpha = Math.max(0, Math.min(1, life)); ink.fillStyle = colour; ink.beginPath(); ink.arc(x, y, 3.4, 0, 7); ink.fill(); }
+    ink.globalAlpha = 1;
+    for (const word of words) { ink.globalAlpha = Math.max(0, Math.min(1, word.life * 2)); label(word.text, word.x, word.y, 30, word.colour, "center"); }
+    ink.globalAlpha = 1;
+    if (hurt > 0) { ink.fillStyle = `rgb(255 236 190 / ${hurt})`; ink.fillRect(0, 0, width, height); }
+    if (!running && !score) return;
+    label(String(score), 22, 44, 38, "#ffe08a"); label("♥".repeat(Math.max(0, lives)), width - 20, 42, 30, "#ff8f7d", "right");
+    const seconds = Math.ceil(left()), final = running && seconds <= lastCall;
+    if (final) { label(String(seconds), width / 2, height * .42, 120, "#ffe08a", "center"); label(t("Everything counts double!", "得分翻倍！"), width / 2, height * .42 + 46, 28, "#fff3d6", "center"); }
+    else label(seconds ? `11:59:${String(round - seconds).padStart(2, "0")}` : "12:00", width / 2, 42, 30, "#fff3d6", "center");
+  }
+  const burst = (x, y, count, colours, speed) => { for (let i = 0; i < count; i++) { const way = Math.random() * 7, fast = speed * (.4 + Math.random()); sparks.push({ x, y, dx: Math.cos(way) * fast, dy: Math.sin(way) * fast, life: .5 + Math.random() * .7, colour: colours[i % colours.length] }); } };
+  const drift = (dt) => {
+    for (const spark of sparks) { spark.x += spark.dx * dt; spark.y += spark.dy * dt; spark.dy += 240 * dt; spark.life -= dt; }
+    for (const word of words) { word.y -= 60 * dt; word.life -= dt; }
+    sparks = sparks.filter(({ life }) => life > 0); words = words.filter(({ life }) => life > 0); hurt = Math.max(0, hurt - dt * 1.6);
+  };
   function step(now) {
     if (!running) return;
-    // Leaving the stall ends the game without a score.
-    if (!fresh() || !canvas.isConnected) { running = false; return; }
-    const dt = Math.min(.05, (now - last) / 1000);
-    last = now; clock += dt; next -= dt; flash -= dt;
-    aim = Math.max(50, Math.min(width - 50, aim + keys * 520 * dt));
+    // Leaving the game ends it without a score.
+    if (!fresh() || !canvas.isConnected) { playing(false); return; }
+    const dt = Math.min(.05, (now - last) / 1000), pace = 1 + clock / 45;
+    last = now; clock += dt; next -= dt;
+    aim = Math.max(60, Math.min(width - 60, aim + keys * 760 * dt));
     x += (aim - x) * Math.min(1, dt * 14);
-    if (next < 0) { next = .85 / lead(); things.push({ face: Math.random() < .22 ? "📚" : good[Math.floor(Math.random() * good.length)], x: 40 + Math.random() * (width - 80), y: -10, speed: (120 + Math.random() * 60) * lead() }); }
+    if (next < 0) {
+      next = (tall ? .74 : .62) / pace;
+      const luck = Math.random(), kind = luck < .2 ? "cracker" : luck < .27 ? "fu" : luck < .43 ? "ingot" : "envelope";
+      things.push({ kind, x: 50 + Math.random() * (width - 100), y: -60, speed: (190 + Math.random() * 90) * pace * (kind === "fu" ? 1.25 : 1), turn: Math.random() - .5, spin: kind === "cracker" ? 0 : Math.random() * 2 - 1 });
+    }
     things = things.filter((thing) => {
-      thing.y += thing.speed * dt;
-      const caught = Math.abs(thing.x - x) < 56 && thing.y > height - 130 && thing.y < height - 40, homework = thing.face === "📚";
-      if (caught && homework) { lives--; flash = .5; } else if (caught) score = Math.min(catchLimit, score + 1);
-      if (thing.y > height + 20 && !homework) { lives--; flash = .5; }
-      return !caught && thing.y <= height + 20;
+      thing.y += thing.speed * dt; thing.turn += thing.spin * dt;
+      if (Math.abs(thing.x - x) > 74 || thing.y < floor - 170 || thing.y > floor - 30) return thing.y < height + 60;
+      if (thing.kind === "cracker") { lives--; hurt = .7; burst(thing.x, thing.y, 34, ["#fff", "#ffe066", "#ff8a1f"], 340); words.push({ text: t("Bang!", "啪！"), x: thing.x, y: thing.y, life: 1, colour: "#fff" }); return false; }
+      const points = prizes[thing.kind] * (left() <= lastCall ? 2 : 1);
+      score = Math.min(scoreLimit, score + points);
+      burst(thing.x, thing.y, 6 + points * 2, ["#ffe08a", "#f2c14e", "#ff6a55"], 190);
+      words.push({ text: "+" + points, x: thing.x, y: thing.y - 20, life: .8, colour: "#ffe08a" });
+      return false;
     });
+    drift(dt);
     draw();
-    if (lives > 0) requestAnimationFrame(step); else end();
+    if (lives > 0 && left()) requestAnimationFrame(step); else end();
   }
   async function end() {
-    running = false;
+    const midnight = lives > 0, still = matchMedia("(prefers-reduced-motion: reduce)").matches, [wish, wishZh] = blessings[score % blessings.length];
+    playing(false); things = []; keys = 0;
     start.hidden = false;
     start.textContent = t("Play again", "再来一局");
-    note.textContent = t(`You caught ${score}!`, `接到了 ${score} 个！`);
-    if (me() && score > data.best) {
-      try { await send("score", { score }); data.best = score; note.textContent += t(" A new personal best!", " 刷新个人纪录！"); } catch (error) { note.textContent += " " + errorText(error, t); }
-    }
+    note.textContent = midnight ? t(`Happy New Year! ${score} points. ${wish}!`, `新年快乐！本局 ${score} 分，祝你${wishZh}！`) : t(`Three bangs and you’re out, with ${score} points.`, `被鞭炮炸到三次啦，本局 ${score} 分。`);
+    // Fireworks at midnight.
+    let began = last, shot = 0;
+    if (!still) requestAnimationFrame(function show(now) {
+      if (running || !canvas.isConnected) return;
+      const dt = Math.min(.05, (now - last) / 1000); last = now; shot -= dt;
+      if (midnight && shot < 0 && now - began < 4000) { shot = .32; burst(width * (.12 + Math.random() * .76), height * (.18 + Math.random() * .3), 46, [["#ffe08a", "#fff"], ["#ff8f7d", "#ffd1c4"], ["#9be7ff", "#fff"]][Math.floor(Math.random() * 3)], 270); }
+      drift(dt); draw();
+      if (now - began < 5500) requestAnimationFrame(show);
+    });
+    if (!me() || !score) return;
+    try {
+      await send("score", { score });
+      if (score > data.best) { if (data.best) note.textContent += t(" A new personal best!", " 刷新个人纪录！"); data.best = score; }
+      data.ranking = (await load()).ranking;
+      ranks();
+    } catch (error) { note.textContent += " " + errorText(error, t); }
+  }
+  function ranks() {
+    best.textContent = data.best ? t(`Your best: ${data.best}`, `个人最高分：${data.best}`) : "";
+    board.replaceChildren(el("h3", {}, t("This week’s best", "本周排行榜")), data.ranking.length ? el("ol", {}, data.ranking.map((row) => el("li", { class: row.me ? "is-me" : "" }, el("b", { dir: "auto" }, row.author), el("span", {}, row.score)))) : el("p", { class: "hub-facts" }, t("Nobody yet this week. The top spot is yours to take.", "本周还没有人上榜，第一名等你来拿。")), best);
   }
   start.onclick = () => {
-    things = []; score = 0; lives = 3; clock = 0; next = .4; last = performance.now(); running = true;
+    things = []; sparks = []; words = []; score = 0; lives = 3; clock = 0; hurt = 0; next = .3; last = performance.now(); playing(true);
     start.hidden = true;
     note.textContent = "";
     canvas.focus({ preventScroll: true });
     requestAnimationFrame(step);
   };
-  const point = (event) => { const area = canvas.getBoundingClientRect(); aim = (event.clientX - area.left) / area.width * width; };
-  canvas.onpointermove = canvas.onpointerdown = point;
+  canvas.onpointermove = canvas.onpointerdown = (event) => { const area = canvas.getBoundingClientRect(); aim = (event.clientX - area.left) / area.width * width; };
   canvas.onkeydown = (event) => { const way = { ArrowLeft: -1, ArrowRight: 1 }[event.key]; if (way) { event.preventDefault(); keys = way; } };
   canvas.onkeyup = canvas.onblur = () => { keys = 0; };
-  draw();
-  loadGator().then((gator) => { if (gator) { sprite = gator.photo(384, 384); if (!running) draw(); } });
-  return box("catch", "🥟", t("Snack catch", "接零食"), el("p", { class: "hub-facts" }, t("Catch the snacks, dodge the homework. Your gator wears what you picked.", "接住零食，躲开作业！出场的就是你打扮的小鳄鱼。")), el("div", { class: "hub-arcade" }, canvas, start),
-    note, data.best > 0 && el("p", { class: "hub-facts" }, t(`Your best: ${data.best}`, `个人最高：${data.best}`)), !me() && askLogin(t("Log in to save your score", "登录后可上榜")), ranks(t("This week’s best", "本周排行榜"), data.catchers, ""));
-}
-
-const linesOf = (text) => text.split("\n").map((line) => line.trim()).filter(Boolean);
-/* A wheel for hosts: prizes, dares or names, one per line. Kept in this browser only. */
-function wheel({ t }, box) {
-  const size = 440, canvas = el("canvas", { width: size, height: size, "aria-hidden": "true" }), ink = canvas.getContext("2d"), result = el("output", {}), key = "ufcsa.wheel";
-  let saved = "";
-  try { saved = localStorage.getItem(key) || ""; } catch { /* Nothing kept. */ }
-  const input = field(t("One choice per line", "每行一个选项"), "wheel", { type: "textarea", maxlength: 2000, value: saved || t("Sing a song\nBoba\nTell a joke\nSticker\nDance\nTry again", "唱首歌\n奶茶一杯\n讲个笑话\n贴纸\n跳支舞\n再来一次") }), text = input.querySelector("textarea");
-  const choices = () => linesOf(text.value).slice(0, 40), colours = ["#d93d22", "#ffd45c", "#1f7a78", "#ff9a5c", "#2f6bd8", "#dccffa"];
-  let angle = 0;
-  function draw() {
-    const list = choices(), slice = 2 * Math.PI / Math.max(1, list.length), middle = size / 2;
-    ink.clearRect(0, 0, size, size);
-    ink.font = `bold ${Math.max(12, Math.min(22, 300 / list.length + 6))}px "Huiwen ZhengKai", Arial, sans-serif`;
-    ink.textAlign = "right"; ink.textBaseline = "middle";
-    list.forEach((choice, i) => {
-      const from = angle + i * slice, tone = i % colours.length === 0 && i === list.length - 1 && list.length > 1 ? 1 : i % colours.length;
-      ink.beginPath(); ink.moveTo(middle, middle); ink.arc(middle, middle, middle - 10, from, from + slice); ink.fillStyle = colours[tone]; ink.fill();
-      ink.save(); ink.translate(middle, middle); ink.rotate(from + slice / 2); ink.fillStyle = tone === 1 || tone === 5 ? "#1b2b4b" : "#fff"; ink.fillText(choice.length > 14 ? choice.slice(0, 13) + "…" : choice, middle - 24, 0, middle - 62); ink.restore();
-    });
-    ink.lineWidth = 8; ink.strokeStyle = "#1b2b4b"; ink.beginPath(); ink.arc(middle, middle, middle - 9, 0, 7); ink.stroke();
-    ink.fillStyle = "#1b2b4b"; ink.beginPath(); ink.arc(middle, middle, 26, 0, 7); ink.fill();
-  }
-  text.oninput = () => { draw(); try { localStorage.setItem(key, text.value); } catch { /* Fine. */ } };
-  const spin = el("button", { type: "button", class: "btn", onclick: () => busy(spin, async () => {
-    const list = choices();
-    if (list.length < 2) { result.textContent = t("Add at least two choices.", "至少写两个选项。"); return; }
-    result.textContent = "";
-    text.disabled = true;
-    // The winner is chosen fairly first; the wheel then turns until the pointer at the top reaches it.
-    const winner = Math.floor(Math.random() * list.length), slice = 2 * Math.PI / list.length, from = angle % (2 * Math.PI);
-    let to = -Math.PI / 2 - (winner + .15 + Math.random() * .7) * slice;
-    while (to < from + 10 * Math.PI) to += 2 * Math.PI;
-    const time = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 4200, began = performance.now();
-    await new Promise((done) => requestAnimationFrame(function turn(now) {
-      const part = Math.min(1, Math.max(0, (now - began) / time));
-      angle = from + (to - from) * (1 - (1 - part) ** 3.4);
-      draw();
-      if (part < 1 && canvas.isConnected) requestAnimationFrame(turn); else done();
-    }));
-    text.disabled = false;
-    result.textContent = "🎉 " + list[winner];
-  }) }, t("Spin", "转！"));
-  draw();
-  return box("wheel", "🎡", t("Lucky wheel", "幸运转盘"), el("p", { class: "hub-facts" }, t("For hosts: fill in prizes, dares or names.", "活动主持小工具：写上奖品、挑战或名字。")), el("div", { class: "hub-wheel" }, canvas), el("div", { class: "hub-actions" }, spin, result), el("details", {}, el("summary", {}, t("Edit the choices", "编辑选项")), input));
-}
-/* Random teams from a list of names. The names never leave this page. */
-function teams({ t }, box) {
-  const names = field(t("One name per line", "每行一个名字"), "names", { type: "textarea", maxlength: 6000 }), count = field(t("Teams", "队伍数"), "teams", { type: "number", min: 2, max: 30, value: 2 }), out = el("div", { class: "hub-teams", "aria-live": "polite" });
-  const split = () => {
-    const list = shuffled(linesOf(names.querySelector("textarea").value)), size = Math.max(2, Math.min(30, Math.floor(Number(count.querySelector("input").value)) || 2));
-    out.replaceChildren(...(list.length < size ? [el("p", {}, t("Add at least one name for each team.", "名字不够分，请多写几个。"))] : Array.from({ length: size }, (_, i) => el("div", {}, el("b", {}, t(`Team ${i + 1}`, `第 ${i + 1} 队`)), list.filter((_, at) => at % size === i).map((name) => el("span", { dir: "auto" }, name))))));
-  };
-  return box("teams", "🎲", t("Team splitter", "随机分组"), el("p", { class: "hub-facts" }, t("For hosts: paste the names and shuffle.", "活动主持小工具：粘贴名单，一键分组。")), names, count, el("button", { type: "button", class: "btn", onclick: split }, t("Shuffle", "分组")), out);
+  paint(); draw(); ranks();
+  document.fonts.load(`700 40px ${serif}`, "吉福").then(() => { paint(); if (!running) draw(); }).catch(() => {});
+  loadGator().then((gator) => { if (gator) { sprite = gator.photo(440, 440); if (!running) draw(); } });
+  const guide = [["envelope", t("Red envelope", "红包"), "+1"], ["ingot", t("Gold ingot", "元宝"), "+3"], ["fu", t("Good fortune", "福字"), "+5"], ["cracker", t("Firecrackers: dodge!", "鞭炮，快躲开！"), "−♥"]];
+  return [el("section", { class: "hub-game" },
+    el("div", { class: "hub-game-stage" }, el("div", { class: "hub-arcade" }, canvas, start), note),
+    el("div", { class: "hub-game-side" }, el("h3", {}, t("Red Envelope Rain", "抢红包")), el("p", {}, t("One minute until Chinese New Year! Move your gator to catch what falls. In the last ten seconds everything counts double.", "离零点只剩一分钟！移动你的小鳄鱼，接住天上掉下来的好运。最后十秒得分翻倍。")),
+      el("ul", { class: "hub-game-guide" }, guide.map(([kind, name, points]) => { const picture = pictures[kind]; return el("li", {}, canvasOf(picture.width, picture.height, (ink) => ink.drawImage(picture, 0, 0)), el("span", {}, name), el("b", {}, points)); })),
+      board, !me() && askLogin(t("Log in to save your score", "登录后可上榜"))))];
 }

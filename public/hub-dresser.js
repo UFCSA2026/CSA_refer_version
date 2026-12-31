@@ -98,7 +98,6 @@ export async function mountDresser(root, lang, tips = []) {
   const buttons = {
     hanger: () => showRoom(panel.hidden),
     dance: () => act(pick(tricks)),
-    time: () => root.toggleAttribute("data-night"),
     camera: () => souvenir().catch(() => say(["The camera jammed. Try again.", "相机卡住了，再试一次。"])),
     async share() {
       const url = `${location.origin}/${lang}/forum?gator=${asLink(look)}`;

@@ -3,7 +3,7 @@
 import { campusLinks, iconNames, socialIconNames } from "./student-resources.js";
 import { resourceGroups } from "./resource-groups.js";
 import { namedEvent } from "./event-calendar.js";
-import { stalls } from "./hub-places.js";
+import { earlierWords, stalls } from "./hub-places.js";
 import { signatureEvents } from "./signature-events.js";
 import { campusGroups, groupChats, guideFaq, helpLines, helpPlaces, newSteps, welcomeLetter } from "./resource-content.js";
 
@@ -85,8 +85,8 @@ export const cardLists = {
         { icon: "people", action: ["See the program", "了解项目"], link: "/resources#mentor" }),
       card("Volunteer with us", "成为志愿者", "Perform, work backstage or help plan an event.", "上台表演、参与幕后，或一起策划活动。",
         { icon: "checkin", action: ["Email us", "发送邮件"], link: "email" }),
-      card("Ask the community", "问问大家", "Post a question or share a resource in the Student Hub forum.", "在学生中心的论坛提问，或分享实用资源。",
-        { icon: "forum", action: ["Visit the forum", "前往论坛"], link: "/forum" }),
+      card("Ask the community", "问问大家", "Post a question or share a resource in the Student Hub’s anonymous forum.", "在学生中心的匿名论坛提问，或分享实用资源。",
+        { icon: "forum", action: ["Visit the forum", "前往匿名论坛"], link: "/forum" }),
     ],
   },
   social: {
@@ -299,6 +299,11 @@ const oldCheckIn = ({ link, title }) => link === "check-in" && title?.[0]?.trim(
 export function addNewCards(data, key, items) {
   // The check-in button the banner used to come with is gone, also from sites that saved it.
   if (key === "heroButtons" && items.some(oldCheckIn)) return items.filter((entry) => !oldCheckIn(entry));
+  if (key === "hubPlaces") return items.map((item, i) => {
+    const old = earlierWords[stalls[i]?.[0]], now = old && cardDefaults(data, key)[i];
+    const kept = (field) => old?.[field] && item[field]?.every((text, at) => text.trim() === old[field][at]) ? now[field] : item[field];
+    return old ? { ...item, title: kept("title"), body: kept("body") } : item;
+  });
   if (key !== "resourceBoard") return items;
   const added = cardDefaults(data, key), fresh = !items.some(({ id }) => id === "orgs" || id === "help");
   for (const id of ["orgs", "help"]) {
