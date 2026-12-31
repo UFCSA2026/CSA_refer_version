@@ -1,6 +1,5 @@
 import { api, auth, forumFace } from "./members.js";
 import { forumFiles, forumImageLimit, forumImages, forumVideoLimit, forumVideos, videoFits, videoInfo } from "./forum-fields.js";
-import { forumByline } from "./member-fields.js";
 import { forumSections } from "./forum-sections.js";
 
 const drawings = {
@@ -28,7 +27,7 @@ export function mountForum(root, lang, me, login) {
   const date = new Intl.DateTimeFormat(lang === "zh" ? "zh-CN" : "en-US", {
     dateStyle: "medium", timeStyle: "short",
   });
-  root.innerHTML = `<aside aria-label="${t("Forum sections", "论坛版块")}">
+  root.innerHTML = `<aside aria-label="${t("Anonymous Forum sections", "匿名论坛版块")}">
     ${forumSections.map(([key, name, cn]) =>
       `<a href="${url(key)}"${section === key ? ' aria-current="true"' : ""}>${icon(key)}${t(name, cn)}</a>`).join("")}
     </aside><div class="discussions">
@@ -251,7 +250,7 @@ export function mountForum(root, lang, me, login) {
     const node = document.createElement(kind === "nested" ? "div" : "article");
     const link = kind === "post", inThread = kind === "comment" || kind === "nested";
     if (kind === "nested") node.className = "forum-nested";
-    node.innerHTML = `<div class="byline"><div class="forum-author"><b dir="auto"></b><span class="class-tag"></span></div><time></time></div>
+    node.innerHTML = `<div class="byline"><div class="forum-author"><b dir="auto"></b></div><time></time></div>
       ${item.title ? `<h3>${link ? `<a href="${url(section, item.id)}"></a>` : ""}</h3>` : ""}
       ${item.answers ? `<p class="forum-answers" dir="auto"></p>` : ""}
       ${item.body ? `<p dir="auto"></p>` : ""}<div class="post-actions">
@@ -260,17 +259,7 @@ export function mountForum(root, lang, me, login) {
       ${inThread && !me?.muted ? `<button type="button" class="forum-answer">${icon("message")}${t("Reply", "回复")}</button>` : ""}
       ${item.mine ? `<button type="button" class="forum-delete">${t("Delete", "删除")}</button>` : ""}</div>`;
     node.querySelector("b").textContent = item.author + (item.mine ? t(" (you)", "（我）") : "");
-    node.querySelector(".class-tag").textContent = item.classLabel || "";
-    const face = forumFace(item.author, item.photo && "/api/forum-avatar/" + item.photo);
-    if (item.mine) {
-      const change = document.createElement("a");
-      change.href = "/account#forum-settings";
-      change.className = "forum-face-link";
-      change.title = t("Change your picture", "更换头像");
-      change.setAttribute("aria-label", change.title);
-      change.append(face);
-      node.querySelector(".forum-author").prepend(change);
-    } else node.querySelector(".forum-author").prepend(face);
+    node.querySelector(".forum-author").prepend(forumFace(item.author));
     const time = node.querySelector("time");
     time.textContent = date.format(item.created);
     time.dateTime = new Date(item.created).toISOString();
@@ -442,20 +431,18 @@ export function mountForum(root, lang, me, login) {
       <div class="forum-add"><button type="button">${icon("photo")}${t("Add photos or a video", "添加照片或视频")}</button>
         <small>${t(`Choose up to ${forumFiles} at once. One can be a video of up to 15 seconds.`, `可一次选择多张，最多 ${forumFiles} 张，其中可含一个 15 秒以内的视频。`)}</small>
         <input type="file" multiple hidden accept="${[...forumImages, ...forumVideos].join(",")}"></div>
-      <div class="forum-author">${t("Posting as", "发帖身份")} <b dir="auto"></b><span class="class-tag"></span>
-        <a href="/account#forum-settings">${t("Change", "修改")}</a></div>
-      <p>${t("Every signed-in member can see this. Keep personal details private.", "所有登录会员都能看到。请勿发布个人隐私信息。")}</p>
+      <div class="forum-author">${t("Posting as", "发帖身份")} <b></b></div>
+      <p>${t("Every signed-in member can see this, but not who wrote it. You get one nickname in each discussion. UFCSA can see your Student Hub name if a post breaks the rules.", "所有登录会员都能看到内容，但看不到是谁写的。每个帖子里，系统会给你一个固定昵称。如内容违规，学联管理员可以查看你在学生中心的名称。")}</p>
       <div class="actions"><button class="btn">${topic ? t("Reply", "回复") : t("Publish post", "发布帖子")}</button>
       <button type="button" class="forum-cancel">${t("Cancel", "取消")}</button></div><div role="status"></div><div role="alert"></div>
     </form>`;
     const form = place.querySelector("form"), tray = form.querySelector(".forum-picked"), input = form.querySelector('[type="file"]');
     const alert = form.querySelector('[role="alert"]'), note = form.querySelector('[role="status"]'), message = form.elements.body;
-    const line = forumByline(me.profile, me.forumSettings, me.forumSettings?.alias || "Gator …")[lang === "zh" ? 1 : 0];
+    const nickname = t("Anonymous Gator", "匿名鳄鱼");
     let picked = [], preparing = Promise.resolve();
     if (to) form.querySelector(".forum-answers").textContent = t("Replying to ", "回复 ") + to.author;
-    form.querySelector(".forum-author b").textContent = line.author;
-    form.querySelector(".class-tag").textContent = line.classLabel;
-    form.querySelector(".forum-author b").before(forumFace(line.author, me.forumSettings?.photo && me.avatar));
+    form.querySelector(".forum-author b").textContent = nickname;
+    form.querySelector(".forum-author b").before(forumFace(nickname));
     form.querySelector("input,textarea").focus();
     const close = () => {
       for (const item of picked) URL.revokeObjectURL(item.shown);

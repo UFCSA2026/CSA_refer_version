@@ -1,10 +1,11 @@
-// The Student Hub: a painted campus with the mascot, where every landmark is a feature. ?stall= in the address opens one of them.
+// The Student Hub: a painted campus with the mascot, where every landmark is a feature, and a dashboard
+// of everything new (?view=board). ?stall= in the address opens a feature.
 import { groupEvents, schedule, ufLocalMinute } from "./event-calendar.js";
 import { boards, cuisines, heartsEachMonth, itemLimits, postLimits, resultPolicies, say } from "./hub-fields.js";
 import { art } from "./hub-art.js";
 import { gatorConnect } from "./layout.js";
 import { ridge } from "./hub-campus.js";
-import { hubUrl, placesOf, stallUrl } from "./hub-page.js";
+import { boardUrl, hubUrl, placesOf, stallUrl } from "./hub-page.js";
 import { busy, dayText, el, errorText, field, minuteText, read, send, showError, shuffled, timeText } from "./hub-ui.js";
 
 // `me` returns the signed-in student, if any. Without `login` this is a preview in the editor: nothing is loaded.
@@ -20,7 +21,9 @@ export function mountHub(main, { lang, me, login, calendar, data }) {
     const query = params(), key = query.get("stall");
     return stalls.find(([name]) => name === key) || (query.has("section") || query.has("thread") ? stalls.find(([name]) => name === "forum") : null);
   };
-  let shown = 0;
+  const pageNow = () => stallNow()?.[0] || (params().get("view") === "board" ? "board" : "");
+  // Which front page the way back leads to.
+  let wayBack = pageNow() === "board" ? "board" : "", shown = 0;
   // What a stall's code can use. `fresh` is false once another stall has opened.
   const context = () => { const turn = shown; return { lang, zh, t, tr, me, login, params, askLogin, fresh: () => turn === shown && root.isConnected, reload: () => turn === shown && open(false) }; };
   const askLogin = (words) => el("button", { type: "button", class: "btn", onclick: login }, words || t("Log in to join", "登录后参与"));
@@ -28,7 +31,7 @@ export function mountHub(main, { lang, me, login, calendar, data }) {
   function heading() {
     const [key, name, about, landmark] = stallNow();
     const strip = el("div", { class: "hub-strip", role: "navigation", "aria-label": t("Student Hub", "学生中心") }, stalls.map(([other, label]) => el("a", { href: stallUrl(lang, other), "aria-current": other === key && "page" }, t(...label))));
-    strip.prepend(el("a", { class: "hub-back", href: hubUrl(lang) }, el("span", { "aria-hidden": "true" }, "←"), t("Hub", "首页")));
+    strip.prepend(el("a", { class: "hub-back", href: wayBack ? boardUrl(lang) : hubUrl(lang) }, el("span", { "aria-hidden": "true" }, "←"), t("Hub", "首页")));
     requestAnimationFrame(() => { const now = strip.querySelector("[aria-current]"); strip.scrollLeft = now.offsetLeft - strip.clientWidth / 2 + now.offsetWidth / 2; });
     const head = el("div", { class: "hub-head", "data-stall": key }, el("div", {}, el("h2", { tabindex: "-1" }, t(...name)), el("p", {}, t(...about)), el("small", {}, t(...landmark))));
     head.insertAdjacentHTML("beforeend", ridge() + art(key));
@@ -37,8 +40,8 @@ export function mountHub(main, { lang, me, login, calendar, data }) {
   async function open(clear = true) {
     shown++;
     const stall = stallNow();
-    root.dataset.view = stall ? "stall" : "home";
-    if (!stall) return panel.replaceChildren();
+    root.dataset.view = stall ? "stall" : pageNow() || "home";
+    if (!stall) { wayBack = pageNow(); drawBoard(); return panel.replaceChildren(); }
     const [key] = stall, here = context(), body = el("div", { class: "hub-body hub-" + key });
     if (clear) body.append(el("p", { class: "hub-wait" }, t("Loading…", "加载中…")));
     if (clear) panel.replaceChildren(...heading(), body);
@@ -63,9 +66,10 @@ export function mountHub(main, { lang, me, login, calendar, data }) {
     if (focus) { focus.classList.add("is-target"); focus.scrollIntoView({ block: "center" }); }
   }
   // Called for every link inside the hub, and for back and forward.
-  let place = stallNow()?.[0], homeScroll = 0;
+  let place = pageNow(), homeScroll = 0;
+  const isFront = (page) => !page || page === "board";
   function go(traverse) {
-    const next = stallNow()?.[0], from = place;
+    const next = pageNow(), from = place;
     // Filters stay where they are on the page. A forum board or post opened from further down starts at its top.
     if (next === from) {
       const past = next === "forum" && panel.lastChild.getBoundingClientRect().top < panel.querySelector(".hub-strip").getBoundingClientRect().bottom;
@@ -74,15 +78,17 @@ export function mountHub(main, { lang, me, login, calendar, data }) {
       return;
     }
     place = next;
-    if (!from) homeScroll = scrollY;
+    if (isFront(from)) homeScroll = scrollY;
     const change = () => {
       open();
-      if (!next) notices();
-      scrollTo({ top: !next && traverse ? homeScroll : 0, behavior: "instant" });
-      if (next) panel.querySelector("h2")?.focus({ preventScroll: true });
+      if (isFront(next)) notices();
+      scrollTo({ top: isFront(next) && !isFront(from) && traverse ? homeScroll : 0, behavior: "instant" });
+      if (next === "board" || (from === "board" && !next)) drawBoard().then(() => root.querySelector(`.hub-${next || "title"} .hub-switch [aria-current]`)?.focus({ preventScroll: true }));
+      else if (next) panel.querySelector("h2")?.focus({ preventScroll: true });
       else tiles.find((tile) => tile.dataset.stall === from)?.focus({ preventScroll: true });
     };
     if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return change();
+    if (next === "board" || from === "board") return void document.startViewTransition(change).ready.catch(() => {});
     // The landmark moves into the heading of its page, and back.
     const tile = tiles.find((item) => item.dataset.stall === (next || from)), name = (node, value) => { const drawing = node?.querySelector(".hub-art"); if (drawing) drawing.style.viewTransitionName = value; };
     if (from) name(panel.querySelector(".hub-head"), from && next ? "" : "hub-open"); else name(tile, "hub-open");
@@ -99,6 +105,7 @@ export function mountHub(main, { lang, me, login, calendar, data }) {
 
   /* The next event, and what is new at every landmark. The mascot tells some of it too. */
   let home;
+  const drawBoard = async () => { if (pageNow() === "board") await import("./hub-board.js").then(({ board }) => { if (pageNow() === "board") board(root.querySelector(".hub-board"), { lang, t, tr, stalls, home, upcoming: groupEvents(calendar?.items || []).upcoming }); }).catch(() => {}); };
   const tips = [];
   const fetchHome = async () => (home = await read("home", { lang }));
   async function notices() {
@@ -113,8 +120,9 @@ export function mountHub(main, { lang, me, login, calendar, data }) {
     if (!login) return;
     try { await fetchHome(); } catch { return; }
     if (!root.isConnected) return;
+    drawBoard();
     const { counts, latest, news } = home, lines = {
-      ...latest, news: news[0] && tr(news[0].title), games: t("Today’s riddle: ", "今日灯谜：") + latest.games, eats: latest.eats && t("This month’s favorite: ", "本月人气：") + tr(latest.eats),
+      ...latest, news: news[0] && tr(news[0].title), games: latest.games && t("This week’s best score: ", "本周最高分：") + latest.games, eats: latest.eats && t("This month’s favorite: ", "本月人气：") + tr(latest.eats),
       carpool: latest.carpool && `${latest.carpool.from} → ${latest.carpool.to}, ${dayText(latest.carpool.day, zh)}`,
       ...Object.fromEntries(["vote", "raffle", "survey"].map((key) => [key, latest[key] && tr(latest[key])])),
     }, totals = { ...counts, news: news.length };

@@ -312,8 +312,7 @@ async function render(data, hydrate = false, site) {
       const root = main.querySelector(".hub");
       // The page's own script does this when the server renders it.
       if (/[?&](stall|section|thread)=/.test(location.search)) root.dataset.view = "stall";
-      const hour = new Date().toLocaleString("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" });
-      root.toggleAttribute("data-night", hour < 7 || hour > 18);
+      else if (/[?&]view=board/.test(location.search)) root.dataset.view = "board";
       // Load the hub outside the view transition so the header stays responsive.
       const mount = () => import("./hub.js").then(({ mountHub }) => {
         if (!root.isConnected) return;
@@ -430,7 +429,7 @@ function profileMenu(icon) {
     <div id="profile-options" hidden>
       <a href="${path}">${t("My profile", "我的资料")}</a>
       ${admin ? `<a href="/admin/dashboard">${t("Admin dashboard", "管理后台")}</a>` :
-        `<a href="${path}#forum-settings">${t("Forum identity", "论坛身份")}</a>`}
+        `<a href="${path}#forum-settings">${t("Student Hub name", "学生中心名称")}</a>`}
       <a href="${path}#security">${t("Change password", "修改密码")}</a>
       <button type="button">${t("Sign out", "退出登录")}</button>
     </div>`;

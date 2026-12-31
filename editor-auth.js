@@ -146,18 +146,10 @@ async function saveByline(tx, record) {
   const settings = record.forumSettings;
   const shown = settings?.mode === "real" || nameAllowed(settings?.webName) ? settings : { mode: "web", webName: "" };
   const lines = forumByline(record.profile, shown, forumAlias(record.forumId));
-  await tx.put("byline:" + record.forumId, record.forumPhoto ? lines.map((line) => ({ ...line, photo: record.forumPhoto })) : lines);
-}
-
-// The forum gets its own copy of a profile photo, at a random address, and only while its owner shows it.
-// Call this before saving the record. A muted member's photo is hidden too.
-async function saveForumPhoto(tx, user, record) {
+  // The forum used to show profile photos. The copy it kept goes with the next change to the account.
   if (record.forumPhoto) await tx.delete("forum-photo:" + record.forumPhoto);
   delete record.forumPhoto;
-  const image = record.forumSettings?.photo && !record.muted && await tx.get("avatar:" + user);
-  if (!image) return;
-  record.forumPhoto = crypto.randomUUID().replaceAll("-", "");
-  await tx.put("forum-photo:" + record.forumPhoto, image);
+  await tx.put("byline:" + record.forumId, lines);
 }
 
 export async function initializeBylines(storage) {
@@ -673,7 +665,6 @@ export async function accountRequest(request, db, credentials, path) {
       const { forumSettings, forumId } = account.record;
       me.forumSettings = {
         mode: forumSettings?.mode || "web",
-        photo: Boolean(forumSettings?.photo),
         webName: nameAllowed(forumSettings?.webName) ? forumSettings?.webName || "" : "",
         alias: forumId ? forumAlias(forumId) : "",
       };
@@ -797,7 +788,6 @@ export async function accountRequest(request, db, credentials, path) {
         await logActivity(tx, user, body.muted ? "Muted" : "Unmuted", target);
         await queueSync(tx, "profile", target);
         const record = { ...account.record, muted: body.muted };
-        await saveForumPhoto(tx, target, record);
         await saveByline(tx, record);
         await tx.put(account.key, record);
         return reply(true);
@@ -890,10 +880,8 @@ export async function accountRequest(request, db, credentials, path) {
       if (!account) return fail("denied", 403);
       if (body.action === "forum-settings") {
         if (credentials.portal !== "student") return fail("denied", 403);
-        const { mode, webName } = body, earlier = account.record.forumSettings;
-        // Changing to a web name hides the photo unless the member asks to keep it.
-        const { photo = Boolean(earlier?.photo) && !(earlier.mode === "real" && mode === "web") } = body;
-        if (!["real", "web"].includes(mode) || typeof photo !== "boolean" || typeof webName !== "string" || webName.length > 40 ||
+        const { mode, webName } = body;
+        if (!["real", "web"].includes(mode) || typeof webName !== "string" || webName.length > 40 ||
             (webName.trim() && !publicName(webName))) return fail("forumName");
         const allowed = nameAllowed(webName);
         if (mode === "web" && !allowed) return fail("webName");
@@ -903,8 +891,7 @@ export async function accountRequest(request, db, credentials, path) {
         // A muted member can always turn off their real name.
         if (muted && (mode !== "web" || webName.trim())) return fail("muted", 403);
         const record = { ...account.record, forumId: account.record.forumId || crypto.randomUUID(),
-          forumSettings: { mode, webName: allowed ? webName.trim() : "", photo: photo && !muted } };
-        await saveForumPhoto(tx, user, record);
+          forumSettings: { mode, webName: allowed ? webName.trim() : "" } };
         await saveByline(tx, record);
         await tx.put(account.key, record);
         await queueSync(tx, "profile", user);
@@ -933,7 +920,6 @@ export async function accountRequest(request, db, credentials, path) {
       }
       await queueSync(tx, "profile", user);
       const record = { ...account.record, profile };
-      if ("avatar" in body) await saveForumPhoto(tx, user, record);
       await saveByline(tx, record);
       await tx.put(account.key, record);
     }

@@ -11,7 +11,7 @@ const descriptions = {
   resources: ["Find University of Florida campus resources, peer mentorship, career opportunities, and student activities through UFCSA.", "通过佛罗里达大学中国学生会查找校园资源、朋辈导师、职业机会和学生活动。"],
   sponsor: ["Learn how to sponsor UFCSA and support Chinese cultural events and student programs at the University of Florida.", "了解如何赞助佛罗里达大学中国学生会，支持中华文化活动和学生项目。"],
   contact: ["Contact UFCSA about joining, volunteering, upcoming events, or partnering with the University of Florida Chinese Student Association.", "联系佛罗里达大学中国学生会，了解入会、志愿服务、活动及合作。"],
-  forum: ["Explore the UFCSA community forum for University of Florida student conversations, questions, and shared resources.", "浏览佛罗里达大学中国学生会论坛，参与校园交流、提问并分享资源。"],
+  forum: ["Explore the UFCSA Student Hub and its anonymous forum for University of Florida student conversations, questions, and shared resources.", "走进佛罗里达大学中国学生会学生中心和匿名论坛，参与校园交流、提问并分享资源。"],
 };
 
 export function publicRoute(pathname) {

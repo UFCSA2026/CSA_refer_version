@@ -5,10 +5,9 @@ import { randomUUID } from "node:crypto";
 import { globSync, readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { ufLocalMinute } from "../public/event-calendar.js";
-import { heartsEachMonth, itemKinds, postLimits } from "../public/hub-fields.js";
+import { heartsEachMonth, itemKinds, postLimits, scoreLimit } from "../public/hub-fields.js";
 import { choice, looks, plainLook, slots, tidyLook, wardrobe, wear } from "../public/gator-wardrobe.js";
 import { parts, sculpt } from "../public/gator-model.js";
-import { riddle } from "../hub-riddles.js";
 
 /* Animations have names of their own: a second one with the same name silently replaces the first on every page that loads both. */
 const motions = globSync("public/*.css").flatMap((file) => [...readFileSync(file, "utf8").matchAll(/@keyframes ([\w-]+)/g)].map(([, name]) => name));
@@ -33,12 +32,6 @@ for (const { name, wear: pieces } of Object.values(looks)) {
 }
 assert.deepEqual(tidyLook({ hat: "nothing", top: "hoodie.99", __proto__: { back: "cape" }, scene: "toString" }), { ...plainLook(), top: "hoodie." + (wardrobe.top.hoodie.colours.length - 1), back: "cape" });
 assert.equal(choice("hat", "constructor").key, "none");
-
-/* Riddles: one a day, forgiving about spelling, never sent with the answer. */
-for (const zh of [false, true]) for (let i = 0; i < 40; i++) {
-  const puzzle = riddle(new Date(Date.UTC(2026, 8, 1 + i)).toISOString().slice(0, 10), zh);
-  assert(puzzle.question && puzzle.solves(puzzle.answer) && puzzle.solves(` ${puzzle.answer.toUpperCase()}! `) && !puzzle.solves("") && !puzzle.solves(null));
-}
 
 const base = "http://localhost:" + (Number(process.env.TEST_PORT) || 8787);
 let calls = 0;
@@ -141,7 +134,6 @@ const news = await create("news", { body: ["Bring a friend", "带上朋友"], li
 // The front page also has the newest line for every tile.
 {
   const { latest } = await view("home");
-  assert.ok(latest.games);
   for (const [kind, line] of Object.entries(latest)) assert.ok(["games", "forum", "eats", "vote", "raffle", "survey", "buddy", "carpool", "market"].includes(kind) && line, kind);
 }
 const headline = async () => (await view("home")).news.find((entry) => entry.id === news.id);
@@ -210,15 +202,6 @@ assert.deepEqual([report.answers, report.people], [[[0, [0, 2], 5, "More dumplin
 const kept = (await view("manage", owner)).items.find((entry) => entry.id === survey.id);
 assert.equal((await act({ action: "save", id: survey.id, updated: kept.updated, data: { ...kept.data, questions: kept.data.questions.slice(1) } }, owner, 409)).error, "answered");
 
-const code = "GALA-" + tag.toUpperCase();
-const stamp = await create("stamp", { icon: "🏮" }, { code });
-assert.equal((await act({ action: "save", kind: "stamp", data: { title: ["Copy", ""] }, code }, owner, 409)).error, "code-taken");
-await act({ action: "stamp", code: "nope" }, amy.token, 404);
-await act({ action: "stamp", code: code.toLowerCase() }, amy.token);
-await act({ action: "stamp", code }, amy.token);
-const games = await view("games", amy.token);
-assert(games.stamps.find((entry) => entry.id === stamp.id).got && !JSON.stringify(games).includes(code));
-
 /* Restaurants and games. */
 const place = { action: "eat", name: ["Noodle " + tag, "面 " + tag], cuisine: "northern", price: 2, dish: "Beef noodles", address: "" };
 await act({ ...place, price: 5 }, amy.token, 400);
@@ -234,18 +217,20 @@ assert.deepEqual([list.left, entry.recent, entry.total, entry.hearted, entry.min
 await act({ action: "uneat", id: eat.id }, ben.token, 404);
 await act({ action: "uneat", id: eat.id }, amy.token);
 for (const other of more) await act({ action: "moderate", target: "eat", id: other }, owner);
-assert.equal((await act({ action: "riddle", guess: "no idea" }, amy.token)).solved, false);
-assert.equal((await view("games", ben.token)).riddle.answer, undefined);
-assert.equal((await act({ action: "riddle", lang: "zh", guess: riddle(today, true).answer }, amy.token)).solved, true);
-// The list holds ten, and earlier solvers come first. Repeated runs on one local database fill it.
-const { solvers } = await view("games", amy.token);
-assert(solvers.some((row) => row.me) || (solvers.length === 10 && solvers.every((row) => row.score >= 1)));
-await act({ action: "score", score: 100000 }, amy.token, 400);
+await act({ action: "score", score: scoreLimit + 1 }, amy.token, 400);
+for (const action of ["riddle", "stamp"]) assert.equal((await act({ action }, amy.token, 400)).field, "action", "the earlier games are gone");
+assert.equal((await act({ action: "save", kind: "stamp", data: { title: ["x", ""] } }, owner, 400)).field, "kind");
 await act({ action: "score", score: 40 }, amy.token);
 await act({ action: "score", score: 12 }, amy.token);
 assert.equal((await view("games", amy.token)).best, 40);
+{
+  // The list holds ten. Repeated runs on one local database fill it.
+  const { ranking } = await view("games", amy.token);
+  assert(ranking.some((row) => row.me && row.score === 40) || (ranking.length === 10 && ranking.every((row) => row.score >= 40)));
+  assert((await view("home")).latest.games >= 40);
+}
 
 for (const id of made) await act({ action: "discard", id }, owner);
 assert(!(await view("manage", owner)).items.some((entry) => made.includes(entry.id)));
-assert.equal(Object.keys(itemKinds).length, 5);
+assert.equal(Object.keys(itemKinds).length, 4);
 console.log("Student Hub wardrobe, boards, votes, raffles, surveys, stamps, restaurants and games passed.");

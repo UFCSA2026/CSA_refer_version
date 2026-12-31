@@ -92,22 +92,17 @@ export const avatar = (me) =>
   me?.avatar
     ? `<img class="portrait" alt="" src="${esc(me.avatar)}">`
     : `<span class="portrait">${esc((me?.profile.english || me?.user || "U")[0].toUpperCase())}</span>`;
-// The round picture beside a forum name: the member's photo if they show it, otherwise one made from the name.
+// The round picture beside a forum name: made from the name.
 const faceColours = ["#0c3980", "#a8430f", "#0b6b57", "#7a3b93", "#9c2f4a", "#2d6a9f", "#6b5a12", "#3f4f9e"];
-export function forumFace(name, photo) {
+export function forumFace(name) {
   const face = document.createElement("span"), sum = [...name].reduce((total, letter) => (total * 31 + letter.codePointAt(0)) >>> 0, 7);
   face.className = "forum-face";
   face.setAttribute("aria-hidden", "true");
   face.style.background = faceColours[sum % faceColours.length];
-  const picture = (src, fail) => Object.assign(document.createElement("img"), { alt: "", src, onerror: fail });
   // A nickname the site gave gets our mascot. Any other name gets its first letter.
-  const made = () => {
-    const mascot = /^Gator ([0-9A-F]{8}|…)$/.test(name);
-    face.classList.toggle("is-gator", mascot);
-    face.replaceChildren(mascot ? picture("/ask-gator.webp", null) : [...name.trim()][0]?.toUpperCase() || "U");
-  };
-  if (photo) face.append(picture(photo, made));
-  else made();
+  const mascot = /^(Anonymous Gator|匿名鳄鱼|Gator [0-9A-F]{8}$)/.test(name);
+  face.classList.toggle("is-gator", mascot);
+  face.append(mascot ? Object.assign(document.createElement("img"), { alt: "", src: "/ask-gator.webp" }) : [...name.trim()][0]?.toUpperCase() || "U");
   return face;
 }
 const roles = {
@@ -259,8 +254,8 @@ async function compress(file, banner, t) {
 function forumSettings(form, me, t) {
   const settings = me.forumSettings || { mode: "web", webName: "" };
   const fallback = settings.alias || "Gator …";
-  form.innerHTML = `<h3>${t("Forum identity", "论坛身份")}</h3>
-    <p>${t("Your name and class appear on all past and future posts and replies, including Confessions. Your email stays private.", "所有新旧帖子和回复（包括告白墙）都会显示你选择的名字和年级。邮箱不会公开。")}</p>
+  form.innerHTML = `<h3>${t("Student Hub name", "学生中心显示名称")}</h3>
+    <p>${t("Your name and class appear when you post on a board, add a restaurant, win a raffle or make the game ranking. The Anonymous Forum never shows them. Your email stays private.", "发布搭子、拼车和市集信息、推荐餐厅、中奖或登上游戏排行榜时，会显示你选择的名字和年级。匿名论坛不会显示。邮箱不会公开。")}</p>
     <fieldset><legend>${t("Display name", "显示名称")}</legend>
       <div class="name-modes">
         <label><input type="radio" name="mode" value="web">${t("Web name", "网名")}</label>
@@ -272,21 +267,15 @@ function forumSettings(form, me, t) {
       <small>${t("Leave blank to use your assigned Gator nickname.", "留空将使用系统分配的 Gator 昵称。")} ${t("Offensive words and famous people’s names aren’t allowed.", "请勿使用不当用语或知名人物的姓名。")}</small>
     </div>
     <p class="real-choice">${t("Your saved English name appears in English. The Chinese site uses your Chinese name if available.", "英文版显示已保存的英文名。中文版优先显示中文名，如未填写则显示英文名。")}</p>
-    <label class="photo-choice"><input type="checkbox" name="photo" ${me.muted || !me.avatar ? "disabled" : ""}>${t("Show my profile photo beside my name", "在名字旁显示我的头像照片")}</label>
-    <small>${me.avatar ? t("It appears on all past and future posts, including Confessions, so people may recognize you. Otherwise a picture made from your name is shown.", "照片会显示在所有新旧帖子和回复旁（包括告白墙），同学可能会认出你。不勾选则显示由名字生成的头像。")
-      : t("To use a photo, upload one under My profile above and save it first. Until then a picture made from your name is shown.", "如需使用照片，请先在上方“我的资料”中上传并保存。目前显示由名字生成的头像。")}</small>
     <div class="name-preview" aria-live="polite">
       <small>${t("Public preview", "公开预览")}</small>
       <div lang="en"><span>EN</span><b dir="auto"></b><span class="class-tag"></span></div>
       <div lang="zh-Hans"><span>中文</span><b dir="auto"></b><span class="class-tag"></span></div>
     </div>
     <small>${t("Class comes from your saved degree and class year above.", "年级来自上方已保存的学位和毕业年份。")}</small>
-    <button class="btn">${t("Save forum settings", "保存论坛设置")}</button><output></output>`;
-  const { mode, webName, photo } = form.elements;
+    <button class="btn">${t("Save name", "保存名称")}</button><output></output>`;
+  const { mode, webName } = form.elements;
   mode.value = settings.mode;
-  photo.checked = Boolean(settings.photo && me.avatar && !me.muted);
-  // Someone who changes to a web name may not want to be recognized.
-  for (const choice of mode) choice.addEventListener("change", () => { if (mode.value === "web") photo.checked = false; });
   const preview = () => {
     const real = mode.value === "real";
     form.querySelector(".web-choice").hidden = real;
@@ -297,8 +286,6 @@ function forumSettings(form, me, t) {
     form.querySelectorAll(".name-preview div").forEach((line, index) => {
       line.querySelector("b").textContent = lines[index].author;
       line.querySelector(".class-tag").textContent = lines[index].classLabel;
-      line.querySelector(".forum-face")?.remove();
-      line.querySelector("b").before(forumFace(lines[index].author, photo.checked && me.avatar));
     });
   };
   if (me.muted) {
@@ -310,7 +297,7 @@ function forumSettings(form, me, t) {
   form.oninput = preview;
   preview();
   bind(form, t, async (values) => {
-    const next = me.muted ? { mode: "web", webName: "" } : { ...values, photo: photo.checked };
+    const next = me.muted ? { mode: "web", webName: "" } : values;
     if (next.mode === "real") next.webName = settings.webName;
     await api("me", { action: "forum-settings", ...next });
     location.reload();
@@ -357,7 +344,7 @@ export function profile(root, me, t) {
       .forEach((field) => (field.disabled = true));
     form.querySelector("output").textContent = t(
       "Muted · You can read the forum and change your password. Posting and profile editing are disabled.",
-      "已禁言 · 无法发帖、回复或编辑个人资料，仍可浏览论坛和修改密码。",
+      "已禁言 · 无法发帖、回复或编辑个人资料，仍可浏览匿名论坛和修改密码。",
     );
     form.onsubmit = (e) => e.preventDefault();
   }
@@ -454,7 +441,8 @@ export async function directory(root, me, t, mediaType) {
       tool("questions", t("All questions", "所有提问"), access.edit),
     ] },
     { key: "hub", name: t("Student Hub", "学生中心"), items: [
-      tool("hub", t("Run the hub", "学生中心管理"), access.edit),
+      tool("hub-news", t("News", "公告"), access.edit), tool("hub-survey", t("Surveys", "问卷"), access.edit), tool("hub-vote", t("Votes", "投票"), access.edit),
+      tool("hub-raffle", t("Raffles", "抽奖"), access.edit), tool("hub-posts", t("Member posts", "用户帖子"), access.edit),
     ] },
     { key: "media", name: t("Media Library", "媒体库"), items: [
       tool("library", t("Categories", "分类"), access.edit),
@@ -618,9 +606,9 @@ export async function directory(root, me, t, mediaType) {
       } else if (type === "posts") {
         const { mountPosts } = await import("./post-editor.js");
         if (panel.isConnected) closeEditor = mountPosts(panel, { access, t, lang: t("en", "zh") });
-      } else if (type === "hub") {
+      } else if (type.startsWith("hub-")) {
         const { mountHubDesk } = await import("./hub-manage.js");
-        if (panel.isConnected) await mountHubDesk(panel, { access, t, zh: t(false, true) });
+        if (panel.isConnected) await mountHubDesk(panel, { tab: type.slice(4), access, t, zh: t(false, true) });
       } else if (type === "questions") {
         const { mountQuestions } = await import("./question-desk.js");
         if (panel.isConnected) await mountQuestions(panel, { access, t, zh: t(false, true), count: showWaiting });
@@ -641,7 +629,7 @@ export async function directory(root, me, t, mediaType) {
   }
   const tools = tabButtons.filter(tab => tab.hasAttribute("data-tool"));
   for (const tab of tools) tab.onclick = () => showTool(tab);
-  const initialTool = tools.find((tab) => tab.dataset.tool === requested);
+  const initialTool = tools.find((tab) => tab.dataset.tool === requested || tab.dataset.tool.startsWith(requested + "-"));
   const heading = $(".list-heading"),
     status = $("[role=status]");
   if (!sections.length) {

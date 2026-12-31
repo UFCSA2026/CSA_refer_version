@@ -164,11 +164,10 @@
 }
 .forum-face { position: relative; display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; color: white; font-size: 17px; font-weight: 700; line-height: 1; }
 .forum-face img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.forum-face.is-gator { background: #dcebfb !important; }
+/* Each nickname has a tint of its own. */
+.forum-face.is-gator { background-image: linear-gradient(#ffffffb0, #ffffffb0) !important; }
 /* Just the head of the mascot. */
 .forum-face.is-gator img { position: absolute; top: -37%; left: -54%; width: 187%; max-width: none; height: auto; }
-.forum-face-link { flex: none; border-radius: 50%; }
-.forum-face-link:hover { box-shadow: 0 0 0 2px #9dbce6; }
 :is(.forum-comments, .forum-branch, .name-preview, .forum form) .forum-face { width: 30px; height: 30px; font-size: 14px; }
 .forum-author b, .name-preview b { overflow-wrap: anywhere; color: #175b9b; }
 .forum-author a { font-size: 14px; text-decoration: underline; }
@@ -199,8 +198,6 @@
 }
 .name-modes input { width: 17px; height: 17px; margin: 0; accent-color: #164e9b; }
 .name-modes label:has(:checked) { background: #eef5ff; border-color: #164e9b; color: #123e83; }
-#forum-settings .photo-choice { display: flex; align-items: center; gap: 9px; margin: 18px 0 4px; cursor: pointer; }
-#forum-settings .photo-choice input { width: 18px; height: 18px; margin: 0; accent-color: #164e9b; }
 #forum-settings .web-choice label { margin-bottom: 6px; }
 #forum-settings small { font-size: 14px; }
 .name-preview { background: #f6f8fc; padding: 16px; border-radius: 10px; margin: 20px 0 8px; }

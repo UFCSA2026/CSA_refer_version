@@ -5,6 +5,7 @@ import { layoutFor, mediaReferences } from "../public/layout.js";
 import { problemAt, valid } from "../public/schema.js";
 import { describeProblem } from "../public/schema-message.js";
 import { cardDefaults, cardLists, cardsOf, resolveLink, siteTexts, textOf, validLink } from "../public/site-content.js";
+import { earlierWords } from "../public/hub-places.js";
 import { newAboutPage } from "../public/organization-page.js";
 import { siteMarkup } from "../public/site-view.js";
 
@@ -92,6 +93,13 @@ for (const key of Object.keys(cardLists)) for (const pair of pairs(cardDefaults(
   site.cards.social[0] = { title: ["LinkedIn", "领英"], icon: "linkedin", body: ["UFCSA", "学联"], link: "https://www.linkedin.com/company/ufcsa" };
   const picture = "0123456789abcdef0123456789abcdef";
   site.cards.popups[0].image = "/media/" + picture;
+  // A site that saved the forum and the games under their earlier words shows the new ones. Words of its own stay.
+  {
+    const saved = structuredClone(site), [, games] = saved.cards.hubPlaces, forum = saved.cards.hubPlaces[7];
+    games.body = [...earlierWords.games.body]; games.title = ["Play", "玩"]; forum.title = [...earlierWords.forum.title];
+    const now = cardsOf(saved, "hubPlaces");
+    assert.deepEqual([now[7].title, now[1].title, now[1].body], [["Anonymous Forum", "匿名论坛"], ["Play", "玩"], cardDefaults(site, "hubPlaces")[1].body]);
+  }
   site.cards.hubPlaces[0].title = ["Bulletin", "布告栏"];
   site.texts = { footerName: ["CSA at UF", "佛大学联"], footerExplore: ["", ""], statTeamUnit: ["K", "千"], sponsorWaysTitle: ["Work with us", "合作"] };
   assert(valid(site), describeProblem(site, problemAt(site)));

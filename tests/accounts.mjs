@@ -256,37 +256,42 @@ const topic = await call("forum", post, second.token, 201);
 const thread = board + "&thread=" + topic.id;
 const publicView = (await call(thread, undefined, outsideUser.token)).topic;
 assert.equal(publicView.mine, false);
-assert.match(publicView.author, /^Gator [A-F0-9]{8}$/);
-assert(!JSON.stringify(publicView).includes(email));
+assert.match(publicView.author, /^Anonymous Gator [A-F0-9]{4}$/);
 assert.equal(publicView.body, post.body);
-assert.equal(publicView.classLabel, "27 undergrad");
-assert.equal((await call(thread + "&lang=zh", undefined, outsideUser.token)).topic.classLabel, "27 本");
-assert(!JSON.stringify(publicView).includes(account.english));
+// The forum never says who wrote something. The Student Hub's boards show the name a member chose.
+const pinned = await call("hub", { action: "post", kind: "buddy", category: "food", title: "Hot pot", seats: 2, contact: "ask me" }, second.token, 201);
+const named = async (lang = "en") => (await call("hub?view=board&kind=buddy&lang=" + lang, undefined, outsideUser.token)).items.find((item) => item.id === pinned.id);
+const nickname = await named();
+assert.match(nickname.author, /^Gator [A-F0-9]{8}$/);
+assert.equal(nickname.classLabel, "27 undergrad");
+assert.equal((await named("zh")).classLabel, "27 本");
 const web = { action: "forum-settings", mode: "web", webName: "Gator小鱼" };
 const real = { ...web, mode: "real" };
 await call("me", web, token, 403);
 await call("me", { ...web, webName: email }, second.token, 400);
 await call("me", { ...web, webName: "test＠ufl.edu" }, second.token, 400);
 await call("me", { ...web, mode: "email" }, second.token, 400);
+const hidden = [email, "小林", account.english, account.major];
+const forumStaysAnonymous = async () => {
+  for (const lang of ["en", "zh"]) {
+    const json = JSON.stringify([await call(thread + "&lang=" + lang, undefined, outsideUser.token), await call(board + "&lang=" + lang, undefined, outsideUser.token)]);
+    for (const secret of [...hidden, web.webName, nickname.author, "27 "]) assert(!json.includes(secret), secret);
+  }
+  assert.equal((await call(thread, undefined, outsideUser.token)).topic.author, publicView.author);
+};
 await call("me", web, second.token);
-assert.equal((await call(thread, undefined, outsideUser.token)).topic.author, web.webName);
+assert.equal((await named()).author, web.webName);
 assert.equal((await call("me", undefined, second.token)).forumSettings.webName, web.webName);
+for (const lang of ["en", "zh"]) for (const secret of hidden) assert(!JSON.stringify(await named(lang)).includes(secret));
+await forumStaysAnonymous();
 await call("me", real, second.token);
-assert.equal((await call(thread, undefined, outsideUser.token)).topic.author, account.english);
+assert.equal((await named()).author, account.english);
 await call("me", { ...account, english: email }, second.token, 400);
-const chineseView = (await call(thread + "&lang=zh", undefined, outsideUser.token)).topic;
-assert.equal(chineseView.author, "小林");
-assert.equal(chineseView.classLabel, "27 本");
-assert.equal((await call(board, undefined, outsideUser.token)).items.find((i) => i.id === topic.id).classLabel, "27 undergrad");
-await call("me", web, second.token);
-for (const lang of ["en", "zh"]) {
-  const json = JSON.stringify(await call(thread + "&lang=" + lang, undefined, outsideUser.token));
-  assert(json.includes(web.webName));
-  for (const privateField of [email, "小林", account.english, account.major])
-    assert(!json.includes(privateField));
-}
+assert.deepEqual((({ author, classLabel }) => [author, classLabel])(await named("zh")), ["小林", "27 本"]);
+await forumStaysAnonymous();
 await call("me", { ...web, webName: "" }, second.token);
-assert.equal((await call(thread, undefined, outsideUser.token)).topic.author, publicView.author);
+assert.equal((await named()).author, nickname.author);
+await call("hub", { action: "delete", id: pinned.id }, second.token);
 await call("me", account, second.token);
 assert.equal((await call(thread, undefined, second.token)).topic.mine, true);
 const remove = { action: "delete", id: topic.id };
@@ -297,8 +302,7 @@ const answer = await call("forum", replyPost, outsideUser.token, 201);
 assert.equal((await call(board, undefined, outsideUser.token)).items.find((item) => item.id === topic.id).replies, 1);
 assert.equal((await call(thread, undefined, outsideUser.token)).items[0].id, answer.id);
 await call("me", web, outsideUser.token);
-assert.equal((await call(thread, undefined, outsideUser.token)).items[0].author, web.webName);
-assert.equal((await call(thread, undefined, outsideUser.token)).items[0].classLabel, "27 undergrad");
+assert.notEqual((await call(thread, undefined, second.token)).items[0].author, publicView.author, "two people, two nicknames");
 await call("forum", remove, second.token);
 await call(thread, undefined, null, 401);
 await call(thread, undefined, second.token, 404);
