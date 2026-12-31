@@ -224,11 +224,11 @@ export const siteTexts = {
   signatureEmpty: ["events", ["Message without events", "暂无活动时的提示"], "Check back for new events.", "敬请期待新活动。"],
   eventButton: ["events", ["Button in the event pop-up", "活动弹窗按钮"], "Event information", "活动信息"],
   // Everything under the statistics button opens in a pop-up.
-  statStudents: ["partners", ["First number", "第一个数字"], "Students served", "服务学生"],
+  statStudents: ["partners", ["First number", "第一个数字"], "Students served", "现服务学生"],
   statStudentsUnit: ["partners", ["First number: letter after it", "第一个数字后的单位"], "", "", { blank: true }],
   statFollowers: ["partners", ["Second number", "第二个数字"], "Social media followers", "社交媒体关注者"],
   statFollowersUnit: ["partners", ["Second number: letter after it (K = thousands)", "第二个数字后的单位（K 表示千）"], "K", "K", { blank: true }],
-  statTeam: ["partners", ["Third number", "第三个数字"], "Selected team members", "选拔入队的成员"],
+  statTeam: ["partners", ["Third number", "第三个数字"], "Selected team members", "人员学生会团队"],
   statTeamUnit: ["partners", ["Third number: letter after it", "第三个数字后的单位"], "", "", { blank: true }],
   formTitle: ["partners", ["Message form heading", "留言表单标题"], "Send us a message", "给我们留言"],
   formWechat: ["partners", ["Message form: WeChat heading", "留言表单：微信标题"], "Prefer WeChat?", "想用微信联系？"],
