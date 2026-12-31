@@ -1,5 +1,6 @@
 import { syncVideo } from "./editor-video.js";
 import { Buffer } from "node:buffer";
+import { eraseMember, seal } from "./privacy.js";
 import { profileData } from "./public/member-fields.js";
 
 // The CMS is authoritative. Always commit the work item in the same transaction
@@ -121,19 +122,19 @@ async function profile(db, env, user) {
   )
     .bind(
       id,
-      user === "president" ? null : user,
+      user === "president" ? null : await seal(db, user),
       account.membership || "student",
       account.role || "student",
       user === "president" ? "president" : account.level || null,
       account.title || "",
-      JSON.stringify({
+      await seal(db, JSON.stringify({
         ...profileData(account.profile || {}, false),
         forumSettings: account.forumSettings,
         memberTitle: account.memberTitle || "",
         department: account.department,
         position: account.position,
         pendingAdmin: !!account.pendingAdmin,
-      }),
+      })),
       Number(!!account.disabled),
       Number(!!account.muted),
       ...paths,
@@ -170,6 +171,7 @@ async function syncOne(db, env, { kind, value, id, at }) {
   if (kind === "scan") return scan(db, value);
   if (kind === "url") return syncURL(env, value, await db.get("media:" + value));
   if (kind === "media") return media(db, env, value);
+  if (kind === "erase") return eraseMember(env, value);
   if (kind === "profile") return profile(db, env, value);
   if (kind === "draft") {
     const draft = await db.get("draft:" + value);

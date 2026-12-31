@@ -4,16 +4,23 @@ import { checkSession, reply, sessionCredentials, validEmail } from "./editor-au
 import { logActivity } from "./editor-activity.js";
 import { improper } from "./forum-words.js";
 import { block, sender, withinLimit } from "./partner-message.js";
+import { seal, sealColumn, unseal } from "./privacy.js";
 import { questionLimits as limits } from "./public/layout.js";
 
-export const prepareQuestions = (db) => db.prepare(`CREATE TABLE IF NOT EXISTS ufcsa_questions (id TEXT PRIMARY KEY, lang TEXT NOT NULL, asked TEXT NOT NULL, email TEXT NOT NULL,
+const day = 864e5;
+export async function prepareQuestions(db, storage, now = Date.now()) {
+  await db.prepare(`CREATE TABLE IF NOT EXISTS ufcsa_questions (id TEXT PRIMARY KEY, lang TEXT NOT NULL, asked TEXT NOT NULL, email TEXT NOT NULL,
   question TEXT NOT NULL, answer TEXT NOT NULL, published INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL, answered INTEGER, emailed INTEGER)`).run();
+  // Addresses don't stay around: they go 30 days after the answer was emailed, and after a year in any case.
+  await db.prepare("UPDATE ufcsa_questions SET email='' WHERE email<>'' AND (emailed<? OR created<?)").bind(now - 30 * day, now - 365 * day).run();
+  await sealColumn(db, storage, "ufcsa_questions", "email");
+}
 
 const pair = (value, max) => {
   const texts = Array.isArray(value) && value.length === 2 ? value.map(block) : null;
   return texts?.every((text) => text.length <= max) ? texts : null;
 };
-const row = ({ question, answer, published, ...rest }) => ({ ...rest, question: JSON.parse(question), answer: JSON.parse(answer), published: Boolean(published) });
+const row = async (storage, { question, answer, published, email, ...rest }) => ({ ...rest, email: await unseal(storage, email), question: JSON.parse(question), answer: JSON.parse(answer), published: Boolean(published) });
 
 export async function questions(request, storage, env, site, initialize, now = Date.now()) {
   const db = env.DB;
@@ -27,7 +34,7 @@ export async function questions(request, storage, env, site, initialize, now = D
     if (!access) return reply({ error: "unauthorized" }, 401);
     if (!access.edit) return reply({ error: "denied" }, 403);
     const { results } = await db.prepare("SELECT * FROM ufcsa_questions ORDER BY answered IS NOT NULL, created DESC LIMIT 500").all();
-    return reply({ items: results.map(row) });
+    return reply({ items: await Promise.all(results.map((item) => row(storage, item))) });
   }
   if (request.method !== "POST") return reply(null, 405);
   const input = await request.json().catch(() => null);
@@ -46,7 +53,7 @@ export async function questions(request, storage, env, site, initialize, now = D
     await initialize();
     const zh = lang === "zh";
     await db.prepare("INSERT INTO ufcsa_questions (id,lang,asked,email,question,answer,created) VALUES (?,?,?,?,?,?,?)")
-      .bind(crypto.randomUUID(), zh ? "zh" : "en", asked, to, JSON.stringify(zh ? ["", asked] : [asked, ""]), JSON.stringify(["", ""]), now).run();
+      .bind(crypto.randomUUID(), zh ? "zh" : "en", asked, await seal(storage, to), JSON.stringify(zh ? ["", asked] : [asked, ""]), JSON.stringify(["", ""]), now).run();
     return reply({ sent: true });
   }
 
@@ -79,7 +86,7 @@ export async function questions(request, storage, env, site, initialize, now = D
     if (reached) {
       try {
         await env.ACCOUNT_EMAIL.send({
-          from: sender, to: saved.email, replyTo: site.email,
+          from: sender, to: await unseal(storage, saved.email), replyTo: site.email,
           subject: own ? "佛大学联回复了你的提问" : "UFCSA answered your question",
           text: own ? `你问：\n${saved.asked}\n\n我们的回复：\n${text}\n\n—\n佛罗里达大学中国学生会（UFCSA）\n如果还有疑问，直接回复这封邮件即可。`
             : `You asked:\n${saved.asked}\n\nOur answer:\n${text}\n\n—\nUF Chinese Student Association (UFCSA)\nReply to this email if you have another question.`,
@@ -90,6 +97,6 @@ export async function questions(request, storage, env, site, initialize, now = D
         return reply({ error: "delivery" }, 502);
       }
     }
-    return reply({ item: row(await db.prepare("SELECT * FROM ufcsa_questions WHERE id=?").bind(id).first()) });
+    return reply({ item: await row(storage, await db.prepare("SELECT * FROM ufcsa_questions WHERE id=?").bind(id).first()) });
   }
 }

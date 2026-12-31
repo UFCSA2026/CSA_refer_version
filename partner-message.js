@@ -1,3 +1,4 @@
+import { blur } from "./privacy.js";
 import { partnerInquiries, partnerMessageLimits as limits } from "./public/layout.js";
 
 export const sender = "accounts@ufcsa.org";
@@ -11,15 +12,9 @@ export const line = (value) => typeof value === "string" ? value.replace(/[\p{Cc
 export const block = (value) => typeof value === "string"
   ? value.replace(/\r\n?/g, "\n").replace(/[^\P{Cc}\n\t]/gu, "").trim() : "";
 
-async function visitor(request, kind) {
-  const ip = request.headers.get("CF-Connecting-IP") || "local";
-  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(kind + ":" + ip));
-  return [...new Uint8Array(hash).slice(0, 8)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
 // Counts one message of a kind from this visitor, unless they or the whole site sent too many this hour.
 export async function withinLimit(request, db, kind, now) {
-  const from = await visitor(request, kind), key = kind + "-message-times";
+  const from = await blur(db, kind + ":" + (request.headers.get("CF-Connecting-IP") || "local")), key = kind + "-message-times";
   return db.transaction(async (tx) => {
     const recent = ((await tx.get(key)) || []).filter((entry) => entry.at > now - hour);
     if (recent.length >= perHour || recent.filter((entry) => entry.from === from).length >= perVisitor) return false;
