@@ -107,6 +107,7 @@ if (isPreview) {
   me = viewer;
   if (site) {
     await render(site.data, Boolean(initialSite), site);
+    greet();
     window.addEventListener("pageshow", async (event) => {
       if (!event.persisted) return;
       // Recheck private pages, but keep the browser's public page and scroll cache.
@@ -302,7 +303,7 @@ async function render(data, hydrate = false, site) {
   if (!accountPage) {
     let refresh;
     const login = () => studentDialog(icon, refresh);
-    signIn = (after) => studentDialog(icon, after);
+    signIn = (after, options) => studentDialog(icon, after ?? refresh, options);
     if (!me) icon.onclick = (event) => {
       event.preventDefault();
       login();
@@ -502,6 +503,16 @@ function lockHub(root, icon, open) {
   root.append(card);
   // After the page transition, which closes any open dialog first.
   requestAnimationFrame(() => { if (root.isConnected && !document.querySelector("dialog[open]")) ask(); });
+}
+
+// Visitors who aren't signed in get the sign-in window once per visit, and can close it to look around.
+function greet() {
+  const seen = "ufcsa.greeted";
+  if (me || accountPage || !signIn || sessionStorage.getItem(seen) || sessionStorage.getItem("ufcsa.admin") || /[?&]show=/.test(location.search)) return;
+  sessionStorage.setItem(seen, "1");
+  // The Student Hub asks for itself, and an event opened by its link stays in front.
+  if (main.querySelector(".hub") || document.querySelector("dialog[open]")) return;
+  signIn(undefined, { intro: t("Welcome! Sign in or sign up, or close this to look around.", "欢迎！请登录或注册，也可以关闭窗口先逛逛。") });
 }
 
 function studentDialog(icon, onLogin, { mode, intro, onClose } = {}) {
