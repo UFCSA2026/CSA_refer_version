@@ -1,3 +1,4 @@
+import { notes } from "./ask-notes.js";
 import { aboutPageFor, aboutText } from "./public/organization-page.js";
 import { cardLists, cardsOf, siteTexts, textOf } from "./public/site-content.js";
 import { dreamList, groupEvents, schedule, eventTime, ufLocalMinute } from "./public/event-calendar.js";
@@ -74,6 +75,8 @@ export function sourcesFor(data, lang, now, more = {}) {
   link(...guide, Object.keys(siteTexts).filter((key) => siteTexts[key][0] === "guide").map((key) => long(textOf(data, key), index)).join("\n"));
   for (const key of Object.keys(cardLists).filter((name) => cardLists[name].section.includes("guide")))
     for (const card of cardsOf(data, key)) link(...guide, words(card, index));
+  for (const { label, href, text: note } of notes)
+    link(label ? label[index] : guide[0], href || guide[1], "Advice from UFCSA students, not an official UF rule:\n" + note);
   for (const item of more.questions || []) link(...guide, "Question answered by UFCSA: " + long(item.title, index) + "\n" + long(item.body, index));
   for (const post of more.posts || []) {
     const english = index ? {} : post.english || {};
