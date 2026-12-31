@@ -16,7 +16,7 @@ const drawings = ["mentor", "career", "sports"];
 
 // A crayon drawing for a club without a photo, chosen by its English name.
 const sketches = [
-  [/band|guitar|rock/i, "band"], [/danc/i, "dance"], [/cappella|choir|sing/i, "sing"], [/chinese music|folk|instrument/i, "music"], [/board game|mystery|mahjong|card/i, "games"],
+  [/band|guitar|rock/i, "band"], [/danc/i, "dance"], [/cappella|choir|sing/i, "sing"], [/chinese music|ensemble|folk|instrument/i, "music"], [/board game|mystery|mahjong|card/i, "games"],
   [/basketball/i, "basketball"], [/soccer|football/i, "soccer"], [/badminton|tennis/i, "badminton"], [/sports? *game|esport|gaming/i, "esports"],
 ];
 const sketch = (name) => `<img src="/art/club-${(sketches.find(([words]) => words.test(name)) || [, "club"])[1]}.webp" alt="" loading="lazy" width="600" height="450">`;

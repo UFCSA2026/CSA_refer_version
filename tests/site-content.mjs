@@ -53,7 +53,7 @@ for (const key of Object.keys(cardLists)) for (const pair of pairs(cardDefaults(
     { title: ["Badminton Club", "羽毛球社"], body: ["Kept", "保留"], image: "", alt: ["", ""] }];
   site.aboutPage = before;
   const { clubs } = site.aboutPage = aboutPageFor(site);
-  assert.deepEqual([clubs[0].image, clubs[0].title[0], clubs[2].body[0], clubs.length], ["https://example.com/band.jpg", "EFGH · UF Chinese Band", "Kept", 7]);
+  assert.deepEqual([clubs[0].image, clubs[0].title[0], clubs[2].body[0], clubs.length], ["https://example.com/band.jpg", "EFGH · UF Chinese Band", "Kept", 8]);
   assert.deepEqual(clubs[1].socials.map(({ name }) => name), ["@cingacappella", "Cing"]);
   assert(valid(site), describeProblem(site, problemAt(site)));
   clubs.splice(clubs.findIndex(({ title }) => title[0].includes("CCSA")), 1);
@@ -63,6 +63,12 @@ for (const key of Object.keys(cardLists)) for (const pair of pairs(cardDefaults(
   const { main } = draw(site, "resources");
   assert(main.includes("https://www.instagram.com/cingacappella/") && !main.includes("instagram.com/wrong") && !main.includes("whxlx"));
   assert(main.split("WeChat, through UFCSA").length > 3, "clubs with an account still show UFCSA's WeChat");
+  // A page that already has the first introductions gets the two that came later, unless the board rewrote them.
+  const old = { title: ["Basketball Club", "篮球社"], body: ["Find a team, find a court and play.", "找到队友，找到球场，一起上场。"], image: "https://example.com/ball.jpg", alt: ["", ""] };
+  const second = { ...site, aboutPage: { ...site.aboutPage, clubs: [clubs[0], old, { ...old, body: ["Ours", "我们的"] }] } };
+  const updated = aboutPageFor(second).clubs;
+  assert.deepEqual([updated[1].title[0], updated[1].image, updated[1].socials[0].name, updated[2].body[0], updated.length], ["UFCSA Basketball Team", old.image, "@ufcsacb", "Ours", 3]);
+  assert.deepEqual(aboutPageFor({ ...second, aboutPage: aboutPageFor(second) }).clubs, updated);
   // A partner that is also a club shows once: its own picture, the club's text.
   site.sponsors = { ...site.sponsors, partners: [newPartner({ title: ["Cing", "嗣音 A Cappella"], image: "https://example.com/cing.png", types: ["organizations"] })] };
   site.sponsors.partners[0].title[0] = "UF A Cappella";
