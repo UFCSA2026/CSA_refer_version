@@ -1,7 +1,7 @@
 import { aboutPageFor, aboutText } from "./public/organization-page.js";
 import { cardLists, cardsOf, siteTexts, textOf } from "./public/site-content.js";
 import { dreamList, groupEvents, schedule, eventTime, ufLocalMinute } from "./public/event-calendar.js";
-import { cuisines, levels } from "./public/hub-fields.js";
+import { cuisineNames, levels } from "./public/hub-fields.js";
 import { layoutFor, pageUrl, partnerList } from "./public/layout.js";
 import { siteMarkup } from "./public/site-view.js";
 
@@ -95,7 +95,7 @@ export function sourcesFor(data, lang, now, more = {}) {
       ...(item.options || []).map((option) => copy(option.title, index) + (item.tally ? ": " + (item.tally[option.id] || 0) + " votes" : "")),
       ...(item.prizes || []).map((prize) => "Prize: " + copy(prize.name, index) + " × " + prize.count)].filter(Boolean).join(" · "), true);
     if (eats.length) add(hub, "Gator Eats: Gainesville restaurants with the average student rating out of 5\n" + eats.map((place) => [
-      place.name.filter(Boolean).join(" / "), cuisines[place.cuisine]?.[index], levels[place.level]?.[index], place.address, place.dish && "try " + place.dish,
+      place.name.filter(Boolean).join(" / "), cuisineNames[place.cuisine]?.[index], levels[place.level]?.[index], place.address, place.dish && "try " + place.dish,
       place.total ? `taste ${place.taste.toFixed(1)}, service ${place.service.toFixed(1)}, environment ${place.place.toFixed(1)}, ${place.total} ratings` : "no ratings yet",
     ].filter(Boolean).join(" · ")).join("\n"), true);
   } else add(hub, "Student Hub news, votes, surveys, raffles and restaurant ratings are for signed-in students. This visitor is not signed in as a student; after signing in, Ask UFCSA can answer about them.", true);

@@ -1,5 +1,5 @@
 // Dashboard → Student Hub: one tab each for announcements, surveys, votes, raffles and restaurants, and one to look after what members post.
-import { boards, cuisines, itemKinds, itemLimits, levels, questionTypes, ratings, resultPolicies, say } from "./hub-fields.js";
+import { boards, cuisineGroups, cuisineNames, cuisineOf, itemKinds, itemLimits, levels, questionTypes, ratings, resultPolicies, say } from "./hub-fields.js";
 import { mediaId } from "./layout.js";
 import { qrSvg } from "./hub-qr.js";
 import { api } from "./members.js";
@@ -194,11 +194,11 @@ export async function mountHubDesk(root, { tab, access, t, zh }) {
     };
     const search = el("input", { type: "search", placeholder: t("Search by name", "按名称搜索"), "aria-label": t("Search restaurants", "搜索餐厅"), oninput: () => draw() });
     const pick = (label, list) => el("select", { "aria-label": label, onchange: () => draw() }, [["", label], ...Object.entries(list).map(([key, pair]) => [key, t(...pair)])].map(([key, name]) => el("option", { value: key }, name)));
-    const type = pick(t("Every cuisine", "全部菜系"), cuisines), level = pick(t("Every level", "全部类型"), levels);
+    const type = pick(t("Every cuisine", "全部菜系"), cuisineGroups), level = pick(t("Every level", "全部类型"), levels);
     const draw = () => {
-      const found = items.filter((item) => (!type.value || item.cuisine === type.value) && (!level.value || item.level === level.value) && item.name.join(" ").toLowerCase().includes(search.value.trim().toLowerCase()));
+      const found = items.filter((item) => (!type.value || cuisineOf(item.cuisine) === type.value) && (!level.value || item.level === level.value) && item.name.join(" ").toLowerCase().includes(search.value.trim().toLowerCase()));
       rows.replaceChildren(el("p", { class: "hub-facts" }, t(`${found.length} of ${items.length} restaurants`, `${found.length} / ${items.length} 家`)), ...found.map((item) => el("article", {}, el("div", {}, el("b", { dir: "auto" }, item.name.filter(Boolean).join(" · ")),
-        el("small", {}, [t(...cuisines[item.cuisine]), t(...levels[item.level]), item.address, item.total ? `★ ${item.score.toFixed(1)} (${item.total})` : ""].filter(Boolean).join(" · "))), act(t("Edit", "编辑"), async () => change(item)), remove("eat", item.id, t("Remove this restaurant with its ratings and comments? This can’t be undone.", "删除这家餐厅及其所有评分和评论？此操作无法撤销。")))));
+        el("small", {}, [t(...cuisineNames[item.cuisine]), t(...levels[item.level]), item.address, item.total ? `★ ${item.score.toFixed(1)} (${item.total})` : ""].filter(Boolean).join(" · "))), act(t("Edit", "编辑"), async () => change(item)), remove("eat", item.id, t("Remove this restaurant with its ratings and comments? This can’t be undone.", "删除这家餐厅及其所有评分和评论？此操作无法撤销。")))));
     };
     draw();
     body.replaceChildren(el("p", {}, t("Changes show on Gator Eats right away. The first list came from public listings, so correct anything that has moved or closed.", "修改会立即显示在美食榜上。最初的名单来自公开信息，如有搬迁或停业，请在此更正。")),

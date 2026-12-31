@@ -6,7 +6,7 @@ import { globSync, readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { ufLocalMinute } from "../public/event-calendar.js";
 import { firstEats } from "../hub-eats.js";
-import { cuisines, eatLimits, itemKinds, levels, postLimits, scoreLimit } from "../public/hub-fields.js";
+import { cuisineGroups, cuisineNames, cuisineOf, cuisines, eatLimits, itemKinds, levels, postLimits, scoreLimit } from "../public/hub-fields.js";
 import { choice, grips, plainLook, sets, slots, tidyLook, wardrobe, wear } from "../public/gator-wardrobe.js";
 import { sceneArt } from "../public/hub-scenes.js";
 import { parts, sculpt } from "../public/gator-model.js";
@@ -213,6 +213,8 @@ const kept = (await view("manage", owner)).items.find((entry) => entry.id === su
 assert.equal((await act({ action: "save", id: survey.id, updated: kept.updated, data: { ...kept.data, questions: kept.data.questions.slice(1) } }, owner, 409)).error, "answered");
 
 /* Restaurants and games. */
+assert.deepEqual(["sichuan", "cantonese", "northern", "hotpot", "korean"].map(cuisineOf), ["chinese", "chinese", "chinese", "chinese", "korean"]);
+assert(!("sichuan" in cuisineGroups) && Object.keys(cuisines).every((key) => cuisineGroups[cuisineOf(key)] && cuisineNames[key].every(Boolean)));
 const place = { action: "eat", name: ["Noodle " + tag, "面 " + tag], cuisine: "northern", level: "dinein", price: 2, dish: "Beef noodles", address: "" };
 for (const wrong of [{ price: 5 }, { level: "buffet" }, { cuisine: "moon" }, { name: ["", " "] }, { address: "x".repeat(eatLimits.address + 1) }]) await act({ ...place, ...wrong }, amy.token, 400);
 assert.equal((await act({ ...place, dish: "bullshit" }, amy.token, 422)).error, "language");
