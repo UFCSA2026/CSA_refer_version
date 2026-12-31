@@ -39,6 +39,8 @@ export function showNewStudentPreview(lang, { inGuide = false } = {}) {
         status.textContent = t("Too many attempts. Please wait a minute.", "尝试次数过多，请稍等一分钟。");
       } else if (result?.error === "code") {
         status.textContent = t("The code is incorrect or expired. You can request a new code.", "验证码错误或已失效，可以重新获取。");
+      } else if (result?.error === "mail") {
+        status.textContent = t("We couldn’t send the code to that address. Please tell UFCSA this code:", "验证码未能发送到该邮箱，请将此代码告知学联：") + " " + (result.reason || "");
       } else {
         status.textContent = t("Check-in is temporarily unavailable. Please try again.", "暂时无法报到，请重试。");
       }

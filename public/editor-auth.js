@@ -95,11 +95,11 @@ export function showEditorAuth(
     },
     verify: {
       title: t("Verify your email", "验证邮箱"),
-      fields: `<p>${external ? t("Enter the code emailed to you. If you already submitted a request, wait for UFCSA to review it.", "请输入邮箱收到的验证码。如已提交申请，请等待学生会审核。") : t("Check your inbox for the UFCSA code. If you already have an account, sign in or reset your password.", "请查收 UFCSA 发来的验证码。已有账号？请登录或重置密码。")}</p><label>${t("Verification code", "验证码")}<input name="code" required maxlength="8" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false"></label>`,
+      fields: `<p>${external ? t("Enter the code emailed to you. If you already submitted a request, wait for UFCSA to review it.", "请输入邮箱收到的验证码。如已提交申请，请等待学生会审核。") : t("Enter the code we emailed you. If you already have an account, sign in or reset your password.", "请输入邮箱收到的验证码。已有账号？请登录或重置密码。")}</p><p class="auth-sent">${t("Sent to", "已发送至")} <b></b><br>${t("Nothing after a few minutes? Look in Junk Email for accounts@ufcsa.org.", "几分钟后仍未收到？请在垃圾邮件（Junk Email）中查找 accounts@ufcsa.org。")}</p><label>${t("Verification code", "验证码")}<input name="code" required maxlength="8" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false"></label>`,
       button: external
         ? t("Verify and submit request", "验证并提交申请")
         : t("Verify and create account", "验证并创建账号"),
-      actions: `<button type="button" data-mode="signup">${t("Start again", "重新开始")}</button>`,
+      actions: `<button type="button" class="auth-resend">${t("Send a new code", "重新发送验证码")}</button><button type="button" data-mode="signup">${t("Start again", "重新开始")}</button>`,
     },
     forgot: {
       title: t("Forgot password", "忘记密码"),
@@ -124,6 +124,8 @@ export function showEditorAuth(
     <div role="status"></div><div role="alert"></div>`;
   form.querySelector('[role="status"]').textContent = notice;
 
+  const mailFailed = ({ reason }) => t("We couldn’t send the code to that address. Please try again later, or tell UFCSA the code below.", "验证码未能发送到该邮箱，请稍后再试，或将以下代码告知学联。") + ` ${reason || ""}`;
+
   function open(next, message) {
     mode = next;
     if (next !== "verify") signup = undefined;
@@ -140,6 +142,41 @@ export function showEditorAuth(
 
   for (const button of form.querySelectorAll("[data-mode]"))
     button.onclick = () => open(button.dataset.mode);
+  const sentTo = form.querySelector(".auth-sent b"), resend = form.querySelector(".auth-resend");
+  if (sentTo) sentTo.textContent = signup?.email || "";
+  if (resend) {
+    const alert = form.querySelector('[role="alert"]'), status = form.querySelector('[role="status"]'), label = resend.textContent;
+    // The server sends one code a minute.
+    const rest = () => {
+      let left = 60;
+      const tick = () => {
+        resend.disabled = left > 0;
+        resend.textContent = left > 0 ? `${label} (${left})` : label;
+        if (left-- > 0 && resend.isConnected) setTimeout(tick, 1000);
+      };
+      tick();
+    };
+    rest();
+    resend.onclick = async () => {
+      resend.disabled = true;
+      alert.textContent = status.textContent = "";
+      try {
+        const response = await fetch("/api/" + (external ? "request-signup" : "signup"), {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: signup.email }),
+        });
+        const result = await response.json();
+        if (response.ok) {
+          status.textContent = t("New code sent. Use the latest one.", "新验证码已发送，请使用最新的一个。");
+          return rest();
+        }
+        alert.textContent = result?.error === "mail" ? mailFailed(result) : result?.error === "limit"
+          ? t("Too many attempts. Wait a minute and try again.", "尝试次数过多，请稍等一分钟再试。") : t("Request failed. Try again.", "请求失败，请重试。");
+      } catch {
+        alert.textContent = t("Cannot reach the account service.", "无法连接账号服务。");
+      }
+      resend.disabled = false;
+    };
+  }
   const reveal = (button, shown) => {
     button.previousElementSibling.type = shown ? "text" : "password";
     button.setAttribute("aria-pressed", String(shown));
@@ -253,6 +290,7 @@ export function showEditorAuth(
             "Too many attempts. Wait a minute and try again.",
             "尝试次数过多，请稍等一分钟再试。",
           ),
+          mail: mailFailed(result || {}),
           unavailable: t(
             "Account email is unavailable. Contact the site administrator.",
             "账号邮件服务暂不可用，请联系网站管理员。",
