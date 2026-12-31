@@ -170,6 +170,8 @@ The chat launcher appears on public pages. With a Claude API key, Claude answers
 
 **Turn it on:** create a key at platform.claude.com, then in Cloudflare open **Workers & Pages → web2026version2 → Settings → Variables and Secrets → Add**, choose the type **Secret**, name it `ANTHROPIC_API_KEY`, paste the key and press **Deploy**. Never put the key in the repository. The model is `CLAUDE_MODEL` in `wrangler.jsonc`. Set a monthly spending limit for the key in the Claude Console, because anyone who visits the site can ask.
 
-If Claude can't answer, the reason appears in the Worker's logs (`Ask UFCSA: Claude returned HTTP 401 authentication_error` means a wrong key), and the site falls back to its built-in answers to common questions. Without a Claude key, the earlier Gemini setup (`GEMINI_API_KEY` and `GEMINI_MODEL`) still works. Without either, other questions direct visitors to Contact. For local testing, put the key in the ignored `.dev.vars` file.
+**Check it:** open `/api/ask-ufcsa` on the live site. It shows `working`, or the reason Claude isn't answering: `401 authentication_error` means a wrong key.
+
+If Claude can't answer, the reason also appears in the Worker's logs, and the site falls back to its built-in answers to common questions. Without a Claude key, the earlier Gemini setup (`GEMINI_API_KEY` and `GEMINI_MODEL`) still works. Without either, other questions direct visitors to Contact. For local testing, put the key in the ignored `.dev.vars` file.
 
 `node --test tests/ask-ufcsa.mjs` checks the endpoint with simulated Claude and Gemini responses. Use a real request to verify the key and the model.

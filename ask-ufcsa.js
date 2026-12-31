@@ -108,8 +108,13 @@ const intent = {
   unsupported: /报名|购票|价格|多少钱|费用|免费|取消|改期|停车|穿什么|能带|门票|为什么|多长时间|\b(?:register|registration|sign up|rsvp|ticket|cost|price|free|cancel(?:led|ed)?|reschedule|parking|dress code|why|how long|can i (?:bring|attend)|who (?:can|may))\b/,
 };
 
+// One event as a few short lines: its name, when and where, and what happens.
+const eventDay = (day, index) => new Intl.DateTimeFormat(index ? "zh-CN" : "en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(day + "T00:00:00Z"));
+const eventLines = (event, index, { when = true, body = false } = {}) => [copy(event.title, index),
+  [eventDay(event.day, index), when && whenWhere(event, index)].filter(Boolean).join(" · "), body && copy(event.body, index)].filter(Boolean).join("\n");
+
 function directAnswer(data, question, lang) {
-  const q = normalize(question);
+  const q = normalize(question), asked = q.replace(/[?？!！.。\s]+$/, "");
   const zh = zhText(question);
   const index = Number(zh);
   const layout = layoutFor(data);
@@ -123,6 +128,13 @@ function directAnswer(data, question, lang) {
   const eventTopic = /活动|\bevents?\b/.test(q);
   const specific = /\b(?:today|tomorrow|tonight|this (?:week|month|weekend)|last (?:week|month|weekend)|january|february|march|april|may [0-9]|june|july|august|september|october|november|december)\b|今天|明天|今晚|昨天|这周|本周|这个月|上周|上个月|[0-9]+月/.test(q);
   if (intent.unsupported.test(q)) return null;
+  // The suggested questions in the chat window.
+  if (/^(?:how do i join|怎么加入学生会)$/.test(asked)) return respond(visible("join") && copy(data.join?.body, index), "contact");
+  if (/^(?:what clubs are there|有哪些社团)$/.test(asked)) return respond(aboutPageFor(data).clubs.map((club) => copy(club.title, index)).filter(Boolean).join("\n"), "about");
+  if (/^(?:i['’]m new to uf|我是新生)$/.test(asked)) return {
+    answer: zh ? "欢迎来到佛大！新生指南从录取讲到第一堂课，每一步要做什么都写好了。" : "Welcome to UF! Our New Student Guide covers every step from your offer letter to your first class.",
+    links: [{ label: lang === "zh" ? "新生指南" : "New Student Guide", href: "/first-week?lang=" + lang }],
+  };
   if (org && !eventTopic &&
       /怎么|如何|什么方式|想加入|能加入|\b(?:how|steps|i want to|can i|can anyone)\b/.test(q) &&
       /加入|入会|成为会员|\b(?:join|become a member|membership)\b/.test(q)) {
@@ -153,11 +165,7 @@ function directAnswer(data, question, lang) {
   if (named.length) {
     const preferred = (pastScope ? past : upcoming).filter(titleMatches);
     const listed = (preferred.length || pastScope || next || upcomingScope ? preferred : named).slice(0, 5);
-    return respond(listed.map((event) => [
-      event.day, copy(event.title, index),
-      (time || place) && whenWhere(event, index),
-      description && copy(event.body, index),
-    ].filter(Boolean).join(" · ")).join("\n"), "events");
+    return respond(listed.map((event) => eventLines(event, index, { when: time || place, body: description })).join("\n\n"), "events");
   }
   if (!eventTopic) return null;
 
@@ -167,10 +175,7 @@ function directAnswer(data, question, lang) {
   if (!asksAboutNext && !listPast && !listUpcoming) return null;
   const items = listPast ? past : upcoming;
   const listed = (asksAboutNext || last) ? items.filter((event) => event.day === items[0]?.day) : items.slice(0, 5);
-  return respond(listed.map((event) => [
-    event.day, copy(event.title, index), whenWhere(event, index),
-    (asksAboutNext || last) && description && !time && !place && copy(event.body, index),
-  ].filter(Boolean).join(" · ")).join("\n"), "events");
+  return respond(listed.map((event) => eventLines(event, index, { body: (asksAboutNext || last) && description && !time && !place })).join("\n\n"), "events");
 }
 
 const json = (data, status = 200) => Response.json(data, {
@@ -215,9 +220,9 @@ async function askClaude({ question, history, lang, sources }, env, callModel) {
     }),
   });
   if (!response.ok) {
-    // The error type tells a wrong key from an empty balance. The key and the question stay out of the log.
-    const type = (await response.json().catch(() => null))?.error?.type;
-    throw new Error(`Claude returned HTTP ${response.status} ${type || ""}`);
+    // The reason tells a wrong key from an empty balance. The key and the question stay out of the log.
+    const { type, message } = (await response.json().catch(() => null))?.error || {};
+    throw new Error(`Claude returned HTTP ${response.status} ${[type, text(message, 300)].filter(Boolean).join(": ")}`);
   }
   const { stop_reason, content = [], usage } = await response.json();
   if (stop_reason !== "end_turn") throw new Error("Claude stopped with " + stop_reason);
@@ -228,8 +233,21 @@ async function askClaude({ question, history, lang, sources }, env, callModel) {
   return { answer: text(answer, 4000), links: [...new Map(used.map(({ href, label }) => [href, { href, label }])).values()].slice(0, 3) };
 }
 
+// Opening /api/ask-ufcsa in a browser says whether Claude is connected, and if not, why. It asks one tiny question.
+async function checkClaude(env, callModel) {
+  if (!env.ANTHROPIC_API_KEY) return { claude: "off", reason: "This Worker has no secret named ANTHROPIC_API_KEY." };
+  try {
+    await askClaude({ question: "Hi!", lang: "en", sources: [{ id: "1", label: "Home", content: "UFCSA" }, { id: "2", label: "Student Hub", content: "Not signed in.", member: true }] }, env, callModel);
+    return { claude: "working" };
+  } catch (error) {
+    return { claude: "not working", reason: error.message };
+  }
+}
+
 export async function askUfcsa(request, env, loadSite, callModel = fetch, loadMore = async () => ({})) {
   if (env.ASK_UFCSA_ENABLED !== "true") return json({}, 404);
+  const allowed = () => env.AUTH_LIMIT.limit({ key: "ask-ufcsa:" + (request.headers.get("CF-Connecting-IP") || "local") });
+  if (request.method === "GET") return (await allowed()).success ? json(await checkClaude(env, callModel)) : json({}, 429);
   if (request.method !== "POST") return json({}, 405);
   if (request.headers.get("content-type")?.split(";")[0].trim() !== "application/json")
     return json({}, 415);
@@ -238,10 +256,7 @@ export async function askUfcsa(request, env, loadSite, callModel = fetch, loadMo
   const input = await request.json().catch(() => null);
   const question = typeof input?.question === "string" ? input.question.trim() : "";
   if (!question || question.length > 500 || !["en", "zh"].includes(input.lang)) return json({}, 400);
-  const { success } = await env.AUTH_LIMIT.limit({
-    key: "ask-ufcsa:" + (request.headers.get("CF-Connecting-IP") || "local"),
-  });
-  if (!success) return json({}, 429);
+  if (!(await allowed()).success) return json({}, 429);
 
   try {
     const site = await loadSite();
