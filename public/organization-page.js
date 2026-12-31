@@ -180,6 +180,13 @@ function introduceClubs(clubs) {
   return [...updated, ...told.filter((club) => !known.has(kindOf(club)))].slice(0, Math.max(clubs.length, aboutLimits.clubs));
 }
 
+// The default department an entry began as, also when an editor renamed it.
+const departmentOf = ({ title, body }) => newAboutPage().departments.findIndex((entry) => title[0] === entry.title[0]
+  || body.some((text, i) => text && (text === entry.body[i] || text === entry.details[i])));
+// Rendered 3D scenes, not photographs, stand in until a department has a photo.
+const departmentArt = ["event", "tech", "media", "pr"];
+const departmentPicture = (entry) => { const name = departmentArt[departmentOf(entry)]; return name ? `<img src="/art/department-${name}.webp" alt="" width="720" height="720" loading="lazy">` : ""; };
+
 // The Chinese names these two departments had before. The English names stayed the same.
 const renamed = { "Media Department": ["媒体部", "宣传部"], "Media Department Lead": ["媒体部部长", "宣传部部长"], "PR Department": ["公关部", "外联部"], "PR Department Lead": ["公关部部长", "外联部部长"] };
 const upToDate = (entry) => {
@@ -193,7 +200,7 @@ export function aboutPageFor(data) {
   // Pages saved before departments had introductions get them, also for a department an editor renamed.
   const { departments: latest } = newAboutPage();
   const introduced = (entry) => {
-    const now = latest.find(({ title, body, details }) => title[0] === entry.title[0] || entry.body.some((text, i) => text && (text === body[i] || text === details[i])));
+    const now = latest[departmentOf(entry)];
     if (!now) return entry;
     const body = entry.body.map((text, i) => text === now.details[i] ? now.body[i] : text);
     return entry.details && body.every((text, i) => text === entry.body[i]) ? entry : { ...entry, body, details: entry.details || now.details };
@@ -288,7 +295,7 @@ export function aboutHtml(data, { lang, marker, heading, tr, esc, photo, contact
     ${about.departments.length ? `<section class="about-departments" data-builder-section="about:departments"><div class="about-wrap">
       <h2>${tr(about.departmentsTitle)}</h2>
       <ul class="about-screen">${about.departments.map((entry, i) => `<li data-builder-item="departments-${i}">
-        <div class="about-picture">${picture(entry)}</div>
+        <div class="about-picture">${photo(entry) || departmentPicture(entry) || picture(entry)}</div>
         <div><h3>${tr(entry.title)}</h3>${paragraphs(entry.body)}
         ${tr(entry.details) ? `<button type="button" class="about-more" aria-haspopup="dialog" aria-label="${tr(textOf(data, "aboutMore"))}: ${tr(entry.title)}" data-about-event="departments-${i}">${tr(textOf(data, "aboutMore"))} <span aria-hidden="true">→</span></button>` : ""}</div></li>`).join("")}</ul>
       ${joinLink ? `<a class="btn about-join" href="${esc(joinLink)}" target="_blank" rel="noopener">${tr(about.joinAction || newAboutPage().joinAction)} <span aria-hidden="true">→</span></a>` : ""}
@@ -326,7 +333,7 @@ export function bindAbout(root, data, { lang, tr, esc, photo, images = {} }) {
     dialog.className = "about-dialog";
     dialog.setAttribute("aria-labelledby", "about-event-name");
     dialog.innerHTML = `<button type="button" aria-label="${t("Close", "关闭")}">×</button>
-      ${photo(entry)}
+      ${photo(entry) || (list === "departments" ? departmentPicture(entry) : "")}
       <div><h2 id="about-event-name">${tr(entry.title)}</h2>
       ${tr(entry.when) ? `<p class="about-when">${tr(entry.when)}</p>` : ""}
       ${text.split(/\n+/).filter((line) => line.trim()).map((line) => `<p>${line}</p>`).join("").replace(/<p>(Skills|技能)\s*[:：]\s*(.*?)<\/p>/, '<p class="about-skills"><b>$1</b>$2</p>')}
