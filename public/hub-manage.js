@@ -1,8 +1,9 @@
-// Dashboard → Student Hub: one tab each for announcements, surveys, votes and raffles, and one to look after what members post.
-import { boards, cuisines, itemKinds, itemLimits, questionTypes, resultPolicies, say } from "./hub-fields.js";
+// Dashboard → Student Hub: one tab each for announcements, surveys, votes, raffles and restaurants, and one to look after what members post.
+import { boards, cuisines, itemKinds, itemLimits, levels, questionTypes, ratings, resultPolicies, say } from "./hub-fields.js";
 import { mediaId } from "./layout.js";
 import { qrSvg } from "./hub-qr.js";
 import { api } from "./members.js";
+import { eatError, eatFields, eatOf } from "./hub-eats.js";
 import { forumSections } from "./forum-sections.js";
 import { busy, el, errorText, field, minuteText, read, send, showError } from "./hub-ui.js";
 
@@ -12,10 +13,10 @@ const fresh = () => crypto.randomUUID().replace(/-/g, "").slice(0, 10);
 export async function mountHubDesk(root, { tab, access, t, zh }) {
   const lang = zh ? "zh" : "en", tr = (pair) => say(pair, zh), desk = el("div", { class: "hub-desk" }), body = el("div", { class: "hub-body" });
   let items = [], now = "";
-  desk.append(el("p", {}, tab !== "posts" && t("What you open here appears on the Student Hub page right away. Drafts are only visible to editors.", "在这里发布的内容会立即出现在学生中心页面，草稿只有编辑可见。"), " ", el("a", { class: "hub-more", href: `/${lang}/forum`, target: "_blank" }, t("Open the Student Hub ↗", "打开学生中心 ↗"))), body);
+  desk.append(el("p", {}, !["posts", "eats"].includes(tab) && t("What you open here appears on the Student Hub page right away. Drafts are only visible to editors.", "在这里发布的内容会立即出现在学生中心页面，草稿只有编辑可见。"), " ", el("a", { class: "hub-more", href: `/${lang}/forum`, target: "_blank" }, t("Open the Student Hub ↗", "打开学生中心 ↗"))), body);
   root.replaceChildren(desk);
   const load = async () => { ({ items, now } = await read("manage", { lang })); };
-  const show = () => tab === "posts" ? moderation() : list();
+  const show = () => tab === "posts" ? moderation() : tab === "eats" ? restaurants() : list();
   const refresh = async () => { await load(); show(); };
   const words = (error) => ({
     publish: t("Your role can save drafts. Ask someone who can publish to open this.", "您的角色只能保存草稿，请让有发布权限的成员开放。"), answered: t("People have already answered, so the questions can’t change. Close this survey and make a new one.", "已有人作答，题目不能再改。请结束后新建一份问卷。"),
@@ -175,11 +176,42 @@ export async function mountHubDesk(root, { tab, access, t, zh }) {
     form.querySelector("input").focus();
   }
 
+  /* Gator Eats: every restaurant, and the comments students leave. */
+  async function restaurants(note = "") {
+    if (!body.firstChild) body.replaceChildren(el("p", {}, t("Loading…", "加载中…")));
+    const { items, reviews, error } = await read("eats-desk", { lang }).catch((error) => ({ error: words(error) }));
+    if (!items) return body.replaceChildren(el("p", {}, error));
+    items.sort((a, b) => tr(a.name).localeCompare(tr(b.name)));
+    const holder = el("div"), rows = el("div", { class: "hub-desk-eats" }), status = el("output", {}, note);
+    const act = (label, work, danger) => access.publish && el("button", { type: "button", class: "hub-quiet" + (danger ? " is-danger" : ""), onclick: (event) => busy(event.currentTarget, async () => { try { await work(); } catch (error) { status.textContent = words(error); } }) }, label);
+    const remove = (target, id, sure) => act(t("Remove", "删除"), async () => { if (confirm(sure)) { await send("moderate", { target, id }); await restaurants(t("Removed.", "已删除。")); } }, true);
+    const change = (item) => {
+      const form = el("form", { class: "hub-form" }, el("h3", { class: "is-wide" }, item ? t("Edit restaurant", "编辑餐厅") : t("New restaurant", "新建餐厅")), eatFields(t, item), el("div", { class: "hub-actions" }, el("button", { class: "btn" }, t("Save", "保存")), el("button", { type: "button", class: "hub-quiet", onclick: () => holder.replaceChildren() }, t("Cancel", "取消")), el("output", {})));
+      form.onsubmit = (event) => { event.preventDefault(); busy(form.querySelector(".btn"), async () => { try { await send("eat-save", { id: item?.id, ...eatOf(form) }); await restaurants(t("Saved. It’s on the page now.", "已保存，页面已更新。")); } catch (error) { showError(form, error, t, error.message === "full" ? t("The list is full.", "榜单已满。") : eatError(error, t) || words(error)); } }); };
+      holder.replaceChildren(form);
+      holder.scrollIntoView({ block: "center" });
+      form.querySelector("input").focus({ preventScroll: true });
+    };
+    const search = el("input", { type: "search", placeholder: t("Search by name", "按名称搜索"), "aria-label": t("Search restaurants", "搜索餐厅"), oninput: () => draw() });
+    const pick = (label, list) => el("select", { "aria-label": label, onchange: () => draw() }, [["", label], ...Object.entries(list).map(([key, pair]) => [key, t(...pair)])].map(([key, name]) => el("option", { value: key }, name)));
+    const type = pick(t("Every cuisine", "全部菜系"), cuisines), level = pick(t("Every level", "全部类型"), levels);
+    const draw = () => {
+      const found = items.filter((item) => (!type.value || item.cuisine === type.value) && (!level.value || item.level === level.value) && item.name.join(" ").toLowerCase().includes(search.value.trim().toLowerCase()));
+      rows.replaceChildren(el("p", { class: "hub-facts" }, t(`${found.length} of ${items.length} restaurants`, `${found.length} / ${items.length} 家`)), ...found.map((item) => el("article", {}, el("div", {}, el("b", { dir: "auto" }, item.name.filter(Boolean).join(" · ")),
+        el("small", {}, [t(...cuisines[item.cuisine]), t(...levels[item.level]), item.address, item.total ? `★ ${item.score.toFixed(1)} (${item.total})` : ""].filter(Boolean).join(" · "))), act(t("Edit", "编辑"), async () => change(item)), remove("eat", item.id, t("Remove this restaurant with its ratings and comments? This can’t be undone.", "删除这家餐厅及其所有评分和评论？此操作无法撤销。")))));
+    };
+    draw();
+    body.replaceChildren(el("p", {}, t("Changes show on Gator Eats right away. The first list came from public listings, so correct anything that has moved or closed.", "修改会立即显示在美食榜上。最初的名单来自公开信息，如有搬迁或停业，请在此更正。")),
+      el("div", { class: "eats-tools" }, search, type, level, access.publish && el("button", { type: "button", class: "btn", onclick: () => change() }, t("＋ New restaurant", "＋ 新建餐厅"))), status, holder, rows,
+      el("h3", {}, t("Comments", "评论")), reviews.length ? el("div", { class: "hub-desk-list" }, reviews.map((review) => el("article", { class: "hub-desk-item" }, el("div", { class: "hub-card-top" }, el("span", { class: "hub-kind" }, tr(review.name)), el("span", { dir: "auto" }, review.author)),
+        el("p", { dir: "auto" }, review.body), el("p", { class: "hub-facts" }, Object.entries(ratings).map(([key, pair]) => el("span", {}, `${t(...pair)} ${review[key]}`))), el("div", { class: "hub-actions" }, remove("review", review.id, t("Remove this rating and comment?", "删除这条评分和评论？")))))) : el("p", { class: "hub-empty" }, t("No comments yet.", "还没有评论。")));
+  }
+
   /* Member posts */
   async function moderation() {
     body.replaceChildren(el("p", {}, t("Loading…", "加载中…")));
-    const { posts, eats } = await read("moderate", { lang }).catch((error) => ({ posts: null, eats: words(error) }));
-    if (!posts) return body.replaceChildren(el("p", {}, eats));
+    const { posts, error } = await read("moderate", { lang }).catch((error) => ({ error: words(error) }));
+    if (!posts) return body.replaceChildren(el("p", {}, error));
     const talk = el("section", { class: "hub-desk-list" });
     // Every board of the forum together, newest first, comments included.
     const forum = async (before) => {
@@ -198,12 +230,11 @@ export async function mountHubDesk(root, { tab, access, t, zh }) {
     };
     const remove = (target, id) => access.publish && el("button", { type: "button", class: "hub-quiet is-danger", onclick: (event) => confirm(t("Remove this for everyone?", "确定删除？所有人都将看不到。")) && busy(event.currentTarget, async () => { await send("moderate", { target, id }).catch((error) => alert(words(error))); moderation(); }) }, t("Remove", "删除"));
     const kinds = { buddy: t("Buddies", "找搭子"), carpool: t("Carpool", "拼车"), market: t("Market", "跳蚤市场") };
-    body.replaceChildren(el("p", {}, t("The latest from the Anonymous Forum, the boards and the restaurant list. To mute someone, use People. Forum readers only see the nickname. The name beside it is shown here only, so please keep it private.", "匿名论坛、各版块的最新发布和餐厅榜单。如需禁言，请前往“人员”。论坛里只显示匿名昵称，旁边的名称仅在此处可见，请勿外传。")),
-      el("h3", {}, t("Anonymous Forum", "匿名论坛")), talk, el("h3", {}, t("Boards and restaurants", "版块与餐厅")),
-      posts.length + eats.length ? el("div", { class: "hub-desk-list" }, posts.map((post) => el("article", { class: "hub-desk-item" }, el("div", { class: "hub-card-top" }, el("span", { class: "hub-kind" }, `${kinds[post.kind]} · ${t(...boards[post.kind].categories[post.category])}`), el("span", { dir: "auto" }, post.author)), el("h3", { dir: "auto" }, post.kind === "carpool" ? `${post.from} → ${post.to}` : post.title), post.body && el("p", { dir: "auto" }, post.body), el("div", { class: "hub-actions" }, remove("post", post.id)))),
-        eats.map((eat) => el("article", { class: "hub-desk-item" }, el("div", { class: "hub-card-top" }, el("span", { class: "hub-kind" }, t("Restaurant", "餐厅") + " · " + t(...cuisines[eat.cuisine])), el("span", { dir: "auto" }, eat.author)), el("h3", {}, tr(eat.name)), el("div", { class: "hub-actions" }, remove("eat", eat.id))))) : el("p", { class: "hub-empty" }, t("Nothing posted yet.", "还没有内容。")));
+    body.replaceChildren(el("p", {}, t("The latest from the Anonymous Forum and the boards. Restaurants and their comments are under Gator Eats. To mute someone, use People. Forum readers only see the nickname. The name beside it is shown here only, so please keep it private.", "匿名论坛和各版块的最新发布。餐厅和评论在“美食榜”中管理。如需禁言，请前往“人员”。论坛里只显示匿名昵称，旁边的名称仅在此处可见，请勿外传。")),
+      el("h3", {}, t("Anonymous Forum", "匿名论坛")), talk, el("h3", {}, t("Boards", "版块")),
+      posts.length ? el("div", { class: "hub-desk-list" }, posts.map((post) => el("article", { class: "hub-desk-item" }, el("div", { class: "hub-card-top" }, el("span", { class: "hub-kind" }, `${kinds[post.kind]} · ${t(...boards[post.kind].categories[post.category])}`), el("span", { dir: "auto" }, post.author)), el("h3", { dir: "auto" }, post.kind === "carpool" ? `${post.from} → ${post.to}` : post.title), post.body && el("p", { dir: "auto" }, post.body), el("div", { class: "hub-actions" }, remove("post", post.id))))) : el("p", { class: "hub-empty" }, t("Nothing posted yet.", "还没有内容。")));
     forum();
   }
-  if (tab !== "posts") await load();
+  if (!["posts", "eats"].includes(tab)) await load();
   show();
 }

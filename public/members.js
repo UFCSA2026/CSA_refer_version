@@ -442,7 +442,7 @@ export async function directory(root, me, t, mediaType) {
     ] },
     { key: "hub", name: t("Student Hub", "学生中心"), items: [
       tool("hub-news", t("News", "公告"), access.edit), tool("hub-survey", t("Surveys", "问卷"), access.edit), tool("hub-vote", t("Votes", "投票"), access.edit),
-      tool("hub-raffle", t("Raffles", "抽奖"), access.edit), tool("hub-posts", t("Member posts", "用户帖子"), access.edit),
+      tool("hub-raffle", t("Raffles", "抽奖"), access.edit), tool("hub-eats", t("Gator Eats", "美食榜"), access.edit), tool("hub-posts", t("Member posts", "用户帖子"), access.edit),
     ] },
     { key: "media", name: t("Media Library", "媒体库"), items: [
       tool("library", t("Categories", "分类"), access.edit),

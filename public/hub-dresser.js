@@ -214,9 +214,10 @@ export async function mountDresser(root, lang, tips = []) {
   let next = 0;
   const guide = setInterval(() => {
     if (!root.isConnected) return clearInterval(guide);
-    if (!tips.length || !onStage || !panel.hidden || document.hidden || line.classList.contains("show") || root.dataset.view !== "home") return;
+    if (!tips.length || !onStage || !panel.hidden || document.hidden || line.classList.contains("show") || root.dataset.view === "stall") return;
     const [key, words] = tips[next++ % tips.length], place = root.querySelector(`.hub-place[data-stall="${key}"]`);
     say([words, words], 5200);
+    if (root.dataset.view !== "home") return;
     place.classList.add("is-told");
     setTimeout(() => place.classList.remove("is-told"), 5200);
   }, 8000);
