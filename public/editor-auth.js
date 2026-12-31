@@ -95,7 +95,7 @@ export function showEditorAuth(
     },
     verify: {
       title: t("Verify your email", "验证邮箱"),
-      fields: `<p>${external ? t("Enter the code emailed to you. If you already submitted a request, wait for UFCSA to review it.", "请输入邮箱收到的验证码。如已提交申请，请等待学生会审核。") : t("Enter the code we emailed you. If you already have an account, sign in or reset your password.", "请输入邮箱收到的验证码。已有账号？请登录或重置密码。")}</p><p class="auth-sent">${t("Sent to", "已发送至")} <b></b><br>${t("Nothing after a few minutes? Look in Junk Email for accounts@ufcsa.org.", "几分钟后仍未收到？请在垃圾邮件（Junk Email）中查找 accounts@ufcsa.org。")}</p><label>${t("Verification code", "验证码")}<input name="code" required maxlength="8" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false"></label>`,
+      fields: `<p>${external ? t("Enter the code emailed to you. If you already submitted a request, wait for UFCSA to review it.", "请输入邮箱收到的验证码。如已提交申请，请等待学生会审核。") : t("Enter the code we emailed you. If you already have an account, sign in or reset your password.", "请输入邮箱收到的验证码。已有账号？请登录或重置密码。")}</p><p class="auth-sent">${t("Sent to", "已发送至")} <b></b><br>${t("Nothing after a few minutes? Look for accounts@ufcsa.org in Junk Email, then in", "几分钟后仍未收到？请在垃圾邮件（Junk Email）中查找 accounts@ufcsa.org，再查看")} <a href="https://security.microsoft.com/quarantine" target="_blank" rel="noopener">${t("Microsoft Quarantine", "微软隔离邮件")}</a>${t(", where UF may hold it. Choose Release to get it.", "，佛大可能把邮件拦在那里，点 Release 即可收到。")}</p><label>${t("Verification code", "验证码")}<input name="code" required maxlength="8" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false"></label>`,
       button: external
         ? t("Verify and submit request", "验证并提交申请")
         : t("Verify and create account", "验证并创建账号"),

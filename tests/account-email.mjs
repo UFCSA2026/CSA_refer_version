@@ -4,6 +4,7 @@ import { registerHooks } from "node:module";
 
 // Wrangler reads JSON imports by itself; Node wants them marked.
 registerHooks({ load: (url, context, next) => next(url, url.endsWith(".json") ? { ...context, importAttributes: { type: "json" } } : context) });
+const { letter } = await import("../email-letter.js");
 const { handleAuth } = await import("../editor-auth.js");
 
 const map = new Map(), db = { get: async (key) => map.get(key), put: async (key, value) => map.set(key, value), delete: async (keys) => [keys].flat().forEach((key) => map.delete(key)), transaction: (run) => run(db) };
@@ -28,6 +29,9 @@ for (const [path, email] of [["signup", "a@ufl.edu"], ["request-signup", "a@exam
   assert((await call(path, email))[0] < 300);
   map.clear();
 }
+assert(sent.every(({ from, text, html }) => from.name.startsWith("UFCSA") && text.includes("ufcsa.org") && html.includes("ufcsa.org")));
+assert(sent[0].html.includes(sent[0].text.match(/form: (\w{8})/)[1]) && !/<(script|img)/.test(sent[0].html), "both versions hold the code");
+assert.match(letter("<b>\n\nOpen https://x.org/?a=1&b=2", { link: "https://x.org/?a=1&b=2" }).html, /&lt;b&gt;.*<a href="https:\/\/x\.org\/\?a=1&amp;b=2"/);
 assert(logs.length === 6 && !logs.join().includes("@"));
 
 /* The owner of an address that is in use gets a note, and the page answers as for any other. */

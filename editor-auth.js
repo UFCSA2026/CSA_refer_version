@@ -7,6 +7,7 @@ import { nameAllowed } from "./forum-words.js";
 import { Buffer } from "node:buffer";
 import { scrypt, timingSafeEqual } from "node:crypto";
 import { countGuess, forgetGuesses, guessedTooOften } from "./privacy.js";
+import { letter, mailFrom } from "./email-letter.js";
 import managers from "./managers.json";
 
 const encoder = new TextEncoder();
@@ -28,7 +29,6 @@ const authRoutes = new Set([
   "/api/check-in/send-code",
   "/api/check-in/verify",
 ]);
-const sender = "accounts@ufcsa.org";
 
 export const reply = (value, status = 200) =>
   Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
@@ -217,9 +217,9 @@ async function login(db, credentials, request) {
 
 // Sends one email and says why when it can't, such as E_RECIPIENT_PLAN_RESTRICTED: Cloudflare's free plan only
 // writes to addresses verified there. The code that wasn't delivered is dropped, so the person can ask again at once.
-async function deliver(db, env, key, hash, message) {
+async function deliver(db, env, key, hash, { to, subject, text, ...shown }) {
   try {
-    await env.ACCOUNT_EMAIL.send({ from: sender, ...message });
+    await env.ACCOUNT_EMAIL.send({ from: mailFrom, to, subject, ...letter(text, shown) });
     return "";
   } catch (error) {
     const reason = /^E_[A-Z_]{2,60}$/.test(error?.code) ? error.code : "E_UNKNOWN";
@@ -257,18 +257,20 @@ async function startChallenge(db, env, ctx, email, kind, portal) {
   });
   if (!created) return reply(true);
 
-  let subject = "Confirm your UFCSA account";
+  let subject = "Your UFCSA verification code", shown = { code: value.toUpperCase() };
   let text = `Enter this code on the UFCSA account form: ${value.toUpperCase()}\n\nIt expires in 20 minutes. If you did not request it, ignore this message.
 
 请在 UFCSA 注册页面输入验证码：${value.toUpperCase()}
 验证码 20 分钟内有效。如非本人操作，请忽略此邮件。`;
   if (known === "account") {
     subject = "You already have a UFCSA account";
+    shown = { link: String(new URL("/account", env.EDITOR_ORIGIN)) };
     text = `Someone tried to sign up with this address, which already has a UFCSA account. Sign in, or choose "Forgot password?" to set a new one: ${new URL("/account", env.EDITOR_ORIGIN)}
 
 此邮箱已注册 UFCSA 账号，请直接登录；忘记密码可在登录页面重置。`;
   } else if (known) {
     subject = "UFCSA already has your request";
+    shown = {};
     text = `Your request for a UFCSA account is waiting for review. You can sign in after it is approved.
 
 我们已收到你的账号申请，正在审核中，通过后即可登录。`;
@@ -276,9 +278,10 @@ async function startChallenge(db, env, ctx, email, kind, portal) {
     const url = new URL(portal === "admin" ? "/admin" : "/account", env.EDITOR_ORIGIN);
     url.hash = new URLSearchParams({ reset: value, email }).toString();
     subject = "Reset your UFCSA account password";
+    shown = { link: String(url) };
     text = `Open this link to choose a new password: ${url}\n\nIt expires in 20 minutes and can be used once. If you did not request it, ignore this message.`;
   }
-  const sent = deliver(db, env, key, hash, { to: email, subject, text });
+  const sent = deliver(db, env, key, hash, { to: email, subject, text, ...shown });
   // A reset answers before the email leaves, so nobody can tell from it whether an account exists.
   if (reset) {
     ctx.waitUntil(sent);
@@ -302,7 +305,7 @@ async function startCheckIn(db, env, email) {
     return true;
   });
   const reason = created && await deliver(db, env, key, hash, {
-    to: email, subject: "Your UFCSA new student check-in code",
+    to: email, subject: "Your UFCSA new student check-in code", code: value.toUpperCase(),
     text: `UFCSA 新生报到验证码 / UFCSA check-in code: ${value.toUpperCase()}\n\nIt expires in 20 minutes. If you did not request it, ignore this message.`,
   });
   if (reason) return undelivered(reason);

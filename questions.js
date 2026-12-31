@@ -1,9 +1,10 @@
 // Questions new students send from the first-week guide. Editors answer them in the dashboard, and the answered
 // ones they publish join the guide's FAQ. Kept in D1, apart from the draft.
+import { letter, mailFrom } from "./email-letter.js";
 import { checkSession, reply, sessionCredentials, validEmail } from "./editor-auth.js";
 import { logActivity } from "./editor-activity.js";
 import { improper } from "./forum-words.js";
-import { block, sender, withinLimit } from "./partner-message.js";
+import { block, withinLimit } from "./partner-message.js";
 import { seal, sealColumn, unseal } from "./privacy.js";
 import { questionLimits as limits } from "./public/layout.js";
 
@@ -86,10 +87,10 @@ export async function questions(request, storage, env, site, initialize, now = D
     if (reached) {
       try {
         await env.ACCOUNT_EMAIL.send({
-          from: sender, to: await unseal(storage, saved.email), replyTo: site.email,
+          from: mailFrom, to: await unseal(storage, saved.email), replyTo: site.email,
           subject: own ? "佛大学联回复了你的提问" : "UFCSA answered your question",
-          text: own ? `你问：\n${saved.asked}\n\n我们的回复：\n${text}\n\n—\n佛罗里达大学中国学生会（UFCSA）\n如果还有疑问，直接回复这封邮件即可。`
-            : `You asked:\n${saved.asked}\n\nOur answer:\n${text}\n\n—\nUF Chinese Student Association (UFCSA)\nReply to this email if you have another question.`,
+          ...letter(own ? `你问：\n${saved.asked}\n\n我们的回复：\n${text}\n\n如果还有疑问，直接回复这封邮件即可。`
+            : `You asked:\n${saved.asked}\n\nOur answer:\n${text}\n\nReply to this email if you have another question.`),
         });
         await db.prepare("UPDATE ufcsa_questions SET emailed=? WHERE id=?").bind(now, id).run();
       } catch {
