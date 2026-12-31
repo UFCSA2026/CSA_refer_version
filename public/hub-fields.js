@@ -22,6 +22,12 @@ export const cuisines = {
   indian: ["Indian", "印度菜"], mediterranean: ["Mediterranean", "地中海菜"], latin: ["Mexican & Latin", "墨西哥与拉美菜"], italian: ["Italian & pizza", "意餐披萨"],
   american: ["American", "美式西餐"], steak: ["Steak & BBQ", "牛排烤肉"], breakfast: ["Breakfast & brunch", "早餐早午餐"], tea: ["Tea, coffee & dessert", "奶茶咖啡甜品"], other: ["Other", "其他"],
 };
+// Styles of Chinese food. They are kept with a restaurant but all belong under Chinese.
+const chineseStyles = ["sichuan", "cantonese", "northern", "hotpot"];
+export const cuisineOf = (key) => chineseStyles.includes(key) ? "chinese" : key;
+export const cuisineGroups = Object.fromEntries(Object.entries(cuisines).filter(([key]) => cuisineOf(key) === key));
+// "Chinese · Sichuan & Hunan" for a style, or the cuisine's own name.
+export const cuisineNames = Object.fromEntries(Object.entries(cuisines).map(([key, pair]) => [key, cuisineOf(key) === key ? pair : pair.map((words, i) => cuisines.chinese[i] + " · " + words)]));
 export const levels = { takeout: ["Takeout", "外带"], dinein: ["Dine-in", "堂食"], finedining: ["Fine dining", "高级餐厅"] };
 // What students rate from 1 to 5.
 export const ratings = { taste: ["Taste", "味道"], service: ["Service", "服务"], place: ["Environment", "环境"] };
