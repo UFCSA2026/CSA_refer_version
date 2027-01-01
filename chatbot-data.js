@@ -1,53 +1,36 @@
-// What admins write for the website's chatbot, in Dashboard → Chatbot. Kept in D1. There is no public address for it:
-// Ask UFCSA reads the entries that are on, and the ones for students only when the visitor is signed in.
+// What Web Managers write for the website's chatbot, in Dashboard → Chatbot: one text, kept in D1. It has no public
+// address, but Ask UFCSA may tell any visitor what it says.
 import { checkSession, reply, sessionCredentials } from "./editor-auth.js";
 import { logActivity } from "./editor-activity.js";
-import { block } from "./partner-message.js";
-import { botLimits as limits, botLink, botTopics } from "./public/member-fields.js";
+import { botLimit } from "./public/member-fields.js";
 
-export const prepareChatbot = (db) => db.prepare(`CREATE TABLE IF NOT EXISTS ufcsa_chatbot (id TEXT PRIMARY KEY, topic TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL,
-  link TEXT NOT NULL, members INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 0, editor TEXT NOT NULL, updated INTEGER NOT NULL)`).run();
+export const prepareChatbot = (db) => db.prepare("CREATE TABLE IF NOT EXISTS ufcsa_chatbot_text (id INTEGER PRIMARY KEY CHECK (id=1), body TEXT NOT NULL, editor TEXT NOT NULL, updated INTEGER NOT NULL)").run();
 
-// The entries the chatbot may use. Before the first one is saved there is no table, which is the same as none.
-export const chatbotNotes = (db) => db.prepare("SELECT title, body, link, members FROM ufcsa_chatbot WHERE active=1 ORDER BY topic, title, id").all()
-  .then(({ results }) => results.map((note) => ({ ...note, members: Boolean(note.members) })), () => []);
-
-const row = (item) => ({ ...item, members: Boolean(item.members), active: Boolean(item.active) });
+// It used to be a list of entries. Until the text is saved for the first time, the public ones that were on stand in for it.
+async function saved(db) {
+  const text = await db.prepare("SELECT body, editor, updated FROM ufcsa_chatbot_text WHERE id=1").first().catch(() => null);
+  if (text) return text;
+  const old = await db.prepare("SELECT title, body, link FROM ufcsa_chatbot WHERE active=1 AND members=0 ORDER BY topic, title, id").all().catch(() => null);
+  return { body: (old?.results || []).map((entry) => [entry.title, entry.body, entry.link].filter(Boolean).join("\n")).join("\n\n"), editor: "", updated: 0 };
+}
+export const chatbotText = async (db) => (await saved(db)).body;
 
 export async function chatbotData(request, storage, db, initialize, now = Date.now()) {
   if (!["GET", "POST"].includes(request.method)) return reply(null, 405);
   const credentials = await sessionCredentials(request), access = credentials && await checkSession(storage, credentials);
   if (!access) return reply({ error: "unauthorized" }, 401);
-  if (!access.edit) return reply({ error: "denied" }, 403);
+  // Web Managers and the President, like the accounts they manage.
+  if (!access.students || (request.method === "POST" && !access.publish)) return reply({ error: "denied" }, 403);
   await initialize();
-  const list = async () => (await db.prepare("SELECT * FROM ufcsa_chatbot ORDER BY updated DESC, id").all()).results.map(row);
-  if (request.method === "GET") return reply({ items: await list() });
+  if (request.method === "GET") return reply(await saved(db));
 
-  const input = await request.json().catch(() => null);
-  if (!input || typeof input !== "object") return reply({ error: "invalid" }, 400);
-  const { action, id } = input;
-  const saved = id === undefined ? null : typeof id === "string" && await db.prepare("SELECT * FROM ufcsa_chatbot WHERE id=?").bind(id).first();
-  if (id !== undefined && !saved) return reply({ error: "missing" }, 404);
-  // Visitors hear what is on, so changing it needs the right to publish.
-  if (!access.publish && (saved?.active || input.active || action === "delete")) return reply({ error: "publish" }, 403);
-  if (saved && input.updated !== saved.updated) return reply({ error: "stale" }, 409);
-
-  if (action === "delete" && saved) {
-    await db.prepare("DELETE FROM ufcsa_chatbot WHERE id=?").bind(id).run();
-    await logActivity(storage, credentials.user, "Deleted chatbot data");
-    return reply({ items: await list() });
-  }
-  if (action !== "save") return reply({ error: "invalid" }, 400);
-  const title = block(input.title), body = block(input.body), link = block(input.link);
-  const field = !botTopics[input.topic] ? "topic" : !title || title.length > limits.title ? "title"
-    : !body || body.length > limits.body ? "body" : link && !botLink(link) ? "link" : null;
-  if (field) return reply({ error: "invalid", field }, 400);
-  // Everything that is on goes to Claude with each question, so there is a limit to it.
-  const { entries, size } = await db.prepare("SELECT COUNT(*) AS entries, COALESCE(SUM(CASE WHEN active=1 THEN LENGTH(title)+LENGTH(body) ELSE 0 END),0) AS size FROM ufcsa_chatbot WHERE id<>?").bind(id || "").first();
-  if (entries >= limits.entries || (input.active && size + title.length + body.length > limits.total)) return reply({ error: "full" }, 409);
-  await db.prepare(`INSERT INTO ufcsa_chatbot (id,topic,title,body,link,members,active,editor,updated) VALUES (?,?,?,?,?,?,?,?,?)
-    ON CONFLICT(id) DO UPDATE SET topic=excluded.topic, title=excluded.title, body=excluded.body, link=excluded.link, members=excluded.members, active=excluded.active, editor=excluded.editor, updated=excluded.updated`)
-    .bind(id || crypto.randomUUID(), input.topic, title, body, link, Number(Boolean(input.members)), Number(Boolean(input.active)), credentials.user, Math.max(now, (saved?.updated || 0) + 1)).run();
-  await logActivity(storage, credentials.user, input.active ? "Updated what the chatbot knows" : "Saved chatbot data that is off");
-  return reply({ items: await list() });
+  const input = await request.json().catch(() => null), body = typeof input?.body === "string" ? input.body.replace(/\r\n?/g, "\n").trim() : null;
+  if (body === null || body.length > botLimit || body.includes("\0")) return reply({ error: "invalid", field: "body" }, 400);
+  const { updated } = await saved(db);
+  if (input.updated !== updated) return reply({ error: "stale" }, 409);
+  const { meta } = await db.prepare(`INSERT INTO ufcsa_chatbot_text (id,body,editor,updated) VALUES (1,?,?,?)
+    ON CONFLICT(id) DO UPDATE SET body=excluded.body, editor=excluded.editor, updated=excluded.updated WHERE updated=?`).bind(body, credentials.user, Math.max(now, updated + 1), updated).run();
+  if (!meta.changes) return reply({ error: "stale" }, 409);
+  await logActivity(storage, credentials.user, "Updated what the chatbot knows");
+  return reply(await saved(db));
 }

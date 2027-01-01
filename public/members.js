@@ -454,7 +454,7 @@ export async function directory(root, me, t, mediaType) {
       tool("questions", t("All questions", "所有提问"), access.edit),
     ] },
     { key: "chatbot", name: t("Chatbot", "聊天机器人"), items: [
-      tool("chatbot", t("Chatbot data", "知识库"), access.edit),
+      tool("chatbot", t("Chatbot data", "知识库"), access.students),
     ] },
     { key: "hub", name: t("Student Hub", "学生中心"), items: [
       tool("hub-news", t("News", "公告"), access.edit), tool("hub-survey", t("Surveys", "问卷"), access.edit), tool("hub-vote", t("Votes", "投票"), access.edit),

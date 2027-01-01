@@ -58,14 +58,8 @@ export const passwordRules = [
 ];
 export const strongPassword = (password) => typeof password === "string" && passwordRules.every(([passes]) => passes(password));
 
-// What admins write for the chatbot (Dashboard → Chatbot).
-export const botTopics = {
-  general: ["General", "综合"], membership: ["Membership", "会员"], events: ["Events", "活动"], people: ["People", "人员"],
-  partners: ["Partners", "合作伙伴"], student: ["Student life", "校园生活"], other: ["Other", "其他"],
-};
-export const botLimits = { title: 200, body: 3000, link: 500, entries: 300, total: 60000 };
-// A web address, or a page on this site.
-export const botLink = (link) => link.length <= botLimits.link && !/[\s\\]/.test(link) && (/^\/(?!\/)/.test(link) || (/^https:\/\//.test(link) && URL.canParse(link)));
+// Characters in the text for the chatbot (Dashboard → Chatbot). All of it goes to Claude with each question.
+export const botLimit = 60000;
 
 // Majors are typed by hand, so "computer  science" and "Computer Science" count as one.
 export const majorKey = (major = "") => major.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();

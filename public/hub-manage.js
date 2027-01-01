@@ -8,6 +8,8 @@ import { forumSections } from "./forum-sections.js";
 import { busy, el, errorText, field, minuteText, read, send, showError } from "./hub-ui.js";
 
 const marks = { news: "📣", raffle: "🎁", vote: "🏆", survey: "📝" };
+// A passcode that is easy to read out.
+const claimable = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (n) => "ACDEFGHJKMNPQRTUVWXY3479"[n % 24]).join("");
 const fresh = () => crypto.randomUUID().replace(/-/g, "").slice(0, 10);
 
 export async function mountHubDesk(root, { tab, access, t, zh }) {
@@ -20,32 +22,41 @@ export async function mountHubDesk(root, { tab, access, t, zh }) {
   const refresh = async () => { await load(); show(); };
   const words = (error) => ({
     publish: t("Your role can save drafts. Ask someone who can publish to open this.", "您的角色只能保存草稿，请让有发布权限的成员开放。"), answered: t("People have already answered, so the questions can’t change. Close this survey and make a new one.", "已有人作答，题目不能再改。请结束后新建一份问卷。"),
-    drawn: t("A winner has been drawn for every prize of this kind, or prizes can’t change after a draw.", "该奖品已全部抽出，或抽奖后不能再修改奖品。"), empty: t("Nobody is left in the hat.", "没有可抽的参与者了。"),
-    open: t("Close entries before drawing.", "请先截止报名，再开奖。"), "image-unavailable": t("One of the pictures is missing. Choose it again.", "有图片无法使用，请重新选择。"),
+    drawn: t("Winners have been drawn, so this can’t change any more.", "已经开奖，不能再更改。"), empty: t("Nobody is left in the hat.", "没有可抽的参与者了。"),
+    open: t("End the raffle before drawing.", "请先结束抽奖，再开奖。"), "image-unavailable": t("One of the pictures is missing. Choose it again.", "有图片无法使用，请重新选择。"),
   })[error.message] || errorText(error, t);
 
   function list() {
     const mine = items.filter((item) => item.kind === tab), name = t(...itemKinds[tab]);
     body.replaceChildren(el("div", { class: "hub-actions" }, el("button", { type: "button", class: "btn", onclick: () => edit() }, t(`＋ New ${name.toLowerCase()}`, `＋ 新建${name}`))),
-      mine.length ? el("div", { class: "hub-desk-list" }, mine.map(row)) : el("p", { class: "hub-empty" }, { news: t("No announcements yet.", "还没有公告。"), raffle: t("No raffles yet. Create one, let people enter, close it, then draw the winners on the big screen.", "还没有抽奖。新建后让大家报名，截止后在大屏幕上开奖。"), vote: t("No votes yet. Great for singing contests, photo contests and talent shows.", "还没有评选。适合歌手大赛、摄影比赛、才艺表演。"), survey: t("No surveys yet.", "还没有问卷。") }[tab]));
+      mine.length ? el("div", { class: "hub-desk-list" }, mine.map(row)) : el("p", { class: "hub-empty" }, { news: t("No announcements yet.", "还没有公告。"), raffle: t("No raffles yet. Create one, then press Start when you’re ready for people to enter.", "还没有抽奖。新建后，准备好时点击“开始”即可报名。"), vote: t("No votes yet. Great for singing contests, photo contests and talent shows.", "还没有评选。适合歌手大赛、摄影比赛、才艺表演。"), survey: t("No surveys yet.", "还没有问卷。") }[tab]));
   }
   function row(item) {
     const status = el("output", {}), detail = el("div", { hidden: true }), live = item.status === "open";
-    const act = (label, work, more = {}) => el("button", { type: "button", class: "hub-quiet" + (more.danger ? " is-danger" : ""), "aria-expanded": more.panel && "false", onclick: (event) => { if (!more.sure || confirm(more.sure)) busy(event.currentTarget, async () => { status.textContent = ""; try { await work(); } catch (error) { status.textContent = words(error); } }); } }, label);
+    const act = (label, work, more = {}) => el("button", { type: "button", class: more.main ? "btn" : "hub-quiet" + (more.danger ? " is-danger" : ""), "aria-expanded": more.panel && "false", onclick: (event) => { if (!more.sure || confirm(more.sure)) busy(event.currentTarget, async () => { status.textContent = ""; try { await work(); } catch (error) { status.textContent = words(error); } }); } }, label);
     const change = (action, extra) => async () => { await send(action, { id: item.id, ...extra }); await refresh(); };
     const panel = (build) => async () => { if (!detail.hidden) { detail.hidden = true; return; } detail.replaceChildren(...[await build()].flat()); detail.hidden = false; };
-    const count = { raffle: t(`${item.total} entries`, `${item.total} 人报名`), vote: t(`${item.total} voters`, `${item.total} 人投票`), survey: t(item.total === 1 ? "1 reply" : `${item.total} replies`, `${item.total} 份回答`) }[item.kind];
-    const times = [item.opens && item.kind !== "news" && t("Opens ", "开始 ") + minuteText(item.opens, zh), item.kind === "news" && item.opens > now && t("Appears ", "发布 ") + minuteText(item.opens, zh), item.closes && t("Closes ", "截止 ") + minuteText(item.closes, zh)].filter(Boolean).join(" · ");
-    const may = access.publish, state = { draft: t("Draft", "草稿"), soon: t("Scheduled", "定时"), open: item.kind === "news" ? t("Published", "已发布") : t("Open", "进行中"), closed: item.kind === "news" ? t("Hidden", "已下架") : t("Closed", "已结束") }[item.state];
+    const count = { raffle: t(item.total === 1 ? "1 entry" : `${item.total} entries`, `${item.total} 人报名`), vote: t(`${item.total} voters`, `${item.total} 人投票`), survey: t(item.total === 1 ? "1 reply" : `${item.total} replies`, `${item.total} 份回答`) }[item.kind];
+    const times = [item.opens && item.kind !== "news" && t("Opens ", "开始 ") + minuteText(item.opens, zh), item.kind === "news" && item.opens > now && t("Appears ", "发布 ") + minuteText(item.opens, zh), item.closes && !(item.kind === "raffle" && item.state === "closed") && t(item.kind === "raffle" ? "Ends " : "Closes ", "截止 ") + minuteText(item.closes, zh)].filter(Boolean).join(" · ");
+    const may = access.publish, raffle = item.kind === "raffle", state = { draft: raffle ? t("Not started", "未开始") : t("Draft", "草稿"), soon: t("Scheduled", "定时"), paused: t("Paused", "已暂停"), open: item.kind === "news" ? t("Published", "已发布") : raffle ? t("Running", "进行中") : t("Open", "进行中"), closed: item.kind === "news" ? t("Hidden", "已下架") : raffle ? t("Ended", "已结束") : t("Closed", "已结束") }[item.state];
+    const sureEnd = item.data.auto ? t("End this raffle and draw the winners now? It can’t be started again.", "现在结束并抽出中奖者？结束后不能重新开始。") : t("End this raffle? Nobody else can enter.", "结束此抽奖？之后将不能再报名。");
     return el("article", { class: "hub-desk-item" },
       el("div", { class: "hub-card-top" }, el("span", { class: "hub-kind is-" + item.state }, state), el("span", {}, [item.pinned && "📌", count, times].filter(Boolean).join(" · "))),
       el("h3", {}, tr(item.data.title)),
+      raffle && item.data.passcode && el("p", { class: "hub-facts" }, t("Passcode: ", "口令："), el("code", {}, item.data.passcode)),
+      raffle && el("div", { class: "hub-actions raffle-run" },
+        may && ["draft", "soon"].includes(item.state) && act(t("▶ Start", "▶ 开始"), change("status", { status: "open" }), { main: true }),
+        may && item.state === "paused" && act(t("▶ Resume", "▶ 继续"), change("status", { status: "open" }), { main: true }),
+        may && item.state === "open" && act(t("❚❚ Pause", "❚❚ 暂停"), change("status", { status: "paused" })),
+        may && ["open", "paused"].includes(item.state) && act(t("■ End", "■ 结束"), change("status", { status: "closed" }), { danger: true, sure: sureEnd }),
+        may && item.state === "closed" && !item.drawn && act(t("▶ Start again", "▶ 重新开始"), change("status", { status: "open" })),
+        item.state === "closed" && act(t("🏆 Winners", "🏆 中奖名单"), panel(() => draw(item, status)), { panel: true, main: true })),
       el("div", { class: "hub-actions" },
-        may && item.state !== "open" && act(item.kind === "news" ? t("Publish", "发布") : item.state === "closed" ? t("Reopen", "重新开放") : t("Open now", "立即开放"), change("status", { status: "open" })),
-        may && live && item.state !== "closed" && act(item.kind === "news" ? t("Take down", "下架") : item.kind === "raffle" ? t("Close entries", "截止报名") : t("Close", "结束"), change("status", { status: "closed" })),
+        !raffle && may && item.state !== "open" && act(item.kind === "news" ? t("Publish", "发布") : item.state === "closed" ? t("Reopen", "重新开放") : t("Open now", "立即开放"), change("status", { status: "open" })),
+        !raffle && may && live && item.state !== "closed" && act(item.kind === "news" ? t("Take down", "下架") : t("Close", "结束"), change("status", { status: "closed" })),
         (may || item.status === "draft") && act(t("Edit", "编辑"), async () => edit(item)),
         may && act(item.pinned ? t("Unpin", "取消置顶") : t("Pin", "置顶"), change("pin", { pinned: !item.pinned })),
-        item.kind === "raffle" && item.status !== "draft" && act(t("Draw winners", "开奖"), panel(() => draw(item, status)), { panel: true }),
+        raffle && ["open", "paused"].includes(item.state) && act(t("Who entered", "报名名单"), panel(() => draw(item, status)), { panel: true }),
         ["vote", "survey"].includes(item.kind) && act(t("Results", "结果"), panel(() => results(item)), { panel: true }),
         item.status !== "draft" && ["raffle", "vote"].includes(item.kind) && el("a", { class: "hub-more", href: `/${lang}/forum?show=${item.id}`, target: "_blank" }, t("Big screen ↗", "大屏幕 ↗")),
         item.status !== "draft" && item.kind !== "news" && act(t("QR code", "二维码"), panel(() => code(item)), { panel: true }),
@@ -92,13 +103,14 @@ export async function mountHubDesk(root, { tab, access, t, zh }) {
     const { data, people: list, winners, state } = await read("results", { id: item.id, lang }), box = el("div", { class: "hub-rows" });
     const again = async () => box.replaceWith(await draw(item, status));
     const run = (button, action, extra) => busy(button, async () => { try { await send(action, { id: item.id, lang, ...extra }); await again(); } catch (error) { status.textContent = words(error); } });
-    box.append(el("p", { class: "hub-facts" }, state === "closed" ? t("Keep the big screen open: each winner is revealed there with a drum roll. Everyone can win once.", "开着大屏幕，每抽出一位都会在上面滚动揭晓。每人最多中一次。") : t("Close entries first, then draw.", "请先截止报名，再开奖。")),
+    box.append(el("p", { class: "hub-facts" }, state !== "closed" ? item.data.auto ? t("The winners are drawn by themselves when the raffle ends.", "抽奖结束时会自动开奖。") : t("End the raffle first, then draw.", "请先结束抽奖，再开奖。")
+        : !list.length ? t("Nobody entered.", "没有人报名。") : t("Everyone can win once. With the big screen open, each new winner is revealed there with a drum roll.", "每人最多中一次。打开大屏幕时，每位新中奖者都会在上面滚动揭晓。")),
       ...data.prizes.map((prize, i) => {
         const won = winners.filter((winner) => winner.prize === i);
-        return el("div", { class: "hub-row" }, el("b", {}, `🎁 ${tr(prize.name)} (${won.length}/${prize.count})`),
+        return el("div", { class: "hub-row" }, prize.image && el("img", { class: "raffle-thumb", src: prize.image, alt: "" }), el("b", {}, `🎁 ${tr(prize.name)} (${won.length}/${prize.count})`),
           el("div", { class: "hub-rows" }, won.map((winner) => el("p", { class: "hub-winner" }, "🏆 ", el("b", { dir: "auto" }, winner.author), winner.classLabel, el("code", { title: t("The winner sees the same code", "中奖者会看到同样的领奖码") }, winner.code),
             access.publish && el("button", { type: "button", class: "hub-plain", onclick: (event) => confirm(t("Take this prize back and draw someone else?", "收回这份奖品，改抽其他人？")) && run(event.currentTarget, "undraw", { prize: i, code: winner.code }) }, t("Return", "收回")))),
-            access.publish && won.length < prize.count && el("div", {}, el("button", { type: "button", class: "btn", disabled: state !== "closed", onclick: (event) => run(event.currentTarget, "draw", { prize: i }) }, t("Draw one", "抽一位")))));
+            access.publish && state === "closed" && won.length < prize.count && won.length + winners.filter((winner) => winner.prize !== i).length < list.length && el("div", {}, el("button", { type: "button", class: "btn", onclick: (event) => run(event.currentTarget, "draw", { prize: i }) }, t("Draw one", "抽一位")))));
       }),
       list.length > 0 && el("details", {}, el("summary", {}, t(`Entries (${list.length})`, `报名名单（${list.length}）`)), people(list)),
       list.length > 0 && csv("raffle", [[t("Name", "姓名"), t("Class", "年级"), t("Prize", "奖品"), t("Code", "领奖码")], ...winners.map((winner) => [winner.author, winner.classLabel, tr(data.prizes[winner.prize].name), winner.code])]));
@@ -113,6 +125,21 @@ export async function mountHubDesk(root, { tab, access, t, zh }) {
     const pairOf = (box, name) => ["En", "Zh"].map((end) => box.querySelector(`[name="${name + end}"]`).value);
     const rowOf = (...inside) => { const node = el("div", { class: "hub-row" }, inside, el("button", { type: "button", class: "hub-remove", "aria-label": t("Remove", "移除"), onclick: () => node.remove() }, "×")); return node; };
     const add = (label, make, limit) => el("button", { type: "button", class: "hub-quiet is-wide", onclick: () => { if (rows.children.length < limit) { const node = make(); rows.append(node); node.querySelector("input, select").focus(); } } }, label);
+    // A picture kept with one row: shown, changed and removed in `shot`.
+    const picture = (node, shot, image = "") => {
+      const file = el("input", { type: "file", accept: "image/*", hidden: true });
+      node.dataset.image = image;
+      const paint = async (words) => {
+        const id = mediaId(node.dataset.image), src = id ? await (await import("./post-editor.js")).displayUrl(id) : node.dataset.image;
+        shot.replaceChildren(...[src && el("img", { src, alt: "" }), el("button", { type: "button", class: "hub-quiet", disabled: !access.upload, onclick: () => file.click() }, node.dataset.image ? t("Change picture", "更换图片") : t("Add a picture", "添加图片")), node.dataset.image && el("button", { type: "button", class: "hub-plain", onclick: () => { node.dataset.image = ""; paint(); } }, t("Remove", "移除")), words && el("output", {}, words), file].filter(Boolean));
+      };
+      file.onchange = async () => {
+        if (!file.files[0]) return;
+        try { node.dataset.image = await (await import("./post-editor.js")).uploadImage(file.files[0], t); paint(); } catch (error) { if (error.name !== "AbortError") paint(t("That picture couldn’t be uploaded.", "图片上传失败。")); }
+        file.value = "";
+      };
+      paint();
+    };
     const extra = [];
     let collect = () => ({});
     if (kind === "news") {
@@ -120,27 +147,23 @@ export async function mountHubDesk(root, { tab, access, t, zh }) {
       collect = (form) => ({ link: form.elements.link.value });
     }
     if (kind === "raffle") {
-      const make = (prize = { name: ["", ""], count: 1 }) => rowOf(both(t("Prize", "奖品"), "name", prize.name, { maxlength: itemLimits.option }), field(t("How many", "数量"), "count", { type: "number", min: 1, max: 100, value: prize.count }));
+      const make = (prize = { name: ["", ""], count: 1 }) => {
+        const shot = el("div", { class: "hub-shot" }), node = rowOf(both(t("Prize", "奖品"), "name", prize.name, { maxlength: itemLimits.option }), field(t("How many winners", "中奖人数"), "count", { type: "number", min: 1, max: 100, value: prize.count, required: true }), shot);
+        picture(node, shot, prize.image);
+        return node;
+      };
       rows.append(...(data.prizes || [undefined]).map(make));
-      extra.push(rows, add(t("＋ Add a prize", "＋ 添加奖品"), () => make(), itemLimits.prizes));
-      collect = () => ({ prizes: [...rows.children].map((node) => ({ name: pairOf(node, "name"), count: Number(node.querySelector('[name="count"]').value) })) });
+      extra.push(el("h4", { class: "is-wide" }, t("Prizes", "奖品")), rows, add(t("＋ Add a prize", "＋ 添加奖品"), () => make(), itemLimits.prizes), el("h4", { class: "is-wide" }, t("Settings", "设置")),
+        field(t("Passcode to enter", "报名口令"), "passcode", { value: item ? data.passcode || "" : claimable(), maxlength: itemLimits.passcode, minlength: 4, autocomplete: "off", hint: t("Students type it to enter. Capitals don’t matter. Leave it empty to let every signed-in student enter.", "学生需输入口令才能报名，不分大小写。留空则所有登录学生都可报名。") }),
+        field(t("Winners", "开奖方式"), "auto", { options: [["1", t("Automatic, at the end", "结束时自动开奖")], ["", t("I draw them one by one", "由我逐个抽取")]], value: !item || data.auto ? "1" : "" }));
+      collect = (form) => ({ passcode: form.elements.passcode.value, auto: Boolean(form.elements.auto.value), prizes: [...rows.children].map((node) => ({ name: pairOf(node, "name"), count: Number(node.querySelector('[name="count"]').value), image: node.dataset.image })) });
     }
     if (kind === "vote") {
       const make = (option = { id: fresh(), title: ["", ""], body: ["", ""], image: "" }) => {
-        const shot = el("div", { class: "hub-shot" }), file = el("input", { type: "file", accept: "image/*", hidden: true });
+        const shot = el("div", { class: "hub-shot" });
         const node = rowOf(both(t("Name", "名称"), "title", option.title, { maxlength: itemLimits.option }), both(t("About", "介绍"), "body", option.body, { maxlength: itemLimits.detail }), shot);
         node.dataset.id = option.id;
-        node.dataset.image = option.image;
-        const paint = async (words) => {
-          const id = mediaId(node.dataset.image), src = id ? await (await import("./post-editor.js")).displayUrl(id) : node.dataset.image;
-          shot.replaceChildren(...[src && el("img", { src, alt: "" }), el("button", { type: "button", class: "hub-quiet", disabled: !access.upload, onclick: () => file.click() }, node.dataset.image ? t("Change picture", "更换图片") : t("Add a picture", "添加图片")), node.dataset.image && el("button", { type: "button", class: "hub-plain", onclick: () => { node.dataset.image = ""; paint(); } }, t("Remove", "移除")), words && el("output", {}, words), file].filter(Boolean));
-        };
-        file.onchange = async () => {
-          if (!file.files[0]) return;
-          try { node.dataset.image = await (await import("./post-editor.js")).uploadImage(file.files[0], t); paint(); } catch (error) { if (error.name !== "AbortError") paint(t("That picture couldn’t be uploaded.", "图片上传失败。")); }
-          file.value = "";
-        };
-        paint();
+        picture(node, shot, option.image);
         return node;
       };
       rows.append(...(data.options || [undefined, undefined]).map((option) => make(option)));
@@ -150,16 +173,17 @@ export async function mountHubDesk(root, { tab, access, t, zh }) {
     const save = (status, label, main) => el("button", { type: "button", class: main ? "btn" : "hub-quiet", onclick: (event) => busy(event.currentTarget, async () => {
       if (!form.reportValidity()) return;
       try {
-        await send("save", { id: item?.id, updated: item?.updated, kind, status, opens: form.elements.opens.value, closes: form.elements.closes.value, data: { title: pairOf(form, "title"), body: pairOf(form, "body"), ...collect(form) } });
+        await send("save", { id: item?.id, updated: item?.updated, kind, status, opens: form.elements.opens ? form.elements.opens.value : item?.opens, closes: form.elements.closes.value, data: { title: pairOf(form, "title"), body: pairOf(form, "body"), ...collect(form) } });
         await refresh();
       } catch (error) {
-        showError(form, error, t, error.message !== "invalid" ? words(error) : { title: t("Add a title in English or Chinese.", "请填写英文或中文标题。"), prizes: t("Each prize needs a name and a number.", "每个奖品都需要名称和数量。"), options: t("Add at least two options, each with a name.", "至少添加两个选项，并填写名称。"), max: t("Picks per person can’t be more than the number of options.", "可选数量不能超过选项数。"), closes: t("The closing time must be after the opening time.", "截止时间必须晚于开始时间。"), link: t("Use a full https:// link, or a page on this site such as /en/events.", "请填写完整的 https:// 链接，或本站页面，如 /zh/events。") }[error.result?.field]);
+        showError(form, error, t, error.message !== "invalid" ? words(error) : { title: t("Add a title in English or Chinese.", "请填写英文或中文标题。"), prizes: t("Each prize needs a name and a number.", "每个奖品都需要名称和数量。"), options: t("Add at least two options, each with a name.", "至少添加两个选项，并填写名称。"), max: t("Picks per person can’t be more than the number of options.", "可选数量不能超过选项数。"), closes: kind === "raffle" ? t("The end time has to be in the future.", "结束时间必须晚于现在。") : t("The closing time must be after the opening time.", "截止时间必须晚于开始时间。"), passcode: t("Use 4 to 30 characters for the passcode, or leave it empty.", "口令需为 4–30 个字符，也可以留空。"), link: t("Use a full https:// link, or a page on this site such as /en/events.", "请填写完整的 https:// 链接，或本站页面，如 /zh/events。") }[error.result?.field]);
       }
     }) }, label);
+    // A raffle starts by hand, from the list, so it has no opening time here.
     const status = item?.status || "draft", form = el("form", { class: "hub-form", onsubmit: (event) => event.preventDefault() },
       el("h3", { class: "is-wide" }, `${marks[kind]} ${item ? t("Edit", "编辑") : t("New", "新建")} ${t(...itemKinds[kind]).toLowerCase()}`), both(t("Title", "标题"), "title", data.title, { maxlength: itemLimits.title }), both(t("Details", "说明"), "body", data.body, { type: "textarea", maxlength: itemLimits.body }), extra,
-      field(kind === "news" ? t("Publish at (optional, UF time)", "定时发布（选填，UF 时间）") : t("Opens at (optional, UF time)", "开始时间（选填，UF 时间）"), "opens", { type: "datetime-local", value: item?.opens || "" }), field(kind === "news" ? t("Take down at (optional)", "自动下架（选填）") : t("Closes at (optional)", "截止时间（选填）"), "closes", { type: "datetime-local", value: item?.closes || "" }),
-      el("div", { class: "hub-actions" }, status === "draft" ? [access.publish && save("open", t("Save and publish", "保存并发布"), true), save("draft", t("Save draft", "保存草稿"), !access.publish)] : save(status, t("Save changes", "保存修改"), true), el("button", { type: "button", class: "hub-quiet", onclick: list }, t("Cancel", "取消")), el("output", {})));
+      kind !== "raffle" && field(kind === "news" ? t("Publish at (optional, UF time)", "定时发布（选填，UF 时间）") : t("Opens at (optional, UF time)", "开始时间（选填，UF 时间）"), "opens", { type: "datetime-local", value: item?.opens || "" }), field(kind === "news" ? t("Take down at (optional)", "自动下架（选填）") : kind === "raffle" ? t("Ends at (optional, UF time)", "结束时间（选填，UF 时间）") : t("Closes at (optional)", "截止时间（选填）"), "closes", { type: "datetime-local", value: item?.closes || "", ...(kind === "raffle" && { hint: t("Leave it empty to end it yourself.", "留空则由您手动结束。") }) }),
+      el("div", { class: "hub-actions" }, kind === "raffle" ? save(status, item ? t("Save changes", "保存修改") : t("Create raffle", "创建抽奖"), true) : status === "draft" ? [access.publish && save("open", t("Save and publish", "保存并发布"), true), save("draft", t("Save draft", "保存草稿"), !access.publish)] : save(status, t("Save changes", "保存修改"), true), el("button", { type: "button", class: "hub-quiet", onclick: list }, t("Cancel", "取消")), el("output", {})));
     body.replaceChildren(form);
     form.querySelector("input").focus();
   }

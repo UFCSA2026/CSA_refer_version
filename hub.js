@@ -69,7 +69,7 @@ const validMinute = (value) => value === "" || (typeof value === "string" && val
 // A few good ratings shouldn't beat many: everybody starts from two ratings of 3.5.
 const standing = "(COALESCE(SUM(r.taste+r.service+r.place),0)/3.0+7)/(COUNT(r.id)+2)";
 const weekOf = (day) => addDays(day, -((new Date(day + "T00:00Z").getUTCDay() + 6) % 7));
-const stateOf = (item, now) => item.status !== "open" || (item.closes && item.closes <= now) ? "closed" : item.opens && item.opens > now ? "soon" : "open";
+const stateOf = (item, now) => item.status === "paused" ? "paused" : item.status !== "open" || (item.closes && item.closes <= now) ? "closed" : item.opens && item.opens > now ? "soon" : "open";
 
 // On the big screen, which anyone can open, a real name is shortened and the class stays out.
 async function namesFor(storage, ids, zh, screen = false) {
@@ -173,9 +173,10 @@ async function memberView(view, params, { storage, db, now, zh, me }) {
   if (view === "items" || view === "show") {
     const kind = params.get("kind"), id = Number(params.get("id"));
     if (view === "show" ? !validId(id) : !own(itemKinds, kind) || kind === "news") return invalid();
+    await drawEnded(db, now);
     const { results } = view === "show"
       ? await db.prepare("SELECT * FROM ufcsa_hub_items WHERE id=? AND status<>'draft' AND kind IN ('raffle','vote')").bind(id).all()
-      : await db.prepare("SELECT * FROM ufcsa_hub_items WHERE kind=? AND status<>'draft' ORDER BY status='open' DESC, pinned DESC, created DESC LIMIT 30").bind(kind).all();
+      : await db.prepare("SELECT * FROM ufcsa_hub_items WHERE kind=? AND status<>'draft' ORDER BY status IN ('open','paused') DESC, pinned DESC, created DESC LIMIT 30").bind(kind).all();
     if (view === "show" && !results.length) return missing();
     const items = await itemsFor(results, { storage, db, now, zh, me, screen: view === "show" });
     if (view === "items") return reply({ now, items });
@@ -218,7 +219,8 @@ async function itemsFor(rows, { storage, db, now, zh, me, screen }) {
   const drawn = (row) => JSON.parse(row.winners).filter((winner) => winner.prize >= 0);
   const winners = rows.flatMap(drawn), named = await namesFor(storage, winners.map((winner) => winner.member), zh, screen);
   return rows.map((row) => {
-    const { policy, ...data } = JSON.parse(row.data), entry = me && mine.results.find((item) => item.item === row.id), state = stateOf(row, now);
+    // The passcode stays here; the page only learns that there is one.
+    const { policy, passcode, ...data } = JSON.parse(row.data), entry = me && mine.results.find((item) => item.item === row.id), state = stateOf(row, now);
     const item = { id: row.id, kind: row.kind, state, pinned: Boolean(row.pinned), opens: row.opens, closes: row.closes, ...data, total: totals.results.find((total) => total.item === row.id)?.total || 0, entered: Boolean(entry) };
     if (row.kind === "vote") {
       if (entry) item.picks = JSON.parse(entry.data);
@@ -230,6 +232,7 @@ async function itemsFor(rows, { storage, db, now, zh, me, screen }) {
       const answers = JSON.parse(entry.data);
       if (answers.length === data.questions.length && data.questions.every((question, i) => answerFits(question, answers[i]))) item.answers = answers;
     }
+    if (passcode) item.locked = true;
     if (row.kind === "raffle") item.winners = drawn(row).map(({ prize, member, code }) => ({ prize, ...named(member), ...(me && member === me && { me: true, code }) }));
     return item;
   });
@@ -255,6 +258,9 @@ function cleanEat(body) {
 const listed = (rows, name, id) => rows.some((row) => row.id !== id && JSON.parse(row.data).name.some((old, i) => old && plainName(old) === plainName(name[i])));
 
 /* What members do. */
+// Wrong passcodes of the last five minutes, by raffle and member.
+const guesses = new Map();
+const plainCode = (value) => typeof value === "string" ? value.normalize("NFKC").trim().toLowerCase() : "";
 const actions = {
   async post(body, { storage, db, now, me }) {
     const { kind, category } = body, today = now.slice(0, 10);
@@ -319,7 +325,20 @@ const actions = {
     const { item, error } = await openItem(body.id, "raffle", context);
     if (error) return error;
     if (typeof body.on !== "boolean") return invalid();
-    if (body.on) await enterItem(item, "1", context);
+    if (body.on) {
+      const { passcode } = item.data, { db, me } = context;
+      if (passcode && !await db.prepare("SELECT 1 FROM ufcsa_hub_entries WHERE item=? AND member=?").bind(item.id, me).first()) {
+        const key = item.id + ":" + me, tries = (guesses.get(key) || []).filter((at) => at > Date.now() - 3e5);
+        if (tries.length >= 8) return reply({ error: "tries" }, 429);
+        if (plainCode(body.passcode) !== plainCode(passcode)) {
+          if (guesses.size > 5000) guesses.clear();
+          guesses.set(key, [...tries, Date.now()]);
+          return reply({ error: "passcode" }, 403);
+        }
+        guesses.delete(key);
+      }
+      await enterItem(item, "1", context);
+    }
     else await context.db.prepare("DELETE FROM ufcsa_hub_entries WHERE item=? AND member=?").bind(item.id, context.me).run();
     return reply({ entered: body.on });
   },
@@ -396,9 +415,10 @@ const enterItem = (item, data, { db, me }) => db.prepare(`INSERT INTO ufcsa_hub_
 
 /* What the board sees and runs, from the dashboard. */
 async function managerView(view, params, { storage, db, now, zh }) {
+  if (["manage", "results"].includes(view)) await drawEnded(db, now);
   if (view === "manage") {
     const { results } = await db.prepare("SELECT i.*, (SELECT COUNT(*) FROM ufcsa_hub_entries e WHERE e.item=i.id) AS total FROM ufcsa_hub_items i WHERE kind<>'stamp' ORDER BY pinned DESC, created DESC LIMIT 300").all();
-    return reply({ now, items: results.map((row) => ({ id: row.id, kind: row.kind, status: row.status, state: row.status === "draft" ? "draft" : stateOf(row, now), pinned: Boolean(row.pinned), opens: row.opens, closes: row.closes, created: row.created, updated: row.updated, total: row.total, data: JSON.parse(row.data) })) });
+    return reply({ now, items: results.map((row) => ({ id: row.id, kind: row.kind, status: row.status, state: row.status === "draft" ? "draft" : stateOf(row, now), pinned: Boolean(row.pinned), opens: row.opens, closes: row.closes, created: row.created, updated: row.updated, total: row.total, drawn: JSON.parse(row.winners).some((winner) => winner.prize >= 0), data: JSON.parse(row.data) })) });
   }
   if (view === "results") {
     const id = Number(params.get("id"));
@@ -445,8 +465,13 @@ function cleanItem(kind, input = {}) {
   }
   if (kind === "raffle") {
     if (!Array.isArray(input.prizes) || !input.prizes.length || input.prizes.length > itemLimits.prizes) return "prizes";
-    data.prizes = input.prizes.map((prize) => ({ name: pair(prize?.name, itemLimits.option, true), count: prize?.count }));
-    if (data.prizes.some(({ name, count }) => !name || !whole(count, 1, 100))) return "prizes";
+    data.prizes = input.prizes.map((prize) => ({ name: pair(prize?.name, itemLimits.option, true), count: prize?.count, ...(prize?.image && { image: prize.image }) }));
+    if (data.prizes.some(({ name, count, image = "" }) => !name || !whole(count, 1, 100) || !imageOk(image))) return "prizes";
+    const passcode = text(input.passcode, itemLimits.passcode);
+    if (passcode === null || (passcode && passcode.length < 4)) return "passcode";
+    if (passcode) data.passcode = passcode;
+    // Either every winner is drawn when it ends, or the board draws them one by one on the big screen.
+    if (input.auto === true) data.auto = true;
   }
   if (kind === "vote") {
     if (!Array.isArray(input.options) || input.options.length < 2 || input.options.length > itemLimits.options) return "options";
@@ -512,15 +537,16 @@ async function manage(body, { storage, db, now, credentials, access }) {
   if (body.action === "save") {
     const kind = row?.kind ?? body.kind, { status = row?.status ?? "draft", opens = "", closes = "" } = body;
     if (!own(itemKinds, kind)) return invalid("kind");
-    if (!["draft", "open", "closed"].includes(status)) return invalid("status");
+    if (!["draft", "open", "closed", ...(kind === "raffle" ? ["paused"] : [])].includes(status)) return invalid("status");
     if (!validMinute(opens)) return invalid("opens");
     if (!validMinute(closes) || (closes && opens >= closes)) return invalid("closes");
+    if (kind === "raffle" && status !== "closed" && closes && closes <= now) return invalid("closes");
     if (row && row.updated !== body.updated) return reply({ error: "stale" }, 409);
     const data = cleanItem(kind, body.data);
     if (typeof data === "string") return invalid(data);
     if (row && row.kind === "survey" && row.status !== "draft" && JSON.stringify(JSON.parse(row.data).questions) !== JSON.stringify(data.questions) &&
         await db.prepare("SELECT 1 FROM ufcsa_hub_entries WHERE item=? LIMIT 1").bind(row.id).first()) return reply({ error: "answered" }, 409);
-    if (row && JSON.parse(row.winners).length && JSON.stringify(JSON.parse(row.data).prizes) !== JSON.stringify(data.prizes)) return reply({ error: "drawn" }, 409);
+    if (row && JSON.parse(row.winners).length && (status !== "closed" || JSON.stringify(JSON.parse(row.data).prizes) !== JSON.stringify(data.prizes))) return reply({ error: "drawn" }, 409);
     const image = status !== "draft" && await publishImages(storage, credentials, data);
     if (image) return image;
     const updated = Math.max(Date.now(), (row?.updated ?? 0) + 1);
@@ -533,13 +559,16 @@ async function manage(body, { storage, db, now, credentials, access }) {
   }
   const data = JSON.parse(row.data), label = itemKinds[row.kind][0].toLowerCase();
   if (body.action === "status") {
-    if (!["draft", "open", "closed"].includes(body.status)) return invalid("status");
+    if (!["draft", "open", "closed", ...(row.kind === "raffle" ? ["paused"] : [])].includes(body.status)) return invalid("status");
+    if (body.status !== "closed" && JSON.parse(row.winners).some((winner) => winner.prize >= 0)) return reply({ error: "drawn" }, 409);
+    if (body.status === "paused" && stateOf(row, now) !== "open") return reply({ error: "closed" }, 409);
     const image = body.status !== "draft" && await publishImages(storage, credentials, data);
     if (image) return image;
     // Opening or closing by hand wins over a time that has already passed.
     const closes = body.status === "open" && row.closes && row.closes <= now ? "" : row.closes, opens = body.status === "open" && row.opens > now ? "" : row.opens;
     await db.prepare("UPDATE ufcsa_hub_items SET status=?, opens=?, closes=?, updated=updated+1 WHERE id=?").bind(body.status, opens, closes, row.id).run();
-    await log({ draft: "Hid ", open: "Opened ", closed: "Closed " }[body.status] + label, nameOf(data));
+    if (body.status === "closed") await drawEnded(db, now);
+    await log({ draft: "Hid ", open: "Opened ", closed: "Closed ", paused: "Paused " }[body.status] + label, nameOf(data));
     return reply({ status: body.status });
   }
   if (body.action === "pin") {
@@ -567,7 +596,7 @@ async function manage(body, { storage, db, now, credentials, access }) {
     const { results } = await db.prepare("SELECT member FROM ufcsa_hub_entries WHERE item=?").bind(row.id).all();
     const hat = results.map((entry) => entry.member).filter((member) => !winners.some((winner) => winner.member === member));
     if (!hat.length) return reply({ error: "empty" }, 409);
-    next = [...winners, { prize, member: hat[fairPick(hat.length)], code: Array.from({ length: 6 }, () => "ABCDEFGHJKMNPQRSTUVWXYZ23456789"[fairPick(31)]).join(""), at: Date.now() }];
+    next = [...winners, { prize, member: hat[fairPick(hat.length)], code: claimCode(), at: Date.now() }];
   }
   const { meta } = await db.prepare("UPDATE ufcsa_hub_items SET winners=?, updated=updated+1 WHERE id=? AND winners=?").bind(JSON.stringify(next), row.id, row.winners).run();
   if (!meta.changes) return reply({ error: "stale" }, 409);
@@ -576,15 +605,29 @@ async function manage(body, { storage, db, now, credentials, access }) {
   return reply({ winner: body.action === "draw" ? { prize, code: last.code, ...named(last.member) } : null });
 }
 
+const claimCode = () => Array.from({ length: 6 }, () => "ABCDEFGHJKMNPQRSTUVWXYZ23456789"[fairPick(31)]).join("");
+// Draws every prize of raffles that draw by themselves, once they have ended. It runs when somebody next looks, and only
+// the first look can write the winners.
+async function drawEnded(db, now) {
+  const { results } = await db.prepare(`SELECT id, data FROM ufcsa_hub_items i WHERE kind='raffle' AND winners='[]' AND (status='closed' OR (status='open' AND closes<>'' AND closes<=?))
+    AND json_extract(data,'$.auto')=1 AND EXISTS (SELECT 1 FROM ufcsa_hub_entries WHERE item=i.id)`).bind(now).all();
+  for (const row of results) {
+    const hat = (await db.prepare("SELECT member FROM ufcsa_hub_entries WHERE item=?").bind(row.id).all()).results.map((entry) => entry.member), winners = [];
+    for (const [prize, { count }] of JSON.parse(row.data).prizes.entries())
+      for (let i = 0; i < count && hat.length; i++) winners.push({ prize, member: hat.splice(fairPick(hat.length), 1)[0], code: claimCode(), at: Date.now() });
+    await db.prepare("UPDATE ufcsa_hub_items SET winners=?, status='closed', updated=updated+1 WHERE id=? AND winners='[]'").bind(JSON.stringify(winners), row.id).run();
+  }
+}
+
 // An index from 0 to size - 1, each equally likely.
 function fairPick(size) {
   const [value] = crypto.getRandomValues(new Uint32Array(1)), limit = 2 ** 32 - 2 ** 32 % size;
   return value < limit ? value % size : fairPick(size);
 }
 
-// Pictures of contestants become public together with the vote.
+// Pictures of contestants and prizes become public together with the vote or raffle.
 async function publishImages(storage, credentials, data) {
-  const ids = [...new Set((data.options || []).map(({ image }) => mediaId(image)).filter(Boolean))];
+  const ids = [...new Set((data.options || data.prizes || []).map(({ image }) => mediaId(image)).filter(Boolean))];
   if (!ids.length) return null;
   const ok = await storage.transaction(async (tx) => {
     for (const id of ids) {

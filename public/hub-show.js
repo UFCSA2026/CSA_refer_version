@@ -33,7 +33,7 @@ export async function show(id, lang) {
     state.textContent = [item.state === "open" ? t("Voting is open", "投票进行中") : item.state === "soon" ? t("Voting opens soon", "即将开始投票") : t("Final results", "最终结果"), t(`${item.total} voted`, `${item.total} 人已投票`), !item.tally && t("Results are hidden for now", "结果暂不公开")].filter(Boolean).join(" · ");
   }
   async function raffle(item) {
-    state.textContent = [item.state === "open" ? t("Entries are open", "报名进行中") : t("Entries are closed", "报名已截止"), t(`${item.total} in the hat`, `${item.total} 人参与`)].join(" · ");
+    state.textContent = [item.state === "open" ? t("Entries are open", "报名进行中") : item.state === "paused" ? t("Paused", "已暂停") : t("Entries are closed", "报名已截止"), t(`${item.total} in the hat`, `${item.total} 人参与`)].join(" · ");
     const list = item.winners.map(({ prize, author, classLabel }) => ({ key: prize + author + classLabel, prize, author, classLabel }));
     const board = () => el("div", { class: "hub-winners" }, item.prizes.map((prize, i) => el("section", {}, el("h2", {}, "🎁 " + tr(prize.name), el("small", {}, ` × ${prize.count}`)), list.filter((winner) => winner.prize === i && known.has(winner.key)).map((winner) => el("p", {}, "🏆 ", el("b", { dir: "auto" }, winner.author), winner.classLabel && el("small", {}, " " + winner.classLabel))))));
     // Winners from before this screen was opened are listed straight away; new ones get the drum roll.
@@ -66,7 +66,7 @@ export async function show(id, lang) {
         title.textContent = tr(item.title);
         document.title = "UFCSA | " + tr(item.title);
         const link = `${location.origin}/${lang}/forum?stall=${kind}&item=${id}`;
-        side.append(qrSvg(link, t("QR code to take part", "参与二维码")), el("p", {}, kind === "vote" ? t("Scan to vote", "扫码投票") : t("Scan to enter", "扫码参与")), el("small", {}, t("Log in with your UFCSA student account", "使用学联学生账号登录")));
+        side.append(qrSvg(link, t("QR code to take part", "参与二维码")), el("p", {}, kind === "vote" ? t("Scan to vote", "扫码投票") : t("Scan to enter", "扫码参与")), el("small", {}, t("Log in with your UFCSA student account", "使用学联学生账号登录") + (item.locked ? t(", then enter the passcode", "，再输入口令") : "")));
       }
       side.hidden = item.state !== "open";
       if (kind === "vote") vote(item); else await raffle(item);

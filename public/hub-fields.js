@@ -58,7 +58,7 @@ export function answerFits({ type, choices = [], other, scale, required }, answe
   return words(type === "short" ? itemLimits.short : itemLimits.answer);
 }
 export const resultPolicies = { live: ["Everyone, live", "所有人可见，实时更新"], voted: ["People who voted", "投票后可见"], closed: ["After voting closes", "投票结束后公布"] };
-export const itemLimits = { title: 120, body: 2000, option: 100, detail: 400, options: 40, questions: 50, choices: 20, prizes: 12, answer: 600, short: 200 };
+export const itemLimits = { title: 120, body: 2000, option: 100, detail: 400, options: 40, questions: 50, choices: 20, prizes: 12, answer: 600, short: 200, passcode: 30 };
 export const scoreLimit = 500;
 
 // A pair of [English, Chinese] text; either may stand in for the other.

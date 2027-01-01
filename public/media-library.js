@@ -918,7 +918,7 @@ export function mountLibrary(root, access, t, select, mediaType = "images") {
   const usedPlaces = (where) => where.map((place) =>
     place === "live" ? t("the published website", "已发布的网站")
       : place === "draft" ? t("the website draft", "网站草稿")
-        : (place.startsWith("vote:") ? t("the Student Hub vote “", "学生中心评选“") : t("the post “", "文章“")) + place.slice(5) + t("”", "”"))
+        : (place.startsWith("vote:") ? t("the Student Hub vote “", "学生中心评选“") : place.startsWith("raffle:") ? t("the Student Hub raffle “", "学生中心抽奖“") : t("the post “", "文章“")) + place.slice(place.indexOf(":") + 1) + t("”", "”"))
     .join(t(", ", "、"));
   function moved(items, name) {
     const total = items.length;
