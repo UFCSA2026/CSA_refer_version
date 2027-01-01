@@ -78,6 +78,7 @@ test("Claude answers every question from the whole site, posts, answered questio
     posts: [{ slug: "gala", title: "春晚招募", english: { title: "Perform at the Gala" }, publishAt: Date.UTC(2026, 11, 20, 18), body: "<style>p{}</style><p>Auditions &amp; sign-up at Room 2365</p>" }],
     questions: [{ title: ["Is parking free?", "停车免费吗？"], body: ["After 4:30 PM.", "下午四点半以后。"] }],
     votes: { "food-fest": [7, 2] },
+    notes: [{ title: "How much is membership?", body: "Twenty gator dollars.", link: "https://example.com/pay", members: false }, { title: "Locker code", body: "Ask at the desk on Fridays.", link: "", members: true }],
     hub: {
       news: [{ title: ["Office moved", "办公室搬家"], body: ["To Suite 300.", "搬到 300 室。"] }],
       items: [{ kind: "vote", state: "open", title: ["Best poster", "最佳海报"], body: ["", ""], total: 12, options: [{ id: "a", title: ["Blue", "蓝"] }], tally: { a: 9 }, picks: ["a"] },
@@ -95,17 +96,18 @@ test("Claude answers every question from the whole site, posts, answered questio
     assert.deepEqual(body.messages.map(({ role }) => role), ["user", "assistant", "user"]);
     assert.match(body.messages.at(-1).content, /^\[Gainesville time \d{4}-\d\d-\d\d \d\d:\d\d, site language English\]\nWhen is the next event\?$/);
     const [, shared, member] = body.system.map(({ text }) => text);
-    for (const part of ["Perform at the Gala", "Auditions & sign-up at Room 2365", "Is parking free?", "After 4:30 PM.", "7 / 2", "Media Department", "Skills:", "Badminton Club", "SEVIS", "Room 2335"])
+    for (const part of ["Perform at the Gala", "Auditions & sign-up at Room 2365", "Is parking free?", "After 4:30 PM.", "Twenty gator dollars.", "7 / 2", "Media Department", "Skills:", "Badminton Club", "SEVIS", "Room 2335"])
       assert.ok(shared.includes(part), part);
-    for (const part of ["Office moved", "Blue: 9 votes", "Prize: Mug × 2", "Yummy House / 好味", "taste 4.5"]) {
+    for (const part of ["Ask at the desk on Fridays.", "Office moved", "Blue: 9 votes", "Prize: Mug × 2", "Yummy House / 好味", "taste 4.5"]) {
       assert.ok(member.includes(part), part);
       assert.ok(!shared.includes(part), "the shared part holds no hub content: " + part);
     }
     assert.ok(!/Secret Winner|XYZ|private note/.test(options.body), "names, codes and members' own entries stay out");
     const id = /<record id="(\d+)" page="Contact">/.exec(shared)[1];
-    return claudeAnswer("Board Game Night!", [id, id, "unknown"]);
+    const note = (text, title) => new RegExp(`<record id="(\\d+)" page="${title}`).exec(text)[1];
+    return claudeAnswer("Board Game Night!", [id, id, "unknown", note(member, "Locker code"), note(shared, "How much is membership")]);
   }, async () => more);
-  assert.deepEqual(await result.json(), { answer: "Board Game Night!", links: [{ href: "/en/contact", label: "Contact" }] });
+  assert.deepEqual(await result.json(), { answer: "Board Game Night!", links: [{ href: "/en/contact", label: "Contact" }, { href: "https://example.com/pay", label: "How much is membership?" }] }, "a note without a link gets no button");
 });
 
 test("Claude may answer without a source, and a failure falls back to the site's own answers", async () => {

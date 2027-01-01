@@ -1,4 +1,4 @@
-import { choices, forumByline, lockedFields, publicName } from "./member-fields.js";
+import { choices, majorKey, memberFits, forumByline, lockedFields, publicName } from "./member-fields.js";
 import { reviewImage } from "./photo-upload.js";
 const esc = (v) =>
   String(v ?? "")
@@ -453,6 +453,9 @@ export async function directory(root, me, t, mediaType) {
     { key: "questions", name: t("Questions", "新生提问"), items: [
       tool("questions", t("All questions", "所有提问"), access.edit),
     ] },
+    { key: "chatbot", name: t("Chatbot", "聊天机器人"), items: [
+      tool("chatbot", t("Chatbot data", "知识库"), access.edit),
+    ] },
     { key: "hub", name: t("Student Hub", "学生中心"), items: [
       tool("hub-news", t("News", "公告"), access.edit), tool("hub-survey", t("Surveys", "问卷"), access.edit), tool("hub-vote", t("Votes", "投票"), access.edit),
       tool("hub-raffle", t("Raffles", "抽奖"), access.edit), tool("hub-eats", t("Gator Eats", "美食榜"), access.edit), tool("hub-posts", t("Member posts", "用户帖子"), access.edit),
@@ -481,7 +484,7 @@ export async function directory(root, me, t, mediaType) {
       <div role="status"></div>
       ${access.admins ? '<div class="registration-requests" hidden></div>' : ""}
       ${access.students ? '<div class="board-seats" hidden></div>' : ""}
-      ${sections.length ? `<input type="search" aria-label="${t("Search accounts", "搜索账号")}" placeholder="${t("Search names, emails or titles", "搜索姓名、邮箱或职务")}"><div id="people"></div>` : ""}
+      ${sections.length ? `<input type="search" aria-label="${t("Search accounts", "搜索账号")}" placeholder="${t("Search names, emails or titles", "搜索姓名、邮箱或职务")}">${access.students ? '<div class="people-filters"></div>' : ""}<div id="people"></div>` : ""}
     </div><div class="tool-panel" hidden></div></div>
     <dialog class="member account-action" aria-labelledby="action-title"></dialog>
   </section>`;
@@ -625,6 +628,9 @@ export async function directory(root, me, t, mediaType) {
       } else if (type === "questions") {
         const { mountQuestions } = await import("./question-desk.js");
         if (panel.isConnected) await mountQuestions(panel, { access, t, zh: t(false, true), count: showWaiting });
+      } else if (type === "chatbot") {
+        const { mountChatbot } = await import("./chatbot-desk.js");
+        if (panel.isConnected) await mountChatbot(panel, { access, t, zh: t(false, true) });
       } else if (type === "history") {
         const { mountHistory } = await import("./dashboard-history.js");
         if (panel.isConnected) await mountHistory(panel, t);
@@ -805,6 +811,7 @@ export async function directory(root, me, t, mediaType) {
     heading.querySelectorAll("button").forEach((el) => el.remove());
     const showingRequests = active.key === "requests";
     search.hidden = list.hidden = showingRequests;
+    showFilters();
     if (inbox) {
       inbox.hidden = !showingRequests;
       if (!inbox.hidden) refreshRequests();
@@ -841,10 +848,48 @@ export async function directory(root, me, t, mediaType) {
     s.button = $(`[data-section="${s.key}"]`);
     s.button.onclick = () => show(s);
   }
+  // Narrows the members in view by membership, class, major and year. The choices stay while switching between the tabs.
+  const filters = $(".people-filters"), chosen = { group: "", degree: "", major: "", year: "" };
+  function showFilters() {
+    if (!filters) return;
+    filters.hidden = ["admin", "requests"].includes(active.key);
+    if (filters.hidden) return;
+    const people = group(active), majors = new Map();
+    for (const { profile } of people) if (majorKey(profile.major) && !majors.has(majorKey(profile.major))) majors.set(majorKey(profile.major), profile.major.trim());
+    const has = (key, value) => people.some(({ profile }) => profile[key] === value);
+    const options = {
+      group: active.key === "student" ? [[t("Membership", "会员身份"), t("All memberships", "全部身份")], [["member", t(...groups.member)], ["board", t(...groups.board)], ["none", t("Not a member", "非会员")]]] : null,
+      degree: [[t("Class", "学历"), t("All classes", "全部学历")], choices.degree.filter(([key]) => has("degree", key)).map(([key, ...name]) => [key, t(key, ...name)])],
+      major: [[t("Major", "专业"), t("All majors", "全部专业")], [...majors].sort((a, b) => a[0].localeCompare(b[0]))],
+      year: [[t("Class year", "毕业年份"), t("All years", "全部年份")], choices.year.filter(([key]) => has("year", key)).map(([key, name]) => [key, t(key, name)])],
+    };
+    filters.replaceChildren();
+    for (const [key, option] of Object.entries(options)) {
+      if (!option?.[1].some(([value]) => value === chosen[key])) chosen[key] = "";
+      if (!option) continue;
+      const [[name, all], values] = option, label = document.createElement("label"), select = document.createElement("select");
+      select.append(new Option(all, ""), ...values.map(([value, text]) => new Option(text, value)));
+      select.name = key;
+      select.value = chosen[key];
+      select.onchange = () => { chosen[key] = select.value; filter(); };
+      label.append(name, select);
+      filters.append(label);
+    }
+    const count = document.createElement("output");
+    filters.append(count, button(t("Clear filters", "清除筛选"), () => {
+      for (const key in chosen) chosen[key] = "";
+      search.value = "";
+      showFilters();
+      filter();
+      filters.querySelector("select").focus();
+    }, "outlined"));
+  }
   function filter() {
     const q = search.value.toLowerCase().trim();
     list.replaceChildren();
-    const visible = group(active);
+    const narrowed = filters && !filters.hidden, everyone = group(active);
+    const visible = narrowed ? everyone.filter((row) => memberFits(row, chosen)) : everyone;
+    let total = 0;
     const boardView = active.key === "board";
     const adminView = active.key === "admin";
     const order = Object.keys(boardView ? structure.positions : roles);
@@ -872,6 +917,7 @@ export async function directory(root, me, t, mediaType) {
         label.textContent = boardView ? t(...structure.positions[last]) : role(row, t);
         list.append(label);
       }
+      total++;
       const card = document.createElement("div");
       card.className = "person";
       const name = row.owner ? "President" : p.english || row.user;
@@ -884,7 +930,7 @@ export async function directory(root, me, t, mediaType) {
             ? t("Muted", "已禁言")
             : t("Active", "正常");
       card.innerHTML = `<div class="identity">${avatar(row)}<div><strong>${esc(name)} ${esc(p.chinese)}</strong><span>${esc(row.user)}</span></div></div>
-        <div class="designation">${role(row, t)}<span>${esc(organization || row.title || [p.major, p.year].filter(Boolean).join(" · "))}</span></div>
+        <div class="designation">${role(row, t)}<span>${esc(organization || row.title)}</span><span>${esc([forumByline(p)[t(0, 1)].classLabel, p.major].filter(Boolean).join(" · "))}</span></div>
         <span class="state ${pending || row.disabled || row.muted ? "limited" : ""}">${state}</span><div class="row-actions"></div>`;
       if (adminView && !pending) {
         const effective = document.createElement("span");
@@ -918,8 +964,13 @@ export async function directory(root, me, t, mediaType) {
       }
       list.append(card);
     }
+    const filtering = narrowed && Object.values(chosen).some(Boolean);
+    if (narrowed) {
+      filters.querySelector("output").textContent = total === everyone.length ? t(`${total} people`, `共 ${total} 人`) : t(`${total} of ${everyone.length} people`, `${total} / ${everyone.length} 人`);
+      filters.querySelector("button").hidden = !filtering && !q;
+    }
     if (!list.childElementCount)
-      list.textContent = q
+      list.textContent = q || filtering
         ? t("No matching accounts.", "找不到匹配的账号。")
         : t("No accounts yet.", "暂无账号。");
   }
