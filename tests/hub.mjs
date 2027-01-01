@@ -6,7 +6,7 @@ import { globSync, readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { ufLocalMinute } from "../public/event-calendar.js";
 import { firstEats } from "../hub-eats.js";
-import { cuisineGroups, cuisineNames, cuisineOf, cuisines, eatLimits, itemKinds, levels, postLimits, scoreLimit } from "../public/hub-fields.js";
+import { answerFits, cuisineGroups, cuisineNames, cuisineOf, cuisines, eatLimits, itemKinds, levels, postLimits, scoreLimit } from "../public/hub-fields.js";
 import { choice, grips, plainLook, sets, slots, tidyLook, wardrobe, wear } from "../public/gator-wardrobe.js";
 import { sceneArt } from "../public/hub-scenes.js";
 import { parts, sculpt } from "../public/gator-model.js";
@@ -211,6 +211,25 @@ const report = await view("results&id=" + survey.id, owner);
 assert.deepEqual([report.answers, report.people], [[[0, [0, 2], 5, "More dumplings"]], undefined], "answers come without names");
 const kept = (await view("manage", owner)).items.find((entry) => entry.id === survey.id);
 assert.equal((await act({ action: "save", id: survey.id, updated: kept.updated, data: { ...kept.data, questions: kept.data.questions.slice(1) } }, owner, 409)).error, "answered");
+assert.equal(kept.data.each, 1);
+assert.deepEqual(kept.data.questions[0], { type: "one", title: ["How was it?", ""], required: true, choices: [["Great", ""], ["OK", ""]] }, "unused parts aren't stored");
+await act({ action: "save", id: survey.id, updated: kept.updated, data: { ...kept.data, title: ["New title", ""], each: 3 } }, owner);
+const again = await item("survey", survey.id, amy.token);
+assert.deepEqual([again.title[0], again.each, again.answers], ["New title", 3, [0, [0, 2], 5, "More dumplings"]], "a member gets their own answers back to change them");
+assert.equal((await item("survey", survey.id, ben.token)).answers, undefined);
+
+// Every kind of question, with the same rules on the page and the server.
+const choices = [["A", ""], ["B", ""]], kindsOf = [{ type: "short", title: ["S", ""], required: true }, { type: "menu", title: ["M", ""], choices }, { type: "one", title: ["O", ""], choices, other: true },
+  { type: "many", title: ["N", ""], choices, other: true, body: ["Help", ""] }, { type: "scale", title: ["L", ""], scale: { low: 0, high: 10, labels: [["No", ""], ["Yes", ""]] } }, { type: "date", title: ["D", ""] }];
+const wide = await create("survey", { questions: kindsOf, each: 2 }), good = ["hi", 1, "Pears", [0, "Plums"], 0, "2026-02-28"];
+for (const [i, bad] of [[0, ""], [0, "  "], [0, "x".repeat(201)], [1, 2], [1, "A"], [2, "x".repeat(101)], [2, 2], [3, ["a", "b"]], [3, [0, 0]], [3, 0], [4, 11], [4, "5"], [5, "2026-02-30"], [5, "soon"]]) {
+  assert(!answerFits(kindsOf[i], bad), JSON.stringify(bad));
+  assert.equal((await act({ action: "answer", id: wide.id, answers: good.with(i, bad) }, amy.token, 400)).question, i);
+}
+await act({ action: "answer", id: wide.id, answers: good }, amy.token);
+assert.deepEqual((await view("results&id=" + wide.id, owner)).answers, [good]);
+for (const [field, data] of [["questions", { questions: [{ ...kindsOf[4], scale: { low: 3, high: 5 } }] }], ["questions", { questions: [{ ...kindsOf[1], choices: [["A", ""]] }] }], ["each", { questions: kindsOf, each: 0 }]])
+  assert.equal((await act({ action: "save", kind: "survey", data: { title: ["a", ""], ...data } }, owner, 400)).field, field);
 
 /* Restaurants and games. */
 assert.deepEqual(["sichuan", "cantonese", "northern", "hotpot", "korean"].map(cuisineOf), ["chinese", "chinese", "chinese", "chinese", "korean"]);

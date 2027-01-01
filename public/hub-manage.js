@@ -1,5 +1,5 @@
 // Dashboard → Student Hub: one tab each for announcements, surveys, votes, raffles and restaurants, and one to look after what members post.
-import { boards, cuisineGroups, cuisineNames, cuisineOf, itemKinds, itemLimits, levels, questionTypes, ratings, resultPolicies, say } from "./hub-fields.js";
+import { boards, cuisineGroups, cuisineNames, cuisineOf, itemKinds, itemLimits, levels, ratings, resultPolicies, say } from "./hub-fields.js";
 import { mediaId } from "./layout.js";
 import { qrSvg } from "./hub-qr.js";
 import { api } from "./members.js";
@@ -34,7 +34,7 @@ export async function mountHubDesk(root, { tab, access, t, zh }) {
     const act = (label, work, more = {}) => el("button", { type: "button", class: "hub-quiet" + (more.danger ? " is-danger" : ""), "aria-expanded": more.panel && "false", onclick: (event) => { if (!more.sure || confirm(more.sure)) busy(event.currentTarget, async () => { status.textContent = ""; try { await work(); } catch (error) { status.textContent = words(error); } }); } }, label);
     const change = (action, extra) => async () => { await send(action, { id: item.id, ...extra }); await refresh(); };
     const panel = (build) => async () => { if (!detail.hidden) { detail.hidden = true; return; } detail.replaceChildren(...[await build()].flat()); detail.hidden = false; };
-    const count = { raffle: t(`${item.total} entries`, `${item.total} 人报名`), vote: t(`${item.total} voters`, `${item.total} 人投票`), survey: t(`${item.total} replies`, `${item.total} 份回答`) }[item.kind];
+    const count = { raffle: t(`${item.total} entries`, `${item.total} 人报名`), vote: t(`${item.total} voters`, `${item.total} 人投票`), survey: t(item.total === 1 ? "1 reply" : `${item.total} replies`, `${item.total} 份回答`) }[item.kind];
     const times = [item.opens && item.kind !== "news" && t("Opens ", "开始 ") + minuteText(item.opens, zh), item.kind === "news" && item.opens > now && t("Appears ", "发布 ") + minuteText(item.opens, zh), item.closes && t("Closes ", "截止 ") + minuteText(item.closes, zh)].filter(Boolean).join(" · ");
     const may = access.publish, state = { draft: t("Draft", "草稿"), soon: t("Scheduled", "定时"), open: item.kind === "news" ? t("Published", "已发布") : t("Open", "进行中"), closed: item.kind === "news" ? t("Hidden", "已下架") : t("Closed", "已结束") }[item.state];
     return el("article", { class: "hub-desk-item" },
@@ -65,7 +65,7 @@ export async function mountHubDesk(root, { tab, access, t, zh }) {
     el("a", { href: url, download: name + ".csv" }).click();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   } }, t("Download CSV", "下载 CSV"));
-  const bars = (rows) => { const most = Math.max(1, ...rows.map(([, total]) => total)); return el("table", { class: "hub-table" }, el("tbody", {}, rows.map(([label, total]) => el("tr", {}, el("td", {}, label), el("td", { style: "width:55%" }, el("span", { class: "hub-meter", style: `--share:${total / most}` }, el("b", {}, total))))))); };
+  const bars = (rows, shown = String) => { const most = Math.max(1, ...rows.map(([, total]) => total)); return el("table", { class: "hub-table" }, el("tbody", {}, rows.map(([label, total]) => el("tr", {}, el("td", {}, label), el("td", { style: "width:55%" }, el("span", { class: "hub-meter", style: `--share:${total / most}` }, el("b", {}, shown(total)))))))); };
   const people = (rows) => el("table", { class: "hub-table" }, el("tbody", {}, rows.map((person) => el("tr", {}, el("td", { dir: "auto" }, person.author), el("td", {}, person.classLabel), el("td", {}, new Date(person.created).toLocaleString(zh ? "zh-CN" : "en-US"))))));
   async function results(item) {
     const { data, tally, answers } = await read("results", { id: item.id, lang });
@@ -74,13 +74,18 @@ export async function mountHubDesk(root, { tab, access, t, zh }) {
       return [bars(rows), csv("votes", [[t("Option", "选项"), t("Votes", "票数")], ...rows])];
     }
     if (!answers.length) return el("p", {}, t("No replies yet.", "还没有回答。"));
-    const text = (question, answer) => answer === null || answer === undefined || answer === "" ? "" : question.type === "one" ? tr(question.choices[answer]) : question.type === "many" ? answer.map((pick) => tr(question.choices[pick])).join("; ") : String(answer);
-    return [...data.questions.map((question, i) => {
-      const given = answers.map((answer) => answer[i]);
-      return el("div", { class: "hub-rows" }, el("b", {}, `${i + 1}. ${tr(question.title)}`),
-        question.type === "text" ? el("ul", { class: "hub-people" }, given.filter(Boolean).map((answer) => el("li", { dir: "auto" }, answer)))
-        : question.type === "stars" ? bars([5, 4, 3, 2, 1].map((stars) => ["★".repeat(stars), given.filter((answer) => answer === stars).length]))
-        : bars(question.choices.map((choice, at) => [tr(choice), given.filter((answer) => answer === at || (Array.isArray(answer) && answer.includes(at))).length])));
+    const choice = (question, pick) => typeof pick === "string" ? t("Other: ", "其他：") + pick : tr(question.choices[pick]);
+    const text = (question, answer) => answer === null || answer === undefined || answer === "" ? "" : ["one", "menu"].includes(question.type) ? choice(question, answer) : question.type === "many" ? answer.map((pick) => choice(question, pick)).join("; ") : String(answer);
+    const share = (rows, replies) => bars(rows, (total) => `${total} (${replies ? Math.round(total / replies * 100) : 0}%)`);
+    return [el("p", { class: "hub-facts" }, el("b", {}, t(answers.length === 1 ? "1 reply" : `${answers.length} replies`, `${answers.length} 份回答`)), el("span", {}, t("Names aren’t shown.", "不显示姓名。"))), ...data.questions.map((question, i) => {
+      const { type, choices = [], other, scale } = question, given = answers.map((answer) => answer[i]).filter((answer) => answer !== null && answer !== undefined && answer !== "" && !(Array.isArray(answer) && !answer.length));
+      const list = (rows) => rows.length > 0 && el("ul", { class: "hub-people survey-said" }, rows.map((answer) => el("li", { dir: "auto" }, answer)));
+      const numbers = (low, high, name) => [el("p", { class: "hub-facts" }, t("Average ", "平均 ") + (given.length ? (given.reduce((sum, n) => sum + n, 0) / given.length).toFixed(1) : "–")), share(Array.from({ length: high - low + 1 }, (_, n) => [name(high - n), given.filter((answer) => answer === high - n).length]), given.length)];
+      const typed = given.flat().filter((answer) => typeof answer === "string");
+      return el("div", { class: "hub-rows survey-result" }, el("b", { dir: "auto" }, `${i + 1}. ${tr(question.title)}`), el("small", {}, t(given.length === 1 ? "1 answer" : `${given.length} answers`, `${given.length} 人回答`)),
+        type === "stars" ? numbers(1, 5, (n) => "★".repeat(n)) : type === "scale" ? numbers(scale.low, scale.high, (n) => [n, n === scale.low ? tr(scale.labels[0]) : n === scale.high ? tr(scale.labels[1]) : ""].filter((part) => part !== "").join(" · "))
+        : choices.length ? [share([...choices.map((name, at) => [tr(name), given.filter((answer) => answer === at || (Array.isArray(answer) && answer.includes(at))).length]), ...(other ? [[t("Other", "其他"), typed.length]] : [])], given.length), list(typed)]
+        : list(type === "date" ? given.sort() : given));
     }), csv("survey", [data.questions.map((question) => tr(question.title)), ...answers.map((answer) => data.questions.map((question, i) => text(question, answer[i])))])];
   }
   async function draw(item, status) {
@@ -102,6 +107,7 @@ export async function mountHubDesk(root, { tab, access, t, zh }) {
 
   /* Editor. Every text has an English and a Chinese field; one of them is enough. */
   function edit(item) {
+    if ((item?.kind || tab) === "survey") return void import("./survey-editor.js").then(({ editSurvey }) => editSurvey(body, item, { access, t, zh, words, saved: refresh, cancel: list })).catch(() => body.prepend(el("p", {}, errorText({}, t))));
     const kind = item?.kind || tab, data = item?.data || {}, rows = el("div", { class: "hub-rows is-wide" });
     const both = (label, name, pair = ["", ""], more = {}) => [field(`${label} · English`, name + "En", { value: pair[0], ...more }), field(`${label} · 中文`, name + "Zh", { value: pair[1], ...more })];
     const pairOf = (box, name) => ["En", "Zh"].map((end) => box.querySelector(`[name="${name + end}"]`).value);
@@ -141,31 +147,13 @@ export async function mountHubDesk(root, { tab, access, t, zh }) {
       extra.push(field(t("Picks per person", "每人可选几项"), "max", { type: "number", min: 1, max: itemLimits.options, value: data.max || 1 }), field(t("Who sees the results", "谁能看到结果"), "policy", { options: Object.entries(resultPolicies).map(([key, name]) => [key, t(...name)]), value: data.policy || "voted" }), rows, add(t("＋ Add a contestant or option", "＋ 添加选手或选项"), () => make(), itemLimits.options));
       collect = (form) => ({ max: Number(form.elements.max.value), policy: form.elements.policy.value, options: [...rows.children].map((node) => ({ id: node.dataset.id, image: node.dataset.image, title: pairOf(node, "title"), body: pairOf(node, "body") })) });
     }
-    if (kind === "survey") {
-      const lines = (value) => value.split("\n").map((line) => line.trim());
-      const make = (question = { type: "one", title: ["", ""], required: true, choices: [["", ""], ["", ""]] }) => {
-        const picks = [0, 1].map((at) => field((at ? "选项 · 中文" : t("Choices · English", "选项 · English")) + t(", one per line", "，每行一个"), at ? "choicesZh" : "choicesEn", { type: "textarea", value: (question.choices || []).map((choice) => choice[at]).join("\n").trimEnd() }));
-        const type = field(t("Kind", "题型"), "type", { options: Object.entries(questionTypes).map(([key, name]) => [key, t(...name)]), value: question.type });
-        const node = rowOf(type, both(t("Question", "题目"), "title", question.title, { maxlength: itemLimits.detail }), picks, field(t("Required", "必答"), "required", { type: "checkbox", value: question.required })), select = type.querySelector("select");
-        const fit = () => { for (const pick of picks) pick.hidden = !["one", "many"].includes(select.value); };
-        select.onchange = fit;
-        fit();
-        return node;
-      };
-      rows.append(...(data.questions || [undefined]).map((question) => make(question)));
-      extra.push(rows, add(t("＋ Add a question", "＋ 添加题目"), () => make(), itemLimits.questions));
-      collect = () => ({ questions: [...rows.children].map((node) => {
-        const type = node.querySelector('[name="type"]').value, [en, cn] = pairOf(node, "choices").map(lines);
-        return { type, title: pairOf(node, "title"), required: node.querySelector('[name="required"]').checked, ...(["one", "many"].includes(type) && { choices: Array.from({ length: Math.max(en.length, cn.length) }, (_, i) => [en[i] || "", cn[i] || ""]).filter((pair) => pair.some(Boolean)) }) };
-      }) });
-    }
     const save = (status, label, main) => el("button", { type: "button", class: main ? "btn" : "hub-quiet", onclick: (event) => busy(event.currentTarget, async () => {
       if (!form.reportValidity()) return;
       try {
         await send("save", { id: item?.id, updated: item?.updated, kind, status, opens: form.elements.opens.value, closes: form.elements.closes.value, data: { title: pairOf(form, "title"), body: pairOf(form, "body"), ...collect(form) } });
         await refresh();
       } catch (error) {
-        showError(form, error, t, error.message !== "invalid" ? words(error) : { title: t("Add a title in English or Chinese.", "请填写英文或中文标题。"), prizes: t("Each prize needs a name and a number.", "每个奖品都需要名称和数量。"), options: t("Add at least two options, each with a name.", "至少添加两个选项，并填写名称。"), max: t("Picks per person can’t be more than the number of options.", "可选数量不能超过选项数。"), questions: t("Each question needs a title, and at least two choices to pick from.", "每题都需要题目，选择题至少两个选项。"), closes: t("The closing time must be after the opening time.", "截止时间必须晚于开始时间。"), link: t("Use a full https:// link, or a page on this site such as /en/events.", "请填写完整的 https:// 链接，或本站页面，如 /zh/events。") }[error.result?.field]);
+        showError(form, error, t, error.message !== "invalid" ? words(error) : { title: t("Add a title in English or Chinese.", "请填写英文或中文标题。"), prizes: t("Each prize needs a name and a number.", "每个奖品都需要名称和数量。"), options: t("Add at least two options, each with a name.", "至少添加两个选项，并填写名称。"), max: t("Picks per person can’t be more than the number of options.", "可选数量不能超过选项数。"), closes: t("The closing time must be after the opening time.", "截止时间必须晚于开始时间。"), link: t("Use a full https:// link, or a page on this site such as /en/events.", "请填写完整的 https:// 链接，或本站页面，如 /zh/events。") }[error.result?.field]);
       }
     }) }, label);
     const status = item?.status || "draft", form = el("form", { class: "hub-form", onsubmit: (event) => event.preventDefault() },

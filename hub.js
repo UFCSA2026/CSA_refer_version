@@ -1,4 +1,4 @@
-import { boards, cuisines, eatLimits, itemKinds, itemLimits, levels, postLimits, ratings, questionTypes, resultPolicies, scoreLimit } from "./public/hub-fields.js";
+import { answerFits, boards, cuisines, eatLimits, itemKinds, itemLimits, levels, postLimits, ratings, hasChoices, questionTypes, resultPolicies, scoreLimit } from "./public/hub-fields.js";
 import { ufLocalMinute, validDay, validTime } from "./public/event-calendar.js";
 import { mediaId } from "./public/layout.js";
 import { checkSession, forumAlias, forumMember, initializeBylines, reply, sessionCredentials } from "./editor-auth.js";
@@ -225,6 +225,11 @@ async function itemsFor(rows, { storage, db, now, zh, me, screen }) {
       item.policy = policy;
       if (state === "closed" || policy === "live" || (policy === "voted" && entry)) item.tally = Object.fromEntries(tallies.results.filter((tally) => tally.item === row.id).map((tally) => [tally.pick, tally.total]));
     }
+    // A member who changes their answers starts from what they sent.
+    if (row.kind === "survey" && entry) {
+      const answers = JSON.parse(entry.data);
+      if (answers.length === data.questions.length && data.questions.every((question, i) => answerFits(question, answers[i]))) item.answers = answers;
+    }
     if (row.kind === "raffle") item.winners = drawn(row).map(({ prize, member, code }) => ({ prize, ...named(member), ...(me && member === me && { me: true, code }) }));
     return item;
   });
@@ -332,14 +337,8 @@ const actions = {
     if (error) return error;
     const { questions } = item.data, { answers } = body;
     if (!Array.isArray(answers) || answers.length !== questions.length) return invalid("answers");
-    for (const [i, { type, choices, required }] of questions.entries()) {
-      const answer = answers[i], count = choices?.length || 0;
-      const empty = answer === null || answer === "" || (Array.isArray(answer) && !answer.length);
-      if (empty ? required
-        : type === "one" ? !whole(answer, 0, count - 1)
-        : type === "many" ? !Array.isArray(answer) || new Set(answer).size !== answer.length || answer.some((pick) => !whole(pick, 0, count - 1))
-        : type === "stars" ? !whole(answer, 1, 5) : text(answer, itemLimits.answer) === null) return reply({ error: "invalid", field: "answers", question: i }, 400);
-    }
+    const wrong = questions.findIndex((question, i) => !answerFits(question, answers[i]));
+    if (wrong >= 0) return reply({ error: "invalid", field: "answers", question: wrong }, 400);
     await enterItem(item, JSON.stringify(answers), context);
     return reply({ answered: true });
   },
@@ -461,13 +460,20 @@ function cleanItem(kind, input = {}) {
   if (kind === "survey") {
     if (!Array.isArray(input.questions) || !input.questions.length || input.questions.length > itemLimits.questions) return "questions";
     data.questions = input.questions.map((question) => {
-      const { type, required = false } = question || {}, picks = type === "one" || type === "many";
+      const { type, required = false, other, scale } = question || {}, picks = hasChoices(type);
       const choices = picks && Array.isArray(question.choices) ? question.choices.map((choice) => pair(choice, itemLimits.option, true)) : [];
-      const title = pair(question?.title, itemLimits.detail, true);
-      return own(questionTypes, type) && title && typeof required === "boolean" && (!picks || (choices.length >= 2 && choices.length <= itemLimits.choices && !choices.includes(null)))
-        ? { type, title, required, ...(picks && { choices }) } : null;
+      const title = pair(question?.title, itemLimits.detail, true), about = pair(question?.body, itemLimits.detail);
+      if (!own(questionTypes, type) || !title || !about || typeof required !== "boolean" || (picks && (choices.length < 2 || choices.length > itemLimits.choices || choices.includes(null)))) return null;
+      const labels = type === "scale" ? [0, 1].map((end) => pair(scale?.labels?.[end], itemLimits.option)) : [];
+      if (type === "scale" && (!whole(scale?.low, 0, 1) || !whole(scale.high, 2, 10) || labels.includes(null))) return null;
+      // What isn't used is left out, so surveys made before these parts existed still compare as unchanged.
+      return { type, title, required, ...(picks && { choices }), ...(about.some(Boolean) && { body: about }),
+        ...(other === true && ["one", "many"].includes(type) && { other }), ...(type === "scale" && { scale: { low: scale.low, high: scale.high, labels } }) };
     });
     if (data.questions.includes(null)) return "questions";
+    // How many questions show at a time.
+    data.each = input.each ?? 1;
+    if (!whole(data.each, 1, itemLimits.questions)) return "each";
   }
   return data;
 }
