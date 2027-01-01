@@ -1,7 +1,7 @@
 // The Student Hub: a painted campus with the mascot, where every landmark is a feature, and a dashboard
 // of everything new (?view=board). ?stall= in the address opens a feature.
 import { groupEvents, schedule, ufLocalMinute } from "./event-calendar.js";
-import { boards, itemLimits, postLimits, resultPolicies, say } from "./hub-fields.js";
+import { boards, postLimits, resultPolicies, say } from "./hub-fields.js";
 import { art } from "./hub-art.js";
 import { gatorConnect } from "./layout.js";
 import { ridge } from "./hub-campus.js";
@@ -285,24 +285,19 @@ export function mountHub(main, { lang, me, login, calendar, data }) {
   async function surveys(here) {
     const items = await itemsOf("survey");
     if (!items.length) return empty(t("No surveys right now. Thanks for checking!", "暂时没有问卷，谢谢关注！"));
-    return items.map((item) => {
-      const form = el("form", { class: "hub-questions" }, item.questions.map(({ type, title, choices, required }, i) => {
-        const name = "q" + i, legend = el("legend", {}, `${i + 1}. ${tr(title)}`, required && el("i", { title: t("Required", "必填") }, " *"));
-        if (type === "text") return el("fieldset", {}, legend, el("textarea", { name, rows: 3, maxlength: itemLimits.answer, required, "aria-label": tr(title) }));
-        const list = type === "stars" ? [1, 2, 3, 4, 5].map((n) => [n, "★"]) : choices.map((choice, at) => [at, tr(choice)]);
-        return el("fieldset", { class: type === "stars" ? "is-stars" : "" }, legend, el("div", {}, list.map(([value, label]) => el("label", {}, el("input", { type: type === "many" ? "checkbox" : "radio", name, value, required: required && type !== "many", ...(type === "stars" && { "aria-label": t(value + " stars", value + " 星") }) }), el("span", {}, label)))));
-      }), el("div", { class: "hub-actions" }, el("button", { class: "btn" }, item.entered ? t("Send again", "重新提交") : t("Send", "提交")), el("output", {})));
-      form.onsubmit = (event) => {
-        event.preventDefault();
-        const data = new FormData(form), answers = item.questions.map(({ type }, i) => { const all = data.getAll("q" + i); return type === "many" ? all.map(Number) : type === "text" ? all[0].trim() : all.length ? Number(all[0]) : null; });
-        busy(form.querySelector(".btn"), async () => {
-          try { await send("answer", { id: item.id, answers }); here.reload(); notices(); } catch (error) { showError(form, error, t, error.result?.question >= 0 && t(`Question ${error.result.question + 1} needs an answer.`, `请回答第 ${error.result.question + 1} 题。`)); }
-        });
-      };
-      const open = item.state === "open", again = el("button", { type: "button", class: "hub-quiet", onclick: () => again.parentElement.replaceWith(form) }, t("Change my answers", "修改答案"));
-      return el("article", { class: "hub-card hub-survey", "data-item": item.id }, top(item, t(item.total === 1 ? "1 reply" : item.total + " replies", item.total + " 份回答")), !item.entered && open && el("p", { class: "hub-facts" }, el("span", {}, t("The board sees answers without names.", "理事会看到的答案不带姓名。"))),
-        item.entered ? el("div", { class: "hub-actions" }, el("span", { class: "hub-in" }, t("✓ Sent. Thank you!", "✓ 已提交，谢谢！")), open && again) : open && (me() ? form : askLogin(t("Log in to answer", "登录后作答"))));
-    });
+    const { playSurvey, surveyDraft } = await import("./survey-player.js");
+    return el("div", { class: "hub-cards is-wide" }, items.map((item) => {
+      const open = item.state === "open", key = me() && `ufcsa.survey.${item.id}.${me().user}`, total = item.questions.length;
+      // About ten seconds for a choice and half a minute to write something.
+      const minutes = Math.max(1, Math.round(item.questions.reduce((sum, { type }) => sum + (type === "text" ? 30 : 10), 0) / 60));
+      const start = el("button", { type: "button", class: item.entered ? "hub-quiet" : "btn", onclick: () => playSurvey(item, { t, zh, key, failed: (error) => errorText(error, t),
+        send: async (answers) => { await send("answer", { id: item.id, answers }); notices(); }, done: (unsent) => { if (!unsent) return here.reload(); name(); } }) });
+      const name = () => { start.textContent = item.entered ? t("Change my answers", "修改答案") : surveyDraft(item, key) ? t("Continue", "继续填写") : t("Start", "开始填写"); };
+      name();
+      return el("article", { class: "hub-card hub-survey", "data-item": item.id }, top(item, t(item.total === 1 ? "1 reply" : item.total + " replies", item.total + " 份回答")),
+        el("p", { class: "hub-facts" }, el("span", {}, t(total === 1 ? "1 question" : total + " questions", total + " 道题")), el("span", {}, t(`About ${minutes} min`, `约 ${minutes} 分钟`)), el("span", {}, t("The board sees answers without names", "理事会看到的答案不带姓名"))),
+        el("div", { class: "hub-actions" }, item.entered && el("span", { class: "hub-in" }, t("✓ Sent. Thank you!", "✓ 已提交，谢谢！")), open && (me() ? start : askLogin(t("Log in to answer", "登录后作答")))));
+    }));
   }
 
   const query = params();
