@@ -58,6 +58,22 @@ export const passwordRules = [
 ];
 export const strongPassword = (password) => typeof password === "string" && passwordRules.every(([passes]) => passes(password));
 
+// What admins write for the chatbot (Dashboard → Chatbot).
+export const botTopics = {
+  general: ["General", "综合"], membership: ["Membership", "会员"], events: ["Events", "活动"], people: ["People", "人员"],
+  partners: ["Partners", "合作伙伴"], student: ["Student life", "校园生活"], other: ["Other", "其他"],
+};
+export const botLimits = { title: 200, body: 3000, link: 500, entries: 300, total: 60000 };
+// A web address, or a page on this site.
+export const botLink = (link) => link.length <= botLimits.link && !/[\s\\]/.test(link) && (/^\/(?!\/)/.test(link) || (/^https:\/\//.test(link) && URL.canParse(link)));
+
+// Majors are typed by hand, so "computer  science" and "Computer Science" count as one.
+export const majorKey = (major = "") => major.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+// Whether a member fits what was chosen in People. Empty choices fit everyone; board members are members too.
+export const memberFits = ({ membership, profile = {} }, { group, degree, major, year }) =>
+  (!group || (group === "none" ? !["member", "board"].includes(membership) : membership === group || (group === "member" && membership === "board"))) &&
+  (!degree || profile.degree === degree) && (!major || majorKey(profile.major) === major) && (!year || profile.year === year);
+
 // Only these display values may appear beside a public post.
 const classNames = new Map([
   ["Undergrad", ["undergrad", "本"]],

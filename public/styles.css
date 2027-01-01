@@ -1377,6 +1377,13 @@ body:has(.student-login[open]) { overflow: hidden; }
   font-size: 14px;
   color: #245b67;
 }
+.people-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: -8px 0 20px; }
+.people-filters[hidden] { display: none; }
+.people-filters label { flex: 1 1 140px; min-width: 0; margin: 0; font-size: 13px; }
+.people-filters select { width: 100%; margin-top: 4px; padding: 9px 12px; border-color: #c5d3e3; border-radius: 10px; background-color: #fff; font-size: 15px; text-overflow: ellipsis; }
+/* The count takes the rest of its own row, with Clear filters at the end. */
+.people-filters output { flex: 1 0 60%; min-height: 36px; align-content: center; color: #566880; font-size: 14px; }
+.people-filters button { font-size: 14px; }
 .person {
   display: grid;
   grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) auto minmax(
