@@ -1,7 +1,7 @@
 // The Student Hub: a painted campus with the mascot, where every landmark is a feature, and a dashboard
 // of everything new (?view=board). ?stall= in the address opens a feature.
 import { groupEvents, schedule, ufLocalMinute } from "./event-calendar.js";
-import { boards, postLimits, resultPolicies, say } from "./hub-fields.js";
+import { boards, itemLimits, postLimits, resultPolicies, say } from "./hub-fields.js";
 import { art } from "./hub-art.js";
 import { gatorConnect } from "./layout.js";
 import { ridge } from "./hub-campus.js";
@@ -235,23 +235,52 @@ export function mountHub(main, { lang, me, login, calendar, data }) {
   }
 
   /* Raffles, votes and surveys, which the board opens from the dashboard. */
-  const until = ({ state, closes, opens }) => state === "closed" ? t("Closed", "已结束") : state === "soon" ? t("Opens ", "开始时间：") + minuteText(opens, zh) : closes ? t("Open until ", "截止：") + minuteText(closes, zh) : t("Open now", "进行中");
+  const until = ({ state, closes, opens }) => state === "closed" ? t("Closed", "已结束") : state === "soon" ? t("Opens ", "开始时间：") + minuteText(opens, zh) : state === "paused" ? t("Paused", "已暂停") : closes ? t("Open until ", "截止：") + minuteText(closes, zh) : t("Open now", "进行中");
   const top = (item, total) => [el("div", { class: "hub-card-top" }, el("span", { class: "hub-kind is-" + item.state }, until(item)), el("span", {}, total)), el("h3", {}, tr(item.title)), tr(item.body) && el("p", {}, tr(item.body))];
   const bigScreen = (item) => el("a", { class: "hub-more", href: `/${lang}/forum?show=${item.id}`, target: "_blank" }, t("Big screen ↗", "大屏幕 ↗"));
   const itemsOf = (kind) => read("items", { kind, lang }).then(({ items }) => items);
 
   async function raffles(here) {
-    const items = await itemsOf("raffle");
+    const { items, now } = await read("items", { kind: "raffle", lang });
     if (!items.length) return empty(t("No raffle right now. We usually run one at our events!", "暂时没有抽奖，活动现场常有惊喜哦！"));
+    // Anyone waiting here sees a pause, the end and the winners without reloading.
+    const look = (list) => JSON.stringify(list.map(({ id, state, closes, winners }) => [id, state, closes, winners]));
+    if (items.some((item) => item.state !== "closed")) (async () => {
+      for (const before = look(items); ;) {
+        await new Promise((done) => setTimeout(done, 20000));
+        if (!here.fresh()) return;
+        const next = document.hidden ? null : await read("items", { kind: "raffle", lang }).catch(() => null);
+        // A passcode being typed isn't wiped.
+        if (next && look(next.items) !== before && !document.activeElement?.closest(".raffle-enter")) return here.reload();
+      }
+    })();
+    const left = (minutes) => minutes < 60 ? t(`Ends in ${minutes} min`, `${minutes} 分钟后结束`) : minutes < 1440 ? t(`Ends in ${Math.floor(minutes / 60)} h ${minutes % 60} min`, `${Math.floor(minutes / 60)} 小时 ${minutes % 60} 分后结束`) : "";
     return el("div", { class: "hub-cards is-wide" }, items.map((item) => {
-      const status = el("output", {}), won = item.winners.find((winner) => winner.me);
-      const toggle = el("button", { type: "button", class: item.entered ? "hub-quiet" : "btn", onclick: () => busy(toggle, async () => { try { await send("enter", { id: item.id, on: !item.entered }); here.reload(); } catch (error) { status.textContent = errorText(error, t); } }) }, item.entered ? t("Take my name out", "取消报名") : t("Put my name in", "报名抽奖"));
+      const status = el("output", { role: "alert" }), won = item.winners.find((winner) => winner.me), open = item.state === "open", ended = item.state === "closed";
+      const enter = (button, on, passcode) => busy(button, async () => {
+        status.textContent = "";
+        try { await send("enter", { id: item.id, on, passcode }); await here.reload(); } catch (error) {
+          status.textContent = { passcode: t("That passcode isn’t right. Check it and try again.", "口令不正确，请核对后重试。"), tries: t("Too many tries. Wait five minutes, then try again.", "尝试次数过多，请五分钟后再试。"), paused: t("This raffle is paused. Try again soon.", "抽奖已暂停，请稍后再试。") }[error.message] || errorText(error, t);
+          form.querySelector("input")?.select();
+        }
+      });
+      const join = el("button", { class: "btn" }, t("Enter the raffle", "参加抽奖"));
+      const form = el("form", { class: "raffle-enter", onsubmit: (event) => { event.preventDefault(); enter(join, true, form.elements.passcode?.value); } },
+        item.locked && el("input", { name: "passcode", required: true, maxlength: itemLimits.passcode, autocomplete: "off", autocapitalize: "characters", spellcheck: false, placeholder: t("Passcode", "口令"), "aria-label": t("Passcode", "口令") }), join);
+      const out = el("button", { type: "button", class: "hub-plain", onclick: () => confirm(t("Take your name out of this raffle?", "确定退出此抽奖？")) && enter(out, false) }, t("Take my name out", "退出抽奖"));
+      const result = !ended ? item.state === "paused" && el("p", { class: "hub-facts" }, item.entered ? t("Paused for now. Your entry is safe.", "抽奖暂停中，您的报名仍然有效。") : t("Paused for now. Check back soon.", "抽奖暂停中，请稍后再来。"))
+        : won ? el("p", { class: "raffle-result is-won" }, el("b", {}, t("🎉 You won!", "🎉 恭喜中奖！")), el("span", {}, tr(item.prizes[won.prize].name)), el("span", {}, t("Show this code to claim it: ", "领奖时请出示："), el("code", {}, won.code)))
+        : item.winners.length ? el("p", { class: "raffle-result" }, item.entered ? t("Not this time. Thank you for joining!", "这次没有中奖，感谢参与！") : t("This raffle has ended.", "抽奖已结束。"))
+        : el("p", { class: "raffle-result" }, item.total ? t("Entries are closed. The winners will show here soon.", "报名已截止，中奖名单即将公布。") : t("This raffle ended without entries.", "抽奖已结束，没有人报名。"));
+      const minutes = open && item.closes ? Math.round((Date.parse(item.closes + "Z") - Date.parse(now + "Z")) / 6e4) : 0;
       return el("article", { class: "hub-card hub-ticket", "data-item": item.id }, top(item, t(item.total === 1 ? "1 entry" : item.total + " entries", item.total + " 人参与")),
-        el("ul", { class: "hub-prizes" }, item.prizes.map((prize, i) => el("li", {}, el("span", {}, "🎁 " + tr(prize.name)), el("b", {}, "× " + prize.count),
-          item.winners.filter((winner) => winner.prize === i).map((winner) => el("p", { class: "hub-winner" + (winner.me ? " is-me" : "") }, "🏆 ", who(winner)))))),
-        won && el("p", { class: "hub-contact" }, t("You won! Show this code to claim your prize: ", "恭喜中奖！领奖时请出示："), el("b", {}, won.code)),
-        item.state === "open" && item.entered && el("p", { class: "hub-in" }, t("✓ You’re in. Good luck!", "✓ 已报名，祝你好运！")),
-        el("div", { class: "hub-actions" }, item.state === "open" && (me() ? toggle : askLogin(t("Log in to enter", "登录后报名"))), bigScreen(item), status));
+        minutes > 0 && left(minutes) && el("p", { class: "raffle-left" }, left(minutes)), result,
+        el("ul", { class: "hub-prizes" }, item.prizes.map((prize, i) => el("li", { class: prize.image && "has-picture" }, prize.image && el("img", { src: prize.image, alt: "", loading: "lazy", onerror: (event) => event.target.remove() }),
+          el("div", {}, el("span", {}, (prize.image ? "" : "🎁 ") + tr(prize.name)), el("b", {}, "× " + prize.count),
+            item.winners.filter((winner) => winner.prize === i).map((winner) => el("p", { class: "hub-winner" + (winner.me ? " is-me" : "") }, "🏆 ", who(winner))))))),
+        item.entered && !ended && el("p", { class: "hub-in" }, t("✓ You’re in. Good luck!", "✓ 已报名，祝你好运！")),
+        open && !item.entered && me() && form,
+        el("div", { class: "hub-actions" }, open && (me() ? item.entered && out : askLogin(t("Log in to enter", "登录后报名"))), bigScreen(item), status));
     }));
   }
 

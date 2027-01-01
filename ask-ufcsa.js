@@ -31,7 +31,7 @@ const words = (value, index) => typeof value === "string" ? "" : !value || typeo
     .map((part) => words(part, index)).filter(Boolean).join("\n");
 
 /* The published website as numbered records. `more` holds what lives outside the site document:
-   { notes, posts, questions, votes, hub }. The hub part is only there for a signed-in student. */
+   { note, posts, questions, votes, hub }. The hub part is only there for a signed-in student. */
 export function sourcesFor(data, lang, now, more = {}) {
   const index = Number(lang === "zh");
   const layout = layoutFor(data);
@@ -80,7 +80,12 @@ export function sourcesFor(data, lang, now, more = {}) {
     .flatMap((card) => (card.links || []).filter((entry) => entry.link?.startsWith("https://")).map((entry) => [entry.link, entry, card]));
   for (const [href, entry, card] of new Map(sites.reverse().map((found) => [found[0], found])).values())
     link(copy(entry.title, index), href, "Website the First Week guide links to under: " + copy(card.title, index));
-  for (const note of more.notes || []) link(note.title, note.link, "Note from UFCSA: " + note.title + "\n" + note.body, note.members);
+  if (more.note) {
+    link("UFCSA", "", "Notes from UFCSA:\n" + more.note);
+    // The chat shows no addresses, so each one in the notes gets a button the gator can offer.
+    for (const href of new Set(more.note.match(/https:\/\/[\w\-.~:/?#[\]@!$&'()*+,;=%]+/g)?.map((href) => href.replace(/[.,;:!?)\]']+$/, "")).filter((href) => URL.canParse(href))))
+      link(new URL(href).hostname.replace(/^www\./, ""), href, "Website in the notes from UFCSA: " + href);
+  }
   for (const item of more.questions || []) link(...guide, "Question answered by UFCSA: " + long(item.title, index) + "\n" + long(item.body, index));
   for (const post of more.posts || []) {
     const english = index ? {} : post.english || {};
@@ -191,7 +196,7 @@ const json = (data, status = 200) => Response.json(data, {
 
 const instructions = `You are the UFCSA gator, the friendly mascot in the chat box on the website of the Chinese Student Association at the University of Florida (UFCSA, 佛大中国学生会).
 
-The records below are everything the website publishes right now, and notes UFCSA wrote for you. If a note and a page disagree, go by the note. Base every fact about UFCSA, its people, events, partners, resources and restaurants on them. If they don't hold the answer, say so plainly and suggest asking UFCSA through the Contact page. Never guess a date, place, price, name or how to register. Each message starts with the current Gainesville time: use it to work out "today", "this week" and which events are over.
+The records below are everything the website publishes right now, and notes UFCSA wrote for you. If the notes and a page disagree, go by the notes. Base every fact about UFCSA, its people, events, partners, resources and restaurants on them. If they don't hold the answer, say so plainly and suggest asking UFCSA through the Contact page. Never guess a date, place, price, name or how to register. Each message starts with the current Gainesville time: use it to work out "today", "this week" and which events are over.
 
 Answer in the language of the visitor's message, or in the site language if that is unclear. Answer the actual question first, in one to four short sentences, or a few short lines when listing things. Be warm and natural. Greetings and small talk about yourself or UFCSA are fine without records. For requests that have nothing to do with UFCSA or student life at UF, such as homework or writing code, say kindly that you only help with UFCSA.
 
@@ -236,7 +241,7 @@ async function askClaude({ question, history, lang, sources }, env, callModel) {
   console.log("Ask UFCSA tokens:", JSON.stringify({ read: usage?.cache_read_input_tokens, saved: usage?.cache_creation_input_tokens, input: usage?.input_tokens, output: usage?.output_tokens }));
   const { answer, sourceIds } = JSON.parse(content.findLast(({ type }) => type === "text").text);
   if (!answer.trim()) throw new Error("Claude sent an empty answer");
-  // A note from UFCSA may have no page of its own to open.
+  // The notes from UFCSA have no page of their own to open.
   const used = sourceIds.map((id) => sources.find((source) => source.id === id)).filter((source) => source?.href);
   return { answer: text(answer, 4000), links: [...new Map(used.map(({ href, label }) => [href, { href, label }])).values()].slice(0, 3) };
 }

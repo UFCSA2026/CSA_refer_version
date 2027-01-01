@@ -1,5 +1,5 @@
 import { askUfcsa } from "./ask-ufcsa.js";
-import { chatbotData, chatbotNotes, prepareChatbot } from "./chatbot-data.js";
+import { chatbotData, chatbotText, prepareChatbot } from "./chatbot-data.js";
 import { localizedPost } from "./public/post-language.js";
 import { forum, forumFile, prepareForum } from "./forum.js";
 import { forumImageLimit, forumVideoLimit } from "./public/forum-fields.js";
@@ -339,14 +339,13 @@ async function askExtras(request, env) {
     .then((response) => response.ok ? response.json() : null).catch(() => null);
   const Authorization = request.headers.get("authorization");
   const hub = (query) => Authorization ? load("/api/hub?" + query, { Authorization }) : null;
-  const [notes, questions, dreams, posts, home, eats, ...items] = await Promise.all([
-    chatbotNotes(env.DB), load("/api/questions"), load("/api/dreams"),
+  const [note, questions, dreams, posts, home, eats, ...items] = await Promise.all([
+    chatbotText(env.DB), load("/api/questions"), load("/api/dreams"),
     env.DB.prepare("SELECT slug, title, subtitle, summary, english, body, publish_at FROM ufcsa_posts WHERE status='published' AND publish_at<=? ORDER BY publish_at DESC LIMIT 30").bind(Date.now()).all().catch(() => null),
     hub("view=home"), hub("view=eats"), ...["vote", "raffle", "survey"].map((kind) => hub("view=items&kind=" + kind)),
   ]);
   return {
-    // The hub answers only signed-in students, so it also tells who may hear the notes for them.
-    notes: notes.filter(({ members }) => !members || home), questions: questions?.items, votes: dreams?.votes,
+    note, questions: questions?.items, votes: dreams?.votes,
     posts: posts?.results.map(({ english, publish_at: publishAt, ...post }) => ({ ...post, english: JSON.parse(english || "{}"), publishAt })),
     // Only what the board publishes: member posts and comments stay out.
     ...(home && { hub: { news: home.news, items: items.flatMap((list) => list?.items || []), eats: eats?.items } }),
@@ -426,7 +425,7 @@ async function answer(request, env) {
   if (request.method === "POST" || request.method === "PUT") {
     const size = Number(request.headers.get("content-length") ?? -1);
     const limit =
-      ["/api/forum", "/api/partner-message", "/api/questions", "/api/chatbot"].includes(pathname) ? 20000 : pathname === "/api/posts" ? postRequestLimit : pathname === "/api/hub" ? 120000 : pathname === "/api/me"
+      ["/api/forum", "/api/partner-message", "/api/questions"].includes(pathname) ? 20000 : pathname === "/api/chatbot" ? 260000 : pathname === "/api/posts" ? postRequestLimit : pathname === "/api/hub" ? 120000 : pathname === "/api/me"
         ? 230000
         : pathname === "/api/forum-media"
           ? request.headers.get("content-type")?.startsWith("video/") ? forumVideoLimit : forumImageLimit

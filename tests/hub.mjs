@@ -202,6 +202,43 @@ assert.equal(seen[2].length, 1);
 assert.deepEqual(seen.map((list) => list.filter((winner) => winner.me && winner.code === second.winner.code).length).sort(), [0, 0, 1], "only the winner sees the claim code");
 assert(!JSON.stringify(await view("show&id=" + raffle.id, null)).includes(second.winner.code));
 
+// A raffle with a passcode that draws by itself: start, pause, resume, end.
+{
+  const prizes = [{ name: ["Mug", "杯子"], count: 1 }, { name: ["Sticker", ""], count: 5 }], data = { title: ["auto " + tag, ""], prizes, passcode: " Gator 88 ", auto: true };
+  for (const [field, bad] of [["passcode", { passcode: "abc" }], ["passcode", { passcode: "x".repeat(31) }], ["prizes", { prizes: [{ ...prizes[0], image: "https://evil.example/a.png" }] }]])
+    assert.equal((await act({ action: "save", kind: "raffle", data: { ...data, ...bad } }, owner, 400)).field, field);
+  assert.equal((await act({ action: "save", kind: "raffle", closes: "2020-01-01T10:00", data }, owner, 400)).field, "closes");
+  const raffle = await create("raffle", data, { status: "draft" }), id = raffle.id, mine = (token) => item("raffle", id, token), status = (status, code) => act({ action: "status", id, status }, owner, code);
+  const enter = (who, passcode, code) => act({ action: "enter", id, on: true, passcode }, who.token, code);
+  assert.equal(await mine(amy.token), undefined, "nobody sees it before it starts");
+  await enter(amy, "gator 88", 404);
+  await status("paused", 409);
+  await status("open");
+  const shown = await mine(amy.token);
+  assert.deepEqual([shown.state, shown.locked, shown.winners], ["open", true, []]);
+  assert(!JSON.stringify([shown, await view("show&id=" + id, null)]).includes("Gator 88"), "the passcode never reaches students");
+  for (const wrong of [undefined, "", "gator 8", 5]) assert.equal((await enter(amy, wrong, 403)).error, "passcode");
+  await enter(amy, "ＧＡＴＯＲ 88");
+  await status("paused");
+  assert.equal((await enter(ben, "gator 88", 409)).error, "paused");
+  assert.equal((await mine(amy.token)).state, "paused");
+  await status("open");
+  await enter(ben, "gator 88");
+  for (let i = 0; i < 8; i++) await enter(cam, "guess", 403);
+  assert.equal((await enter(cam, "gator 88", 429)).error, "tries");
+  await status("closed");
+  const [forAmy, forBen, forCam] = await Promise.all([amy, ben, cam].map(({ token }) => mine(token)));
+  assert.deepEqual([forAmy.state, forAmy.winners.length, forCam.winners.filter((winner) => winner.me || winner.code).length], ["closed", 2, 0]);
+  const prizesWon = [forAmy, forBen].map(({ winners }) => winners.find((winner) => winner.me));
+  assert.deepEqual([prizesWon.map(({ prize }) => prize).sort(), prizesWon.every(({ code }) => /^[A-Z2-9]{6}$/.test(code))], [[0, 1], true], "everyone wins at most once, first prizes first");
+  assert.deepEqual((await mine(amy.token)).winners, forAmy.winners, "the winners are drawn once");
+  assert.equal((await status("open", 409)).error, "drawn");
+  const kept = (await view("manage", owner)).items.find((entry) => entry.id === id);
+  assert.deepEqual([kept.drawn, kept.data.passcode, kept.status], [true, "Gator 88", "closed"]);
+  assert.equal((await act({ action: "save", id, updated: kept.updated, status: "open", data }, owner, 409)).error, "drawn");
+  await act({ action: "save", id, updated: kept.updated, data: { ...data, title: ["renamed " + tag, ""] } }, owner);
+  assert.equal((await mine(amy.token)).winners.length, 2);
+}
 const survey = await create("survey", { questions: [
   { type: "one", title: ["How was it?", ""], required: true, choices: [["Great", ""], ["OK", ""]] }, { type: "many", title: ["Snacks", ""], choices: [["A", ""], ["B", ""], ["C", ""]] },
   { type: "stars", title: ["Rate it", ""] }, { type: "text", title: ["Ideas", ""] }] });

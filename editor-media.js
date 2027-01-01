@@ -294,9 +294,9 @@ async function mediaUses(tx, env, id, info) {
       if (!/no such table/i.test(String(error?.message))) throw error;
     }
     try {
-      // Pictures of contestants in Student Hub votes.
-      const { results } = await env.DB.prepare("SELECT data FROM ufcsa_hub_items WHERE kind='vote' AND data LIKE ?").bind("%/media/" + id + "%").all();
-      for (const row of results) { const { title } = JSON.parse(row.data); where.push("vote:" + (title[0] || title[1])); }
+      // Pictures of contestants and prizes in Student Hub votes and raffles.
+      const { results } = await env.DB.prepare("SELECT kind, data FROM ufcsa_hub_items WHERE kind IN ('vote','raffle') AND data LIKE ?").bind("%/media/" + id + "%").all();
+      for (const row of results) { const { title } = JSON.parse(row.data); where.push(row.kind + ":" + (title[0] || title[1])); }
     } catch (error) {
       if (!/no such table/i.test(String(error?.message))) throw error;
     }

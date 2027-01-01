@@ -2,6 +2,8 @@
 import { campusLinks } from "./student-resources.js";
 
 const card = (en, zh, body, bodyZh, more) => ({ title: [en, zh], ...(body && { body: [body, bodyZh] }), ...more });
+// A bus app made by a student. It isn’t run by RTS or UF.
+const naviGator = { iphone: "https://apps.apple.com/us/app/navigator-for-gainesville-rts/id6449450030", android: "https://play.google.com/store/apps/details?id=com.jonathanwukitsch.navigator" };
 const to = (en, zh, link) => ({ title: [en, zh], link });
 const place = (en, zh, body, bodyZh, link = "") => ({ title: [en, zh], body: [body, bodyZh], link });
 const lines = (...list) => list.join("\n");
@@ -204,7 +206,7 @@ export const guideFaq = () => [
   card("Can I live here without a car?", "没有车方便吗？",
     "Yes. RTS buses are free with your Gator 1 Card, and many students walk or cycle. Before you sign a lease, check which bus stops nearby and how late it runs.",
     "可以。凭 Gator 1 Card 免费乘坐 RTS 公交，很多同学步行或骑车上课。签约前先看看附近有哪路公交、末班车是几点。",
-    { links: [to("RTS buses", "RTS 公交", campusLinks.bus[2])] }),
+    { links: [to("RTS buses", "RTS 公交", campusLinks.bus[2]), to("NaviGator for iPhone", "NaviGator iPhone 版", naviGator.iphone), to("NaviGator for Android", "NaviGator 安卓版", naviGator.android)] }),
   card("How many credits should I take first?", "第一学期修多少学分？",
     "12 to 15 suits most people. F-1 undergraduates normally need at least 12 to stay full time. Talk to your academic advisor before you drop a class.",
     "大多数人选 12–15 学分。F-1 本科生通常至少要修 12 学分才算全日制。退课之前先问 Academic Advisor。"),
@@ -223,7 +225,9 @@ export const campusGroups = () => [
   ] }),
   card("Getting around", "出行", "", "", { icon: "bus", places: [
     place("Campus map", "校园地图", "Find buildings, bus stops and parking.", "查找教学楼、公交站和停车场。", "https://campusmap.ufl.edu/"),
-    place("RTS buses", "RTS 公交", "Free with your Gator 1 Card. Follow buses live in the GNV RideRTS app.", "出示 Gator 1 Card 免费乘坐，用 GNV RideRTS App 查看实时位置。", "https://taps.ufl.edu/alternative-transportation/rts/"),
+    place("RTS buses", "RTS 公交", "Free with your Gator 1 Card. Follow buses live in the GNV RideRTS or NaviGator app.", "出示 Gator 1 Card 免费乘坐，用 GNV RideRTS 或 NaviGator App 查看实时位置。", "https://taps.ufl.edu/alternative-transportation/rts/"),
+    place("NaviGator for iPhone", "NaviGator iPhone 版", "Free app by a UF student: live RTS and Campus Connector maps, saved stops and arrival alerts.", "UF 学生开发的免费 App：查看 RTS 和校园接驳车实时位置、收藏站点、到站提醒。", naviGator.iphone),
+    place("NaviGator for Android", "NaviGator 安卓版", "The same app on Google Play.", "同一款 App，在 Google Play 下载。", naviGator.android),
     place("Campus Connector", "校园接驳车", "Three free shuttle routes across campus.", "三条校内免费接驳线路。", "https://taps.ufl.edu/alternative-transportation/campus-connector/"),
     place("Parking decals", "停车证", "Which decal you can buy and where you may park.", "查看可以购买的停车证和停车区域。", "https://taps.ufl.edu/decals/student-decals/"),
   ] }),
